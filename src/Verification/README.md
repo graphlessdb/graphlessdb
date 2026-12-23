@@ -7,7 +7,7 @@ with the item locking protocol behind DynamoDB transactions
 Run `utils/run-verification.sh`. It needs `z3` on the `PATH`; Dafny itself is
 restored as a local .NET tool.
 
-The four files named `…Decision.dfy` are shipped code. The script generates
+The five files named `…Decision.dfy` are shipped code. The script generates
 `GraphlessDB.Verified/Generated/Decisions.g.cs` from them, which the library calls.
 The generated file is committed, so building needs neither Dafny nor `z3`. CI fails
 if it is out of date.
@@ -25,6 +25,9 @@ if it is out of date.
 | `Expressions.dfy` | Proof that a missing item looks missing, and that nothing else in the expression changes |
 | `Transactions.dfy` | Any number of transactions, items and processes, with the theorem that each is all or nothing |
 | `TransactionExamples.dfy` | How a commit lost a write, and why each safeguard is needed |
+| `StoreDecision.dfy` | What a write does to an item, what is on a page, and when to ask DynamoDB for more. The shipped C# is generated from this |
+| `StoreContract.dfy` | What every store promises: writes are all or nothing, and paging returns each item once |
+| `Cache.dfy` | Proof that the cache never hides a finished write, and why each safeguard is needed |
 | `Reads.dfy` | Proof that it is the committed value at the instant of the read |
 | `LockRelease.dfy` | Properties of that decision, and the logic it replaced |
 | `Protocol.dfy` | One item, one transaction and any number of concurrent processes, with the safety theorem |
@@ -52,6 +55,9 @@ Whole transactions were not correct: a commit could leave out some of the writes
 `WholeTransactionTests` checks the C# in memory and on DynamoDB Local, and `RandomTransactionTests`
 runs it in random interleavings.
 
+The four stores did not behave alike. `StoreContract.dfy` states what all of them promise, and `StoreContractTests`
+runs the same tests on each. `StoreComparison` makes the same random requests to two stores and compares the responses.
+
 ## What is and is not covered
 
 The decisions that ship are the ones proved. The C# that converts to and from the release
@@ -65,3 +71,6 @@ transaction, but not that contending processes always make progress.
 `Expressions.dfy` proves how the text of an expression is changed. What DynamoDB then makes of
 the text is assumed, and tested against DynamoDB Local. How requests and backups are stored is
 tested, not proved.
+
+`StoreContract.dfy` covers a write to one store at a time. How long the partition index in DynamoDB lags
+behind the items is not covered: queries that use it can be out of date.

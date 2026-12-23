@@ -17,6 +17,7 @@ using Amazon.DynamoDBv2.Model;
 using GraphlessDB.Domain.Graph;
 using GraphlessDB.Domain.Graph.Services;
 using GraphlessDB.DynamoDB;
+using GraphlessDB.DynamoDB.Transactions.Storage;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Storage.Services.DynamoDB.Tests
@@ -34,6 +35,23 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
             Assert.AreEqual(0, report.RdfTriplesWithNoMatchingLiveInstance.Count);
             Assert.AreEqual(0, report.RdfTriplesWithNoMatchingTargetLiveInstance.Count);
             Assert.AreEqual(0, report.NodeIntegrityErrors.Count);
+        }
+
+        [TestMethod]
+        public async Task Bug61LockedItemsThatDoNotExistAreLeftOut()
+        {
+            var (checker, client) = CreateChecker([]);
+            client.OtherRows.Add(new()
+            {
+                ["Subject"] = new("node1"),
+                ["Predicate"] = new(new HasProp("TestGraph", "TestNode", "prop1", "value1", "node1").ToString()),
+                ["Partition"] = new("partition0"),
+                [ItemAttributeName.TRANSIENT.Value] = new("1"),
+            });
+
+            var report = await checker.CheckIntegrityAsync(CancellationToken.None);
+
+            Assert.AreEqual(0, report.RdfTriplesWithNoMatchingLiveInstance.Count);
         }
 
         [TestMethod]
@@ -1056,6 +1074,8 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
 
             public int ItemCount => _items.Count;
 
+            public List<Dictionary<string, AttributeValue>> OtherRows { get; } = [];
+
             public Task<ScanResponse> ScanAsync(ScanRequest request, CancellationToken cancellationToken)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -1070,7 +1090,13 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 var limit = request.Limit > 0 ? request.Limit : 1000;
                 var itemsToReturn = _items.Skip(startIndex).Take(limit).ToList();
 
-                var attributeMaps = itemsToReturn.Select(ToAttributeMap).ToList();
+                var attributeMaps = itemsToReturn
+                    .Select(ToAttributeMap)
+                    .Concat(OtherRows)
+                    .Select(row => row
+                        .Where(a => request.AttributesToGet is null or [] || request.AttributesToGet.Contains(a.Key))
+                        .ToDictionary())
+                    .ToList();
 
                 Dictionary<string, AttributeValue>? lastKey = null;
                 if (startIndex + limit < _items.Count)

@@ -462,6 +462,7 @@ GraphlessDB.Storage/Storage/VersionDetail.cs,Trusted,
 GraphlessDB.Storage/Storage/VersionDetailCondition.cs,Trusted,
 GraphlessDB.Storage/Storage/WriteRDFTriple.cs,Trusted,
 GraphlessDB.Storage/Storage/WriteRDFTriplesRequest.cs,Trusted,
+GraphlessDB.Storage/Storage/WriteRDFTriplesRequestExtensions.cs,Todo,3
 GraphlessDB.Storage/Storage/WriteRDFTriplesResponse.cs,Trusted,
 GraphlessDB.Verified/Generated/Decisions.g.cs,Proved,
 GraphlessDB/DefaultGraph.cs,Trusted,

@@ -13,6 +13,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="GraphlessDB.Storage.FileBased" />
     <InternalsVisibleTo Include="GraphlessDB.Storage.Tests" />
     <InternalsVisibleTo Include="GraphlessDB.Storage.DynamoDB.Tests" />
   </ItemGroup>
@@ -21,6 +22,7 @@
     <ProjectReference Include="..\GraphlessDB.Core\GraphlessDB.Core.csproj" />
     <ProjectReference Include="..\GraphlessDB.Storage\GraphlessDB.Storage.csproj" />
     <ProjectReference Include="..\GraphlessDB.Domain\GraphlessDB.Domain.csproj" />
+    <ProjectReference Include="..\GraphlessDB.Verified\GraphlessDB.Verified.csproj" />
   </ItemGroup>
 
 </Project>

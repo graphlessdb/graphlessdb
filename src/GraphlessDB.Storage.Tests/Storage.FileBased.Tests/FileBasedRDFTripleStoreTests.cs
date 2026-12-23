@@ -117,12 +117,9 @@ namespace GraphlessDB.Storage.FileBased.Tests
             var store = CreateStore();
 
             var dataDir = Path.Combine(_tempDirectory!, "data");
-            var indexDir = Path.Combine(_tempDirectory!, "indexes", "by-predicate");
 
             Assert.IsTrue(Directory.Exists(dataDir));
-            Assert.IsTrue(Directory.Exists(indexDir));
             Assert.IsTrue(File.Exists(Path.Combine(dataDir, "partition-0.jsonl")));
-            Assert.IsTrue(File.Exists(Path.Combine(indexDir, "partition-0.jsonl")));
         }
 
         [TestMethod]

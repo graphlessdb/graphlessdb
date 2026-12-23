@@ -107,6 +107,17 @@ and 14).
 
 ### Phase 3: Storage contract (size 2)
 
+**Status, 2026-12-23:** the contract is proved, and the bugs found are fixed (20 and 48 to 64 in `BUGS.md`).
+
+- `StoreContract.dfy` proves that writes are all or nothing, that reading every page returns each item
+  exactly once even if others change meanwhile, and that a page from DynamoDB is exact however it is divided.
+- What a write does, what is on a page and when to read on are proved code that ships, in the in-memory and
+  DynamoDB stores. The file store uses the in-memory one.
+- `Cache.dfy` proves that once a write has finished, the cache returns nothing older for its items.
+- **Not done:** the C# around the decisions is tested, not proved, and so is that cached queries do not go back
+  in time. DynamoDB applies its writes itself, so that it does so as `StoreDecision.dfy` says is tested against
+  DynamoDB Local. So the files stay `Todo` in the ledger.
+
 - Write one specification of `IRDFTripleStore`, and show that the in-memory, file,
   DynamoDB and cached stores all meet it. The cache's staleness is part of it.
 - The in-memory store becomes proved code. The others run the same contract tests.
@@ -162,8 +173,9 @@ Seen while planning, by reading only. Each needs a failing test before it goes i
 
 | Where | Suspicion | Phase |
 | --- | --- | --- |
-| `AmazonDynamoDBRDFTripleStore`, `UpdateAllEdgesVersion` | Ignores the version given, and adds 1 to the expected one. The other stores use the version given | 3 |
-| Filtered `Single` queries | Never finish if the last page is empty. The store now avoids this, except when DynamoDB ends a page early at 1 MB, or every item in it is a placeholder | 5 |
+| Filtered `Single` queries | Never finish if the last page is empty. The stores no longer return an empty page and say that there are more | 5 |
+| `InMemoryNodeEventProcessor`, `FileBasedNodeEventProcessor` | Events already taken from the queue are lost if a handler fails | 4 |
+| Queries for properties in `RDFTripleGraphQueryService` | Ask for 1,000 at a time, and ignore that there may be more | 4 |
 
 ## Decisions
 

@@ -25,7 +25,7 @@ the numbers stable, because tests refer to them.
 | 17 | [In-memory deletes corrupt the index](#17-in-memory-deletes-corrupt-the-index) | Queries miss an item or crash | Reading the code | Fixed 2026-12-23 |
 | 18 | [Failed conditions raise the wrong error](#18-failed-conditions-raise-the-wrong-error) | Conflicts not retried in tests | Comparing with DynamoDB | Fixed 2026-12-23 |
 | 19 | [Queries never finish if the last page is full](#19-queries-never-finish-if-the-last-page-is-full) | Endless loop on DynamoDB | Making the in-memory store match DynamoDB | Fixed 2026-12-23 |
-| 20 | [File store writes are not all or nothing](#20-file-store-writes-are-not-all-or-nothing) | Half a failed write is kept | Reading the code | **Open** |
+| 20 | [File store writes are not all or nothing](#20-file-store-writes-are-not-all-or-nothing) | Half a failed write is kept | Reading the code | Fixed 2026-12-23 |
 | 21 | [Batch reads return the wrong item](#21-batch-reads-return-the-wrong-item) | Wrong value, or an error | Reading the code | Fixed 2026-12-23 |
 | 22 | [Reading two items locked by one transaction fails](#22-reading-two-items-locked-by-one-transaction-fails) | Error | Reading the code | Fixed 2026-12-23 |
 | 23 | [Reads fail if a transaction finishes meanwhile](#23-reads-fail-if-a-transaction-finishes-meanwhile) | Error | Reading the code | Fixed 2026-12-23 |
@@ -53,6 +53,23 @@ the numbers stable, because tests refer to them.
 | 45 | [Unsupported return values are refused too late](#45-unsupported-return-values-are-refused-too-late) | Write is made despite the error | Reading the code | Fixed 2026-12-23 |
 | 46 | [Housekeeping sees only part of the table](#46-housekeeping-sees-only-part-of-the-table) | Abandoned transactions are never cleaned up | Reading the code | Fixed 2026-12-23 |
 | 47 | [Reads in a transaction can be out of date](#47-reads-in-a-transaction-can-be-out-of-date) | Stale value read | Reading the code | Fixed 2026-12-23 |
+| 48 | [File store increments ignore their condition](#48-file-store-increments-ignore-their-condition) | Lost update | Reading the code | Fixed 2026-12-23 |
+| 49 | [File store ignores DisableTransaction](#49-file-store-ignores-disabletransaction) | Valid deletes fail | Reading the code | Fixed 2026-12-23 |
+| 50 | [File store scans never end](#50-file-store-scans-never-end) | Endless loop | Reading the code | Fixed 2026-12-23 |
+| 51 | [File store restarts if the last item is deleted](#51-file-store-restarts-if-the-last-item-is-deleted) | Results repeated | Reading the code | Fixed 2026-12-23 |
+| 52 | [File store finds items by their old partition](#52-file-store-finds-items-by-their-old-partition) | Wrong results | Reading the code | Fixed 2026-12-23 |
+| 53 | [File store loses what it cannot read](#53-file-store-loses-what-it-cannot-read) | Data loss | Reading the code | Fixed 2026-12-23 |
+| 54 | [DynamoDB store ignores the edges version given](#54-dynamodb-store-ignores-the-edges-version-given) | Wrong version, or an error | Planning | Fixed 2026-12-23 |
+| 55 | [Deletes can be left undone](#55-deletes-can-be-left-undone) | Items kept without an error | Reading the code | Fixed 2026-12-23 |
+| 56 | [Some batch reads fail](#56-some-batch-reads-fail) | Error | Reading the code | Fixed 2026-12-23 |
+| 57 | [DynamoDB store pages can be short or empty](#57-dynamodb-store-pages-can-be-short-or-empty) | Queries fail | Planning | Fixed 2026-12-23 |
+| 58 | [Failed writes keep failing with the cache](#58-failed-writes-keep-failing-with-the-cache) | Retries fail | Reading the code | Fixed 2026-12-23 |
+| 59 | [Cached queries go back in time](#59-cached-queries-go-back-in-time) | Stale results | Reading the code | Fixed 2026-12-23 |
+| 60 | [Slow read hides a later write](#60-slow-read-hides-a-later-write) | Stale value read | Modelling | Fixed 2026-12-23 |
+| 61 | [Integrity check fails during transactions](#61-integrity-check-fails-during-transactions) | Error | Reading the code | Fixed 2026-12-23 |
+| 62 | [Empty values cannot be stored](#62-empty-values-cannot-be-stored) | Error | Testing | Fixed 2026-12-23 |
+| 63 | [In-memory store reports a different error](#63-in-memory-store-reports-a-different-error) | Tests see the wrong error | Comparing with DynamoDB | Fixed 2026-12-23 |
+| 64 | [File store accepts invalid requests](#64-file-store-accepts-invalid-requests) | Errors missed in tests | Comparing the stores | Fixed 2026-12-23 |
 
 Bugs 1 to 8, 11 to 14, 19 and 21 to 47 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were
 reproduced in the C#, and 14 and 31 to 46 on DynamoDB Local as well as in memory, apart from 43. Bug 44 could be
@@ -60,6 +77,10 @@ seen only once 33 was fixed. The tests
 for 1 to 8 are in `LockProtocolTests`, for 11 to 13 in `DynamoDBTransactionIntegrationTests`, and
 for 31 to 47 in `WholeTransactionTests`. Bug 7 was seen only in the model. Bugs 9 and 10 are in `GraphlessDB.Storage.FileBased`, and their tests are in
 `FileBasedRDFTripleStoreTests`.
+
+Bugs 20 and 48 to 64 are in the four stores. `StoreContractTests` runs the same tests on each store, and
+`StoreComparison` compares them on random requests. All were reproduced before they were fixed, except
+55, the unprocessed keys in 56, 61 and the empty value in 62, whose tests were written with the fix and fail if it is removed.
 
 ## The fix for bugs 1, 2, 3, 4 and 7
 
@@ -302,9 +323,10 @@ reported a next page that did not exist.
 
 ### 20. File store writes are not all or nothing
 
-`FileBasedRDFTripleStore` has the same fault as bug 15.
+`FileBasedRDFTripleStore` had the same fault as bug 15. A crash while saving could also lose the file.
 
-- **Open.**
+- Fixed by: applying the whole write in memory, then replacing the file in one step.
+- Test: `Bug20FailedWriteChangesNothing`. A crash while saving has not been tested.
 
 ### 21. Batch reads return the wrong item
 
@@ -538,6 +560,137 @@ from before the lock, or before the transaction's own write.
 - Fixed by: always reading consistently.
 - Test: `Bug47ReadsInATransactionAreConsistent`, in memory only, because DynamoDB Local is always consistent.
 
+### 48. File store increments ignore their condition
+
+`FileBasedRDFTripleStore` checked the condition of every kind of write except `IncrementAllEdgesVersion`,
+so a writer with an out of date version succeeded.
+
+- Fixed by: the file store now uses the same code as the in-memory store.
+- Test: `Bug48IncrementHonoursItsCondition`.
+
+### 49. File store ignores DisableTransaction
+
+Deleting an item that is already gone succeeds on DynamoDB when the request has `DisableTransaction`.
+The file store refused it, so a delete could not be repeated.
+
+- Fixed by: as 48.
+- Test: `Bug49DeletesWithoutATransactionCanBeRepeated`.
+
+### 50. File store scans never end
+
+A scan ignored where it was asked to continue from, so every page was the first one.
+
+- Fixed by: as 48.
+- Test: `Bug50ScanContinuesFromTheCursor`.
+
+### 51. File store restarts if the last item is deleted
+
+A query looked for the item it was asked to continue from. If that had been deleted since, it began again.
+
+- Fixed by: as 48. The place is found by its order, whether or not the item is there.
+- Test: `Bug51PagingContinuesIfTheLastItemIsDeleted`.
+
+### 52. File store finds items by their old partition
+
+Updating an item with a new partition left the old one in the index.
+
+- Fixed by: as 48. The index is made from the items when they are read. The file under `indexes` is no longer read or
+  written, but an existing one is not deleted. An older version of the library would use it, out of date.
+- Test: `Bug52UpdateMovesAnItemToItsNewPartition`.
+
+### 53. File store loses what it cannot read
+
+Lines that could not be read were skipped without any error, and the next write saved the file without them.
+
+- Fixed by: stopping with an error that names the line, and changing nothing.
+- Test: `Bug53DamagedFileIsReportedAndKept`.
+
+### 54. DynamoDB store ignores the edges version given
+
+`UpdateAllEdgesVersion` stored the expected version plus 1, not the version in the request, and failed if there
+was no expected version. The only caller always asks for the expected version plus 1, so no data was affected.
+
+- Fixed by: storing the version given, as the other stores do.
+- Test: `Bug54EdgesVersionIsSetToTheOneGiven`, `Bug54UpdateAllEdgesVersionSendsTheVersionGiven`.
+
+### 55. Deletes can be left undone
+
+DynamoDB can do only part of a batch, for example if it is busy, and returns the rest as unprocessed. For writes
+with `DisableTransaction`, the store ignored that and reported success.
+
+- Fixed by: sending the rest again, and failing with `GraphlessDBThroughputExceededException` after 7 retries.
+- Test: `Bug55UnprocessedDeletesAreRequestedAgain`. The response is simulated, as DynamoDB Local always does the whole batch.
+
+### 56. Some batch reads fail
+
+As in bug 55, but reads failed at once. They also failed if a key was repeated, which the other stores allow.
+
+- Fixed by: requesting unprocessed keys again, and each key once.
+- Test: `Bug56UnprocessedKeysAreRequestedAgain`, `Bug56KeysCanBeRepeated`.
+
+### 57. DynamoDB store pages can be short or empty
+
+A page was counted before removing locks on items that do not exist, and DynamoDB ends a page early at 1 MB. So
+a page could have too few items, or none, and still say that there were more. Callers continue from the last item of a
+page, so an empty one failed or never ended.
+
+- Fixed by: reading on until the page is full or there is nothing left. `StoreReads` in `StoreContract.dfy` proves the page exact.
+- Test: `Bug57PlaceholdersAreNotCounted`, `Bug57PageIsFullEvenIfTheItemsAreLarge`.
+
+### 58. Failed writes keep failing with the cache
+
+A write that failed because of an out of date item left that item in the cache, so trying again in the same scope
+failed in the same way.
+
+- Fixed by: removing the items from the cache whether or not the write succeeds. `Cache.dfy` shows that this is needed.
+- Test: `Bug58FailedWriteForgetsWhatItWasBasedOn`.
+
+### 59. Cached queries go back in time
+
+A query made with `DisableInconsistentCacheRead` was cached apart from the same query without it. So after seeing
+new results, the next query could return the old ones.
+
+- Fixed by: replacing the cached results, however they were requested.
+- Test: `Bug59QueriesDoNotGoBackInTime`.
+
+### 60. Slow read hides a later write
+
+A read that began before a write in the same scope, but finished after it, put the old value in the cache. The
+scope then did not see its own write.
+
+- Fixed by: not caching what was read if a write has finished since the read began. `Cache.dfy` proves it.
+- Test: `Bug60SlowReadDoesNotHideALaterWrite`.
+
+### 61. Integrity check fails during transactions
+
+The check read locks on items that do not exist as though they were items, and failed because they have no value.
+
+- Fixed by: leaving them out.
+- Test: `Bug61LockedItemsThatDoNotExistAreLeftOut`, with a simulated scan.
+
+### 62. Empty values cannot be stored
+
+The DynamoDB store refused an item with an empty value, such as a text property set to `""`, and a query with an
+empty prefix. DynamoDB allows the first, and the other stores allow both.
+
+- Fixed by: sending the empty value, and leaving out an empty prefix.
+- Test: `Bug62EmptyValuesCanBeStored`.
+
+### 63. In-memory store reports a different error
+
+If one part of a write was invalid and another had a failed condition, the in-memory store reported whichever came
+first. DynamoDB Local reports the invalid one.
+
+- Fixed by: deciding every part before applying any.
+- Test: `InMemoryStoreBehavesLikeDynamoDBAsync`.
+
+### 64. File store accepts invalid requests
+
+It accepted any table name, and two operations on one item in a request.
+
+- Fixed by: as 48.
+- Test: `TableMustExist`, `ItemCannotBeWrittenTwiceInOneRequest`.
+
 ## Test gaps
 
 `GetItemCommittedConcurrentCommit` was meant to check a read during a commit. It did not,
@@ -545,8 +698,8 @@ because the response it set up for the transaction was never used, and it hid th
 backup. Both are now fixed.
 
 `RDFTripleStoreDynamoDBLocalTests` makes the same random requests to the in-memory store
-and to the DynamoDB store, and compares the responses. It leaves out scans,
-`UpdateAllEdgesVersion`, and requests with two operations on one item.
+and to the DynamoDB store, and compares the responses. It leaves out scans, because the tests share a table.
+The file and cached stores are compared with the in-memory store, including scans.
 
 `DynamoDBTransactionIntegrationTests` had never run. Its tests now run against
 DynamoDB Local through `DynamoDBLocalTests`, using `utils/run-integration-tests.sh`,
