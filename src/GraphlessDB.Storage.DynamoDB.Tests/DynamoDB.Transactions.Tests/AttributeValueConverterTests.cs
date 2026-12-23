@@ -118,6 +118,19 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         }
 
         [TestMethod]
+        public void CanReadBinaryWrittenByEarlierVersions()
+        {
+            // They wrote it as text, so a transaction started before an upgrade has it in this form
+            var options = CreateOptions();
+            var single = JsonSerializer.Deserialize<AttributeValue>("{\"B\":\"abc\"}", options);
+            var set = JsonSerializer.Deserialize<AttributeValue>("{\"BS\":[\"abc\",\"d\"]}", options);
+
+            CollectionAssert.AreEqual("abc"u8.ToArray(), single!.B.ToArray());
+            CollectionAssert.AreEqual("abc"u8.ToArray(), set!.BS[0].ToArray());
+            CollectionAssert.AreEqual("d"u8.ToArray(), set.BS[1].ToArray());
+        }
+
+        [TestMethod]
         public void CanSerializeAndDeserializeNumberSetAttributeValue()
         {
             var options = CreateOptions();

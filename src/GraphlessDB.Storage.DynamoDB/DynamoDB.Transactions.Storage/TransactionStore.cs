@@ -31,7 +31,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         private readonly GraphlessDB.Threading.Lock _locker = new();
         private ImmutableDictionary<TransactionId, Transaction> _transactionsById = ImmutableDictionary<TransactionId, Transaction>.Empty;
 
-        public async Task<ImmutableList<Transaction>> ListAsync(int limit, CancellationToken cancellationToken)
+        public async Task<ImmutableList<Transaction>> ListAsync(int limit, Func<Transaction, bool> predicate, CancellationToken cancellationToken)
         {
             var request = new ScanRequest
             {
@@ -40,11 +40,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 Limit = limit,
             };
 
-            var response = await client.ScanAsync(request, cancellationToken);
-            return response
-                .Items
-                .Select(GetTransaction)
-                .ToImmutableList();
+            var transactions = ImmutableList<Transaction>.Empty;
+            do
+            {
+                var response = await client.ScanAsync(request, cancellationToken);
+                transactions = transactions.AddRange(response.Items.Select(GetTransaction).Where(predicate));
+                request.ExclusiveStartKey = response.LastEvaluatedKey;
+            }
+            while (transactions.Count < limit && request.ExclusiveStartKey?.Count > 0);
+
+            return transactions.Take(limit).ToImmutableList();
         }
 
         public Dictionary<string, AttributeValue> GetKey(TransactionId id)
@@ -404,6 +409,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             return attributeValue
                 .BS
                 .Select(b => requestSerializerService.Deserialize(b.ToArray()))
+                .OrderBy(r => r.Id) // A set has no order
                 .ToImmutableList();
         }
 

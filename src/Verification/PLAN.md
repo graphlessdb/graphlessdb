@@ -88,6 +88,16 @@ was committed at the instant the item was read. It found bugs 21 to 30 in `BUGS.
 
 ### Phase 2: Whole transactions (size 3)
 
+**Status, 2026-12-23:** the design is proved, and the 17 bugs found are fixed (31 to 47 in `BUGS.md`,
+and 14).
+
+- `Transactions.dfy` proves that transactions are all or nothing, for any number of them, of items
+  and of processes, with crashes, quick transactions and housekeeping.
+- What an item is held for, and how conditions and updates are rewritten, are proved code that ships.
+- **Not done:** proving that stored records read back as they were written, which is only tested, and
+  recording runs of the C# to check them against the model. Random runs are checked for the right
+  outcome instead. So the files stay `Todo` in the ledger.
+
 - Prove: all or nothing across any number of items and requests, including quick
   transactions, batching, conflicts between transactions, and housekeeping.
 - Prove: request expressions are parsed correctly, and stored records read back as

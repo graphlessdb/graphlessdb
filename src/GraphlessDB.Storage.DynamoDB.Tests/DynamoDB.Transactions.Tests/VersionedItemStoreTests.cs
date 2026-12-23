@@ -218,7 +218,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                     ?? Task.FromResult(CreateTransaction());
             }
 
-            public Task<ImmutableList<Transaction>> ListAsync(int limit, CancellationToken cancellationToken) => throw new NotImplementedException();
+            public Task<ImmutableList<Transaction>> ListAsync(int limit, Func<Transaction, bool> predicate, CancellationToken cancellationToken) => throw new NotImplementedException();
             public Dictionary<string, AttributeValue> GetKey(TransactionId id) => throw new NotImplementedException();
             public Task<bool> ContainsAsync(TransactionId id, CancellationToken cancellationToken) => throw new NotImplementedException();
             public Task AddAsync(Transaction transaction, CancellationToken cancellationToken) => throw new NotImplementedException();
@@ -227,29 +227,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             public Task RemoveAsync(TransactionId id, CancellationToken cancellationToken) => throw new NotImplementedException();
         }
 
-        private sealed class MockAmazonDynamoDBKeyService : IAmazonDynamoDBKeyService
-        {
-            private readonly Func<string, ImmutableDictionary<string, AttributeValue>, CancellationToken, Task<ImmutableDictionary<string, AttributeValue>>>? _createKeyMapAsync;
-
-            public MockAmazonDynamoDBKeyService(
-                Func<string, ImmutableDictionary<string, AttributeValue>, CancellationToken, Task<ImmutableDictionary<string, AttributeValue>>>? createKeyMapAsync = null)
-            {
-                _createKeyMapAsync = createKeyMapAsync;
-            }
-
-            public Task<ImmutableDictionary<string, AttributeValue>> CreateKeyMapAsync(string tableName, ImmutableDictionary<string, AttributeValue> item, CancellationToken cancellationToken)
-            {
-                return _createKeyMapAsync?.Invoke(tableName, item, cancellationToken)
-                    ?? Task.FromResult(ImmutableDictionary<string, AttributeValue>.Empty);
-            }
-        }
-
         private static VersionedItemStore CreateVersionedItemStore(
             AmazonDynamoDBOptions? options = null,
             IRequestService? requestService = null,
             ITransactionServiceEvents? transactionServiceEvents = null,
             ITransactionStore? transactionStore = null,
-            IAmazonDynamoDBKeyService? amazonDynamoDBKeyService = null,
             IAmazonDynamoDB? amazonDynamoDB = null)
         {
             var optionsSnapshot = new MockOptionsSnapshot<AmazonDynamoDBOptions>(options ?? new AmazonDynamoDBOptions());
@@ -258,7 +240,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 requestService ?? new MockRequestService(),
                 transactionServiceEvents ?? new MockTransactionServiceEvents(),
                 transactionStore ?? new MockTransactionStore(),
-                amazonDynamoDBKeyService ?? new MockAmazonDynamoDBKeyService(),
                 amazonDynamoDB ?? new MockAmazonDynamoDB());
         }
 
@@ -1357,7 +1338,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 transaction.Id,
                 DateTime.UtcNow,
                 true,
-                true,
+                false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Get));
             var requestService = new MockRequestService();
 
@@ -1407,79 +1388,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             Assert.IsNotNull(result);
             Assert.AreEqual(1, result.Responses.Count);
             Assert.AreEqual(0, result.Responses[0].Item.Count);
-        }
-
-        [TestMethod]
-        public async Task ApplyRequestAsyncWithProjectionExpressionFiltersAttributes()
-        {
-            var itemKey = CreateItemKey();
-            var transaction = CreateTransaction();
-            var itemRecord = new ItemRecord(
-                itemKey,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty
-                    .Add("Id", ImmutableAttributeValue.Create(AttributeValueFactory.CreateS("TestId")))
-                    .Add("Name", ImmutableAttributeValue.Create(AttributeValueFactory.CreateS("TestName")))
-                    .Add("Email", ImmutableAttributeValue.Create(AttributeValueFactory.CreateS("test@example.com"))));
-            var itemTransactionState = CreateItemTransactionState(itemKey, transaction, RequestAction.Put);
-            var requestService = new MockRequestService();
-
-            var amazonDynamoDB = new MockAmazonDynamoDB(
-                transactGetItemsAsync: (_, _) => Task.FromResult(new TransactGetItemsResponse
-                {
-                    Responses = new List<ItemResponse>
-                    {
-                        new ItemResponse
-                        {
-                            Item = new Dictionary<string, AttributeValue>
-                            {
-                                { "Id", AttributeValueFactory.CreateS("TestId") },
-                                { "Name", AttributeValueFactory.CreateS("TestName") },
-                                { "Email", AttributeValueFactory.CreateS("test@example.com") }
-                            }
-                        }
-                    }
-                }));
-
-            var store = CreateVersionedItemStore(requestService: requestService, amazonDynamoDB: amazonDynamoDB);
-            var request = new TransactGetItemsRequest
-            {
-                TransactItems = new List<TransactGetItem>
-                {
-                    new TransactGetItem
-                    {
-                        Get = new Get
-                        {
-                            TableName = "TestTable",
-                            Key = new Dictionary<string, AttributeValue>
-                            {
-                                { "Id", AttributeValueFactory.CreateS("TestId") }
-                            },
-                            ProjectionExpression = "#n, #e",
-                            ExpressionAttributeNames = new Dictionary<string, string>
-                            {
-                                { "#n", "Name" },
-                                { "#e", "Email" }
-                            }
-                        }
-                    }
-                }
-            };
-
-            var applyRequest = new ApplyRequestRequest(
-                transaction,
-                request,
-                0,
-                ImmutableDictionary<ItemKey, ItemTransactionState>.Empty.Add(itemKey, itemTransactionState),
-                ImmutableDictionary<ItemKey, ItemRecord>.Empty.Add(itemKey, itemRecord));
-
-            var result = await store.ApplyRequestAsync(applyRequest, CancellationToken.None) as TransactGetItemsResponse;
-
-            Assert.IsNotNull(result);
-            Assert.AreEqual(1, result.Responses.Count);
-            Assert.AreEqual(2, result.Responses[0].Item.Count);
-            Assert.IsTrue(result.Responses[0].Item.ContainsKey("Name"));
-            Assert.IsTrue(result.Responses[0].Item.ContainsKey("Email"));
-            Assert.IsFalse(result.Responses[0].Item.ContainsKey("Id"));
         }
 
         [TestMethod]
@@ -1971,63 +1879,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             Assert.IsNotNull(result);
             Assert.IsNotNull(result.Attributes);
-        }
-
-        [TestMethod]
-        public async Task ApplyRequestAsyncWithUpdateItemAndAllNewWithAppliedStateReturnsFromBackup()
-        {
-            var itemKey = CreateItemKey();
-            var transaction = CreateTransaction();
-            var itemRecord = new ItemRecord(
-                itemKey,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty
-                    .Add("Id", ImmutableAttributeValue.Create(AttributeValueFactory.CreateS("TestId")))
-                    .Add("BackupValue", ImmutableAttributeValue.Create(AttributeValueFactory.CreateS("FromBackup"))));
-            var itemTransactionState = new ItemTransactionState(
-                itemKey,
-                true,
-                transaction.Id,
-                DateTime.UtcNow,
-                false,
-                true,
-                new LockedItemRequestAction(itemKey, 0, RequestAction.Update));
-            var requestService = new MockRequestService(
-                getItemRequestActionsAsync: (_, _) => Task.FromResult(ImmutableList.Create(
-                    new LockedItemRequestAction(itemKey, 0, RequestAction.Update))),
-                getItemRequestDetailsAsync: (_, _) => Task.FromResult(ImmutableList.Create(
-                    new ItemRequestDetail(
-                        itemKey,
-                        RequestAction.Update,
-                        null,
-                        ImmutableDictionary<string, string>.Empty,
-                        ImmutableDictionary<string, ImmutableAttributeValue>.Empty))));
-
-            var amazonDynamoDB = new MockAmazonDynamoDB(
-                transactWriteItemsAsync: (_, _) => Task.FromResult(new TransactWriteItemsResponse()));
-
-            var store = CreateVersionedItemStore(requestService: requestService, amazonDynamoDB: amazonDynamoDB);
-            var request = new UpdateItemRequest
-            {
-                TableName = "TestTable",
-                Key = new Dictionary<string, AttributeValue>
-                {
-                    { "Id", AttributeValueFactory.CreateS("TestId") }
-                },
-                ReturnValues = ReturnValue.ALL_NEW
-            };
-
-            var applyRequest = new ApplyRequestRequest(
-                transaction,
-                request,
-                0,
-                ImmutableDictionary<ItemKey, ItemTransactionState>.Empty.Add(itemKey, itemTransactionState),
-                ImmutableDictionary<ItemKey, ItemRecord>.Empty.Add(itemKey, itemRecord));
-
-            var result = await store.ApplyRequestAsync(applyRequest, CancellationToken.None) as UpdateItemResponse;
-
-            Assert.IsNotNull(result);
-            Assert.IsNotNull(result.Attributes);
-            Assert.IsTrue(result.Attributes.ContainsKey("BackupValue"));
         }
 
         [TestMethod]
@@ -2558,92 +2409,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         }
 
         [TestMethod]
-        public async Task ApplyRequestAsyncGetItemWithProjectionNoAttributeNamesFiltersCorrectly()
-        {
-            var itemKey = CreateItemKey();
-            var transaction = CreateTransaction();
-            var itemTransactionState = CreateItemTransactionState(itemKey, transaction, RequestAction.Get, isApplied: true);
-
-            var itemRecord = new ItemRecord(itemKey, new Dictionary<string, ImmutableAttributeValue>
-            {
-                { "Field1", ImmutableAttributeValue.Create(AttributeValueFactory.CreateS("Value1")) },
-                { "Field2", ImmutableAttributeValue.Create(AttributeValueFactory.CreateS("Value2")) },
-                { "Field3", ImmutableAttributeValue.Create(AttributeValueFactory.CreateS("Value3")) }
-            }.ToImmutableDictionary());
-
-            var requestService = new MockRequestService();
-            var store = CreateVersionedItemStore(requestService: requestService);
-
-            var applyRequest = new ApplyRequestRequest(
-                transaction,
-                new GetItemRequest
-                {
-                    TableName = "TestTable",
-                    Key = new Dictionary<string, AttributeValue>
-                    {
-                        { "Id", AttributeValueFactory.CreateS("TestId") }
-                    },
-                    ProjectionExpression = "Field1, Field2"
-                },
-                0,
-                ImmutableDictionary<ItemKey, ItemTransactionState>.Empty.Add(itemKey, itemTransactionState),
-                ImmutableDictionary<ItemKey, ItemRecord>.Empty.Add(itemKey, itemRecord));
-
-            var result = await store.ApplyRequestAsync(applyRequest, CancellationToken.None);
-
-            Assert.IsInstanceOfType<GetItemResponse>(result);
-            var getItemResponse = (GetItemResponse)result;
-            Assert.AreEqual(2, getItemResponse.Item.Count);
-            Assert.IsTrue(getItemResponse.Item.ContainsKey("Field1"));
-            Assert.IsTrue(getItemResponse.Item.ContainsKey("Field2"));
-            Assert.IsFalse(getItemResponse.Item.ContainsKey("Field3"));
-        }
-
-        [TestMethod]
-        public async Task ApplyRequestAsyncGetItemWithExpressionAttributeNamesResolvesCorrectly()
-        {
-            var itemKey = CreateItemKey();
-            var transaction = CreateTransaction();
-            var itemTransactionState = CreateItemTransactionState(itemKey, transaction, RequestAction.Get, isApplied: true);
-
-            var itemRecord = new ItemRecord(itemKey, new Dictionary<string, ImmutableAttributeValue>
-            {
-                { "status", ImmutableAttributeValue.Create(AttributeValueFactory.CreateS("active")) },
-                { "data", ImmutableAttributeValue.Create(AttributeValueFactory.CreateS("test")) }
-            }.ToImmutableDictionary());
-
-            var requestService = new MockRequestService();
-            var store = CreateVersionedItemStore(requestService: requestService);
-
-            var applyRequest = new ApplyRequestRequest(
-                transaction,
-                new GetItemRequest
-                {
-                    TableName = "TestTable",
-                    Key = new Dictionary<string, AttributeValue>
-                    {
-                        { "Id", AttributeValueFactory.CreateS("TestId") }
-                    },
-                    ProjectionExpression = "#s",
-                    ExpressionAttributeNames = new Dictionary<string, string>
-                    {
-                        { "#s", "status" }
-                    }
-                },
-                0,
-                ImmutableDictionary<ItemKey, ItemTransactionState>.Empty.Add(itemKey, itemTransactionState),
-                ImmutableDictionary<ItemKey, ItemRecord>.Empty.Add(itemKey, itemRecord));
-
-            var result = await store.ApplyRequestAsync(applyRequest, CancellationToken.None);
-
-            Assert.IsInstanceOfType<GetItemResponse>(result);
-            var getItemResponse = (GetItemResponse)result;
-            Assert.AreEqual(1, getItemResponse.Item.Count);
-            Assert.IsTrue(getItemResponse.Item.ContainsKey("status"));
-            Assert.IsFalse(getItemResponse.Item.ContainsKey("data"));
-        }
-
-        [TestMethod]
         public async Task ApplyRequestAsyncWithUnsupportedRequestTypeThrowsNotSupported()
         {
             var transaction = CreateTransaction();
@@ -2746,7 +2511,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 transaction.Id,
                 DateTime.UtcNow,
                 true,
-                true,
+                false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Get));
 
             var requestService = new MockRequestService();
@@ -2788,58 +2553,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var response = (TransactGetItemsResponse)result;
             Assert.AreEqual(1, response.Responses.Count);
             Assert.AreEqual(0, response.Responses[0].Item.Count);
-        }
-
-        [TestMethod]
-        public async Task ApplyRequestAsyncTransactGetItemsSkipsGetWhenBackupExists()
-        {
-            var itemKey = CreateItemKey();
-            var transaction = CreateTransaction();
-            var itemTransactionState = CreateItemTransactionState(itemKey, transaction, RequestAction.Put, isApplied: true);
-            var itemRecord = new ItemRecord(itemKey, new Dictionary<string, ImmutableAttributeValue>
-            {
-                { "Field1", ImmutableAttributeValue.Create(AttributeValueFactory.CreateS("Value1")) }
-            }.ToImmutableDictionary());
-
-            var requestService = new MockRequestService();
-            var amazonDynamoDB = new MockAmazonDynamoDB(
-                transactGetItemsAsync: (request, _) =>
-                {
-                    Assert.AreEqual(0, request.TransactItems.Count);
-                    return Task.FromResult(new TransactGetItemsResponse { Responses = new List<ItemResponse>() });
-                });
-
-            var store = CreateVersionedItemStore(requestService: requestService, amazonDynamoDB: amazonDynamoDB);
-
-            var applyRequest = new ApplyRequestRequest(
-                transaction,
-                new TransactGetItemsRequest
-                {
-                    TransactItems = new List<TransactGetItem>
-                    {
-                        new TransactGetItem
-                        {
-                            Get = new Get
-                            {
-                                TableName = "TestTable",
-                                Key = new Dictionary<string, AttributeValue>
-                                {
-                                    { "Id", AttributeValueFactory.CreateS("TestId") }
-                                }
-                            }
-                        }
-                    }
-                },
-                0,
-                ImmutableDictionary<ItemKey, ItemTransactionState>.Empty.Add(itemKey, itemTransactionState),
-                ImmutableDictionary<ItemKey, ItemRecord>.Empty.Add(itemKey, itemRecord));
-
-            var result = await store.ApplyRequestAsync(applyRequest, CancellationToken.None);
-
-            Assert.IsInstanceOfType<TransactGetItemsResponse>(result);
-            var response = (TransactGetItemsResponse)result;
-            Assert.AreEqual(1, response.Responses.Count);
-            Assert.AreEqual(1, response.Responses[0].Item.Count);
         }
 
         [TestMethod]
@@ -3135,129 +2848,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         }
 
         [TestMethod]
-        [ExpectedException(typeof(NotSupportedException))]
-        public async Task ApplyRequestAsyncTransactWriteItemsThrowsForUnsupportedConditionExpression()
-        {
-            var transaction = CreateTransaction();
-            var itemKey = CreateItemKey();
-            var itemTransactionState = new ItemTransactionState(
-                itemKey,
-                true,
-                transaction.Id,
-                DateTime.UtcNow,
-                false,
-                false,
-                new LockedItemRequestAction(itemKey, 0, RequestAction.ConditionCheck));
-
-            var requestService = new MockRequestService(
-                getItemRequestDetailsAsync: (req, ct) =>
-                {
-                    return Task.FromResult(ImmutableList<ItemRequestDetail>.Empty.Add(
-                        new ItemRequestDetail(itemKey, RequestAction.ConditionCheck, "size(Name) > :val",
-                            ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, ImmutableAttributeValue>.Empty)));
-                });
-
-            var amazonDynamoDB = new MockAmazonDynamoDB();
-
-            var store = CreateVersionedItemStore(requestService: requestService, amazonDynamoDB: amazonDynamoDB);
-
-            var applyRequest = new ApplyRequestRequest(
-                transaction,
-                new TransactWriteItemsRequest
-                {
-                    TransactItems = new List<TransactWriteItem>
-                    {
-                        new TransactWriteItem
-                        {
-                            ConditionCheck = new ConditionCheck
-                            {
-                                TableName = "TestTable",
-                                Key = new Dictionary<string, AttributeValue>
-                                {
-                                    { "Id", AttributeValueFactory.CreateS("TestId") }
-                                },
-                                ConditionExpression = "size(Name) > :val",
-                                ExpressionAttributeValues = new Dictionary<string, AttributeValue>
-                                {
-                                    { ":val", AttributeValueFactory.CreateN("5") }
-                                }
-                            }
-                        }
-                    }
-                },
-                0,
-                ImmutableDictionary<ItemKey, ItemTransactionState>.Empty.Add(itemKey, itemTransactionState),
-                ImmutableDictionary<ItemKey, ItemRecord>.Empty);
-
-            await store.ApplyRequestAsync(applyRequest, CancellationToken.None);
-        }
-
-        [TestMethod]
-        [ExpectedException(typeof(InvalidOperationException))]
-        public async Task ApplyRequestAsyncTransactWriteItemsThrowsWhenItemNotTransientForAttributeNotExists()
-        {
-            var transaction = CreateTransaction();
-            var itemKey = CreateItemKey();
-            var itemTransactionState = new ItemTransactionState(
-                itemKey,
-                true,
-                transaction.Id,
-                DateTime.UtcNow,
-                false,
-                false,
-                new LockedItemRequestAction(itemKey, 0, RequestAction.Put));
-
-            var itemRequestDetail = new ItemRequestDetail(itemKey, RequestAction.Put, "attribute_not_exists(Id)",
-                ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-
-            var requestService = new MockRequestService(
-                getItemRequestDetailsAsync: (req, ct) =>
-                {
-                    return Task.FromResult(ImmutableList<ItemRequestDetail>.Empty.Add(itemRequestDetail));
-                });
-
-            var amazonDynamoDBKeyService = new MockAmazonDynamoDBKeyService(
-                createKeyMapAsync: (tableName, item, ct) =>
-                {
-                    return Task.FromResult(new Dictionary<string, AttributeValue>
-                    {
-                        { "Id", AttributeValueFactory.CreateS("TestId") }
-                    }.ToImmutableDictionary());
-                });
-
-            var store = CreateVersionedItemStore(
-                requestService: requestService,
-                amazonDynamoDBKeyService: amazonDynamoDBKeyService);
-
-            var applyRequest = new ApplyRequestRequest(
-                transaction,
-                new TransactWriteItemsRequest
-                {
-                    TransactItems = new List<TransactWriteItem>
-                    {
-                        new TransactWriteItem
-                        {
-                            Put = new Put
-                            {
-                                TableName = "TestTable",
-                                Item = new Dictionary<string, AttributeValue>
-                                {
-                                    { "Id", AttributeValueFactory.CreateS("TestId") },
-                                    { "Name", AttributeValueFactory.CreateS("TestName") }
-                                },
-                                ConditionExpression = "attribute_not_exists(Id)"
-                            }
-                        }
-                    }
-                },
-                0,
-                ImmutableDictionary<ItemKey, ItemTransactionState>.Empty.Add(itemKey, itemTransactionState),
-                ImmutableDictionary<ItemKey, ItemRecord>.Empty);
-
-            await store.ApplyRequestAsync(applyRequest, CancellationToken.None);
-        }
-
-        [TestMethod]
         public async Task GetItemsToBackupAsyncReturnsEmptyForNonMutatingRequests()
         {
             var itemKey = CreateItemKey();
@@ -3300,21 +2890,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, ImmutableAttributeValue>.Empty)));
                 });
 
-            var amazonDynamoDBKeyService = new MockAmazonDynamoDBKeyService(
-                createKeyMapAsync: (tableName, item, ct) =>
-                {
-                    return Task.FromResult(new Dictionary<string, AttributeValue>
-                    {
-                        { "Id", AttributeValueFactory.CreateS("TestId") }
-                    }.ToImmutableDictionary());
-                });
-
             var amazonDynamoDB = new MockAmazonDynamoDB(
                 transactWriteItemsAsync: (req, ct) => Task.FromResult(new TransactWriteItemsResponse()));
 
             var store = CreateVersionedItemStore(
                 requestService: requestService,
-                amazonDynamoDBKeyService: amazonDynamoDBKeyService,
                 amazonDynamoDB: amazonDynamoDB);
 
             var binaryData = new MemoryStream(new byte[] { 1, 2, 3, 4, 5 });
@@ -3369,21 +2949,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, ImmutableAttributeValue>.Empty)));
                 });
 
-            var amazonDynamoDBKeyService = new MockAmazonDynamoDBKeyService(
-                createKeyMapAsync: (tableName, item, ct) =>
-                {
-                    return Task.FromResult(new Dictionary<string, AttributeValue>
-                    {
-                        { "Id", AttributeValueFactory.CreateS("TestId") }
-                    }.ToImmutableDictionary());
-                });
-
             var amazonDynamoDB = new MockAmazonDynamoDB(
                 transactWriteItemsAsync: (req, ct) => Task.FromResult(new TransactWriteItemsResponse()));
 
             var store = CreateVersionedItemStore(
                 requestService: requestService,
-                amazonDynamoDBKeyService: amazonDynamoDBKeyService,
                 amazonDynamoDB: amazonDynamoDB);
 
             var applyRequest = new ApplyRequestRequest(
@@ -3437,21 +3007,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, ImmutableAttributeValue>.Empty)));
                 });
 
-            var amazonDynamoDBKeyService = new MockAmazonDynamoDBKeyService(
-                createKeyMapAsync: (tableName, item, ct) =>
-                {
-                    return Task.FromResult(new Dictionary<string, AttributeValue>
-                    {
-                        { "Id", AttributeValueFactory.CreateS("TestId") }
-                    }.ToImmutableDictionary());
-                });
-
             var amazonDynamoDB = new MockAmazonDynamoDB(
                 transactWriteItemsAsync: (req, ct) => Task.FromResult(new TransactWriteItemsResponse()));
 
             var store = CreateVersionedItemStore(
                 requestService: requestService,
-                amazonDynamoDBKeyService: amazonDynamoDBKeyService,
                 amazonDynamoDB: amazonDynamoDB);
 
             var binarySet = new List<MemoryStream>
@@ -3510,21 +3070,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, ImmutableAttributeValue>.Empty)));
                 });
 
-            var amazonDynamoDBKeyService = new MockAmazonDynamoDBKeyService(
-                createKeyMapAsync: (tableName, item, ct) =>
-                {
-                    return Task.FromResult(new Dictionary<string, AttributeValue>
-                    {
-                        { "Id", AttributeValueFactory.CreateS("TestId") }
-                    }.ToImmutableDictionary());
-                });
-
             var amazonDynamoDB = new MockAmazonDynamoDB(
                 transactWriteItemsAsync: (req, ct) => Task.FromResult(new TransactWriteItemsResponse()));
 
             var store = CreateVersionedItemStore(
                 requestService: requestService,
-                amazonDynamoDBKeyService: amazonDynamoDBKeyService,
                 amazonDynamoDB: amazonDynamoDB);
 
             var applyRequest = new ApplyRequestRequest(
@@ -3578,21 +3128,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, ImmutableAttributeValue>.Empty)));
                 });
 
-            var amazonDynamoDBKeyService = new MockAmazonDynamoDBKeyService(
-                createKeyMapAsync: (tableName, item, ct) =>
-                {
-                    return Task.FromResult(new Dictionary<string, AttributeValue>
-                    {
-                        { "Id", AttributeValueFactory.CreateS("TestId") }
-                    }.ToImmutableDictionary());
-                });
-
             var amazonDynamoDB = new MockAmazonDynamoDB(
                 transactWriteItemsAsync: (req, ct) => Task.FromResult(new TransactWriteItemsResponse()));
 
             var store = CreateVersionedItemStore(
                 requestService: requestService,
-                amazonDynamoDBKeyService: amazonDynamoDBKeyService,
                 amazonDynamoDB: amazonDynamoDB);
 
             var applyRequest = new ApplyRequestRequest(
@@ -3646,21 +3186,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, ImmutableAttributeValue>.Empty)));
                 });
 
-            var amazonDynamoDBKeyService = new MockAmazonDynamoDBKeyService(
-                createKeyMapAsync: (tableName, item, ct) =>
-                {
-                    return Task.FromResult(new Dictionary<string, AttributeValue>
-                    {
-                        { "Id", AttributeValueFactory.CreateS("TestId") }
-                    }.ToImmutableDictionary());
-                });
-
             var amazonDynamoDB = new MockAmazonDynamoDB(
                 transactWriteItemsAsync: (req, ct) => Task.FromResult(new TransactWriteItemsResponse()));
 
             var store = CreateVersionedItemStore(
                 requestService: requestService,
-                amazonDynamoDBKeyService: amazonDynamoDBKeyService,
                 amazonDynamoDB: amazonDynamoDB);
 
             var applyRequest = new ApplyRequestRequest(
@@ -3718,21 +3248,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, ImmutableAttributeValue>.Empty)));
                 });
 
-            var amazonDynamoDBKeyService = new MockAmazonDynamoDBKeyService(
-                createKeyMapAsync: (tableName, item, ct) =>
-                {
-                    return Task.FromResult(new Dictionary<string, AttributeValue>
-                    {
-                        { "Id", AttributeValueFactory.CreateS("TestId") }
-                    }.ToImmutableDictionary());
-                });
-
             var amazonDynamoDB = new MockAmazonDynamoDB(
                 transactWriteItemsAsync: (req, ct) => Task.FromResult(new TransactWriteItemsResponse()));
 
             var store = CreateVersionedItemStore(
                 requestService: requestService,
-                amazonDynamoDBKeyService: amazonDynamoDBKeyService,
                 amazonDynamoDB: amazonDynamoDB);
 
             var applyRequest = new ApplyRequestRequest(
@@ -3790,21 +3310,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, ImmutableAttributeValue>.Empty)));
                 });
 
-            var amazonDynamoDBKeyService = new MockAmazonDynamoDBKeyService(
-                createKeyMapAsync: (tableName, item, ct) =>
-                {
-                    return Task.FromResult(new Dictionary<string, AttributeValue>
-                    {
-                        { "Id", AttributeValueFactory.CreateS("TestId") }
-                    }.ToImmutableDictionary());
-                });
-
             var amazonDynamoDB = new MockAmazonDynamoDB(
                 transactWriteItemsAsync: (req, ct) => Task.FromResult(new TransactWriteItemsResponse()));
 
             var store = CreateVersionedItemStore(
                 requestService: requestService,
-                amazonDynamoDBKeyService: amazonDynamoDBKeyService,
                 amazonDynamoDB: amazonDynamoDB);
 
             var applyRequest = new ApplyRequestRequest(
@@ -3834,60 +3344,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var result = await store.ApplyRequestAsync(applyRequest, CancellationToken.None);
 
             Assert.IsInstanceOfType<TransactWriteItemsResponse>(result);
-        }
-
-        [TestMethod]
-        public async Task ApplyRequestAsyncGetItemRequestUsesProjectionExpression()
-        {
-            var transaction = CreateTransaction();
-            var itemKey = CreateItemKey();
-            var itemTransactionState = new ItemTransactionState(
-                itemKey,
-                true,
-                transaction.Id,
-                DateTime.UtcNow,
-                false,
-                false,
-                new LockedItemRequestAction(itemKey, 0, RequestAction.Get));
-
-            var itemRecord = new ItemRecord(
-                itemKey,
-                new Dictionary<string, ImmutableAttributeValue>
-                {
-                    { "Id", ImmutableAttributeValue.Create(AttributeValueFactory.CreateS("TestId")) },
-                    { "Name", ImmutableAttributeValue.Create(AttributeValueFactory.CreateS("TestName")) },
-                    { "Email", ImmutableAttributeValue.Create(AttributeValueFactory.CreateS("test@example.com")) }
-                }.ToImmutableDictionary());
-
-            var store = CreateVersionedItemStore();
-
-            var applyRequest = new ApplyRequestRequest(
-                transaction,
-                new GetItemRequest
-                {
-                    TableName = "TestTable",
-                    Key = new Dictionary<string, AttributeValue>
-                    {
-                        { "Id", AttributeValueFactory.CreateS("TestId") }
-                    },
-                    ProjectionExpression = "#name, Email",
-                    ExpressionAttributeNames = new Dictionary<string, string>
-                    {
-                        { "#name", "Name" }
-                    }
-                },
-                0,
-                ImmutableDictionary<ItemKey, ItemTransactionState>.Empty.Add(itemKey, itemTransactionState),
-                ImmutableDictionary<ItemKey, ItemRecord>.Empty.Add(itemKey, itemRecord));
-
-            var result = await store.ApplyRequestAsync(applyRequest, CancellationToken.None);
-
-            Assert.IsInstanceOfType<GetItemResponse>(result);
-            var response = (GetItemResponse)result;
-            Assert.AreEqual(2, response.Item.Count);
-            Assert.IsTrue(response.Item.ContainsKey("Name"));
-            Assert.IsTrue(response.Item.ContainsKey("Email"));
-            Assert.IsFalse(response.Item.ContainsKey("Id"));
         }
 
         [TestMethod]
@@ -4336,72 +3792,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         }
 
         [TestMethod]
-        public async Task ApplyRequestAsyncShouldHandleTransactGetItemsRequestWithProjectionExpressionMapping()
-        {
-            var itemKey = CreateItemKey();
-            var transaction = CreateTransaction();
-            var itemTransactionState = new ItemTransactionState(
-                itemKey,
-                true,
-                transaction.Id,
-                DateTime.UtcNow,
-                false,
-                false,
-                new LockedItemRequestAction(itemKey, 0, RequestAction.Get));
-
-            var itemRecord = new ItemRecord(
-                itemKey,
-                new Dictionary<string, ImmutableAttributeValue>
-                {
-                    { "Id", ImmutableAttributeValue.Create(AttributeValueFactory.CreateS("TestId")) },
-                    { "Name", ImmutableAttributeValue.Create(AttributeValueFactory.CreateS("TestName")) },
-                    { "Age", ImmutableAttributeValue.Create(AttributeValueFactory.CreateN("30")) }
-                }.ToImmutableDictionary());
-
-            var requestService = new MockRequestService();
-            var store = CreateVersionedItemStore(requestService: requestService);
-
-            var transactGetItemsRequest = new TransactGetItemsRequest
-            {
-                TransactItems = new List<TransactGetItem>
-                {
-                    new TransactGetItem
-                    {
-                        Get = new Get
-                        {
-                            TableName = itemKey.TableName,
-                            Key = itemKey.Key.Items.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()),
-                            ProjectionExpression = "#n, #a",
-                            ExpressionAttributeNames = new Dictionary<string, string>
-                            {
-                                { "#n", "Name" },
-                                { "#a", "Age" }
-                            }
-                        }
-                    }
-                }
-            };
-
-            var applyRequest = new ApplyRequestRequest(
-                transaction,
-                transactGetItemsRequest,
-                0,
-                ImmutableDictionary<ItemKey, ItemTransactionState>.Empty.Add(itemKey, itemTransactionState),
-                ImmutableDictionary<ItemKey, ItemRecord>.Empty.Add(itemKey, itemRecord));
-
-            var result = await store.ApplyRequestAsync(applyRequest, CancellationToken.None);
-
-            Assert.IsNotNull(result);
-            var getResult = result as TransactGetItemsResponse;
-            Assert.IsNotNull(getResult);
-            Assert.AreEqual(1, getResult.Responses.Count);
-            Assert.AreEqual(2, getResult.Responses[0].Item.Count);
-            Assert.IsTrue(getResult.Responses[0].Item.ContainsKey("Name"));
-            Assert.IsTrue(getResult.Responses[0].Item.ContainsKey("Age"));
-            Assert.IsFalse(getResult.Responses[0].Item.ContainsKey("Id"));
-        }
-
-        [TestMethod]
         public void GetItemRecordAndTransactionStateShouldHandleNullAttributeValue()
         {
             var store = CreateVersionedItemStore();
@@ -4591,45 +3981,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         }
 
         [TestMethod]
-        public async Task ApplyRequestAsyncWithUpdateItemRequestAndReturnAllOldThrowsNotSupported()
-        {
-            var itemKey = CreateItemKey();
-            var transaction = CreateTransaction();
-            var itemTransactionState = CreateItemTransactionState(itemKey, transaction, RequestAction.Update);
-
-            var requestService = new MockRequestService(
-                getItemRequestDetailsAsync: (_, _) => Task.FromResult(ImmutableList.Create(
-                    new ItemRequestDetail(
-                        itemKey,
-                        RequestAction.Update,
-                        null,
-                        ImmutableDictionary<string, string>.Empty,
-                        ImmutableDictionary<string, ImmutableAttributeValue>.Empty))));
-
-            var request = new ApplyRequestRequest(
-                transaction,
-                new UpdateItemRequest
-                {
-                    TableName = "TestTable",
-                    Key = new Dictionary<string, AttributeValue>
-                    {
-                        { "Id", AttributeValueFactory.CreateS("TestId") }
-                    },
-                    ReturnValues = ReturnValue.ALL_OLD
-                },
-                0,
-                ImmutableDictionary<ItemKey, ItemTransactionState>.Empty.Add(itemKey, itemTransactionState),
-                ImmutableDictionary<ItemKey, ItemRecord>.Empty);
-
-            var store = CreateVersionedItemStore(requestService: requestService);
-
-            await Assert.ThrowsExceptionAsync<NotSupportedException>(async () =>
-            {
-                await store.ApplyRequestAsync(request, CancellationToken.None);
-            });
-        }
-
-        [TestMethod]
         public async Task ApplyRequestAsyncWithUpdateItemRequestAndReturnAllOldForTransientItemReturnsEmpty()
         {
             var itemKey = CreateItemKey();
@@ -4809,45 +4160,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         }
 
         [TestMethod]
-        public async Task ApplyRequestAsyncWithUpdateItemRequestAndUnsupportedReturnValueThrowsNotSupported()
-        {
-            var itemKey = CreateItemKey();
-            var transaction = CreateTransaction();
-            var itemTransactionState = CreateItemTransactionState(itemKey, transaction, RequestAction.Update);
-
-            var requestService = new MockRequestService(
-                getItemRequestDetailsAsync: (_, _) => Task.FromResult(ImmutableList.Create(
-                    new ItemRequestDetail(
-                        itemKey,
-                        RequestAction.Update,
-                        null,
-                        ImmutableDictionary<string, string>.Empty,
-                        ImmutableDictionary<string, ImmutableAttributeValue>.Empty))));
-
-            var request = new ApplyRequestRequest(
-                transaction,
-                new UpdateItemRequest
-                {
-                    TableName = "TestTable",
-                    Key = new Dictionary<string, AttributeValue>
-                    {
-                        { "Id", AttributeValueFactory.CreateS("TestId") }
-                    },
-                    ReturnValues = ReturnValue.UPDATED_OLD
-                },
-                0,
-                ImmutableDictionary<ItemKey, ItemTransactionState>.Empty.Add(itemKey, itemTransactionState),
-                ImmutableDictionary<ItemKey, ItemRecord>.Empty);
-
-            var store = CreateVersionedItemStore(requestService: requestService);
-
-            await Assert.ThrowsExceptionAsync<NotSupportedException>(async () =>
-            {
-                await store.ApplyRequestAsync(request, CancellationToken.None);
-            });
-        }
-
-        [TestMethod]
         public async Task ApplyRequestAsyncWithTransactWriteItemsRequestThrowsWhenUnlockedItemsExist()
         {
             var itemKey = CreateItemKey();
@@ -4933,45 +4245,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var result = await store.ApplyRequestAsync(request, CancellationToken.None) as TransactWriteItemsResponse;
 
             Assert.IsNotNull(result);
-        }
-
-        [TestMethod]
-        public async Task ApplyRequestAsyncWithPutItemRequestAndReturnAllOldForAppliedNonTransientItemThrowsNotSupported()
-        {
-            var itemKey = CreateItemKey();
-            var transaction = CreateTransaction();
-            var itemTransactionState = CreateItemTransactionState(itemKey, transaction, RequestAction.Put);
-
-            var requestService = new MockRequestService(
-                getItemRequestDetailsAsync: (_, _) => Task.FromResult(ImmutableList.Create(
-                    new ItemRequestDetail(
-                        itemKey,
-                        RequestAction.Put,
-                        null,
-                        ImmutableDictionary<string, string>.Empty,
-                        ImmutableDictionary<string, ImmutableAttributeValue>.Empty))));
-
-            var request = new ApplyRequestRequest(
-                transaction,
-                new PutItemRequest
-                {
-                    TableName = "TestTable",
-                    Item = new Dictionary<string, AttributeValue>
-                    {
-                        { "Id", AttributeValueFactory.CreateS("TestId") }
-                    },
-                    ReturnValues = ReturnValue.ALL_OLD
-                },
-                0,
-                ImmutableDictionary<ItemKey, ItemTransactionState>.Empty.Add(itemKey, itemTransactionState),
-                ImmutableDictionary<ItemKey, ItemRecord>.Empty);
-
-            var store = CreateVersionedItemStore(requestService: requestService);
-
-            await Assert.ThrowsExceptionAsync<NotSupportedException>(async () =>
-            {
-                await store.ApplyRequestAsync(request, CancellationToken.None);
-            });
         }
 
         [TestMethod]
@@ -5216,196 +4489,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         }
 
         [TestMethod]
-        public async Task ApplyRequestAsyncWithPutItemAppliedAndReturnAllOldThrowsNotSupportedException()
-        {
-            var itemKey = CreateItemKey();
-            var transaction = CreateTransaction();
-            var itemTransactionState = new ItemTransactionState(
-                itemKey,
-                true,
-                transaction.Id,
-                DateTime.UtcNow,
-                false,
-                true,
-                new LockedItemRequestAction(itemKey, 0, RequestAction.Put));
-
-            var requestService = new MockRequestService(
-                getItemRequestDetailsAsync: (_, _) => Task.FromResult(ImmutableList.Create(
-                    new ItemRequestDetail(
-                        itemKey,
-                        RequestAction.Put,
-                        null,
-                        ImmutableDictionary<string, string>.Empty,
-                        ImmutableDictionary<string, ImmutableAttributeValue>.Empty))));
-
-            var request = new ApplyRequestRequest(
-                transaction,
-                new PutItemRequest
-                {
-                    TableName = "TestTable",
-                    Item = new Dictionary<string, AttributeValue>
-                    {
-                        { "Id", AttributeValueFactory.CreateS("TestId") }
-                    },
-                    ReturnValues = ReturnValue.ALL_OLD
-                },
-                0,
-                ImmutableDictionary<ItemKey, ItemTransactionState>.Empty.Add(itemKey, itemTransactionState),
-                ImmutableDictionary<ItemKey, ItemRecord>.Empty);
-
-            var store = CreateVersionedItemStore(requestService: requestService);
-
-            await Assert.ThrowsExceptionAsync<NotSupportedException>(async () =>
-            {
-                await store.ApplyRequestAsync(request, CancellationToken.None);
-            });
-        }
-
-        [TestMethod]
-        public async Task ApplyRequestAsyncWithPutItemAppliedAndReturnAllNewWithoutBackupThrowsNotSupportedException()
-        {
-            var itemKey = CreateItemKey();
-            var transaction = CreateTransaction();
-            var itemTransactionState = new ItemTransactionState(
-                itemKey,
-                true,
-                transaction.Id,
-                DateTime.UtcNow,
-                false,
-                true,
-                new LockedItemRequestAction(itemKey, 0, RequestAction.Put));
-
-            var requestService = new MockRequestService(
-                getItemRequestDetailsAsync: (_, _) => Task.FromResult(ImmutableList.Create(
-                    new ItemRequestDetail(
-                        itemKey,
-                        RequestAction.Put,
-                        null,
-                        ImmutableDictionary<string, string>.Empty,
-                        ImmutableDictionary<string, ImmutableAttributeValue>.Empty))));
-
-            var request = new ApplyRequestRequest(
-                transaction,
-                new PutItemRequest
-                {
-                    TableName = "TestTable",
-                    Item = new Dictionary<string, AttributeValue>
-                    {
-                        { "Id", AttributeValueFactory.CreateS("TestId") }
-                    },
-                    ReturnValues = ReturnValue.ALL_NEW
-                },
-                0,
-                ImmutableDictionary<ItemKey, ItemTransactionState>.Empty.Add(itemKey, itemTransactionState),
-                ImmutableDictionary<ItemKey, ItemRecord>.Empty);
-
-            var store = CreateVersionedItemStore(requestService: requestService);
-
-            await Assert.ThrowsExceptionAsync<NotSupportedException>(async () =>
-            {
-                await store.ApplyRequestAsync(request, CancellationToken.None);
-            });
-        }
-
-        [TestMethod]
-        public async Task ApplyRequestAsyncWithPutItemAppliedAndReturnAllNewWithBackupReturnsBackupItem()
-        {
-            var itemKey = CreateItemKey();
-            var transaction = CreateTransaction();
-            var itemTransactionState = new ItemTransactionState(
-                itemKey,
-                true,
-                transaction.Id,
-                DateTime.UtcNow,
-                false,
-                true,
-                new LockedItemRequestAction(itemKey, 0, RequestAction.Put));
-
-            var itemRecord = new ItemRecord(
-                itemKey,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty
-                    .Add("Id", ImmutableAttributeValue.Create(AttributeValueFactory.CreateS("TestId")))
-                    .Add("Name", ImmutableAttributeValue.Create(AttributeValueFactory.CreateS("TestName"))));
-
-            var requestService = new MockRequestService(
-                getItemRequestDetailsAsync: (_, _) => Task.FromResult(ImmutableList.Create(
-                    new ItemRequestDetail(
-                        itemKey,
-                        RequestAction.Put,
-                        null,
-                        ImmutableDictionary<string, string>.Empty,
-                        ImmutableDictionary<string, ImmutableAttributeValue>.Empty))));
-
-            var request = new ApplyRequestRequest(
-                transaction,
-                new PutItemRequest
-                {
-                    TableName = "TestTable",
-                    Item = new Dictionary<string, AttributeValue>
-                    {
-                        { "Id", AttributeValueFactory.CreateS("TestId") }
-                    },
-                    ReturnValues = ReturnValue.ALL_NEW
-                },
-                0,
-                ImmutableDictionary<ItemKey, ItemTransactionState>.Empty.Add(itemKey, itemTransactionState),
-                ImmutableDictionary<ItemKey, ItemRecord>.Empty.Add(itemKey, itemRecord));
-
-            var store = CreateVersionedItemStore(requestService: requestService);
-
-            var result = await store.ApplyRequestAsync(request, CancellationToken.None) as PutItemResponse;
-
-            Assert.IsNotNull(result);
-            Assert.AreEqual(2, result.Attributes.Count);
-        }
-
-        [TestMethod]
-        public async Task ApplyRequestAsyncWithPutItemAppliedAndUnsupportedReturnValueThrowsNotSupportedException()
-        {
-            var itemKey = CreateItemKey();
-            var transaction = CreateTransaction();
-            var itemTransactionState = new ItemTransactionState(
-                itemKey,
-                true,
-                transaction.Id,
-                DateTime.UtcNow,
-                false,
-                true,
-                new LockedItemRequestAction(itemKey, 0, RequestAction.Put));
-
-            var requestService = new MockRequestService(
-                getItemRequestDetailsAsync: (_, _) => Task.FromResult(ImmutableList.Create(
-                    new ItemRequestDetail(
-                        itemKey,
-                        RequestAction.Put,
-                        null,
-                        ImmutableDictionary<string, string>.Empty,
-                        ImmutableDictionary<string, ImmutableAttributeValue>.Empty))));
-
-            var request = new ApplyRequestRequest(
-                transaction,
-                new PutItemRequest
-                {
-                    TableName = "TestTable",
-                    Item = new Dictionary<string, AttributeValue>
-                    {
-                        { "Id", AttributeValueFactory.CreateS("TestId") }
-                    },
-                    ReturnValues = ReturnValue.UPDATED_OLD
-                },
-                0,
-                ImmutableDictionary<ItemKey, ItemTransactionState>.Empty.Add(itemKey, itemTransactionState),
-                ImmutableDictionary<ItemKey, ItemRecord>.Empty);
-
-            var store = CreateVersionedItemStore(requestService: requestService);
-
-            await Assert.ThrowsExceptionAsync<NotSupportedException>(async () =>
-            {
-                await store.ApplyRequestAsync(request, CancellationToken.None);
-            });
-        }
-
-        [TestMethod]
         public async Task ApplyRequestAsyncWithPutItemNotAppliedAndReturnAllOldForTransientItemReturnsEmptyAttributes()
         {
             var itemKey = CreateItemKey();
@@ -5460,59 +4543,5 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             Assert.AreEqual(0, result.Attributes.Count);
         }
 
-        [TestMethod]
-        public async Task ApplyRequestAsyncWithPutItemNotAppliedAndUnsupportedReturnValueThrowsNotSupportedException()
-        {
-            var itemKey = CreateItemKey();
-            var transaction = CreateTransaction();
-            var itemTransactionState = new ItemTransactionState(
-                itemKey,
-                true,
-                transaction.Id,
-                DateTime.UtcNow,
-                false,
-                false,
-                new LockedItemRequestAction(itemKey, 0, RequestAction.Put));
-
-            var requestService = new MockRequestService(
-                getItemRequestDetailsAsync: (_, _) => Task.FromResult(ImmutableList.Create(
-                    new ItemRequestDetail(
-                        itemKey,
-                        RequestAction.Put,
-                        null,
-                        ImmutableDictionary<string, string>.Empty,
-                        ImmutableDictionary<string, ImmutableAttributeValue>.Empty))));
-
-            var amazonDynamoDB = new MockAmazonDynamoDB(
-                putItemAsync: (req, _) => Task.FromResult(new PutItemResponse
-                {
-                    Attributes = new Dictionary<string, AttributeValue>
-                    {
-                        { "Id", AttributeValueFactory.CreateS("TestId") }
-                    }
-                }));
-
-            var request = new ApplyRequestRequest(
-                transaction,
-                new PutItemRequest
-                {
-                    TableName = "TestTable",
-                    Item = new Dictionary<string, AttributeValue>
-                    {
-                        { "Id", AttributeValueFactory.CreateS("TestId") }
-                    },
-                    ReturnValues = ReturnValue.UPDATED_NEW
-                },
-                0,
-                ImmutableDictionary<ItemKey, ItemTransactionState>.Empty.Add(itemKey, itemTransactionState),
-                ImmutableDictionary<ItemKey, ItemRecord>.Empty);
-
-            var store = CreateVersionedItemStore(requestService: requestService, amazonDynamoDB: amazonDynamoDB);
-
-            await Assert.ThrowsExceptionAsync<NotSupportedException>(async () =>
-            {
-                await store.ApplyRequestAsync(request, CancellationToken.None);
-            });
-        }
     }
 }

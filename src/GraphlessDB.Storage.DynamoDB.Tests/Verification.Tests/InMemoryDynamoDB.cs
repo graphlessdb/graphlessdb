@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.IO;
+using System.Globalization;
 using System.Linq;
 using System.Net;
 using System.Reflection;
@@ -191,7 +192,7 @@ namespace GraphlessDB.Verification.Tests
     /// A DynamoDB client over <see cref="InMemoryTables"/> supporting just the calls and expressions used by the
     /// transaction protocol. Anything else throws, so that a test cannot pass by an expression being ignored.
     /// InMemoryIntegrationTests runs the same tests against this as DynamoDBLocalTests does against DynamoDB Local.
-    /// Known differences: it accepts reserved words as attribute names, and has no size or throughput limits.
+    /// Known differences: it rejects only some reserved words, and has no size or throughput limits.
     /// </summary>
 #pragma warning disable CA1852 // DispatchProxy generates a subclass at run time
     internal class InMemoryDynamoDB : DispatchProxy
@@ -317,10 +318,18 @@ namespace GraphlessDB.Verification.Tests
 
         private ScanResponse Scan(ScanRequest r)
         {
+            var keyName = _tables.KeyNamesByTable[r.TableName];
+            var after = r.ExclusiveStartKey?.GetValueOrDefault(keyName)?.S;
+            var rows = _tables
+                .ReadAll(r.TableName)
+                .OrderBy(row => row[keyName].S, StringComparer.Ordinal)
+                .Where(row => after == null || string.CompareOrdinal(row[keyName].S, after) > 0)
+                .ToList();
+            var page = r.IsLimitSet ? rows.Take(r.Limit).ToList() : rows;
             return new ScanResponse
             {
-                Items = _tables
-                    .ReadAll(r.TableName)
+                LastEvaluatedKey = r.IsLimitSet && page.Count == r.Limit ? _tables.KeyOf(r.TableName, page[^1]) : [],
+                Items = page
                     .Select(row => row
                         .Where(a => r.AttributesToGet == null || r.AttributesToGet.Count == 0 || r.AttributesToGet.Contains(a.Key))
                         .ToDictionary(a => a.Key, a => a.Value))
@@ -424,6 +433,13 @@ namespace GraphlessDB.Verification.Tests
             return value == ReturnValuesOnConditionCheckFailure.ALL_OLD;
         }
 
+        // Some of the words that DynamoDB does not allow as names in expressions
+        private static readonly HashSet<string> ReservedWords = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "data", "date", "hash", "index", "key", "name", "names", "order", "other", "owner", "range", "role", "state", "status",
+            "text", "time", "timestamp", "ttl", "type", "user", "uuid", "value", "values", "year",
+        };
+
         // Every name and value must be used, and every one used must be given
         private static void CheckNames(
             Dictionary<string, string>? names, Dictionary<string, AttributeValue>? values, params string?[] expressions)
@@ -431,6 +447,14 @@ namespace GraphlessDB.Verification.Tests
             var used = expressions
                 .SelectMany(e => Regex.Matches(e ?? string.Empty, @"[#:]\w+").Select(m => m.Value))
                 .ToHashSet();
+            var reserved = expressions
+                .SelectMany(e => Regex.Matches(e ?? string.Empty, @"(?<![#:\w])[A-Za-z]\w*").Select(m => m.Value))
+                .FirstOrDefault(ReservedWords.Contains);
+            if (reserved != null)
+            {
+                throw ValidationException($"Attribute name is a reserved keyword; reserved keyword: {reserved}");
+            }
+
             var given = (names ?? []).Keys.Concat((values ?? []).Keys).ToHashSet();
             if (!used.SetEquals(given))
             {
@@ -487,12 +511,12 @@ namespace GraphlessDB.Verification.Tests
             Dictionary<string, string> names,
             Dictionary<string, AttributeValue> values)
         {
-            var clauses = Regex.Split(expression.Trim(), @"\b(SET|REMOVE|ADD)\b").Select(c => c.Trim()).Where(c => c.Length > 0).ToList();
+            var clauses = Regex.Split(expression.Trim(), @"(?<![#:\w])(SET|REMOVE|ADD)(?!\w)", RegexOptions.IgnoreCase).Select(c => c.Trim()).Where(c => c.Length > 0).ToList();
             for (var i = 0; i < clauses.Count; i += 2)
             {
                 foreach (var part in clauses[i + 1].Split(',').Select(p => p.Trim()))
                 {
-                    switch (clauses[i])
+                    switch (clauses[i].ToUpperInvariant())
                     {
                         case "SET":
                             var sides = part.Split('=').Select(s => s.Trim()).ToArray();
@@ -504,6 +528,14 @@ namespace GraphlessDB.Verification.Tests
                         case "ADD":
                             var operands = part.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                             var name = Name(operands[0], names);
+                            if (values[operands[1]].N is { } number)
+                            {
+                                var sum = decimal.Parse(row.GetValueOrDefault(name)?.N ?? "0", CultureInfo.InvariantCulture)
+                                    + decimal.Parse(number, CultureInfo.InvariantCulture);
+                                row[name] = new AttributeValue { N = sum.ToString(CultureInfo.InvariantCulture) };
+                                break;
+                            }
+
                             var added = values[operands[1]].BS;
                             row[name] = new AttributeValue { BS = [.. row.GetValueOrDefault(name)?.BS ?? [], .. added] };
                             break;

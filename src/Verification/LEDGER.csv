@@ -314,10 +314,10 @@ GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/CommittedIsolatedGet
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/CommittedIsolationLevelServiceType.cs,Trusted,
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/IFullyAppliedRequestService.cs,Trusted,
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/IIsolatedGetItemService.cs,Trusted,
-GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/ItemProjection.cs,Todo,2
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/ITransactionServiceEvents.cs,Trusted,
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/InMemoryFullyAppliedRequestService.cs,Todo,2
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/IsolationLevelServiceType.cs,Trusted,
+GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/ItemProjection.cs,Todo,2
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/TransactWriteItemsResponseExtended.cs,Trusted,
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/TransactionServiceEvents.cs,Trusted,
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/UnCommittedIsolatedGetItemService.cs,Todo,1
@@ -342,6 +342,7 @@ GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Storage/ItemLockStatus.cs,Tru
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Storage/ItemRequestAction.cs,Trusted,
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Storage/ItemResponseAndTransactionState.cs,Trusted,
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Storage/ItemTransactionState.cs,Trusted,
+GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Storage/LockedExpression.cs,Todo,2
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Storage/LockedItemRequestAction.cs,Trusted,
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Storage/MemoryStreamConverter.cs,Trusted,
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Storage/RecordTuple.cs,Trusted,

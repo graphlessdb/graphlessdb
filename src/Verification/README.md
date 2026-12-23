@@ -7,7 +7,7 @@ with the item locking protocol behind DynamoDB transactions
 Run `utils/run-verification.sh`. It needs `z3` on the `PATH`; Dafny itself is
 restored as a local .NET tool.
 
-`LockDecision.dfy` and `ReadDecision.dfy` are shipped code. The script generates
+The four files named `…Decision.dfy` are shipped code. The script generates
 `GraphlessDB.Verified/Generated/Decisions.g.cs` from them, which the library calls.
 The generated file is committed, so building needs neither Dafny nor `z3`. CI fails
 if it is out of date.
@@ -19,6 +19,12 @@ if it is out of date.
 | [`LEDGER.csv`](LEDGER.csv) | How each source file is verified, checked by `utils/check-ledger.py` |
 | `LockDecision.dfy` | What to write when releasing a lock. The shipped C# is generated from this |
 | `ReadDecision.dfy` | What a committed read returns. The shipped C# is generated from this |
+| `RequestDecision.dfy` | What a transaction holds an item for, and which requests it refuses. The shipped C# is generated from this |
+| `Requests.dfy` | Proof that an item has at most one write, in any order of requests |
+| `ExpressionDecision.dfy` | How conditions and updates are changed for a locked item. The shipped C# is generated from this |
+| `Expressions.dfy` | Proof that a missing item looks missing, and that nothing else in the expression changes |
+| `Transactions.dfy` | Any number of transactions, items and processes, with the theorem that each is all or nothing |
+| `TransactionExamples.dfy` | How a commit lost a write, and why each safeguard is needed |
 | `Reads.dfy` | Proof that it is the committed value at the instant of the read |
 | `LockRelease.dfy` | Properties of that decision, and the logic it replaced |
 | `Protocol.dfy` | One item, one transaction and any number of concurrent processes, with the safety theorem |
@@ -41,14 +47,21 @@ each item is returned as it was committed at the instant it was read, so items r
 together in one `TransactGetItems` are consistent with each other. `ReadProtocolTests`
 checks the C#, including with the transaction finishing at every point in the read.
 
+Whole transactions were not correct: a commit could leave out some of the writes. `FixedIsCorrect` in
+`Transactions.dfy` proves that the replacement is all or nothing and leaves no locks behind.
+`WholeTransactionTests` checks the C# in memory and on DynamoDB Local, and `RandomTransactionTests`
+runs it in random interleavings.
+
 ## What is and is not covered
 
 The decisions that ship are the ones proved. The C# that converts to and from the release
 decision is tested for every input. The rest is a model, not the C#. The order of steps
 in `Protocol.dfy` was transcribed by hand, and is supported only by the replayed schedules.
 
-The model covers a single item, and assumes other transactions respect our lock.
-It leaves out uncommitted reads, batching across several items,
-quick transactions, housekeeping deleting transaction rows, and expression
-parsing. It proves that a lone process can finish a decided transaction, but not
-that contending processes always make progress.
+`Protocol.dfy` covers a single item in detail. `Transactions.dfy` covers all of them together, with less
+detail on each. Neither covers uncommitted reads. They prove that a lone process can finish a decided
+transaction, but not that contending processes always make progress.
+
+`Expressions.dfy` proves how the text of an expression is changed. What DynamoDB then makes of
+the text is assumed, and tested against DynamoDB Local. How requests and backups are stored is
+tested, not proved.

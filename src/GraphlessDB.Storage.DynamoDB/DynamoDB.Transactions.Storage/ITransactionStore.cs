@@ -6,6 +6,7 @@
  *
  */
 
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Threading;
@@ -17,8 +18,12 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
 {
     public interface ITransactionStore
     {
+        /// <summary>
+        /// Gets up to the limit of the transactions which match, wherever they are in the table.
+        /// </summary>
         Task<ImmutableList<Transaction>> ListAsync(
             int limit,
+            Func<Transaction, bool> predicate,
             CancellationToken cancellationToken);
 
         Dictionary<string, AttributeValue> GetKey(

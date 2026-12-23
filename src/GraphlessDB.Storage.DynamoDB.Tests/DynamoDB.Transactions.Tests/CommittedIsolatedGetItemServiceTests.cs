@@ -162,7 +162,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                     ?? Task.FromResult(new Transaction(id.Id, TransactionState.Committed, 1, DateTime.UtcNow, ImmutableList<RequestRecord>.Empty));
             }
 
-            public Task<ImmutableList<Transaction>> ListAsync(int limit, CancellationToken cancellationToken) => throw new NotImplementedException();
+            public Task<ImmutableList<Transaction>> ListAsync(int limit, Func<Transaction, bool> predicate, CancellationToken cancellationToken) => throw new NotImplementedException();
             public Dictionary<string, AttributeValue> GetKey(TransactionId id) => throw new NotImplementedException();
             public Task<bool> ContainsAsync(TransactionId id, CancellationToken cancellationToken) => throw new NotImplementedException();
             public Task AddAsync(Transaction transaction, CancellationToken cancellationToken) => throw new NotImplementedException();

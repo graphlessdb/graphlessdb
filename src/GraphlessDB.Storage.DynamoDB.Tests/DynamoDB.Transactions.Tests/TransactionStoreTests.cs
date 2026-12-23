@@ -170,7 +170,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             };
 
             var store = CreateStore(client: client);
-            var result = await store.ListAsync(10, CancellationToken.None);
+            var result = await store.ListAsync(10, _ => true, CancellationToken.None);
 
             Assert.AreEqual(1, result.Count);
             Assert.AreEqual(txId, result[0].Id);

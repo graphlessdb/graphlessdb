@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -27,13 +28,12 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicMethods | DynamicallyAccessedMemberTypes.PublicConstructors)]
         private static readonly Type AmazonDynamoDBWithTransactionsType = typeof(AmazonDynamoDBWithTransactions);
 
-        private sealed class MockRequestService : IRequestService
+        private sealed class IdKeyService : IAmazonDynamoDBKeyService
         {
-            public Func<AmazonDynamoDBRequest, CancellationToken, Task<ImmutableList<ItemRequestDetail>>> GetItemRequestDetailsAsyncFunc { get; set; } = (req, ct) => Task.FromResult(ImmutableList<ItemRequestDetail>.Empty);
-            public Func<Transaction, CancellationToken, Task<ImmutableList<LockedItemRequestAction>>> GetItemRequestActionsAsyncFunc { get; set; } = (txn, ct) => Task.FromResult(ImmutableList<LockedItemRequestAction>.Empty);
-
-            public Task<ImmutableList<ItemRequestDetail>> GetItemRequestDetailsAsync(AmazonDynamoDBRequest request, CancellationToken cancellationToken) => GetItemRequestDetailsAsyncFunc(request, cancellationToken);
-            public Task<ImmutableList<LockedItemRequestAction>> GetItemRequestActionsAsync(Transaction transaction, CancellationToken cancellationToken) => GetItemRequestActionsAsyncFunc(transaction, cancellationToken);
+            public Task<ImmutableDictionary<string, AttributeValue>> CreateKeyMapAsync(string tableName, ImmutableDictionary<string, AttributeValue> item, CancellationToken cancellationToken)
+            {
+                return Task.FromResult(item.Where(i => i.Key == "id").ToImmutableDictionary());
+            }
         }
 
         private sealed class MockOptionsSnapshot<T> : IOptionsSnapshot<T> where T : class, new()
@@ -47,7 +47,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             public T Get(string? name) => Value;
         }
 
-        private static AmazonDynamoDBWithTransactions CreateServiceWithRequestService(MockRequestService requestService)
+        private static AmazonDynamoDBWithTransactions CreateService()
         {
             var options = new AmazonDynamoDBOptions
             {
@@ -88,7 +88,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 null!,
                 null!,
                 null!,
-                requestService,
+                new RequestService(new IdKeyService()),
                 null!,
                 null!
             });
@@ -124,23 +124,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ValidateAppendRequestAsyncMultipleGetRequestsToSameItemSucceeds()
         {
-            var itemKey = CreateItemKey("TestTable", "item-a");
-            var getDetail = new ItemRequestDetail(
-                itemKey,
-                RequestAction.Get,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-
-            var requestService = new MockRequestService
-            {
-                GetItemRequestDetailsAsyncFunc = (req, ct) =>
-                {
-                    return Task.FromResult(ImmutableList.Create(getDetail));
-                }
-            };
-
-            var service = CreateServiceWithRequestService(requestService);
+            var service = CreateService();
 
             var existingGetRequest = new GetItemRequest
             {
@@ -167,38 +151,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ValidateAppendRequestAsyncUpgradeGetToWriteRequestSucceeds()
         {
-            var itemKey = CreateItemKey("TestTable", "item-a");
-            var getDetail = new ItemRequestDetail(
-                itemKey,
-                RequestAction.Get,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-            var putDetail = new ItemRequestDetail(
-                itemKey,
-                RequestAction.Put,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-
-            var callCount = 0;
-            var requestService = new MockRequestService
-            {
-                GetItemRequestDetailsAsyncFunc = (req, ct) =>
-                {
-                    callCount++;
-                    if (callCount == 1)
-                    {
-                        return Task.FromResult(ImmutableList.Create(getDetail));
-                    }
-                    else
-                    {
-                        return Task.FromResult(ImmutableList.Create(putDetail));
-                    }
-                }
-            };
-
-            var service = CreateServiceWithRequestService(requestService);
+            var service = CreateService();
 
             var existingGetRequest = new GetItemRequest
             {
@@ -225,44 +178,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ValidateAppendRequestAsyncInvalidPreviousRequestPatternThrowsException()
         {
-            var itemKey = CreateItemKey("TestTable", "item-a");
-
-            var putDetail = new ItemRequestDetail(
-                itemKey,
-                RequestAction.Put,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-
-            var updateDetail = new ItemRequestDetail(
-                itemKey,
-                RequestAction.Update,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-
-            var callCount = 0;
-            var requestService = new MockRequestService
-            {
-                GetItemRequestDetailsAsyncFunc = (req, ct) =>
-                {
-                    callCount++;
-                    if (callCount == 1)
-                    {
-                        return Task.FromResult(ImmutableList.Create(putDetail));
-                    }
-                    else if (callCount == 2)
-                    {
-                        return Task.FromResult(ImmutableList.Create(updateDetail));
-                    }
-                    else
-                    {
-                        return Task.FromResult(ImmutableList.Create(putDetail));
-                    }
-                }
-            };
-
-            var service = CreateServiceWithRequestService(requestService);
+            var service = CreateService();
 
             var existingPutRequest = new PutItemRequest
             {
@@ -297,38 +213,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ValidateAppendRequestAsyncNewGetRequestAlwaysSucceeds()
         {
-            var itemKeyA = CreateItemKey("TestTable", "item-a");
-            var putDetail = new ItemRequestDetail(
-                itemKeyA,
-                RequestAction.Put,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-            var getDetail = new ItemRequestDetail(
-                itemKeyA,
-                RequestAction.Get,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-
-            var callCount = 0;
-            var requestService = new MockRequestService
-            {
-                GetItemRequestDetailsAsyncFunc = (req, ct) =>
-                {
-                    callCount++;
-                    if (callCount == 1)
-                    {
-                        return Task.FromResult(ImmutableList.Create(putDetail));
-                    }
-                    else
-                    {
-                        return Task.FromResult(ImmutableList.Create(getDetail));
-                    }
-                }
-            };
-
-            var service = CreateServiceWithRequestService(requestService);
+            var service = CreateService();
 
             var existingPutRequest = new PutItemRequest
             {
@@ -355,40 +240,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ValidateAppendRequestAsyncWriteRequestForNewItemSucceeds()
         {
-            var itemKeyA = CreateItemKey("TestTable", "item-a");
-            var itemKeyC = CreateItemKey("TestTable", "item-c");
-
-            var putDetailA = new ItemRequestDetail(
-                itemKeyA,
-                RequestAction.Put,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-            var putDetailC = new ItemRequestDetail(
-                itemKeyC,
-                RequestAction.Put,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-
-            var callCount = 0;
-            var requestService = new MockRequestService
-            {
-                GetItemRequestDetailsAsyncFunc = (req, ct) =>
-                {
-                    callCount++;
-                    if (callCount == 1)
-                    {
-                        return Task.FromResult(ImmutableList.Create(putDetailA));
-                    }
-                    else
-                    {
-                        return Task.FromResult(ImmutableList.Create(putDetailC));
-                    }
-                }
-            };
-
-            var service = CreateServiceWithRequestService(requestService);
+            var service = CreateService();
 
             var existingPutRequest = new PutItemRequest
             {
@@ -415,23 +267,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ValidateAppendRequestAsyncDuplicateWriteRequestsThrowsDuplicateRequestException()
         {
-            var itemKey = CreateItemKey("TestTable", "item-a");
-            var putDetail = new ItemRequestDetail(
-                itemKey,
-                RequestAction.Put,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-
-            var requestService = new MockRequestService
-            {
-                GetItemRequestDetailsAsyncFunc = (req, ct) =>
-                {
-                    return Task.FromResult(ImmutableList.Create(putDetail));
-                }
-            };
-
-            var service = CreateServiceWithRequestService(requestService);
+            var service = CreateService();
 
             var existingPutRequest = new PutItemRequest
             {
@@ -459,38 +295,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ValidateAppendRequestAsyncWriteAfterWriteThrowsDuplicateRequestException()
         {
-            var itemKey = CreateItemKey("TestTable", "item-a");
-            var updateDetail = new ItemRequestDetail(
-                itemKey,
-                RequestAction.Update,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-            var deleteDetail = new ItemRequestDetail(
-                itemKey,
-                RequestAction.Delete,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-
-            var callCount = 0;
-            var requestService = new MockRequestService
-            {
-                GetItemRequestDetailsAsyncFunc = (req, ct) =>
-                {
-                    callCount++;
-                    if (callCount == 1)
-                    {
-                        return Task.FromResult(ImmutableList.Create(updateDetail));
-                    }
-                    else
-                    {
-                        return Task.FromResult(ImmutableList.Create(deleteDetail));
-                    }
-                }
-            };
-
-            var service = CreateServiceWithRequestService(requestService);
+            var service = CreateService();
 
             var existingUpdateRequest = new UpdateItemRequest
             {
@@ -518,38 +323,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ValidateAppendRequestAsyncPutAfterDeleteThrowsDuplicateRequestException()
         {
-            var itemKey = CreateItemKey("TestTable", "item-a");
-            var deleteDetail = new ItemRequestDetail(
-                itemKey,
-                RequestAction.Delete,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-            var putDetail = new ItemRequestDetail(
-                itemKey,
-                RequestAction.Put,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-
-            var callCount = 0;
-            var requestService = new MockRequestService
-            {
-                GetItemRequestDetailsAsyncFunc = (req, ct) =>
-                {
-                    callCount++;
-                    if (callCount == 1)
-                    {
-                        return Task.FromResult(ImmutableList.Create(deleteDetail));
-                    }
-                    else
-                    {
-                        return Task.FromResult(ImmutableList.Create(putDetail));
-                    }
-                }
-            };
-
-            var service = CreateServiceWithRequestService(requestService);
+            var service = CreateService();
 
             var existingDeleteRequest = new DeleteItemRequest
             {
@@ -577,61 +351,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ValidateAppendRequestAsyncComplexTransactionWithMultipleItemsValidatesCorrectly()
         {
-            var itemKeyA = CreateItemKey("TestTable", "item-a");
-            var itemKeyB = CreateItemKey("TestTable", "item-b");
-            var itemKeyC = CreateItemKey("TestTable", "item-c");
-
-            var getDetail = new ItemRequestDetail(
-                itemKeyA,
-                RequestAction.Get,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-            var putDetailB = new ItemRequestDetail(
-                itemKeyB,
-                RequestAction.Put,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-            var updateDetail = new ItemRequestDetail(
-                itemKeyC,
-                RequestAction.Update,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-            var putDetailA = new ItemRequestDetail(
-                itemKeyA,
-                RequestAction.Put,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-
-            var callCount = 0;
-            var requestService = new MockRequestService
-            {
-                GetItemRequestDetailsAsyncFunc = (req, ct) =>
-                {
-                    callCount++;
-                    if (callCount == 1)
-                    {
-                        return Task.FromResult(ImmutableList.Create(getDetail));
-                    }
-                    else if (callCount == 2)
-                    {
-                        return Task.FromResult(ImmutableList.Create(putDetailB));
-                    }
-                    else if (callCount == 3)
-                    {
-                        return Task.FromResult(ImmutableList.Create(updateDetail));
-                    }
-                    else
-                    {
-                        return Task.FromResult(ImmutableList.Create(putDetailA));
-                    }
-                }
-            };
-
-            var service = CreateServiceWithRequestService(requestService);
+            var service = CreateService();
 
             var existingGetRequest = new GetItemRequest
             {
@@ -671,62 +391,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ValidateAppendRequestAsyncMultipleRequestsForDifferentItemsSucceeds()
         {
-            var itemKeyA = CreateItemKey("TestTable", "item-a");
-            var itemKeyB = CreateItemKey("TestTable", "item-b");
-            var itemKeyC = CreateItemKey("TestTable", "item-c");
-            var itemKeyD = CreateItemKey("TestTable", "item-d");
-
-            var putDetailA = new ItemRequestDetail(
-                itemKeyA,
-                RequestAction.Put,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-            var putDetailB = new ItemRequestDetail(
-                itemKeyB,
-                RequestAction.Put,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-            var putDetailC = new ItemRequestDetail(
-                itemKeyC,
-                RequestAction.Put,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-            var putDetailD = new ItemRequestDetail(
-                itemKeyD,
-                RequestAction.Put,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-
-            var callCount = 0;
-            var requestService = new MockRequestService
-            {
-                GetItemRequestDetailsAsyncFunc = (req, ct) =>
-                {
-                    callCount++;
-                    if (callCount == 1)
-                    {
-                        return Task.FromResult(ImmutableList.Create(putDetailA));
-                    }
-                    else if (callCount == 2)
-                    {
-                        return Task.FromResult(ImmutableList.Create(putDetailB));
-                    }
-                    else if (callCount == 3)
-                    {
-                        return Task.FromResult(ImmutableList.Create(putDetailC));
-                    }
-                    else
-                    {
-                        return Task.FromResult(ImmutableList.Create(putDetailD));
-                    }
-                }
-            };
-
-            var service = CreateServiceWithRequestService(requestService);
+            var service = CreateService();
 
             var existingPutRequestA = new PutItemRequest
             {
@@ -766,38 +431,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ValidateAppendRequestAsyncGetAfterWriteSucceeds()
         {
-            var itemKey = CreateItemKey("TestTable", "item-a");
-            var putDetail = new ItemRequestDetail(
-                itemKey,
-                RequestAction.Put,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-            var getDetail = new ItemRequestDetail(
-                itemKey,
-                RequestAction.Get,
-                null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-
-            var callCount = 0;
-            var requestService = new MockRequestService
-            {
-                GetItemRequestDetailsAsyncFunc = (req, ct) =>
-                {
-                    callCount++;
-                    if (callCount == 1)
-                    {
-                        return Task.FromResult(ImmutableList.Create(putDetail));
-                    }
-                    else
-                    {
-                        return Task.FromResult(ImmutableList.Create(getDetail));
-                    }
-                }
-            };
-
-            var service = CreateServiceWithRequestService(requestService);
+            var service = CreateService();
 
             var existingPutRequest = new PutItemRequest
             {

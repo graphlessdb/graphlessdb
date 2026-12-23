@@ -24,13 +24,23 @@ namespace GraphlessDB.Verification.Tests
         private readonly IServiceScope _scope;
 
         public TransactionClient(InMemoryTables tables, TimeSpan? staleDuration = null)
+            : this(null, tables, string.Empty, staleDuration)
+        {
+        }
+
+        public TransactionClient(IAmazonDynamoDB dynamoDB, string tablePrefix)
+            : this(dynamoDB, null, tablePrefix, null)
+        {
+        }
+
+        private TransactionClient(IAmazonDynamoDB? dynamoDB, InMemoryTables? tables, string tablePrefix, TimeSpan? staleDuration)
         {
             _provider = new ServiceCollection()
                 .AddDynamoDBTransactionsWithDefaultStorage()
                 .Configure<AmazonDynamoDBOptions>(o => o.TransactionStaleDuration = staleDuration ?? o.TransactionStaleDuration)
-                .Configure<TransactionStoreOptions>(o => o.TransactionTableName = "transactions")
-                .Configure<ItemImageStoreOptions>(o => o.ItemImageTableName = "images")
-                .AddSingleton<IAmazonDynamoDB>(InMemoryDynamoDB.Create(tables, r => BeforeRequest(r)))
+                .Configure<TransactionStoreOptions>(o => o.TransactionTableName = tablePrefix + "transactions")
+                .Configure<ItemImageStoreOptions>(o => o.ItemImageTableName = tablePrefix + "images")
+                .AddSingleton(dynamoDB ?? InMemoryDynamoDB.Create(tables!, r => BeforeRequest(r)))
                 .BuildServiceProvider();
             _scope = _provider.CreateScope();
         }
@@ -50,8 +60,12 @@ namespace GraphlessDB.Verification.Tests
 
         public async Task<TransactionState> StateAsync(TransactionId id, CancellationToken cancellationToken)
         {
-            var store = _scope.ServiceProvider.GetRequiredService<ITransactionStore>();
-            return (await store.GetAsync(id, true, cancellationToken)).State;
+            return (await GetAsync(id, cancellationToken)).State;
+        }
+
+        public Task<Transaction> GetAsync(TransactionId id, CancellationToken cancellationToken)
+        {
+            return _scope.ServiceProvider.GetRequiredService<ITransactionStore>().GetAsync(id, true, cancellationToken);
         }
 
         public void Dispose()

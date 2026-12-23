@@ -191,7 +191,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             public Task<Transaction> GetAsync(TransactionId id, bool consistentRead, CancellationToken cancellationToken) => GetAsyncFunc(id, consistentRead, cancellationToken);
             public Task<Transaction> UpdateAsync(Transaction transaction, CancellationToken cancellationToken) => UpdateAsyncFunc(transaction, cancellationToken);
             public Task<Transaction> AppendRequestAsync(Transaction transaction, AmazonDynamoDBRequest request, CancellationToken cancellationToken) => AppendRequestAsyncFunc(transaction, request, cancellationToken);
-            public Task<ImmutableList<Transaction>> ListAsync(int limit, CancellationToken cancellationToken) => ListAsyncFunc(limit, cancellationToken);
+            public Task<ImmutableList<Transaction>> ListAsync(int limit, Func<Transaction, bool> predicate, CancellationToken cancellationToken) => ListAsyncFunc(limit, cancellationToken);
             public Task<bool> TryRemoveAsync(TransactionId id, TimeSpan deleteAfterDuration, CancellationToken cancellationToken) => TryRemoveAsyncFunc(id, deleteAfterDuration, cancellationToken);
             public Dictionary<string, AttributeValue> GetKey(TransactionId id) => GetKeyFunc(id);
             public Task<bool> ContainsAsync(TransactionId id, CancellationToken cancellationToken) => ContainsAsyncFunc(id, cancellationToken);
@@ -1599,7 +1599,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task RunHouseKeepingAsyncWithCommittedTransactionReturnsRemovedAction()
         {
-            var committedTransaction = Transaction.CreateNew() with { State = TransactionState.Committed };
+            var committedTransaction = Transaction.CreateNew() with { State = TransactionState.Committed, LastUpdateDateTime = DateTime.UtcNow.AddMinutes(-6) };
             var mockTransactionStore = new MockTransactionStore
             {
                 ListAsyncFunc = (limit, ct) => Task.FromResult(ImmutableList.Create(committedTransaction)),
@@ -1619,7 +1619,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task RunHouseKeepingAsyncWithRolledBackTransactionReturnsRemovedAction()
         {
-            var rolledBackTransaction = Transaction.CreateNew() with { State = TransactionState.RolledBack };
+            var rolledBackTransaction = Transaction.CreateNew() with { State = TransactionState.RolledBack, LastUpdateDateTime = DateTime.UtcNow.AddMinutes(-6) };
             var mockTransactionStore = new MockTransactionStore
             {
                 ListAsyncFunc = (limit, ct) => Task.FromResult(ImmutableList.Create(rolledBackTransaction)),
@@ -1634,6 +1634,24 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             Assert.AreEqual(1, result.Items.Count);
             Assert.AreEqual(HouseKeepTransactionAction.Removed, result.Items[0].Action);
             Assert.IsNull(result.Items[0].Error);
+        }
+
+        [TestMethod]
+        public async Task RunHouseKeepingAsyncDoesNotReportATransactionThatWasKeptAsRemoved()
+        {
+            // Another process changed it after it was listed
+            var transaction = Transaction.CreateNew() with { State = TransactionState.Committed, LastUpdateDateTime = DateTime.UtcNow.AddMinutes(-6) };
+            var service = CreateService(transactionStore: new MockTransactionStore
+            {
+                ListAsyncFunc = (limit, ct) => Task.FromResult(ImmutableList.Create(transaction)),
+                GetAsyncFunc = (id, consistent, ct) => Task.FromResult(transaction with { LastUpdateDateTime = DateTime.UtcNow }),
+                RemoveAsyncFunc = (id, ct) => throw new InvalidOperationException("Removed")
+            });
+
+            var result = await service.RunHouseKeepingAsync(
+                new RunHouseKeepingRequest(10, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(10)), CancellationToken.None);
+
+            Assert.AreEqual(HouseKeepTransactionAction.None, result.Items.Single().Action);
         }
 
         [TestMethod]

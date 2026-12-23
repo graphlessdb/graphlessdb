@@ -19,7 +19,7 @@ the numbers stable, because tests refer to them.
 | 11 | [Condition checks ignored or refused](#11-condition-checks-ignored-or-refused) | Writes that should fail succeed, and the reverse | Reading the code | Fixed 2026-12-23 |
 | 12 | [An OR in a condition bypasses locks](#12-an-or-in-a-condition-bypasses-locks) | Isolation lost | Reading the code | Fixed 2026-12-23 |
 | 13 | [Quick writes never resolve conflicts](#13-quick-writes-never-resolve-conflicts) | Writes fail until housekeeping runs | Testing the fix for bug 12 | Fixed 2026-12-23 |
-| 14 | [Condition checks refused in large writes](#14-condition-checks-refused-in-large-writes) | Valid writes fail | Reading the code | **Open** |
+| 14 | [Condition checks refused in large writes](#14-condition-checks-refused-in-large-writes) | Valid writes fail | Reading the code | Fixed 2026-12-23 |
 | 15 | [In-memory writes are not all or nothing](#15-in-memory-writes-are-not-all-or-nothing) | Half a failed write is kept | Comparing with DynamoDB | Fixed 2026-12-23 |
 | 16 | [In-memory backward queries miss an item](#16-in-memory-backward-queries-miss-an-item) | Missing results, or a crash | Comparing with DynamoDB | Fixed 2026-12-23 |
 | 17 | [In-memory deletes corrupt the index](#17-in-memory-deletes-corrupt-the-index) | Queries miss an item or crash | Reading the code | Fixed 2026-12-23 |
@@ -36,11 +36,29 @@ the numbers stable, because tests refer to them.
 | 28 | [Uncommitted transactional reads return internal attributes](#28-uncommitted-transactional-reads-return-internal-attributes) | Internal data exposed | Reading the code | Fixed 2026-12-23 |
 | 29 | [Batch reads differ from DynamoDB](#29-batch-reads-differ-from-dynamodb) | Empty items, failed retries | Reading the code | Fixed 2026-12-23 |
 | 30 | [Late backup saves another transaction's value](#30-late-backup-saves-another-transactions-value) | Backup never deleted, wrong value read | Dafny | Fixed 2026-12-23 |
+| 31 | [Commits can leave out writes](#31-commits-can-leave-out-writes) | Part of a transaction is lost | Dafny | Fixed 2026-12-23 |
+| 32 | [Second write to an item blocks the transaction](#32-second-write-to-an-item-blocks-the-transaction) | Items stay locked for good | Reading the code | Fixed 2026-12-23 |
+| 33 | [Transaction cannot continue after reading its own write](#33-transaction-cannot-continue-after-reading-its-own-write) | Error, transaction lost | Reading the code | Fixed 2026-12-23 |
+| 34 | [Rollback fails for some types of value](#34-rollback-fails-for-some-types-of-value) | Items stay locked | Reading the code | Fixed 2026-12-23 |
+| 35 | [Stored requests lose some values](#35-stored-requests-lose-some-values) | Wrong or failed writes by other processes | Reading the code | Fixed 2026-12-23 |
+| 36 | [Conditions on deletes are ignored](#36-conditions-on-deletes-are-ignored) | Items deleted that should not be | Reading the code | Fixed 2026-12-23 |
+| 37 | [An OR in a condition bypasses the lock in transactions](#37-an-or-in-a-condition-bypasses-the-lock-in-transactions) | Isolation lost | Reading the code | Fixed 2026-12-23 |
+| 38 | [Conditions see the lock on a missing item](#38-conditions-see-the-lock-on-a-missing-item) | Writes that should succeed fail, and the reverse | Reading the code | Fixed 2026-12-23 |
+| 39 | [Some updates fail in transactions](#39-some-updates-fail-in-transactions) | Valid writes fail | Reading the code | Fixed 2026-12-23 |
+| 40 | [The caller's requests are changed](#40-the-callers-requests-are-changed) | Failure if a request is used again | Reading the code | Fixed 2026-12-23 |
+| 41 | [Another process cannot commit some requests](#41-another-process-cannot-commit-some-requests) | Transaction can only be rolled back, or wrong values returned | Reading the code | Fixed 2026-12-23 |
+| 42 | [Some key names cannot be used](#42-some-key-names-cannot-be-used) | Error | Reading the code | Fixed 2026-12-23 |
+| 43 | [Quick transactions drop their token](#43-quick-transactions-drop-their-token) | A retried write may be applied twice | Reading the code | Fixed 2026-12-23 |
+| 44 | [Checked item that is missing can be read](#44-checked-item-that-is-missing-can-be-read) | Item returned that does not exist | Reading the code | Fixed 2026-12-23 |
+| 45 | [Unsupported return values are refused too late](#45-unsupported-return-values-are-refused-too-late) | Write is made despite the error | Reading the code | Fixed 2026-12-23 |
+| 46 | [Housekeeping sees only part of the table](#46-housekeeping-sees-only-part-of-the-table) | Abandoned transactions are never cleaned up | Reading the code | Fixed 2026-12-23 |
+| 47 | [Reads in a transaction can be out of date](#47-reads-in-a-transaction-can-be-out-of-date) | Stale value read | Reading the code | Fixed 2026-12-23 |
 
-Bugs 1 to 8, 11 to 14, 19 and 21 to 30 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were
-reproduced in the C#. The tests for 1 to 8 are in `LockProtocolTests`, and for 11 to 13 in
-`DynamoDBTransactionIntegrationTests`. Bug 14 has not been reproduced. Bug 7 was seen only in the
-model. Bugs 9 and 10 are in `GraphlessDB.Storage.FileBased`, and their tests are in
+Bugs 1 to 8, 11 to 14, 19 and 21 to 47 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were
+reproduced in the C#, and 14 and 31 to 46 on DynamoDB Local as well as in memory, apart from 43. Bug 44 could be
+seen only once 33 was fixed. The tests
+for 1 to 8 are in `LockProtocolTests`, for 11 to 13 in `DynamoDBTransactionIntegrationTests`, and
+for 31 to 47 in `WholeTransactionTests`. Bug 7 was seen only in the model. Bugs 9 and 10 are in `GraphlessDB.Storage.FileBased`, and their tests are in
 `FileBasedRDFTripleStoreTests`.
 
 ## The fix for bugs 1, 2, 3, 4 and 7
@@ -223,12 +241,12 @@ the caller had. So an abandoned lock blocked quick writes until housekeeping ran
 ### 14. Condition checks refused in large writes
 
 A write of more than 100 items uses the locking protocol, and there a
-`ConditionCheck` must be exactly `attribute_exists` or `attribute_not_exists` on a
-key. Anything else throws `NotSupportedException`, including the graph's version
-check, and the transaction is rolled back. No data is harmed.
+`ConditionCheck` had to be exactly `attribute_exists` or `attribute_not_exists` on a
+key. Anything else threw `NotSupportedException`, including the graph's version
+check, and the transaction was rolled back. No data was harmed.
 
-- **Open.** Belongs to Phase 2 of `PLAN.md`, as the condition has to be translated for
-  an item that has a placeholder row.
+- Fixed by: the fix for bug 38, which allows any condition.
+- Test: `Bug38ConditionsSeeTheItemAsItWasBeforeItWasLocked`.
 
 ### 15. In-memory writes are not all or nothing
 
@@ -381,6 +399,145 @@ backup, but a committed read under way could.
   `IVersionedItemStore.GetItemsToBackupAsync` now takes the transaction id.
 - Test: `Bug30LateBackupDoesNotSaveAnotherTransactionsValue`.
 
+### 31. Commits can leave out writes
+
+A process that applied one request recorded the transaction's latest version as applied, not
+the request's. If another process had added a request meanwhile, that one was taken as
+applied too. The transaction then committed without its writes.
+
+- Fixed by: recording the request that was applied.
+- Test: `Bug31AnotherProcessAppliesEveryRequestBeforeCommitting` and
+  `CommitIncludesARequestAddedMeanwhile`. `RememberingTheLatestRequestLosesAWrite` in
+  `TransactionExamples.dfy` shows it in the model.
+
+### 32. Second write to an item blocks the transaction
+
+A transaction may write an item only once, but a second write was not always refused, in the
+same request or a later one. Once stored, it made every later step fail, including rollback, so
+the items stayed locked.
+
+- Fixed by: the proved decision, `RequestDecision.dfy`, made before the request is stored.
+- Test: `Bug32SecondWriteToAnItemIsRefusedAndCanBeRolledBack` and
+  `Bug32TwoWritesToAnItemInOneRequestAreRefusedAndCanBeRolledBack`.
+- **Transactions already stuck this way are not repaired by the fix.** Housekeeping reports
+  them with the error "Previously applied requests are invalid", and they need clearing by hand.
+
+### 33. Transaction cannot continue after reading its own write
+
+Reading an item that the transaction had written was accepted, but then counted as an invalid
+second use of it, so nothing more could be done with the transaction.
+
+- Fixed by: the same decision as bug 32. An item that is written is held for that write, whatever is read.
+- Test: `Bug33TransactionCanContinueAfterReadingItsOwnWrite`.
+
+### 34. Rollback fails for some types of value
+
+Backups could not hold booleans, nulls or lists, or empty strings, lists and maps. Rolling back
+an item with one failed, as did a committed read of it.
+
+- Fixed by: supporting every type in `ImmutableAttributeValue`.
+- Test: `Bug34RollbackRestoresEveryTypeOfValue`.
+
+### 35. Stored requests lose some values
+
+Requests are stored so that another process can finish them. Binary values were stored as if they
+were text, and empty values could not be read back.
+
+- Fixed by: storing binary as base64, under new names. The old form can still be read, but an
+  earlier version cannot read the new one, so **do not run both versions at once with binary values**.
+- Test: `Bug35AnotherProcessCanWriteEveryTypeOfValue` and `CanReadBinaryWrittenByEarlierVersions`.
+
+### 36. Conditions on deletes are ignored
+
+- Fixed by: checking the condition once the item is locked.
+- Test: `Bug36DeleteHonoursItsCondition` and `Bug36DeleteInALargeWriteHonoursItsCondition`.
+
+### 37. An OR in a condition bypasses the lock in transactions
+
+Bug 12 was this fault in quick transactions. Puts and updates in full transactions had it as well.
+
+- Fixed by: `Both` in `ExpressionDecision.dfy`, which puts each condition in brackets.
+- Test: `Bug37ConditionWithOrDoesNotBypassTheLock`.
+
+### 38. Conditions see the lock on a missing item
+
+Locking an item that does not exist creates a row with its key, and conditions were evaluated
+against it, so `attribute_exists(id)` held. Condition checks avoided that by refusing all but
+two forms, which was bug 14. Some failures also raised the wrong type of exception.
+
+- Fixed by: `HideKey` in `ExpressionDecision.dfy`, which replaces the key in the condition with an
+  attribute that no item has. `PlaceholderLooksMissing` proves that nothing of the row is then seen.
+- Test: `Bug38ConditionsSeeTheItemAsItWasBeforeItWasLocked`, which compares with DynamoDB's answer.
+
+### 39. Some updates fail in transactions
+
+Updates without a `SET` clause, or with it in lower case, failed or were refused.
+
+- Fixed by: `AddAssignment` in `ExpressionDecision.dfy`.
+- Test: `Bug39EveryKindOfUpdateIsSupported`.
+
+### 40. The caller's requests are changed
+
+Internal conditions, names and values were added to the objects that the caller passed in.
+
+- Fixed by: building new requests.
+- Test: `Bug40RequestsAreNotChanged`.
+
+### 41. Another process cannot commit some requests
+
+If a request asked for the old values, a process that found it already applied failed. If it asked
+for the new values, it was given the old ones.
+
+- Fixed by: loading the backup for the old values, and reading the item for the new ones.
+- Test: `Bug41AnotherProcessCanCommitRequestsWithReturnValues` and `Bug41RetryReturnsTheSameValues`.
+
+### 42. Some key names cannot be used
+
+Tables whose key is a reserved word, or has a character such as `-` in it, could not be used in
+transactions.
+
+- Fixed by: using a placeholder for each key name.
+- Test: `Bug42KeyCanHaveAnyName`.
+
+### 43. Quick transactions drop their token
+
+`ClientRequestToken`, which makes a retry safe, was not passed on.
+
+- Fixed by: passing it on, with the other options. It still has no effect on a write too large
+  for a quick transaction.
+- Test: `Bug43QuickTransactionKeepsItsToken`.
+
+### 44. Checked item that is missing can be read
+
+Once a transaction had checked that an item does not exist, reading it returned the row that locks it.
+Bug 33 hid this, by failing first.
+
+- Fixed by: treating an item as missing if its row was created by the lock and not yet written.
+- Test: `Bug44ReadOfAMissingItemAfterCheckingItIsEmpty`.
+
+### 45. Unsupported return values are refused too late
+
+- Fixed by: refusing them before the request is stored.
+- Test: `Bug45UnsupportedReturnValuesAreRefusedBeforeAnythingIsWritten`.
+
+### 46. Housekeeping sees only part of the table
+
+It looked at one page of transactions. If those needed nothing, it never reached the rest. It also
+reported transactions as removed when they had been kept.
+
+- Fixed by: reading on until it has found enough that need work. `ITransactionStore.ListAsync` now
+  takes a condition, **which is a breaking change** for anyone who implements it.
+- Test: `Bug46HouseKeepingReachesEveryTransaction` and
+  `RunHouseKeepingAsyncDoesNotReportATransactionThatWasKeptAsRemoved`.
+
+### 47. Reads in a transaction can be out of date
+
+`GetItemAsync` locked the item but did not ask for a consistent read, so could return the value
+from before the lock, or before the transaction's own write.
+
+- Fixed by: always reading consistently.
+- Test: `Bug47ReadsInATransactionAreConsistent`, in memory only, because DynamoDB Local is always consistent.
+
 ## Test gaps
 
 `GetItemCommittedConcurrentCommit` was meant to check a read during a commit. It did not,
@@ -401,5 +558,13 @@ expected bug 7.
 
 Nothing has been tested against DynamoDB in AWS.
 
+`RandomTransactionTests` runs the library in 700 random interleavings with crashes, and checks that
+items hold exactly what was committed. It fails if bug 31 is put back. It makes only one kind of write,
+so most of the others need their own tests.
+
 Some unit tests of `Combine` and `IsSupportedConditionExpression` test copies of
-those methods kept in the test files, so they show nothing about the library.
+those methods kept in the test files, so they show nothing about the library. The library no
+longer has the second.
+
+Fixing bugs 31 to 47 meant removing 17 unit tests that required the old behaviour, such as returning
+a backup as the new values. `WholeTransactionTests` covers the same cases against both databases.

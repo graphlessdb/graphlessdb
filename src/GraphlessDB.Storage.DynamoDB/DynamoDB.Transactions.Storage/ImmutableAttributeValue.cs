@@ -24,7 +24,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         ImmutableListSequence<RecordTuple<string, ImmutableAttributeValue>>? M,
         ImmutableListSequence<string>? NS,
         ImmutableListSequence<string>? SS,
-        ImmutableListSequence<ImmutableListSequence<byte>>? BS)
+        ImmutableListSequence<ImmutableListSequence<byte>>? BS,
+        ImmutableListSequence<ImmutableAttributeValue>? L = null,
+        bool? BOOL = null,
+        bool? NULL = null)
     {
         public static ImmutableAttributeValue Create(AttributeValue value)
         {
@@ -35,44 +38,63 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 value.IsMSet ? value.M.OrderBy(v => v.Key).Select(v => new RecordTuple<string, ImmutableAttributeValue>(v.Key, Create(v.Value))).ToImmutableList().ToImmutableListSequence() : null,
                 value.NS != null && value.NS.Count > 0 ? value.NS.ToImmutableList().ToImmutableListSequence() : null,
                 value.SS != null && value.SS.Count > 0 ? value.SS?.ToImmutableList().ToImmutableListSequence() : null,
-                value.BS != null && value.BS.Count > 0 ? value.BS?.Select(b => b.ToArray().ToImmutableList().ToImmutableListSequence()).ToImmutableList().ToImmutableListSequence() : null);
+                value.BS != null && value.BS.Count > 0 ? value.BS?.Select(b => b.ToArray().ToImmutableList().ToImmutableListSequence()).ToImmutableList().ToImmutableListSequence() : null,
+                value.IsLSet ? value.L.Select(Create).ToImmutableList().ToImmutableListSequence() : null,
+                value.IsBOOLSet ? value.BOOL : null,
+                value.NULL ? true : null);
         }
 
+        // Any of these can be empty, except for sets
         public AttributeValue ToAttributeValue()
         {
             if (S != null)
             {
-                return AttributeValueFactory.CreateS(S);
+                return new AttributeValue { S = S };
             }
 
             if (N != null)
             {
-                return AttributeValueFactory.CreateN(N);
+                return new AttributeValue { N = N };
             }
 
             if (B != null)
             {
-                return AttributeValueFactory.CreateB(new MemoryStream([.. B.Items]));
+                return new AttributeValue { B = new MemoryStream([.. B.Items]) };
+            }
+
+            if (BOOL != null)
+            {
+                return new AttributeValue { BOOL = BOOL.Value };
+            }
+
+            if (NULL != null)
+            {
+                return new AttributeValue { NULL = NULL.Value };
             }
 
             if (M != null)
             {
-                return AttributeValueFactory.CreateM(M.Items.ToDictionary(k => k.Item1, v => v.Item2.ToAttributeValue()));
+                return new AttributeValue { M = M.Items.ToDictionary(k => k.Item1, v => v.Item2.ToAttributeValue()), IsMSet = true };
+            }
+
+            if (L != null)
+            {
+                return new AttributeValue { L = L.Items.Select(v => v.ToAttributeValue()).ToList(), IsLSet = true };
             }
 
             if (NS != null)
             {
-                return AttributeValueFactory.CreateNS([.. NS.Items]);
+                return new AttributeValue { NS = [.. NS.Items] };
             }
 
             if (SS != null)
             {
-                return AttributeValueFactory.CreateSS([.. SS.Items]);
+                return new AttributeValue { SS = [.. SS.Items] };
             }
 
             if (BS != null)
             {
-                return AttributeValueFactory.CreateBS(BS.Items.Select(b => new MemoryStream([.. b.Items])).ToList());
+                return new AttributeValue { BS = BS.Items.Select(b => new MemoryStream([.. b.Items])).ToList() };
             }
 
             throw new InvalidOperationException();

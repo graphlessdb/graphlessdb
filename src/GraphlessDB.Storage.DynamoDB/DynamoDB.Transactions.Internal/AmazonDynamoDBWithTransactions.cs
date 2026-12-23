@@ -156,9 +156,19 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
 
         public async Task<RunHouseKeepingResponse> RunHouseKeepingAsync(RunHouseKeepingRequest request, CancellationToken cancellationToken)
         {
-            var transactions = await transactionStore.ListAsync(request.Limit, cancellationToken);
+            var transactions = await transactionStore.ListAsync(request.Limit, t => NeedsHouseKeeping(request, t), cancellationToken);
             var transactionResponses = await Task.WhenAll(transactions.Select(transaction => TryRunHouseKeepingAsync(request, transaction, cancellationToken)));
             return new RunHouseKeepingResponse([.. transactionResponses]);
+        }
+
+        private static bool NeedsHouseKeeping(RunHouseKeepingRequest request, Transaction transaction)
+        {
+            return transaction.State switch
+            {
+                TransactionState.Committed or TransactionState.RolledBack => transaction.LastUpdateDateTime + request.DeleteAfterDuration <= DateTime.UtcNow,
+                TransactionState.Active => transaction.LastUpdateDateTime + request.RollbackAfterDuration < DateTime.UtcNow,
+                _ => true,
+            };
         }
 
         private async Task<HouseKeepTransactionResponse> TryRunHouseKeepingAsync(RunHouseKeepingRequest request, Transaction transaction, CancellationToken cancellationToken)
@@ -169,10 +179,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 {
                     case TransactionState.Committed:
                     case TransactionState.RolledBack:
-                        await transactionStore.TryRemoveAsync(transaction.GetId(), request.DeleteAfterDuration, cancellationToken);
-                        return new HouseKeepTransactionResponse(transaction, HouseKeepTransactionAction.Removed, null);
+                        var removed = await transactionStore.TryRemoveAsync(transaction.GetId(), request.DeleteAfterDuration, cancellationToken);
+                        return new HouseKeepTransactionResponse(transaction, removed ? HouseKeepTransactionAction.Removed : HouseKeepTransactionAction.None, null);
                     case TransactionState.Active:
-                        if ((transaction.LastUpdateDateTime + request.RollbackAfterDuration) < DateTime.UtcNow)
+                        if (NeedsHouseKeeping(request, transaction))
                         {
                             return await FinishTransactionAsync(transaction, cancellationToken);
                         }
@@ -209,18 +219,15 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             return new HouseKeepTransactionResponse(transaction, HouseKeepTransactionAction.RolledBack, null);
         }
 
-        private async Task<Transaction> ProcessOutstandingRequestsAsync(Transaction transaction, CancellationToken cancellationToken)
+        private async Task ProcessOutstandingRequestsAsync(Transaction transaction, CancellationToken cancellationToken)
         {
             foreach (var request in transaction.Requests)
             {
                 if (!await fullyAppliedRequestService.IsFullyAppliedAsync(new TransactionVersion(transaction.Id, request.Id), cancellationToken))
                 {
-                    var response = await ProcessRequestAsync(transaction, request.GetRequest(), request.Id, cancellationToken);
-                    transaction = response.Transaction;
+                    await ProcessRequestAsync(transaction, request.GetRequest(), request.Id, cancellationToken);
                 }
             }
-
-            return transaction;
         }
 
         private async Task<ImmutableDictionary<ItemKey, ItemTransactionState>> AcquireItemLocksAsync(
@@ -579,11 +586,12 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                             v.Exception is TransactionException && v.RetryAttempt < 3, TimeSpan.Zero)
                     }, cancellationToken);
 
+                    var requestId = transaction.Version;
                     return await Retry.RunAsync(async () =>
                     {
                         try
                         {
-                            return await ProcessRequestAsync(transaction, request, transaction.Version, cancellationToken);
+                            return await ProcessRequestAsync(transaction, request, requestId, cancellationToken);
                         }
                         catch (TransactionException)
                         {
@@ -605,48 +613,23 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
 
         private async Task ValidateAppendRequestAsync(Transaction transaction, AmazonDynamoDBRequest request, CancellationToken cancellationToken)
         {
-            var itemRequestGroups = await Task.WhenAll(transaction.Requests.Select(r => requestService.GetItemRequestDetailsAsync(r.GetRequest(), cancellationToken)));
-            var existingItemRequestActions = itemRequestGroups.SelectMany(r => r).Aggregate(ImmutableDictionary<ItemKey, RequestAction>.Empty, (agg, cur) =>
+            var held = (await requestService.GetItemRequestActionsAsync(transaction, cancellationToken))
+                .ToImmutableDictionary(k => k.Key, v => v.RequestAction);
+            var requested = ImmutableHashSet<ItemKey>.Empty;
+            foreach (var next in await requestService.GetItemRequestDetailsAsync(request, cancellationToken))
             {
-                if (!agg.TryGetValue(cur.Key, out var value))
+                // DynamoDB does not allow a request to have two operations on one item. It has to be refused before it is
+                // added to the transaction, which could otherwise be neither committed nor rolled back.
+                if (requested.Contains(next.Key)
+                    || RequestService.TryAdd(held.TryGetValue(next.Key, out var action) ? action : null, next.RequestAction) == null)
                 {
-                    return agg.Add(cur.Key, cur.RequestAction);
+                    throw new DuplicateRequestException();
                 }
 
-                if (value == RequestAction.Get)
-                {
-                    return agg.SetItem(cur.Key, cur.RequestAction);
-                }
-
-                throw new InvalidOperationException("Previously applied requests are invalid");
-            });
-
-            var newItemRequestActions = await requestService.GetItemRequestDetailsAsync(request, cancellationToken);
-            foreach (var newItemRequestAction in newItemRequestActions)
-            {
-                if (newItemRequestAction.RequestAction == RequestAction.Get)
-                {
-                    // If this is just a get request then that is fine
-                    continue;
-                }
-
-                if (!existingItemRequestActions.TryGetValue(newItemRequestAction.Key, out var existingItemRequestAction))
-                {
-                    // No existing request so that is fine
-                    continue;
-                }
-
-                if (existingItemRequestAction == RequestAction.Get)
-                {
-                    // This is an upgrade from a read to a write which is fine
-                    return;
-                }
-
-                throw new DuplicateRequestException();
+                requested = requested.Add(next.Key);
             }
         }
 
-        // NOTE AmazonDynamoDBRequest should be immutable because it is getting modified
         private async Task<ApplyRequestResponse> ProcessRequestAsync(
             Transaction transaction,
             AmazonDynamoDBRequest request,
@@ -656,7 +639,14 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             var itemTransactionStatesByKey = await AcquireItemLocksAsync(transaction, request, cancellationToken);
             var itemsToBackup = await versionedItemStore.GetItemsToBackupAsync(transaction.GetId(), request, cancellationToken);
             var itemsToBackupByKey = itemsToBackup.ToImmutableDictionary(k => k.Key);
-            await itemImageStore.AddItemImagesAsync(new TransactionVersion(transaction.Id, requestId), itemsToBackup, cancellationToken);
+            var requestVersion = new TransactionVersion(transaction.Id, requestId);
+            await itemImageStore.AddItemImagesAsync(requestVersion, itemsToBackup, cancellationToken);
+            if (itemTransactionStatesByKey.Values.Any(s => s.IsApplied))
+            {
+                // The request has been applied before, so its items were backed up then
+                var itemImages = await itemImageStore.GetItemImagesAsync(requestVersion, cancellationToken);
+                itemsToBackupByKey = itemsToBackupByKey.SetItems(itemImages.Select(i => new KeyValuePair<ItemKey, ItemRecord>(i.Key, i)));
+            }
 
             // Check transaction after acquiring locks and backing up images in case another process
             // has committed or rolled it back
@@ -692,7 +682,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             {
                 // Revert the changes we just made
                 var itemKeys = itemTransactionStatesByKey.Select(v => v.Key).ToImmutableList();
-                var rollbackImages = await itemImageStore.GetItemImagesAsync(new TransactionVersion(transaction.Id, requestId), cancellationToken);
+                var rollbackImages = await itemImageStore.GetItemImagesAsync(requestVersion, cancellationToken);
                 var rollbackImagesByKey = rollbackImages.ToImmutableDictionary(k => k.Key);
                 try
                 {
@@ -720,7 +710,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 await onUpdateFullyAppliedRequestsBeginAsync(transaction.GetVersion(), cancellationToken);
             }
 
-            await fullyAppliedRequestService.SetFullyAppliedAsync(transaction.GetVersion(), cancellationToken);
+            // The transaction may have a later version by now, as another process may have added a request
+            await fullyAppliedRequestService.SetFullyAppliedAsync(requestVersion, cancellationToken);
             return new ApplyRequestResponse(
                 transaction,
                 response,
@@ -746,6 +737,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                     {
                         await ProcessOutstandingRequestsAsync(transaction, cancellationToken);
                     }
+
+                    // Not a later version, even if one was seen. The next write to the transaction must fail if another
+                    // process has added a request, because that request may not have been applied.
                     return transaction;
                 case TransactionState.Committing:
                     if (transactionServiceEvents.OnDoCommitBeginAsync != null)
@@ -979,6 +973,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
         {
             return new TransactWriteItemsRequest
             {
+                ClientRequestToken = request.ClientRequestToken,
+                ReturnConsumedCapacity = request.ReturnConsumedCapacity,
+                ReturnItemCollectionMetrics = request.ReturnItemCollectionMetrics,
                 TransactItems = request.TransactItems.Select(WithNoExistingTransactionCondition).ToList()
             };
         }
@@ -1505,6 +1502,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 throw new NotSupportedException("Legacy attributes on requests are not supported");
             }
 
+            if (request.ReturnValues != null && request.ReturnValues != ReturnValue.NONE && request.ReturnValues != ReturnValue.ALL_OLD)
+            {
+                throw new NotSupportedException($"ReturnValues {request.ReturnValues} is not supported");
+            }
+
             if (string.IsNullOrWhiteSpace(request.TableName))
             {
                 throw new InvalidOperationException("TableName must not be null");
@@ -1531,6 +1533,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             if (request.ConditionalOperator != null || (request.Expected?.Count > 0) || (request.AttributeUpdates?.Count > 0))
             {
                 throw new NotSupportedException("Legacy attributes on requests are not supported");
+            }
+
+            if (request.ReturnValues == ReturnValue.UPDATED_OLD || request.ReturnValues == ReturnValue.UPDATED_NEW)
+            {
+                throw new NotSupportedException($"ReturnValues {request.ReturnValues} is not supported");
             }
 
             if (string.IsNullOrWhiteSpace(request.TableName))
@@ -1748,6 +1755,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 }
 
                 if (!string.IsNullOrWhiteSpace(value.Update.ConditionExpression) && ItemAttributeName.Values.Where(v => value.Update.ConditionExpression.Contains(v.Value)).Any())
+                {
+                    return true;
+                }
+
+                if (!string.IsNullOrWhiteSpace(value.Update.UpdateExpression) && ItemAttributeName.Values.Where(v => value.Update.UpdateExpression.Contains(v.Value)).Any())
                 {
                     return true;
                 }
