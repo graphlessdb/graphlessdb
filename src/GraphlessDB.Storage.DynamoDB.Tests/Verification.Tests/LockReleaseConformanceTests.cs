@@ -19,9 +19,10 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace GraphlessDB.Verification.Tests
 {
     /// <summary>
-    /// Checks that GuardedRelease in src/Verification/LockRelease.dfy, which the proofs are about, makes the same
-    /// decision as the C# for every input. If this fails after changing ToReleaseLockTransactWriteItem, change the
-    /// Dafny to match and run utils/run-verification.sh, which also regenerates the table.
+    /// ToReleaseLockTransactWriteItem converts its input for GuardedRelease, which is generated from
+    /// src/Verification/LockDecision.dfy, and converts the decision to a request. This checks both conversions for every
+    /// input, against a table printed by the Dafny. To change the decision, change the Dafny and run
+    /// utils/run-verification.sh, which regenerates the C# and the table.
     /// </summary>
     [TestClass]
     public sealed class LockReleaseConformanceTests

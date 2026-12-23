@@ -1,0 +1,175 @@
+# Plan: verify all of GraphlessDB
+
+Goal 1 is to formally verify the whole of GraphlessDB with Dafny. Goal 2, which
+follows it, is to specify the distributed design in TLA+.
+
+## What 100% means
+
+No tool can prove literally everything: Dafny cannot check `async` C#, the AWS SDK,
+the .NET runtime or DynamoDB itself. So 100% means that **every line of the library
+is in exactly one of these groups, and none is unclassified**:
+
+| Group | Meaning | Evidence |
+| --- | --- | --- |
+| **Proved** | Logic written in Dafny, with the C# generated from it | Machine-checked proof of the code that ships |
+| **Modelled** | The order of I/O calls, proved on a model | Proof of the design, plus recorded runs of the C# checked against the model |
+| **Trusted** | Wiring, data types, SDK calls, and the assumptions below | Listed by name, kept free of decisions, tested |
+
+The target is for no branching logic to be in the trusted group. A build check
+enforces it, using `LEDGER.csv`, which assigns each source file to a group. Files not
+yet dealt with are marked `Todo`, with the phase that will do so.
+
+What stays assumed, however far we go: Dafny, its C# compiler and Z3, the .NET
+runtime, the AWS SDK, and DynamoDB behaving as documented.
+
+## Approach
+
+Until now the proofs have been about a hand-written copy of the C#. That does not
+scale to 100%, because every copy can drift. Instead:
+
+1. Move decisions out of `async` methods into pure functions: given what was read,
+   say what to do next.
+2. Write those functions in Dafny, prove them, and generate the C#.
+3. Leave a thin `async` shell that performs the calls and makes no decisions.
+
+A trial of step 2 worked: a paging function proved in Dafny 4.11 was generated as C#
+and called from a net10.0 app, at about 0.03 microseconds a call.
+
+### Starting point
+
+About 20,700 lines of code, without comments, blank lines and tests:
+
+| Kind of file | Lines | Becomes |
+| --- | --- | --- |
+| Contains `await` | 11,300 | Split: decisions proved, order of calls modelled, shell trusted |
+| Logic, no `await` | 6,100 | Proved |
+| No branches | 3,300 | Mostly trusted |
+
+Before Phase 0, one design was proved (locking of a single item), and no shipped C#
+was generated. `utils/check-ledger.py` prints the current totals.
+
+## Goal 1: Dafny
+
+Each phase ends with its proofs passing, the C# replaced or tied to its model, all
+tests passing, `BUGS.md` and the ledger updated, and no unexplained assumption.
+Sizes are relative to the locking work already done, which is 1.
+
+### Phase 0: Foundations (size 1)
+
+- Add a `GraphlessDB.Verified` project for the generated C#, and conversions between
+  Dafny and .NET types. Check trimming, since the libraries are marked trimmable.
+- Port the lock release decision to it, as the first proved code to ship.
+- Create the ledger and its check.
+- Run the integration tests against DynamoDB Local, to test the assumptions about
+  DynamoDB. They have never run.
+- Run the build, tests and proofs in CI. The repository has no workflows today.
+- Find the cause of the occasional `CanFetchNodesUsingCursorAsync` failure.
+
+**Status, 2026-12-23:** done except for a first run of the CI workflow on GitHub.
+
+- Generated C# works in the library. It trims without warnings, and a lock release
+  decision takes about 18 nanoseconds. **Result: go.**
+- The failing test was a real bug in the file store (bug 9 in `BUGS.md`).
+- The integration tests pass against DynamoDB Local. They led to bugs 11 to 13.
+
+**Go or no-go:** if generated C# proves unworkable, fall back to models with
+randomised comparison tests. That is weaker evidence, and would not be 100%.
+
+### Phase 1: Transaction reads (size 1)
+
+- Prove: a committed read returns the last committed value, never an uncommitted or
+  rolled back one, and each result belongs to the key requested.
+- Code: `CommittedIsolatedGetItemService`, `UnCommittedIsolatedGetItemService`,
+  `DefaultItemImageStore`.
+
+### Phase 2: Whole transactions (size 3)
+
+- Prove: all or nothing across any number of items and requests, including quick
+  transactions, batching, conflicts between transactions, and housekeeping.
+- Prove: request expressions are parsed correctly, and stored records read back as
+  they were written.
+- Code: `AmazonDynamoDBWithTransactions`, `VersionedItemStore`, `DefaultTransactionStore`,
+  `RequestService`, `AttributeValueConverter`.
+
+### Phase 3: Storage contract (size 2)
+
+- Write one specification of `IRDFTripleStore`, and show that the in-memory, file,
+  DynamoDB and cached stores all meet it. The cache's staleness is part of it.
+- The in-memory store becomes proved code. The others run the same contract tests.
+
+### Phase 4: Graph (size 3)
+
+- Prove: a write keeps nodes, edges, properties and version counters consistent; no
+  edge is left without its nodes; and a stale version is always rejected.
+- Prove: paging returns each result exactly once, in order, in both directions.
+- Prove: ids, predicates and cursors read back as they were written.
+- Code: `RDFTripleGraphQueryService`, `RDFTripleFactory`,
+  `RDFTripleExclusiveStartKeyService`, and the predicate, key and cursor types.
+
+### Phase 5: Queries (size 3)
+
+- Define what each query means on a plain in-memory graph, then prove that each
+  executor and filter returns the same result.
+- Code: the executors, `GraphNodeFilterService`, `GraphEdgeFilterService`,
+  `GraphQueryExecutionService`.
+
+### Phase 6: The rest (size 1)
+
+- Prove the collection and tree helpers in `GraphlessDB.Core`.
+- `GraphlessDB.Analyzers` generates code at build time. Proving a Roslyn generator is
+  not practical, so check its output for each entity type instead.
+- Close the ledger: nothing unclassified, no branching logic in the trusted group.
+
+## Goal 2: TLA+
+
+Dafny proves that the code is right for any size of input. TLA+ describes the whole
+system and searches every interleaving of a small instance, which suits questions
+that Dafny handles badly: many independent parties, failures, and whether something
+eventually happens.
+
+| Step | Specifies | Questions answered |
+| --- | --- | --- |
+| T1 | Transactions: several clients, items and housekeepers, with crashes | Are they isolated from each other? Does the model agree with Phase 2? |
+| T2 | Progress | Do contending clients always finish, or can they keep rolling each other back? |
+| T3 | Graph over DynamoDB: indexes that lag, the cache, stream events | What can a reader see, and when? |
+| T4 | Checks on the real system | Do recorded C# runs match the specification? |
+
+- Total size 3. T1 and T2 come first, since they cover what the Dafny proof
+  explicitly leaves out.
+- TLC checks small instances exhaustively, so it finds design faults but is not a
+  proof. The Dafny proofs carry the unbounded guarantee.
+- TLC needs only Java, which is installed, and `tla2tools.jar`, which would be a new
+  download pinned to a version.
+
+## Suspected bugs to confirm
+
+Seen while planning, by reading only. Each needs a failing test before it goes in
+`BUGS.md`.
+
+| Where | Suspicion | Phase |
+| --- | --- | --- |
+| `CommittedIsolatedGetItemService.BatchGetItemAsync` | Matches results to keys by position, but DynamoDB does not guarantee the order and omits missing items | 1 |
+| `UnCommittedIsolatedGetItemService.TransactGetItemsAsync` | Returns the internal transaction attributes, which the other reads remove | 1 |
+| `CommittedIsolatedGetItemService` | Does not retry if the transaction finishes during the read and its image is deleted, so may fail | 1 |
+| `InMemoryRDFTripleStore`, backward queries | Stops before index 0, so may omit the first entry | 3 |
+| `InMemoryRDFTripleStore.ScanRDFTriplesAsync` | `hasNextPage` looks inverted: the file store calculates it the opposite way | 3 |
+
+## Decisions
+
+1. **Dependency:** the published packages now depend on `DafnyRuntime`, which
+   generated C# needs. Decided 2026-12-23.
+2. **Paging while data changes (Phase 4):** recommended guarantee: anything present
+   throughout appears exactly once, and anything added or removed meanwhile may or
+   may not appear.
+3. **API changes:** may phases make breaking changes to the public API? Recommended:
+   only to fix a bug, and listed in the commit.
+
+## Risks
+
+- **Proof upkeep:** changing proved code means changing its proof. Expect feature work
+  in those areas to take longer.
+- **Slow or unstable proofs:** keep lemmas small, and check with several solver seeds.
+- **Performance:** generated code uses its own collections and integers. Benchmark
+  queries and filters before replacing them.
+- **Specifications can be wrong:** a proof only shows that the code meets its
+  specification. The owner should review each one before it is proved.

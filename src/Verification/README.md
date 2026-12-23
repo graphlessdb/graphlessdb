@@ -1,19 +1,27 @@
 # Formal verification
 
-An experiment in using [Dafny](https://dafny.org) to verify GraphlessDB, starting
+Verifying GraphlessDB with [Dafny](https://dafny.org), starting
 with the item locking protocol behind DynamoDB transactions
 (`AmazonDynamoDBWithTransactions` and `VersionedItemStore`).
 
 Run `utils/run-verification.sh`. It needs `z3` on the `PATH`; Dafny itself is
 restored as a local .NET tool.
 
+`LockDecision.dfy` is shipped code. The script generates
+`GraphlessDB.Verified/Generated/LockDecision.g.cs` from it, which the library calls.
+The generated file is committed, so building needs neither Dafny nor `z3`. CI fails
+if it is out of date.
+
 | File | Contents |
 | --- | --- |
+| [`PLAN.md`](PLAN.md) | The plan for verifying the rest of GraphlessDB, then specifying it in TLA+ |
 | [`BUGS.md`](BUGS.md) | Every bug found by this process, and whether it has been fixed |
-| `LockRelease.dfy` | What to write when releasing a lock: the C# logic, and what it replaced |
+| [`LEDGER.csv`](LEDGER.csv) | How each source file is verified, checked by `utils/check-ledger.py` |
+| `LockDecision.dfy` | What to write when releasing a lock. The shipped C# is generated from this |
+| `LockRelease.dfy` | Properties of that decision, and the logic it replaced |
 | `Protocol.dfy` | One item, one transaction and any number of concurrent processes, with the safety theorem |
 | `Counterexamples.dfy` | Schedules that broke the original design, and why each part of the fix is needed |
-| `ReleaseDecisions.csv` | Generated from `LockRelease.dfy`, and compared with the C# by `LockReleaseConformanceTests` |
+| `ReleaseDecisions.csv` | Generated from `LockRelease.dfy`, and used by `LockReleaseConformanceTests` to check the C# that calls the decision |
 
 ## Results
 
@@ -28,8 +36,8 @@ describes each bug and the fix.
 
 ## What is and is not covered
 
-The proofs are about a model, not the C# itself. The release decision is checked
-against the C# for every input. The order of steps in `Protocol.dfy` was
+The release decision that ships is the one proved, and the C# that converts to and
+from it is tested for every input. The rest is a model, not the C#. The order of steps in `Protocol.dfy` was
 transcribed by hand, and is supported only by the replayed schedules.
 
 The model covers a single item, and assumes other transactions respect our lock.

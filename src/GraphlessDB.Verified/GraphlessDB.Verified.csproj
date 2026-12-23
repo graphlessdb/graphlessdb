@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- C# generated from the proofs in ../Verification by utils/run-verification.sh. Do not add other code here. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <RootNamespace>GraphlessDB</RootNamespace>
+    <OutputType>Library</OutputType>
+    <DebugType>embedded</DebugType>
+    <IsTrimmable>true</IsTrimmable>
+    <RunAnalyzers>false</RunAnalyzers>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Must be the version of the dafny tool in .config/dotnet-tools.json -->
+    <PackageReference Include="DafnyRuntime" Version="4.11.0" />
+  </ItemGroup>
+
+</Project>

@@ -2696,7 +2696,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         }
 
         [TestMethod]
-        public async Task TransactWriteItemsAsyncWithQuickTransactionsAndUnsupportedConditionCheckThrowsNotSupportedException()
+        public async Task TransactWriteItemsAsyncWithQuickTransactionsKeepsConditionCheck()
         {
             var conditionCheckItem = new TransactWriteItem
             {
@@ -2724,15 +2724,23 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 TransactionStaleDuration = TimeSpan.FromMinutes(5)
             };
 
-            var mockDynamoDB = new MockAmazonDynamoDB();
+            TransactWriteItemsRequest? capturedRequest = null;
+            var mockDynamoDB = new MockAmazonDynamoDB
+            {
+                TransactWriteItemsAsyncFunc = (req, ct) =>
+                {
+                    capturedRequest = req;
+                    return Task.FromResult(new TransactWriteItemsResponse());
+                }
+            };
             var service = CreateService(
                 options: new MockOptionsSnapshot<AmazonDynamoDBOptions>(options),
                 amazonDynamoDB: mockDynamoDB);
 
-            await Assert.ThrowsExceptionAsync<NotSupportedException>(async () =>
-            {
-                await service.TransactWriteItemsAsync(request, CancellationToken.None);
-            });
+            await service.TransactWriteItemsAsync(request, CancellationToken.None);
+
+            Assert.IsNotNull(capturedRequest);
+            Assert.IsTrue(capturedRequest.TransactItems[0].ConditionCheck.ConditionExpression.StartsWith("(attribute_exists(Id)) AND ", StringComparison.Ordinal));
         }
 
         [TestMethod]

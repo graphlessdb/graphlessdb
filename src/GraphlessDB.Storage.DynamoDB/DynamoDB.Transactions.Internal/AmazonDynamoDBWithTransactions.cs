@@ -974,7 +974,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             return null;
         }
 
-        private TransactWriteItemsRequest WithNoExistingTransactionCondition(TransactWriteItemsRequest request)
+        // Failed items are always returned, because they show whether a lock was the cause
+        private static TransactWriteItemsRequest WithNoExistingTransactionCondition(TransactWriteItemsRequest request)
         {
             return new TransactWriteItemsRequest
             {
@@ -982,7 +983,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             };
         }
 
-        private TransactWriteItem WithNoExistingTransactionCondition(TransactWriteItem transactWriteItem)
+        private static TransactWriteItem WithNoExistingTransactionCondition(TransactWriteItem transactWriteItem)
         {
             if (transactWriteItem.Delete != null)
             {
@@ -992,11 +993,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                     {
                         TableName = transactWriteItem.Delete.TableName,
                         Key = transactWriteItem.Delete.Key,
-                        ConditionExpression = Combine(
-                            transactWriteItem.Delete.ConditionExpression,
-                            $"attribute_not_exists(#{ItemAttributeName.TXID.Value})",
-                            $"attribute_not_exists(#{ItemAttributeName.APPLIED.Value})",
-                            $"attribute_not_exists(#{ItemAttributeName.TRANSIENT.Value})"),
+                        ConditionExpression = WithNotLocked(transactWriteItem.Delete.ConditionExpression),
                         ExpressionAttributeNames = transactWriteItem
                             .Delete
                             .ExpressionAttributeNames
@@ -1007,40 +1004,33 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                             ])
                             .ToDictionary(k => k.Key, v => v.Value),
                         ExpressionAttributeValues = transactWriteItem.Delete.ExpressionAttributeValues,
-                        ReturnValuesOnConditionCheckFailure = transactWriteItem.Delete.ReturnValuesOnConditionCheckFailure,
+                        ReturnValuesOnConditionCheckFailure = ReturnValuesOnConditionCheckFailure.ALL_OLD,
                     }
                 };
             }
 
             if (transactWriteItem.ConditionCheck != null)
             {
-                if (IsSupportedConditionExpression(transactWriteItem.ConditionCheck, "attribute_not_exists"))
+                return new TransactWriteItem
                 {
-                    return new TransactWriteItem
+                    ConditionCheck = new ConditionCheck
                     {
-                        ConditionCheck = new ConditionCheck
-                        {
-                            TableName = transactWriteItem.ConditionCheck.TableName,
-                            Key = transactWriteItem.ConditionCheck.Key,
-                            ConditionExpression = Combine(
-                                $"attribute_not_exists(#{ItemAttributeName.TXID.Value})",
-                                $"attribute_not_exists(#{ItemAttributeName.APPLIED.Value})",
-                                $"attribute_not_exists(#{ItemAttributeName.TRANSIENT.Value})"),
-                            ExpressionAttributeNames = transactWriteItem
-                                .ConditionCheck
-                                .ExpressionAttributeNames
-                                .Concat([
-                                    new KeyValuePair<string, string>($"#{ItemAttributeName.TXID.Value}", ItemAttributeName.TXID.Value),
-                                    new KeyValuePair<string, string>($"#{ItemAttributeName.APPLIED.Value}", ItemAttributeName.APPLIED.Value),
-                                    new KeyValuePair<string, string>($"#{ItemAttributeName.TRANSIENT.Value}", ItemAttributeName.TRANSIENT.Value),
-                                 ])
-                                .ToDictionary(k => k.Key, v => v.Value),
-                            ReturnValuesOnConditionCheckFailure = transactWriteItem.ConditionCheck.ReturnValuesOnConditionCheckFailure,
-                        }
-                    };
-                }
-
-                throw new NotSupportedException("ConditionExpression format not supported");
+                        TableName = transactWriteItem.ConditionCheck.TableName,
+                        Key = transactWriteItem.ConditionCheck.Key,
+                        ConditionExpression = WithNotLocked(transactWriteItem.ConditionCheck.ConditionExpression),
+                        ExpressionAttributeNames = transactWriteItem
+                            .ConditionCheck
+                            .ExpressionAttributeNames
+                            .Concat([
+                                new KeyValuePair<string, string>($"#{ItemAttributeName.TXID.Value}", ItemAttributeName.TXID.Value),
+                                new KeyValuePair<string, string>($"#{ItemAttributeName.APPLIED.Value}", ItemAttributeName.APPLIED.Value),
+                                new KeyValuePair<string, string>($"#{ItemAttributeName.TRANSIENT.Value}", ItemAttributeName.TRANSIENT.Value),
+                            ])
+                            .ToDictionary(k => k.Key, v => v.Value),
+                        ExpressionAttributeValues = transactWriteItem.ConditionCheck.ExpressionAttributeValues,
+                        ReturnValuesOnConditionCheckFailure = ReturnValuesOnConditionCheckFailure.ALL_OLD,
+                    }
+                };
             }
 
             if (transactWriteItem.Put != null)
@@ -1051,11 +1041,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                     {
                         TableName = transactWriteItem.Put.TableName,
                         Item = transactWriteItem.Put.Item,
-                        ConditionExpression = Combine(
-                            transactWriteItem.Put.ConditionExpression,
-                            $"attribute_not_exists(#{ItemAttributeName.TXID.Value})",
-                            $"attribute_not_exists(#{ItemAttributeName.APPLIED.Value})",
-                            $"attribute_not_exists(#{ItemAttributeName.TRANSIENT.Value})"),
+                        ConditionExpression = WithNotLocked(transactWriteItem.Put.ConditionExpression),
                         ExpressionAttributeNames = transactWriteItem
                             .Put
                             .ExpressionAttributeNames
@@ -1066,7 +1052,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                             ])
                             .ToDictionary(k => k.Key, v => v.Value),
                         ExpressionAttributeValues = transactWriteItem.Put.ExpressionAttributeValues,
-                        ReturnValuesOnConditionCheckFailure = transactWriteItem.Put.ReturnValuesOnConditionCheckFailure,
+                        ReturnValuesOnConditionCheckFailure = ReturnValuesOnConditionCheckFailure.ALL_OLD,
                     }
                 };
             }
@@ -1079,11 +1065,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                     {
                         TableName = transactWriteItem.Update.TableName,
                         Key = transactWriteItem.Update.Key,
-                        ConditionExpression = Combine(
-                            transactWriteItem.Update.ConditionExpression,
-                            $"attribute_not_exists(#{ItemAttributeName.TXID.Value})",
-                            $"attribute_not_exists(#{ItemAttributeName.APPLIED.Value})",
-                            $"attribute_not_exists(#{ItemAttributeName.TRANSIENT.Value})"),
+                        ConditionExpression = WithNotLocked(transactWriteItem.Update.ConditionExpression),
                         UpdateExpression = transactWriteItem.Update.UpdateExpression,
                         ExpressionAttributeNames = transactWriteItem
                             .Update
@@ -1095,7 +1077,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                             ])
                             .ToDictionary(k => k.Key, v => v.Value),
                         ExpressionAttributeValues = transactWriteItem.Update.ExpressionAttributeValues,
-                        ReturnValuesOnConditionCheckFailure = transactWriteItem.Update.ReturnValuesOnConditionCheckFailure,
+                        ReturnValuesOnConditionCheckFailure = ReturnValuesOnConditionCheckFailure.ALL_OLD,
                     }
                 };
             }
@@ -1103,14 +1085,18 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             throw new NotSupportedException();
         }
 
-        private static bool IsSupportedConditionExpression(ConditionCheck conditionCheck, string conditionExpressionFunction)
+        private static string WithNotLocked(string? conditionExpression)
         {
-            return conditionCheck.Key.Keys.Any(key => conditionCheck.ConditionExpression == $"{conditionExpressionFunction}({key})");
-        }
+            var notLocked = string.Join(
+                " AND ",
+                $"attribute_not_exists(#{ItemAttributeName.TXID.Value})",
+                $"attribute_not_exists(#{ItemAttributeName.APPLIED.Value})",
+                $"attribute_not_exists(#{ItemAttributeName.TRANSIENT.Value})");
 
-        private static string Combine(params string?[] expressions)
-        {
-            return string.Join(" AND ", expressions.Where(e => !string.IsNullOrWhiteSpace(e)).Select(e => e?.Trim()));
+            // The brackets matter, as otherwise an OR in the condition would allow a write to a locked item
+            return string.IsNullOrWhiteSpace(conditionExpression)
+                ? notLocked
+                : $"({conditionExpression.Trim()}) AND {notLocked}";
         }
 
         public Task<BatchExecuteStatementResponse> BatchExecuteStatementAsync(BatchExecuteStatementRequest request, CancellationToken cancellationToken = default)

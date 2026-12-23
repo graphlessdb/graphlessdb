@@ -14,10 +14,18 @@ the numbers stable, because tests refer to them.
 | 6 | [Crash after backup prevents commit](#6-crash-after-backup-prevents-commit) | Transaction can only be rolled back | Reading the code | Fixed 2026-12-23 |
 | 7 | [Finished transaction can take a lock](#7-finished-transaction-can-take-a-lock) | Item can stay locked | Dafny | Fixed 2026-12-23 |
 | 8 | [Finished transactions are mistaken for errors](#8-finished-transactions-are-mistaken-for-errors) | Failed writes, misleading results | Testing the fix for bug 5 | Fixed 2026-12-23 |
+| 9 | [File store pages in the wrong order](#9-file-store-pages-in-the-wrong-order) | Results repeated or missed | Investigating a flaky test | Fixed 2026-12-23 |
+| 10 | [File store pages backwards from the wrong end](#10-file-store-pages-backwards-from-the-wrong-end) | Wrong results | Reading the code | Fixed 2026-12-23 |
+| 11 | [Condition checks ignored or refused](#11-condition-checks-ignored-or-refused) | Writes that should fail succeed, and the reverse | Reading the code | Fixed 2026-12-23 |
+| 12 | [An OR in a condition bypasses locks](#12-an-or-in-a-condition-bypasses-locks) | Isolation lost | Reading the code | Fixed 2026-12-23 |
+| 13 | [Quick writes never resolve conflicts](#13-quick-writes-never-resolve-conflicts) | Writes fail until housekeeping runs | Testing the fix for bug 12 | Fixed 2026-12-23 |
+| 14 | [Condition checks refused in large writes](#14-condition-checks-refused-in-large-writes) | Valid writes fail | Reading the code | **Open** |
 
-All of them are in `GraphlessDB.Storage.DynamoDB`. All but
-bug 7 were reproduced in the C#, and their tests are in `LockProtocolTests`. Bug 7
-was seen only in the model.
+Bugs 1 to 8 and 11 to 14 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were reproduced in
+the C#. The tests for 1 to 8 are in `LockProtocolTests`, and for 11 to 13 in
+`DynamoDBTransactionIntegrationTests`. Bug 14 has not been reproduced. Bug 7 was seen only in the
+model. Bugs 9 and 10 are in `GraphlessDB.Storage.FileBased`, and their tests are in
+`FileBasedRDFTripleStoreTests`.
 
 ## The fix for bugs 1, 2, 3, 4 and 7
 
@@ -140,14 +148,81 @@ derive from it, so they were not caught.
 - Tests: `Bug8LockIsTakenWhenItsStaleOwnerCommitsDuringConflictResolution` and
   `Bug8HousekeepingReportsThatItFinishedACommit`.
 
+### 9. File store pages in the wrong order
+
+`FileBasedRDFTripleStore` sorted by the rules of the current culture, where `a`
+comes before `B`. The code that merges pages compares ordinally, where `B` comes
+first. When ids put the two at odds, a page could repeat an item or miss one.
+
+- This was the cause of the occasional failure of `CanFetchNodesUsingCursorAsync`:
+  11 failures in 1,078 runs before the fix, and none in 2,000 after it.
+- Fixed by: ordinal sorting throughout the store.
+- Test: `QueryByPartitionReturnsPredicatesInOrdinalOrder`.
+
+### 10. File store pages backwards from the wrong end
+
+Reading backwards from a cursor reversed the results twice, so it returned the
+items furthest from the cursor instead of the nearest. With items 1 to 4, reading
+two back from 4 gave 1 and 2, not 3 and 2.
+
+- Fixed by: reversing once.
+- Test: `QueryByPartitionBackwardsContinuesFromCursor`.
+
+### 11. Condition checks ignored or refused
+
+A write of up to 100 items is sent as one DynamoDB transaction, a quick transaction,
+with conditions added so that it fails if an item is locked. For a `ConditionCheck`
+they replaced the caller's condition instead of being added to it.
+
+- `attribute_not_exists` on a key was dropped, so the write went ahead even if the
+  item existed.
+- Anything else was refused with `NotSupportedException`. That includes the version
+  check the graph makes on a node (`CheckRDFTripleVersion`).
+- Fixed by: `WithNotLocked`, which keeps the caller's condition.
+- Tests: `QuickTransactionHonoursConditionCheck`, and the two
+  `...GreaterThan25ItemsAsync` tests, which failed because of this.
+
+### 12. An OR in a condition bypasses locks
+
+The conditions that check for a lock were joined to the caller's with `AND`, without
+brackets. `a OR b` became `a OR (b AND not locked)`, so whenever `a` was true the
+write overwrote an item locked by another transaction. GraphlessDB itself does not
+use `OR`, so this affected only direct users of `IAmazonDynamoDBWithTransactions`.
+
+- Fixed by: `WithNotLocked`, which adds the brackets.
+- Test: `QuickTransactionWithOrConditionResolvesConflict`.
+
+### 13. Quick writes never resolve conflicts
+
+When a quick transaction met a locked item, it was meant to finish or roll back the
+transaction holding the lock, if stale, and try again. It recognised a lock from the
+item DynamoDB returns with a failed condition, but did not ask for the item unless
+the caller had. So an abandoned lock blocked quick writes until housekeeping ran.
+
+- Fixed by: always asking for the item. If the lock cannot be cleared, the caller now
+  gets `TransactionConflictedException` rather than `TransactionCanceledException`.
+  The graph reports both as `GraphlessDBConcurrencyException`, as before.
+- Test: `QuickTransactionResolvesConflict`.
+
+### 14. Condition checks refused in large writes
+
+A write of more than 100 items uses the locking protocol, and there a
+`ConditionCheck` must be exactly `attribute_exists` or `attribute_not_exists` on a
+key. Anything else throws `NotSupportedException`, including the graph's version
+check, and the transaction is rolled back. No data is harmed.
+
+- **Open.** Belongs to Phase 2 of `PLAN.md`, as the condition has to be translated for
+  an item that has a placeholder row.
+
 ## Test gaps
 
-`DynamoDBTransactionIntegrationTests` never runs. The class has no `[TestClass]`,
-and nothing in the repository implements `ITestDynamoDBService`. The fixes have
-been tested against an in-memory DynamoDB, but not a real one.
+`DynamoDBTransactionIntegrationTests` had never run. Its tests now run against
+DynamoDB Local through `DynamoDBLocalTests`, using `utils/run-integration-tests.sh`,
+and in CI. Without DynamoDB Local they are reported as skipped. On the first run 9 of
+60 failed: 2 because of bug 11, and 7 because the tests were out of date. One of the 7
+expected bug 7.
 
-`CanFetchNodesUsingCursorAsync` in `GraphlessDB.Tests` fails occasionally, with one
-more user than expected on the last page. It does not use the DynamoDB code. The
-in-memory variant passed 3,693 times in a row, which points to
-`FileBasedGraphDBTests`: its tests share a folder, and errors when emptying it are
-ignored. The cause has not been confirmed.
+Nothing has been tested against DynamoDB in AWS.
+
+Some unit tests of `Combine` and `IsSupportedConditionExpression` test copies of
+those methods kept in the test files, so they show nothing about the library.

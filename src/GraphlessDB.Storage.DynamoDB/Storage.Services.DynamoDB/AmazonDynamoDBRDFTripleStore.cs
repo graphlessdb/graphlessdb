@@ -794,6 +794,10 @@ namespace GraphlessDB.Storage.Services.DynamoDB
 
                 throw new GraphlessDBConcurrencyException($"Failed to put entities due to out of date nodes and / or edges.", ex);
             }
+            catch (TransactionConflictedException ex)
+            {
+                throw new GraphlessDBConcurrencyException("Failed to put entities as another transaction is changing them.", ex);
+            }
         }
 
         private async Task<ScanResponse> ScanAsync(

@@ -1,18 +1,15 @@
-// The decision made when a transaction releases its lock on an item.
+include "LockDecision.dfy"
+
+// Properties of the decision made when a transaction releases its lock.
 //
-// `GuardedRelease` is a branch-for-branch transcription of
-// VersionedItemStore.ToReleaseLockTransactWriteItem, which Protocol.dfy proves
-// safe. It is kept honest by LockReleaseConformanceTests, which compares the C#
-// with the table printed by `Main` for every possible input.
+// `GuardedRelease`, in LockDecision.dfy, is the decision, and is the code that
+// ships. `OriginalRelease` is the logic it replaced, kept to show what was wrong.
 //
-// `OriginalRelease` is the logic it replaced, kept to show what was wrong.
+// `Main` prints the decision for every possible input. LockReleaseConformanceTests
+// uses the table to check the C# around the decision, which converts the item's
+// state to a Snapshot, and the decision to a DynamoDB request.
 module LockRelease {
-  datatype Option<+T> = None | Some(value: T)
-
-  datatype Action = Get | ConditionCheck | Put | Update | Delete
-
-  // Whose transaction id is in _TxId, from the point of view of one transaction.
-  datatype Owner = Us | Them
+  import opened LockDecision
 
   // A stored item. The user's attributes are abstracted to a single integer.
   // A transient item is a placeholder row, created only to hold a lock on a key
@@ -30,23 +27,9 @@ module LockRelease {
 
   const Absent := Item(None, None, false, false)
 
-  // What a process remembers about an item after reading it (ItemTransactionState).
-  datatype Snapshot = Snapshot(present: bool, lock: Option<Owner>, applied: bool, transient: bool)
-
   function Observe(i: Item): Snapshot {
     Snapshot(i.Exists(), i.lock, i.applied, i.transient)
   }
-
-  // The write sent to DynamoDB, with the condition attached to it.
-  datatype Write =
-    | Skip                            // nothing is sent
-    | Unsupported                     // the C# throws NotSupportedException
-    | CheckUnlocked                   // if no lock
-    | DeleteRow(ifTransient: bool)    // if locked by us (and still transient)
-    | Unlock(ifNotApplied: bool)      // if locked by us (and not applied)
-    | RestoreImage(ifOurs: bool)      // unconditional when ifOurs is false
-
-  predicate IsRead(a: Action) { a.Get? || a.ConditionCheck? }
 
   function OriginalRelease(a: Action, rollback: bool, s: Snapshot, hasImage: bool): Write {
     if s.transient && (IsRead(a) || rollback) then DeleteRow(true)
@@ -57,17 +40,6 @@ module LockRelease {
     else if rollback && !IsRead(a) && s.applied then RestoreImage(false)
     else if !rollback && s.lock.None? then Skip
     else Unlock(false)
-  }
-
-  function GuardedRelease(a: Action, rollback: bool, s: Snapshot, hasImage: bool): Write {
-    if s.lock != Some(Us) then Skip   // already released, or never acquired
-    else if s.transient && (IsRead(a) || rollback) then DeleteRow(true)
-    else if a.Delete? && !rollback then DeleteRow(false)
-    else if rollback && !IsRead(a) && s.applied then
-      if hasImage then RestoreImage(true) else Unsupported
-    // A read that sees `applied` only happens when releasing the lock of a
-    // transaction whose row is missing. There is no image, so the item is kept.
-    else Unlock(rollback && !s.applied)
   }
 
   // DynamoDB's atomic conditional write. None means the condition failed.

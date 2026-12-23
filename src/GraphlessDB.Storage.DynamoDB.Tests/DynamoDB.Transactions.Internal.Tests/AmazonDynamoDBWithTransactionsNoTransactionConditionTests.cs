@@ -470,6 +470,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var conditionCheck = capturedRequest.TransactItems[0].ConditionCheck;
             Assert.IsNotNull(conditionCheck);
             Assert.AreEqual("TestTable", conditionCheck.TableName);
+            Assert.IsTrue(conditionCheck.ConditionExpression.StartsWith("(attribute_not_exists(Id)) AND ", StringComparison.Ordinal));
             Assert.IsTrue(conditionCheck.ConditionExpression.Contains("attribute_not_exists(#_TxId)"));
             Assert.IsTrue(conditionCheck.ConditionExpression.Contains("attribute_not_exists(#_TxA)"));
             Assert.IsTrue(conditionCheck.ConditionExpression.Contains("attribute_not_exists(#_TxT)"));
@@ -477,12 +478,14 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         }
 
         [TestMethod]
-        public async Task WithNoExistingTransactionConditionConditionCheckThrowsForUnsupportedExpression()
+        public async Task WithNoExistingTransactionConditionConditionCheckKeepsAnyExpression()
         {
+            TransactWriteItemsRequest? capturedRequest = null;
             var mockDynamoDB = new MockAmazonDynamoDB
             {
                 TransactWriteItemsAsyncFunc = (req, ct) =>
                 {
+                    capturedRequest = req;
                     return Task.FromResult(new TransactWriteItemsResponse());
                 }
             };
@@ -505,8 +508,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 ]
             };
 
-            await Assert.ThrowsExceptionAsync<NotSupportedException>(() =>
-                service.TransactWriteItemsAsync(request, CancellationToken.None));
+            await service.TransactWriteItemsAsync(request, CancellationToken.None);
+
+            Assert.IsNotNull(capturedRequest);
+            Assert.IsTrue(capturedRequest.TransactItems[0].ConditionCheck.ConditionExpression.StartsWith("(attribute_exists(Name)) AND ", StringComparison.Ordinal));
         }
 
         [TestMethod]

@@ -9,6 +9,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -1559,7 +1560,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             };
         }
 
-        // Modelled by GuardedRelease in src/Verification/LockRelease.dfy, which must be changed to match.
+        // The decision is GuardedRelease in src/Verification/LockDecision.dfy, from which its C# is generated. This only
+        // converts to and from it, which LockReleaseConformanceTests checks for every input.
         // The state may be out of date, so every write is conditional on the transaction still holding the lock.
         private static TransactWriteItem? ToReleaseLockTransactWriteItem(
             TransactionId id,
@@ -1568,84 +1570,98 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             bool rollback,
             ItemRecord? rollbackImage)
         {
-            if (itemTransactionState.TransactionId != id.Id)
+            var decision = Verified.LockDecision.__default.GuardedRelease(
+                ToVerifiedAction(itemTransactionState.LockItemRequestAction.RequestAction),
+                rollback,
+                ToVerifiedSnapshot(id, itemTransactionState),
+                rollbackImage != null);
+
+            return decision switch
             {
-                // Already released, or never locked by this transaction
-                return null;
+                Verified.LockDecision.Write_Skip => null,
+                Verified.LockDecision.Write_DeleteRow delete => ToReleaseLockDelete(id, itemKey, delete.dtor_ifTransient),
+                Verified.LockDecision.Write_Unlock unlock => ToReleaseLockUpdate(id, itemKey, unlock.dtor_ifNotApplied),
+                Verified.LockDecision.Write_RestoreImage when rollbackImage != null => ToReleaseLockPut(id, itemKey, rollbackImage),
+                Verified.LockDecision.Write_Unsupported => throw new NotSupportedException("Rollback without backup image not supported"),
+                _ => throw new UnreachableException("GuardedRelease is proved not to return this"),
+            };
+        }
+
+        private static Verified.LockDecision._IAction ToVerifiedAction(RequestAction action)
+        {
+            return action switch
+            {
+                RequestAction.Get => Verified.LockDecision.Action.create_Get(),
+                RequestAction.ConditionCheck => Verified.LockDecision.Action.create_ConditionCheck(),
+                RequestAction.Put => Verified.LockDecision.Action.create_Put(),
+                RequestAction.Update => Verified.LockDecision.Action.create_Update(),
+                RequestAction.Delete => Verified.LockDecision.Action.create_Delete(),
+                _ => throw new NotSupportedException($"Request action {action} not supported"),
+            };
+        }
+
+        private static Verified.LockDecision._ISnapshot ToVerifiedSnapshot(TransactionId id, ItemTransactionState state)
+        {
+            var owner = state.TransactionId == null
+                ? Verified.LockDecision.Option<Verified.LockDecision._IOwner>.create_None()
+                : Verified.LockDecision.Option<Verified.LockDecision._IOwner>.create_Some(
+                    state.TransactionId == id.Id
+                        ? Verified.LockDecision.Owner.create_Us()
+                        : Verified.LockDecision.Owner.create_Them());
+
+            return Verified.LockDecision.Snapshot.create(state.Exists, owner, state.IsApplied, state.IsTransient);
+        }
+
+        private static TransactWriteItem ToReleaseLockDelete(TransactionId id, ItemKey itemKey, bool ifTransient)
+        {
+            var names = new Dictionary<string, string> {
+                { $"#{ItemAttributeName.TXID.Value}", ItemAttributeName.TXID.Value }
+            };
+
+            var condition = $"#{ItemAttributeName.TXID.Value} = :{ItemAttributeName.TXID.Value}_expected";
+            if (ifTransient)
+            {
+                names.Add($"#{ItemAttributeName.TRANSIENT.Value}", ItemAttributeName.TRANSIENT.Value);
+                condition += $" AND attribute_exists(#{ItemAttributeName.TRANSIENT.Value})";
             }
 
-            var isGet = itemTransactionState.LockItemRequestAction.RequestAction is RequestAction.Get or
-                        RequestAction.ConditionCheck;
-
-            var isTransientGet = itemTransactionState.IsTransient && isGet;
-            var isTransientRollback = itemTransactionState.IsTransient && rollback;
-            if (isTransientGet || isTransientRollback)
+            return new TransactWriteItem
             {
-                return new TransactWriteItem
+                Delete = new Delete
                 {
-                    Delete = new Delete
-                    {
-                        TableName = itemKey.TableName,
-                        Key = itemKey.Key.Items.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()),
-                        ConditionExpression = $"#{ItemAttributeName.TXID.Value} = :{ItemAttributeName.TXID.Value}_expected AND attribute_exists(#{ItemAttributeName.TRANSIENT.Value})",
-                        ExpressionAttributeNames = new Dictionary<string, string> {
-                            { $"#{ItemAttributeName.TXID.Value}", ItemAttributeName.TXID.Value },
-                            { $"#{ItemAttributeName.TRANSIENT.Value}", ItemAttributeName.TRANSIENT.Value }
-                        },
-                        ExpressionAttributeValues = new Dictionary<string, AttributeValue> {
-                            { $":{ItemAttributeName.TXID.Value}_expected", AttributeValueFactory.CreateS(id.Id)},
-                        }
+                    TableName = itemKey.TableName,
+                    Key = itemKey.Key.Items.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()),
+                    ConditionExpression = condition,
+                    ExpressionAttributeNames = names,
+                    ExpressionAttributeValues = new Dictionary<string, AttributeValue> {
+                        { $":{ItemAttributeName.TXID.Value}_expected", AttributeValueFactory.CreateS(id.Id)},
                     }
-                };
-            }
+                }
+            };
+        }
 
-            if (itemTransactionState.LockItemRequestAction.RequestAction == RequestAction.Delete && !rollback)
+        private static TransactWriteItem ToReleaseLockPut(TransactionId id, ItemKey itemKey, ItemRecord rollbackImage)
+        {
+            return new TransactWriteItem
             {
-                return new TransactWriteItem
+                Put = new Put
                 {
-                    Delete = new Delete
-                    {
-                        TableName = itemKey.TableName,
-                        Key = itemKey.Key.Items.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()),
-                        ConditionExpression = $"#{ItemAttributeName.TXID.Value} = :{ItemAttributeName.TXID.Value}_expected",
-                        ExpressionAttributeNames = new Dictionary<string, string> {
-                            { $"#{ItemAttributeName.TXID.Value}", ItemAttributeName.TXID.Value }
-                        },
-                        ExpressionAttributeValues = new Dictionary<string, AttributeValue> {
-                            { $":{ItemAttributeName.TXID.Value}_expected", AttributeValueFactory.CreateS(id.Id)},
-                        }
+                    TableName = itemKey.TableName,
+                    Item = rollbackImage.AttributeValues.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()),
+                    ConditionExpression = $"#{ItemAttributeName.TXID.Value} = :{ItemAttributeName.TXID.Value}_expected",
+                    ExpressionAttributeNames = new Dictionary<string, string> {
+                        { $"#{ItemAttributeName.TXID.Value}", ItemAttributeName.TXID.Value }
+                    },
+                    ExpressionAttributeValues = new Dictionary<string, AttributeValue> {
+                        { $":{ItemAttributeName.TXID.Value}_expected", AttributeValueFactory.CreateS(id.Id)},
                     }
-                };
-            }
+                }
+            };
+        }
 
-            if (rollback && !isGet && itemTransactionState.IsApplied && rollbackImage == null)
-            {
-                throw new NotSupportedException("Rollback without backup image not supported");
-            }
-
-            if (rollback && !isGet && itemTransactionState.IsApplied && rollbackImage != null)
-            {
-                // If we have 'applied' an update operation then we must use an image to restore it
-                return new TransactWriteItem
-                {
-                    Put = new Put
-                    {
-                        TableName = itemKey.TableName,
-                        Item = rollbackImage.AttributeValues.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()),
-                        ConditionExpression = $"#{ItemAttributeName.TXID.Value} = :{ItemAttributeName.TXID.Value}_expected",
-                        ExpressionAttributeNames = new Dictionary<string, string> {
-                            { $"#{ItemAttributeName.TXID.Value}", ItemAttributeName.TXID.Value }
-                        },
-                        ExpressionAttributeValues = new Dictionary<string, AttributeValue> {
-                            { $":{ItemAttributeName.TXID.Value}_expected", AttributeValueFactory.CreateS(id.Id)},
-                        }
-                    }
-                };
-            }
-
-            // When rolling back, the write may have been applied since the state was read. If so this must fail, because
-            // the item then has to be restored from its image.
-            var notAppliedCondition = rollback && !itemTransactionState.IsApplied
+        private static TransactWriteItem ToReleaseLockUpdate(TransactionId id, ItemKey itemKey, bool ifNotApplied)
+        {
+            var notAppliedCondition = ifNotApplied
                 ? $" AND attribute_not_exists(#{ItemAttributeName.APPLIED.Value})"
                 : string.Empty;
 
@@ -1659,8 +1675,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                     UpdateExpression = $"REMOVE {string.Join(", ", ItemAttributeName.Values.Select(v => $"#{v.Value}"))}",
                     ExpressionAttributeNames = ItemAttributeName.Values.ToDictionary(k => $"#{k.Value}", v => v.Value),
                     ExpressionAttributeValues = new Dictionary<string, AttributeValue> {
-                            { $":{ItemAttributeName.TXID.Value}_expected", AttributeValueFactory.CreateS(id.Id)},
-                        }
+                        { $":{ItemAttributeName.TXID.Value}_expected", AttributeValueFactory.CreateS(id.Id)},
+                    }
                 }
             };
         }

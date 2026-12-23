@@ -5,6 +5,7 @@ include "Protocol.dfy"
 //
 // In all of them our transaction adds 10 to an item that holds 1.
 module Counterexamples {
+  import opened LockDecision
   import opened LockRelease
   import opened Protocol
 

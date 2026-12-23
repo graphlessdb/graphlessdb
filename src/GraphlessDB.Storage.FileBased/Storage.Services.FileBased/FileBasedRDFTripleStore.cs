@@ -104,7 +104,7 @@ namespace GraphlessDB.Storage.Services.FileBased
 
                 var subjectTriples = partition
                     .Where(t => t.Subject == request.Subject)
-                    .OrderBy(t => t.Predicate)
+                    .OrderBy(t => t.Predicate, StringComparer.Ordinal)
                     .ToList();
 
                 if (subjectTriples.Count == 0)
@@ -157,8 +157,8 @@ namespace GraphlessDB.Storage.Services.FileBased
                 var matchingEntries = index
                     .Where(e => e.Partition == request.Partition)
                     .Where(e => e.Predicate.StartsWith(request.PredicateBeginsWith, StringComparison.Ordinal))
-                    .OrderBy(e => e.Predicate)
-                    .ThenBy(e => e.Subject)
+                    .OrderBy(e => e.Predicate, StringComparer.Ordinal)
+                    .ThenBy(e => e.Subject, StringComparer.Ordinal)
                     .ToList();
 
                 if (request.ExclusiveStartKey != null)
@@ -171,7 +171,7 @@ namespace GraphlessDB.Storage.Services.FileBased
                     {
                         matchingEntries = request.ScanIndexForward
                             ? matchingEntries.Skip(startIndex + 1).ToList()
-                            : matchingEntries.Take(startIndex).Reverse().ToList();
+                            : matchingEntries.Take(startIndex).ToList();
                     }
                 }
 
@@ -310,10 +310,10 @@ namespace GraphlessDB.Storage.Services.FileBased
         {
             var filePath = GetDataFilePath(partitionIndex);
             var sortedTriples = triples
-                .OrderBy(t => t.Partition)
-                .ThenBy(t => t.Subject)
-                .ThenBy(t => t.Predicate)
-                .ThenBy(t => t.IndexedObject)
+                .OrderBy(t => t.Partition, StringComparer.Ordinal)
+                .ThenBy(t => t.Subject, StringComparer.Ordinal)
+                .ThenBy(t => t.Predicate, StringComparer.Ordinal)
+                .ThenBy(t => t.IndexedObject, StringComparer.Ordinal)
                 .ToList();
 
             using var writer = new StreamWriter(filePath);
@@ -329,10 +329,10 @@ namespace GraphlessDB.Storage.Services.FileBased
         {
             var filePath = GetPredicateIndexFilePath(partitionIndex);
             var sortedEntries = entries
-                .OrderBy(e => e.Partition)
-                .ThenBy(e => e.Predicate)
-                .ThenBy(e => e.Subject)
-                .ThenBy(e => e.IndexedObject)
+                .OrderBy(e => e.Partition, StringComparer.Ordinal)
+                .ThenBy(e => e.Predicate, StringComparer.Ordinal)
+                .ThenBy(e => e.Subject, StringComparer.Ordinal)
+                .ThenBy(e => e.IndexedObject, StringComparer.Ordinal)
                 .ToList();
 
             using var writer = new StreamWriter(filePath);

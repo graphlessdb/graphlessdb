@@ -8,6 +8,7 @@ include "LockRelease.dfy"
 //
 // Each step is one atomic DynamoDB call, so every interleaving is a list of steps.
 module Protocol {
+  import opened LockDecision
   import opened LockRelease
 
   // The request the transaction makes of this item. Add exists because, unlike

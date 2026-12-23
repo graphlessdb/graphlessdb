@@ -71,6 +71,46 @@ namespace GraphlessDB.Storage.FileBased.Tests
             return new RDFTriple(subject, predicate, indexedObject, obj, partition, versionDetail);
         }
 
+        // Bug 9 in src/Verification/BUGS.md. Paging relies on ordinal order, in which upper case comes first.
+        [TestMethod]
+        public async Task QueryByPartitionReturnsPredicatesInOrdinalOrder()
+        {
+            var predicates = await QueryPredicatesAsync("a,B,c,D", null, true, 10);
+            Assert.AreEqual("B,D,a,c", predicates);
+        }
+
+        // Bug 10 in src/Verification/BUGS.md
+        [TestMethod]
+        public async Task QueryByPartitionBackwardsContinuesFromCursor()
+        {
+            var predicates = await QueryPredicatesAsync("1,2,3,4", "4", false, 2);
+            Assert.AreEqual("3,2", predicates);
+        }
+
+        private async Task<string> QueryPredicatesAsync(string stored, string? startKey, bool forward, int limit)
+        {
+            var store = CreateStore();
+            var writes = stored
+                .Split(',')
+                .Select(p => WriteRDFTriple.Create(new AddRDFTriple(TableName, CreateTriple(p, p))))
+                .ToImmutableList();
+            await store.WriteRDFTriplesAsync(new WriteRDFTriplesRequest("token", false, writes), CancellationToken.None);
+
+            var response = await store.QueryRDFTriplesByPartitionAndPredicateAsync(
+                new QueryRDFTriplesByPartitionAndPredicateRequest(
+                    TableName,
+                    "0",
+                    string.Empty,
+                    startKey == null ? null : new RDFTripleKeyWithPartition(startKey, startKey, "0"),
+                    forward,
+                    limit,
+                    true,
+                    true),
+                CancellationToken.None);
+
+            return string.Join(",", response.Items.Select(i => i.Predicate));
+        }
+
         [TestMethod]
         public void ConstructorInitializesStorageDirectory()
         {
