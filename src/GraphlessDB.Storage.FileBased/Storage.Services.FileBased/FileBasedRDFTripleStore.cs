@@ -423,7 +423,7 @@ namespace GraphlessDB.Storage.Services.FileBased
 
             if (triples.Any(t => t.Subject == request.Item.Subject && t.Predicate == request.Item.Predicate))
             {
-                throw new GraphlessDBOperationException("Item already exists");
+                throw new GraphlessDBConcurrencyException("Item already exists");
             }
 
             triples.Add(request.Item);
@@ -448,7 +448,7 @@ namespace GraphlessDB.Storage.Services.FileBased
 
             if (existingIndex < 0)
             {
-                throw new GraphlessDBOperationException("Item does not exist");
+                throw new GraphlessDBConcurrencyException("Item does not exist");
             }
 
             var existing = triples[existingIndex];
@@ -479,7 +479,7 @@ namespace GraphlessDB.Storage.Services.FileBased
 
             if (existingIndex < 0)
             {
-                throw new GraphlessDBOperationException("Item does not exist");
+                throw new GraphlessDBConcurrencyException("Item does not exist");
             }
 
             var existing = triples[existingIndex];
@@ -514,7 +514,7 @@ namespace GraphlessDB.Storage.Services.FileBased
 
             if (existingIndex < 0)
             {
-                throw new GraphlessDBOperationException("Item does not exist");
+                throw new GraphlessDBConcurrencyException("Item does not exist");
             }
 
             var existing = triples[existingIndex];
@@ -560,7 +560,7 @@ namespace GraphlessDB.Storage.Services.FileBased
 
             if (existingIndex < 0)
             {
-                throw new GraphlessDBOperationException("Item does not exist");
+                throw new GraphlessDBConcurrencyException("Item does not exist");
             }
 
             var existing = triples[existingIndex];
@@ -594,7 +594,7 @@ namespace GraphlessDB.Storage.Services.FileBased
 
             if (existing == null)
             {
-                throw new GraphlessDBOperationException("Item does not exist");
+                throw new GraphlessDBConcurrencyException("Item does not exist");
             }
 
             if (request.VersionDetailCondition.NodeVersion.HasValue &&

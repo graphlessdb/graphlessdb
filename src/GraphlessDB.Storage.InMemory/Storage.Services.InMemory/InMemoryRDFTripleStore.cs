@@ -17,69 +17,85 @@ using Microsoft.Extensions.Options;
 
 namespace GraphlessDB.Storage.Services.InMemory
 {
-    internal sealed class InMemoryRDFTripleStore : IRDFTripleStore<StoreType.Data>
+    /// <summary>
+    /// Behaves as the DynamoDB store does, so that code which works with one works with the other.
+    /// RDFTripleStoreDynamoDBLocalTests compares the two.
+    /// </summary>
+    internal sealed class InMemoryRDFTripleStore(
+        IOptions<GraphOptions> graphOptions, IInMemoryRDFEventReader rdfEventHandler) : IRDFTripleStore<StoreType.Data>
     {
-        private readonly Dictionary<string, InMemoryRDFTripleStoreTable> _tables;
-        private readonly Dictionary<string, InMemoryRDFTripleStoreIndexTable> _indexes;
-        private readonly Threading.Lock _locker;
-        private readonly IInMemoryRDFEventReader _rdfEventHandler;
+        private readonly Threading.Lock _locker = new();
+        private readonly IInMemoryRDFEventReader _rdfEventHandler = rdfEventHandler
+            ?? throw new ArgumentNullException(nameof(rdfEventHandler));
 
-        public InMemoryRDFTripleStore(IOptions<GraphOptions> graphOptions, IInMemoryRDFEventReader rdfEventHandler)
-        {
-            _locker = new Threading.Lock();
-
-            _tables = new Dictionary<string, InMemoryRDFTripleStoreTable>
-            {
-                { graphOptions.Value.TableName, InMemoryRDFTripleStoreTable.Create(graphOptions.Value.TableName, graphOptions.Value.PartitionCount) },
-            };
-
-            _indexes = new Dictionary<string, InMemoryRDFTripleStoreIndexTable>
-            {
-                {
-                    GetByPredicateIndexName(graphOptions.Value.TableName),
-                    InMemoryRDFTripleStoreIndexTable.Create(GetByPredicateIndexName(graphOptions.Value.TableName), graphOptions.Value.PartitionCount)
-                },
-                {
-                    GetByIndexedObjectIndexName(graphOptions.Value.TableName),
-                    InMemoryRDFTripleStoreIndexTable.Create(GetByIndexedObjectIndexName(graphOptions.Value.TableName), graphOptions.Value.PartitionCount)
-                },
-            };
-            _rdfEventHandler = rdfEventHandler ?? throw new ArgumentNullException(nameof(rdfEventHandler));
-        }
+        // Never modified, only replaced, so that a write that fails part way through changes nothing
+        private volatile ImmutableDictionary<string, InMemoryRDFTripleStoreTable> _tables = ImmutableDictionary<string, InMemoryRDFTripleStoreTable>
+            .Empty
+            .Add(graphOptions.Value.TableName, InMemoryRDFTripleStoreTable.Empty);
 
         public Task<GetRDFTriplesResponse> GetRDFTriplesAsync(
             GetRDFTriplesRequest request, CancellationToken cancellationToken)
         {
-            lock (_locker)
-            {
-                return Task.FromResult(
-                    new GetRDFTriplesResponse(request
-                        .Keys
-                        .Select(key => GetRDFTriple(request.TableName, key))
-                        .ToImmutableList(),
-                        RDFTripleStoreConsumedCapacity.None()));
-            }
+            var table = GetTable(_tables, request.TableName);
+            return Task.FromResult(new GetRDFTriplesResponse(
+                request.Keys.Select(key => table.Items.GetValueOrDefault(Validate(key))).ToImmutableList(),
+                RDFTripleStoreConsumedCapacity.None()));
         }
 
         public Task<ScanRDFTriplesResponse> ScanRDFTriplesAsync(
             ScanRDFTriplesRequest request, CancellationToken cancellationToken)
         {
-            lock (_locker)
+            var table = GetTable(_tables, request.TableName);
+            var (items, hasNextPage) = GetPage(
+                table.KeysBySubject,
+                new RDFTripleKey(string.Empty, string.Empty),
+                request.ExclusiveStartKey,
+                _ => true,
+                key => table.Items[key],
+                true,
+                request.Limit,
+                cancellationToken);
+
+            return Task.FromResult(new ScanRDFTriplesResponse(items, hasNextPage, RDFTripleStoreConsumedCapacity.None()));
+        }
+
+        public Task<QueryRDFTriplesResponse> QueryRDFTriplesAsync(
+            QueryRDFTriplesRequest request, CancellationToken cancellationToken)
+        {
+            var table = GetTable(_tables, request.TableName);
+            var (items, hasNextPage) = GetPage(
+                table.KeysBySubject,
+                Validate(new RDFTripleKey(request.Subject, request.PredicateBeginsWith)),
+                request.ExclusiveStartKey,
+                key => key.Subject == request.Subject && key.Predicate.StartsWith(request.PredicateBeginsWith, StringComparison.Ordinal),
+                key => table.Items[key],
+                request.ScanIndexForward,
+                request.Limit,
+                cancellationToken);
+
+            return Task.FromResult(new QueryRDFTriplesResponse(items, hasNextPage, RDFTripleStoreConsumedCapacity.None()));
+        }
+
+        public Task<QueryRDFTriplesResponse> QueryRDFTriplesByPartitionAndPredicateAsync(
+            QueryRDFTriplesByPartitionAndPredicateRequest request, CancellationToken cancellationToken)
+        {
+            if (request.ExclusiveStartKey != null && request.ExclusiveStartKey.Partition != request.Partition)
             {
-                // TODO Single partition limitation
-                var partition = _tables[request.TableName].Partitions.Single();
-
-                if (request.ExclusiveStartKey != null)
-                {
-                    throw new NotSupportedException();
-                }
-
-                var hasNextPage = partition.ItemsByKey.Count <= request.Limit;
-                return Task.FromResult(new ScanRDFTriplesResponse(
-                    partition.ItemsByKey.Values.Take(request.Limit).ToImmutableList(),
-                    hasNextPage,
-                    RDFTripleStoreConsumedCapacity.None()));
+                throw new ArgumentException("ExclusiveStartKey partition and request partition are not the same");
             }
+
+            var table = GetTable(_tables, request.TableName);
+            var (items, hasNextPage) = GetPage(
+                table.KeysByPartition,
+                new RDFTripleKeyWithPartition(string.Empty, request.PredicateBeginsWith, request.Partition),
+                request.ExclusiveStartKey,
+                key => key.Partition == request.Partition && key.Predicate.StartsWith(request.PredicateBeginsWith, StringComparison.Ordinal),
+                key => table.Items[new RDFTripleKey(key.Subject, key.Predicate)],
+                request.ScanIndexForward,
+                request.Limit,
+                cancellationToken);
+
+            return Task.FromResult(new QueryRDFTriplesResponse(items, hasNextPage, RDFTripleStoreConsumedCapacity.None()));
         }
 
         public Task<WriteRDFTriplesResponse> WriteRDFTriplesAsync(
@@ -87,11 +103,24 @@ namespace GraphlessDB.Storage.Services.InMemory
         {
             lock (_locker)
             {
-                request.Items.ForEach(WriteRDFTriple);
+                // DynamoDB does not allow this, as every condition is checked before any write is made
+                if (request.Items.Select(GetTableNameAndKey).Distinct().Count() < request.Items.Count)
+                {
+                    throw new GraphlessDBOperationException("A request cannot include more than one operation on an item");
+                }
+
+                _tables = request.DisableTransaction
+                    ? request.Items.Aggregate(_tables, DeleteIfExists)
+                    : request.Items.Aggregate(_tables, Write);
             }
 
             request.Items.ForEach(OnWriteRDFTripleEvent);
             return Task.FromResult(new WriteRDFTriplesResponse(RDFTripleStoreConsumedCapacity.None()));
+        }
+
+        public Task RunHouseKeepingAsync(CancellationToken cancellationToken)
+        {
+            return Task.CompletedTask;
         }
 
         private void OnWriteRDFTripleEvent(WriteRDFTriple value)
@@ -109,576 +138,183 @@ namespace GraphlessDB.Storage.Services.InMemory
             }
         }
 
-        public Task<QueryRDFTriplesResponse> QueryRDFTriplesAsync(
-            QueryRDFTriplesRequest request, CancellationToken cancellationToken)
+        // The keys that match must be next to each other in the index
+        private static (ImmutableList<RDFTriple> Items, bool HasNextPage) GetPage<TKey>(
+            ImmutableSortedSet<TKey> index,
+            TKey lowerBound,
+            TKey? exclusiveStartKey,
+            Func<TKey, bool> isMatch,
+            Func<TKey, RDFTriple> getItem,
+            bool forward,
+            int limit,
+            CancellationToken cancellationToken)
+            where TKey : class
         {
-            lock (_locker)
+            if (exclusiveStartKey != null && !isMatch(exclusiveStartKey))
             {
-                var tablePartition = _tables[request.TableName].Partitions[GetPartitionIndex(request.Subject)];
-                if (!tablePartition.PredicatesBySubject.SortKeysByPartitionKey.TryGetValue(request.Subject, out var predicates))
+                throw new GraphlessDBOperationException("Exclusive start key does not match the request");
+            }
+
+            var items = ImmutableList.CreateBuilder<RDFTriple>();
+            var position = GetStartPosition(index, lowerBound, exclusiveStartKey, isMatch, forward);
+            while (position >= 0 && position < index.Count && isMatch(index[position]))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (items.Count >= limit)
                 {
-                    return Task.FromResult(new QueryRDFTriplesResponse([], false, RDFTripleStoreConsumedCapacity.None()));
+                    return (items.ToImmutable(), true);
                 }
 
-                var exclusiveStartIndex = request.ExclusiveStartKey != null
-                    ? GetExclusiveStartIndex(request.ExclusiveStartKey, request.ScanIndexForward, predicates)
-                    : null;
+                items.Add(getItem(index[position]));
+                position += forward ? 1 : -1;
+            }
 
-                var sortKeyIndex = GetSortKeyStartIndexInclusive(
-                    predicates, exclusiveStartIndex, request.ScanIndexForward, request.PredicateBeginsWith);
+            return (items.ToImmutable(), false);
+        }
 
-                var items = ImmutableList<RDFTriple>.Empty;
-                while (request.ScanIndexForward ? sortKeyIndex < predicates.Count : sortKeyIndex > 0)
+        private static int GetStartPosition<TKey>(
+            ImmutableSortedSet<TKey> index, TKey lowerBound, TKey? exclusiveStartKey, Func<TKey, bool> isMatch, bool forward)
+            where TKey : class
+        {
+            // For a key that is not in the index, this is the complement of the position it would have
+            var start = index.IndexOf(exclusiveStartKey ?? lowerBound);
+            if (exclusiveStartKey != null)
+            {
+                return forward
+                    ? start >= 0 ? start + 1 : ~start
+                    : (start >= 0 ? start : ~start) - 1;
+            }
+
+            var first = start >= 0 ? start : ~start;
+            if (forward)
+            {
+                return first;
+            }
+
+            // Find the first key after those that match
+            var end = index.Count;
+            while (first < end)
+            {
+                var middle = first + ((end - first) / 2);
+                if (isMatch(index[middle]))
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-
-                    var predicate = predicates[sortKeyIndex];
-                    if (!predicate.StartsWith(request.PredicateBeginsWith, StringComparison.Ordinal))
-                    {
-                        break;
-                    }
-
-                    if (items.Count >= request.Limit)
-                    {
-                        return Task.FromResult(new QueryRDFTriplesResponse(items, true, RDFTripleStoreConsumedCapacity.None()));
-                    }
-
-                    var key = new RDFTripleKey(request.Subject, predicate);
-                    var item = tablePartition.ItemsByKey[key];
-                    items = items.Add(item);
-                    sortKeyIndex = request.ScanIndexForward ? sortKeyIndex + 1 : sortKeyIndex - 1;
+                    first = middle + 1;
                 }
-
-                return Task.FromResult(new QueryRDFTriplesResponse(items, false, RDFTripleStoreConsumedCapacity.None()));
-            }
-        }
-
-        public Task<QueryRDFTriplesResponse> QueryRDFTriplesByPartitionAndPredicateAsync(
-            QueryRDFTriplesByPartitionAndPredicateRequest request, CancellationToken cancellationToken)
-        {
-            if (request.ExclusiveStartKey != null && request.ExclusiveStartKey.Partition != request.Partition)
-            {
-                throw new ArgumentException("ExclusiveStartKey partition and request partition are not the same");
-            }
-
-            lock (_locker)
-            {
-                var indexPartition = _indexes[GetByPredicateIndexName(request.TableName)].Partitions[GetPartitionIndex(request.Partition)];
-                if (!indexPartition.SortKeysByPartitionKey.TryGetValue(request.Partition, out var predicates))
+                else
                 {
-                    return Task.FromResult(new QueryRDFTriplesResponse([], false, RDFTripleStoreConsumedCapacity.None()));
-                }
-
-                var rdfTripleKeys = indexPartition.RDFTripleKeysByPartitionKey[request.Partition];
-
-                var exclusiveStartIndex = request.ExclusiveStartKey != null
-                    ? GetExclusiveStartIndex(request.ExclusiveStartKey, request.ScanIndexForward, predicates, rdfTripleKeys)
-                    : null;
-
-                var sortKeyIndex = GetSortKeyStartIndexInclusive(
-                    predicates, exclusiveStartIndex, request.ScanIndexForward, request.PredicateBeginsWith);
-
-                var items = ImmutableList<RDFTriple>.Empty;
-                while (request.ScanIndexForward ? sortKeyIndex < predicates.Count : sortKeyIndex > 0)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-
-                    var predicate = predicates[sortKeyIndex];
-                    if (!predicate.StartsWith(request.PredicateBeginsWith, StringComparison.Ordinal))
-                    {
-                        break;
-                    }
-
-                    if (items.Count >= request.Limit)
-                    {
-                        return Task.FromResult(new QueryRDFTriplesResponse(items, true, RDFTripleStoreConsumedCapacity.None()));
-                    }
-
-                    var table = _tables[request.TableName];
-                    var rdfTripleKey = rdfTripleKeys[sortKeyIndex];
-                    var tablePartition = table.Partitions[GetPartitionIndex(rdfTripleKey.Subject)];
-                    var item = tablePartition.ItemsByKey[rdfTripleKey];
-                    items = items.Add(item);
-                    sortKeyIndex = request.ScanIndexForward ? sortKeyIndex + 1 : sortKeyIndex - 1;
-                }
-
-                return Task.FromResult(new QueryRDFTriplesResponse(items, false, RDFTripleStoreConsumedCapacity.None()));
-            }
-        }
-
-        public Task RunHouseKeepingAsync(CancellationToken cancellationToken)
-        {
-            return Task.CompletedTask;
-        }
-
-        private static int GetSortKeyStartIndexInclusive(
-            List<string> predicates, int? exclusiveStartIndex, bool scanIndexForward, string predicateBeginsWith)
-        {
-            return scanIndexForward
-                ? GetSortKeyScanningForwards(predicates, exclusiveStartIndex, predicateBeginsWith)
-                : GetSortKeyScanningBackwards(predicates, exclusiveStartIndex, predicateBeginsWith);
-        }
-
-        private static int GetSortKeyScanningBackwards(List<string> predicates, int? exclusiveStartIndex, string predicateBeginsWith)
-        {
-            return exclusiveStartIndex.HasValue
-                ? GetSortKeyScanningBackwardsWithExclusiveStartKey(predicates, exclusiveStartIndex.Value, predicateBeginsWith)
-                : GetSortKeyScanningBackwardsWithoutExclusiveStartKey(predicates, predicateBeginsWith);
-        }
-
-        private static int GetSortKeyScanningForwards(List<string> predicates, int? exclusiveStartIndex, string predicateBeginsWith)
-        {
-            var fwdInclusiveStartIndex = exclusiveStartIndex == null ? 0 : exclusiveStartIndex.Value + 1;
-            var fwdCount = predicates.Count - fwdInclusiveStartIndex;
-            var fwdIndex = predicates.BinarySearch(fwdInclusiveStartIndex, fwdCount, predicateBeginsWith, StringComparer.Ordinal);
-            if (fwdIndex < 0)
-            {
-                fwdIndex = ~fwdIndex;
-            }
-
-            return fwdIndex;
-        }
-
-        private static int GetSortKeyScanningBackwardsWithExclusiveStartKey(List<string> predicates, int exclusiveStartIndex, string predicateBeginsWith)
-        {
-            var revIndex = predicates.BinarySearch(0, exclusiveStartIndex - 1, predicateBeginsWith, StringComparer.Ordinal);
-            if (revIndex < 0)
-            {
-                revIndex = ~revIndex;
-            }
-
-            while (revIndex < exclusiveStartIndex - 1 && predicates[revIndex + 1].StartsWith(predicateBeginsWith, StringComparison.Ordinal))
-            {
-                revIndex++;
-            }
-
-            return revIndex;
-        }
-
-        private static int GetSortKeyScanningBackwardsWithoutExclusiveStartKey(List<string> predicates, string predicateBeginsWith)
-        {
-            var revIndex = predicates.BinarySearch(0, predicates.Count, predicateBeginsWith, StringComparer.Ordinal);
-            if (revIndex < 0)
-            {
-                revIndex = ~revIndex;
-            }
-
-            while (revIndex < predicates.Count - 1 && predicates[revIndex + 1].StartsWith(predicateBeginsWith, StringComparison.Ordinal))
-            {
-                revIndex++;
-            }
-
-            return revIndex;
-        }
-
-        private static int? GetExclusiveStartIndex(
-            RDFTripleKey exclusiveStartKey, bool scanIndexForward, List<string> predicates)
-        {
-            var exclusiveStartIndex = predicates.BinarySearch(exclusiveStartKey.Predicate, StringComparer.Ordinal);
-            if (exclusiveStartIndex < 0)
-            {
-                throw new GraphlessDBOperationException("Exclusive start could not be found");
-            }
-
-            if (scanIndexForward)
-            {
-                // Make sure we walk backwards to the beginning of the duplicate predicates
-                while (exclusiveStartIndex > 0 && predicates[exclusiveStartIndex - 1] == exclusiveStartKey.Predicate)
-                {
-                    exclusiveStartIndex--;
-                }
-            }
-            else
-            {
-                // Make sure we walk forwards to the beginning of the duplicate predicates
-                while (exclusiveStartIndex < predicates.Count - 1 && predicates[exclusiveStartIndex + 1] == exclusiveStartKey.Predicate)
-                {
-                    exclusiveStartIndex++;
+                    end = middle;
                 }
             }
 
-            // while (rdfTripleKeys[exclusiveStartIndex].Subject != exclusiveStartKey.Subject)
-            // {
-            //     exclusiveStartIndex = scanIndexForward ? exclusiveStartIndex + 1 : exclusiveStartIndex - 1;
-
-            //     if (rdfTripleKeys[exclusiveStartIndex].Predicate != exclusiveStartKey.Predicate)
-            //     {
-            //         throw new InvalidOperationException("Exclusive start could not be found");
-            //     }
-            // }
-
-            // exclusiveStartIndex = scanIndexForward ? exclusiveStartIndex + 1 : exclusiveStartIndex - 1;
-
-            return exclusiveStartIndex;
+            return first - 1;
         }
 
-        private static int? GetExclusiveStartIndex(
-            RDFTripleKeyWithPartition exclusiveStartKey, bool scanIndexForward, List<string> predicates, List<RDFTripleKey> rdfTripleKeys)
+        private static InMemoryRDFTripleStoreTable GetTable(
+            ImmutableDictionary<string, InMemoryRDFTripleStoreTable> tables, string tableName)
         {
-            var exclusiveStartIndex = predicates.BinarySearch(exclusiveStartKey.Predicate, StringComparer.Ordinal);
-            if (exclusiveStartIndex < 0)
-            {
-                throw new GraphlessDBOperationException("Exclusive start could not be found");
-            }
-
-            if (scanIndexForward)
-            {
-                // Make sure we walk backwards to the beginning of the duplicate predicates
-                while (exclusiveStartIndex > 0 && predicates[exclusiveStartIndex - 1] == exclusiveStartKey.Predicate)
-                {
-                    exclusiveStartIndex--;
-                }
-            }
-            else
-            {
-                // Make sure we walk forwards to the beginning of the duplicate predicates
-                while (exclusiveStartIndex < predicates.Count - 1 && predicates[exclusiveStartIndex + 1] == exclusiveStartKey.Predicate)
-                {
-                    exclusiveStartIndex++;
-                }
-            }
-
-            while (rdfTripleKeys[exclusiveStartIndex].Subject != exclusiveStartKey.Subject)
-            {
-                exclusiveStartIndex = scanIndexForward ? exclusiveStartIndex + 1 : exclusiveStartIndex - 1;
-
-                if (rdfTripleKeys[exclusiveStartIndex].Predicate != exclusiveStartKey.Predicate)
-                {
-                    throw new GraphlessDBOperationException("Exclusive start could not be found");
-                }
-            }
-
-            // exclusiveStartIndex = scanIndexForward ? exclusiveStartIndex + 1 : exclusiveStartIndex - 1;
-
-            return exclusiveStartIndex;
+            return tables.GetValueOrDefault(tableName)
+                ?? throw new GraphlessDBResourceNotFoundException($"Table {tableName} does not exist");
         }
 
-        private static string GetByPredicateIndexName(string tableName)
+        private static RDFTripleKey Validate(RDFTripleKey key)
         {
-            return $"{tableName}ByPredicate";
+            return string.IsNullOrWhiteSpace(key.Subject)
+                ? throw new ArgumentException("Subject cannot be null or whitespace.", nameof(key))
+                : key;
         }
 
-        private static string GetByIndexedObjectIndexName(string tableName)
+        private static (string TableName, RDFTripleKey Key) GetTableNameAndKey(WriteRDFTriple value)
         {
-            return $"{tableName}ByIndexedObject";
+            return value switch
+            {
+                { Add: { } add } => (add.TableName, add.Item.AsKey()),
+                { Update: { } update } => (update.TableName, update.Item.AsKey()),
+                { Delete: { } delete } => (delete.TableName, delete.Key),
+                { UpdateAllEdgesVersion: { } update } => (update.TableName, update.Key),
+                { IncrementAllEdgesVersion: { } increment } => (increment.TableName, increment.Key),
+                { CheckRDFTripleVersion: { } check } => (check.TableName, check.Key),
+                _ => throw new NotSupportedException(),
+            };
         }
 
-        private RDFTriple? GetRDFTriple(string tableName, RDFTripleKey key)
+        private static ImmutableDictionary<string, InMemoryRDFTripleStoreTable> DeleteIfExists(
+            ImmutableDictionary<string, InMemoryRDFTripleStoreTable> tables, WriteRDFTriple value)
         {
-            var partition = _tables[tableName].Partitions[GetPartitionIndex(key.Subject)];
-            partition.ItemsByKey.TryGetValue(key, out var item);
-            return item;
+            if (value.Delete == null)
+            {
+                throw new NotSupportedException("Only Deletes without a transaction are supported");
+            }
+
+            var table = GetTable(tables, value.Delete.TableName);
+            return tables.SetItem(value.Delete.TableName, table.Remove(Validate(value.Delete.Key)));
         }
 
-        private static int GetPartitionIndex(string subject)
+        private static ImmutableDictionary<string, InMemoryRDFTripleStoreTable> Write(
+            ImmutableDictionary<string, InMemoryRDFTripleStoreTable> tables, WriteRDFTriple value)
         {
-            if (string.IsNullOrWhiteSpace(subject))
+            var (tableName, key) = GetTableNameAndKey(value);
+            var table = GetTable(tables, tableName);
+            var existing = table.Items.GetValueOrDefault(Validate(key));
+
+            if (value.Add != null)
             {
-                throw new ArgumentException($"'{nameof(subject)}' cannot be null or whitespace.", nameof(subject));
+                return existing == null
+                    ? tables.SetItem(tableName, table.Set(value.Add.Item))
+                    : throw new GraphlessDBConcurrencyException("Item already exists");
             }
 
-            return 0;
-        }
-
-        private void WriteRDFTriple(WriteRDFTriple request)
-        {
-            if (request.Add != null)
+            if (existing == null)
             {
-                AddRDFTriple(request.Add);
-                return;
+                throw new GraphlessDBConcurrencyException("Item does not exist");
             }
 
-            if (request.Update != null)
+            if (value.Update != null)
             {
-                UpdateRDFTriple(request.Update);
-                return;
+                CheckVersion(existing, value.Update.VersionDetailCondition);
+                return tables.SetItem(tableName, table.Set(value.Update.Item));
             }
 
-            if (request.Delete != null)
+            if (value.Delete != null)
             {
-                DeleteRDFTriple(request.Delete);
-                return;
+                CheckVersion(existing, value.Delete.VersionDetailCondition);
+                return tables.SetItem(tableName, table.Remove(key));
             }
 
-            if (request.UpdateAllEdgesVersion != null)
+            if (value.UpdateAllEdgesVersion != null)
             {
-                UpdateAllEdgesVersion(request.UpdateAllEdgesVersion);
-                return;
+                CheckVersion(existing, value.UpdateAllEdgesVersion.VersionDetailCondition);
+                return tables.SetItem(tableName, table.Set(WithAllEdgesVersion(existing, _ => value.UpdateAllEdgesVersion.AllEdgesVersion)));
             }
 
-            if (request.IncrementAllEdgesVersion != null)
+            if (value.IncrementAllEdgesVersion != null)
             {
-                IncrementAllEdgesVersion(request.IncrementAllEdgesVersion);
-                return;
+                CheckVersion(existing, value.IncrementAllEdgesVersion.VersionDetailCondition);
+                return tables.SetItem(tableName, table.Set(WithAllEdgesVersion(existing, version => version + 1)));
             }
 
-            if (request.CheckRDFTripleVersion != null)
+            if (value.CheckRDFTripleVersion != null)
             {
-                CheckRDFTripleVersion(request.CheckRDFTripleVersion);
-                return;
+                CheckVersion(existing, value.CheckRDFTripleVersion.VersionDetailCondition);
+                return tables;
             }
 
             throw new NotSupportedException();
         }
 
-        private void CheckRDFTripleVersion(CheckRDFTripleVersion request)
+        private static void CheckVersion(RDFTriple item, VersionDetailCondition condition)
         {
-            var partition = _tables[request.TableName].Partitions[GetPartitionIndex(request.Key.Subject)];
-            var exists = partition.ItemsByKey.TryGetValue(request.Key, out var item);
-            if (!exists)
-            {
-                throw new GraphlessDBOperationException("Item does not exist");
-            }
-
-            if (request.VersionDetailCondition.NodeVersion.HasValue && (item?.VersionDetail == null || request.VersionDetailCondition.NodeVersion.Value != item.VersionDetail.NodeVersion))
-            {
-                throw new GraphlessDBConcurrencyException("Version constraint not matched");
-            }
-
-            if (request.VersionDetailCondition.AllEdgesVersion.HasValue && (item?.VersionDetail == null || request.VersionDetailCondition.AllEdgesVersion.Value != item.VersionDetail.AllEdgesVersion))
+            if ((condition.NodeVersion.HasValue && condition.NodeVersion != item.VersionDetail?.NodeVersion)
+                || (condition.AllEdgesVersion.HasValue && condition.AllEdgesVersion != item.VersionDetail?.AllEdgesVersion))
             {
                 throw new GraphlessDBConcurrencyException("Version constraint not matched");
             }
         }
 
-        private void IncrementAllEdgesVersion(IncrementRDFTripleAllEdgesVersion request)
+        private static RDFTriple WithAllEdgesVersion(RDFTriple item, Func<int, int> update)
         {
-            var partition = _tables[request.TableName].Partitions[GetPartitionIndex(request.Key.Subject)];
-            var exists = partition.ItemsByKey.TryGetValue(request.Key, out var item);
-            if (!exists || item == null)
-            {
-                throw new GraphlessDBOperationException("Item does not exist");
-            }
-
-            // TODO ???
-            // if (request.VersionDetailCondition.NodeVersion.HasValue && (item?.VersionDetail == null || request.VersionDetailCondition.NodeVersion.Value != item.VersionDetail.NodeVersion))
-            // {
-            //     throw new GraphlessDBConcurrencyException("Version constraint not matched");
-            // }
-
-            // if (request.VersionDetailCondition.AllEdgesVersion.HasValue && (item?.VersionDetail == null || request.VersionDetailCondition.AllEdgesVersion.Value != item.VersionDetail.AllEdgesVersion))
-            // {
-            //     throw new GraphlessDBConcurrencyException("Version constraint not matched");
-            // }
-
-            if (item.VersionDetail == null)
-            {
-                throw new GraphlessDBOperationException("VersionDetail was not expected to be null");
-            }
-
-            partition.ItemsByKey[request.Key] = new RDFTriple(
-                item.Subject,
-                item.Predicate,
-                item.IndexedObject,
-                item.Object,
-                item.Partition,
-                item.VersionDetail with
-                {
-                    AllEdgesVersion = item.VersionDetail.AllEdgesVersion + 1
-                });
-        }
-
-        private void UpdateAllEdgesVersion(UpdateRDFTripleAllEdgesVersion request)
-        {
-            var partition = _tables[request.TableName].Partitions[GetPartitionIndex(request.Key.Subject)];
-            var exists = partition.ItemsByKey.TryGetValue(request.Key, out var item);
-            if (!exists || item == null)
-            {
-                throw new GraphlessDBOperationException("Item does not exist");
-            }
-
-            if (request.VersionDetailCondition.NodeVersion.HasValue && (item?.VersionDetail == null || request.VersionDetailCondition.NodeVersion.Value != item.VersionDetail.NodeVersion))
-            {
-                throw new GraphlessDBConcurrencyException("Version constraint not matched");
-            }
-
-            if (request.VersionDetailCondition.AllEdgesVersion.HasValue && (item?.VersionDetail == null || request.VersionDetailCondition.AllEdgesVersion.Value != item.VersionDetail.AllEdgesVersion))
-            {
-                throw new GraphlessDBConcurrencyException("Version constraint not matched");
-            }
-
-            if (item.VersionDetail == null)
-            {
-                throw new GraphlessDBOperationException("VersionDetail was not expected to be null");
-            }
-
-            partition.ItemsByKey[request.Key] = new RDFTriple(
-                item.Subject,
-                item.Predicate,
-                item.IndexedObject,
-                item.Object,
-                item.Partition,
-                item.VersionDetail with
-                {
-                    AllEdgesVersion = request.AllEdgesVersion
-                });
-        }
-
-        private void DeleteRDFTriple(DeleteRDFTriple request)
-        {
-            var rdfTriple = DeleteRDFTripleInTable(request);
-            DeleteRDFTripleInByPredicateIndex(request, rdfTriple);
-            DeleteRDFTripleInByIndexedObjectIndex(request, rdfTriple);
-        }
-
-        private RDFTriple DeleteRDFTripleInTable(DeleteRDFTriple request)
-        {
-            var partition = _tables[request.TableName].Partitions[GetPartitionIndex(request.Key.Subject)];
-            var exists = partition.ItemsByKey.TryGetValue(request.Key, out var item);
-            if (!exists || item == null)
-            {
-                throw new GraphlessDBOperationException("Item does not exist");
-            }
-
-            if (request.VersionDetailCondition.NodeVersion.HasValue && (item?.VersionDetail == null || request.VersionDetailCondition.NodeVersion.Value != item.VersionDetail.NodeVersion))
-            {
-                throw new GraphlessDBConcurrencyException("Version constraint not matched");
-            }
-
-            if (request.VersionDetailCondition.AllEdgesVersion.HasValue && (item?.VersionDetail == null || request.VersionDetailCondition.AllEdgesVersion.Value != item.VersionDetail.AllEdgesVersion))
-            {
-                throw new GraphlessDBConcurrencyException("Version constraint not matched");
-            }
-
-            if (!partition.ItemsByKey.Remove(request.Key))
-            {
-                throw new GraphlessDBOperationException();
-            }
-
-            if (!partition.PredicatesBySubject.SortKeysByPartitionKey[request.Key.Subject].Remove(request.Key.Predicate))
-            {
-                throw new GraphlessDBOperationException();
-            }
-
-            return item;
-        }
-
-        private void DeleteRDFTripleInByPredicateIndex(DeleteRDFTriple request, RDFTriple rdfTriple)
-        {
-            var partition = _indexes[GetByPredicateIndexName(request.TableName)].Partitions[GetPartitionIndex(rdfTriple.Partition)];
-            var pos = partition.SortKeysByPartitionKey[rdfTriple.Partition].BinarySearch(rdfTriple.Predicate, StringComparer.Ordinal);
-            if (pos < 0)
-            {
-                throw new GraphlessDBOperationException();
-            }
-
-            partition.SortKeysByPartitionKey[rdfTriple.Partition].RemoveAt(pos);
-
-            partition.RDFTripleKeysByPartitionKey[rdfTriple.Partition].RemoveAt(pos);
-        }
-
-        private void DeleteRDFTripleInByIndexedObjectIndex(DeleteRDFTriple request, RDFTriple rdfTriple)
-        {
-            var partition = _indexes[GetByIndexedObjectIndexName(request.TableName)].Partitions[GetPartitionIndex(rdfTriple.Partition)];
-            var pos = partition.SortKeysByPartitionKey[rdfTriple.Partition].BinarySearch(rdfTriple.IndexedObject, StringComparer.Ordinal);
-            if (pos < 0)
-            {
-                throw new GraphlessDBOperationException();
-            }
-
-            partition.SortKeysByPartitionKey[rdfTriple.Partition].RemoveAt(pos);
-
-            partition.RDFTripleKeysByPartitionKey[rdfTriple.Partition].RemoveAt(pos);
-        }
-
-        private void UpdateRDFTriple(UpdateRDFTriple request)
-        {
-            UpdateRDFTripleInTable(request);
-            // TODO Update indexes ???
-        }
-
-        private void UpdateRDFTripleInTable(UpdateRDFTriple request)
-        {
-            var partition = _tables[request.TableName].Partitions[GetPartitionIndex(request.Item.Subject)];
-            var exists = partition.ItemsByKey.TryGetValue(request.Item.AsKey(), out var item);
-            if (!exists)
-            {
-                throw new GraphlessDBOperationException("Item does not exist");
-            }
-
-            if (request.VersionDetailCondition.NodeVersion.HasValue && (item?.VersionDetail == null || request.VersionDetailCondition.NodeVersion.Value != item.VersionDetail.NodeVersion))
-            {
-                throw new GraphlessDBConcurrencyException("Version constraint not matched");
-            }
-
-            if (request.VersionDetailCondition.AllEdgesVersion.HasValue && (item?.VersionDetail == null || request.VersionDetailCondition.AllEdgesVersion.Value != item.VersionDetail.AllEdgesVersion))
-            {
-                throw new GraphlessDBConcurrencyException("Version constraint not matched");
-            }
-
-            partition.ItemsByKey[request.Item.AsKey()] = request.Item;
-        }
-
-        private void AddRDFTriple(AddRDFTriple request)
-        {
-            AddRDFTripleToTable(request);
-            AddRDFTripleToByPredicateIndex(request);
-            AddRDFTripleToByIndexedObjectIndex(request);
-        }
-
-        private void AddRDFTripleToTable(AddRDFTriple request)
-        {
-            var partition = _tables[request.TableName].Partitions[GetPartitionIndex(request.Item.Subject)];
-            if (partition.ItemsByKey.ContainsKey(request.Item.AsKey()))
-            {
-                throw new GraphlessDBOperationException("Item already exists");
-            }
-
-            partition.ItemsByKey[request.Item.AsKey()] = request.Item;
-            if (!partition.PredicatesBySubject.SortKeysByPartitionKey.TryGetValue(request.Item.Subject, out var predicates))
-            {
-                predicates = [];
-                partition.PredicatesBySubject.SortKeysByPartitionKey[request.Item.Subject] = predicates;
-            }
-
-            var pos = predicates.BinarySearch(request.Item.Predicate, StringComparer.Ordinal);
-            if (pos >= 0)
-            {
-                throw new GraphlessDBOperationException("Key already exists");
-            }
-
-            pos = ~pos;
-            predicates.Insert(pos, request.Item.Predicate);
-        }
-
-        private void AddRDFTripleToByPredicateIndex(AddRDFTriple request)
-        {
-            var partition = _indexes[GetByPredicateIndexName(request.TableName)].Partitions[GetPartitionIndex(request.Item.Partition)];
-            if (!partition.SortKeysByPartitionKey.TryGetValue(request.Item.Partition, out var predicates))
-            {
-                predicates = [];
-                partition.SortKeysByPartitionKey[request.Item.Partition] = predicates;
-                partition.RDFTripleKeysByPartitionKey[request.Item.Partition] = [];
-            }
-
-            var pos = predicates.BinarySearch(request.Item.Predicate, StringComparer.Ordinal);
-            if (pos < 0)
-            {
-                pos = ~pos;
-            }
-
-            predicates.Insert(pos, request.Item.Predicate);
-            partition.RDFTripleKeysByPartitionKey[request.Item.Partition].Insert(pos, request.Item.AsKey());
-        }
-
-        private void AddRDFTripleToByIndexedObjectIndex(AddRDFTriple request)
-        {
-            var partition = _indexes[GetByIndexedObjectIndexName(request.TableName)].Partitions[GetPartitionIndex(request.Item.Partition)];
-            if (!partition.SortKeysByPartitionKey.TryGetValue(request.Item.Partition, out var indexedObjects))
-            {
-                indexedObjects = [];
-                partition.SortKeysByPartitionKey[request.Item.Partition] = indexedObjects;
-                partition.RDFTripleKeysByPartitionKey[request.Item.Partition] = [];
-            }
-
-            var pos = indexedObjects.BinarySearch(request.Item.IndexedObject, StringComparer.Ordinal);
-            if (pos < 0)
-            {
-                pos = ~pos;
-            }
-
-            indexedObjects.Insert(pos, request.Item.IndexedObject);
-            partition.RDFTripleKeysByPartitionKey[request.Item.Partition].Insert(pos, request.Item.AsKey());
+            return item.VersionDetail == null
+                ? throw new GraphlessDBOperationException("VersionDetail was not expected to be null")
+                : item with { VersionDetail = item.VersionDetail with { AllEdgesVersion = update(item.VersionDetail.AllEdgesVersion) } };
         }
     }
 }

@@ -300,7 +300,7 @@ namespace GraphlessDB.Tests
             Assert.IsNotNull(newPerson2);
 
             // Attempted create
-            await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(async () =>
+            await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(async () =>
             {
                 await services
                     .CreateScope()
@@ -434,7 +434,7 @@ namespace GraphlessDB.Tests
             Assert.IsNull(noFriendOfPerson2);
 
             // Attempted create
-            await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(async () =>
+            await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(async () =>
             {
                 await services
                     .CreateScope()

@@ -127,7 +127,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
         {
             var dynamoDBRequest = ToDynamoDBRequest(request);
             var dynamoDBResponse = await ScanAsync(dynamoDBRequest, cancellationToken);
-            var response = FromDynamoDBResponse(dynamoDBResponse);
+            var response = FromDynamoDBResponse(dynamoDBResponse, request.Limit);
             rdfTripleStoreConsumedCapacity.AddConsumedCapacity(response.ConsumedCapacity);
             return response;
         }
@@ -137,7 +137,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
         {
             var dynamoDbRequest = ToDynamoDBRequest(request);
             var dynamoDBResponse = await QueryAsync(dynamoDbRequest, cancellationToken);
-            var response = FromDynamoDBResponse(dynamoDBResponse);
+            var response = FromDynamoDBResponse(dynamoDBResponse, request.Limit);
             rdfTripleStoreConsumedCapacity.AddConsumedCapacity(response.ConsumedCapacity);
             return response;
         }
@@ -147,7 +147,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
         {
             var dynamoDbRequest = ToDynamoDBRequest(request);
             var dynamoDBResponse = await QueryAsync(dynamoDbRequest, cancellationToken);
-            var response = FromDynamoDBResponse(dynamoDBResponse);
+            var response = FromDynamoDBResponse(dynamoDBResponse, request.Limit);
             rdfTripleStoreConsumedCapacity.AddConsumedCapacity(response.ConsumedCapacity);
             return response;
         }
@@ -173,7 +173,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                     ? dataModelMapper.ToAttributeMap(request.ExclusiveStartKey)
                     : null,
                 ScanIndexForward = request.ScanIndexForward,
-                Limit = request.Limit,
+                Limit = GetLimitWithNextItem(request.Limit),
                 ConsistentRead = false, // NOT ALLOWED ON GLOBAL SECONDARY INDEXES
                 ReturnConsumedCapacity = GetReturnConsumedCapacity()
             };
@@ -195,7 +195,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                     ? dataModelMapper.ToAttributeMap(request.ExclusiveStartKey)
                     : null,
                 ScanIndexForward = request.ScanIndexForward,
-                Limit = request.Limit,
+                Limit = GetLimitWithNextItem(request.Limit),
                 ConsistentRead = request.ConsistentRead,
                 ReturnConsumedCapacity = GetReturnConsumedCapacity()
             };
@@ -219,28 +219,30 @@ namespace GraphlessDB.Storage.Services.DynamoDB
         }
 
         private ScanRDFTriplesResponse FromDynamoDBResponse(
-            ScanResponse dynamoDBResponse)
+            ScanResponse dynamoDBResponse, int limit)
         {
             return new ScanRDFTriplesResponse(
                 dynamoDBResponse
                     .Items
+                    .Take(limit)
                     .Where(item => !IsTransient(item))
                     .Select(dataModelMapper.ToRDFTriple)
                     .ToImmutableList(),
-                dynamoDBResponse.LastEvaluatedKey.Count > 0,
+                dynamoDBResponse.Items.Count > limit || dynamoDBResponse.LastEvaluatedKey.Count > 0,
                 FromConsumedCapacity(dynamoDBResponse.ConsumedCapacity));
         }
 
         private QueryRDFTriplesResponse FromDynamoDBResponse(
-            QueryResponse dynamoDBResponse)
+            QueryResponse dynamoDBResponse, int limit)
         {
             return new QueryRDFTriplesResponse(
                 dynamoDBResponse
                     .Items
+                    .Take(limit)
                     .Where(item => !IsTransient(item))
                     .Select(dataModelMapper.ToRDFTriple)
                     .ToImmutableList(),
-                dynamoDBResponse.LastEvaluatedKey.Count > 0,
+                dynamoDBResponse.Items.Count > limit || dynamoDBResponse.LastEvaluatedKey.Count > 0,
                 FromConsumedCapacity(dynamoDBResponse.ConsumedCapacity));
         }
 
@@ -249,13 +251,20 @@ namespace GraphlessDB.Storage.Services.DynamoDB
             return new ScanRequest
             {
                 TableName = request.TableName,
-                Limit = request.Limit,
+                Limit = GetLimitWithNextItem(request.Limit),
                 ExclusiveStartKey = request.ExclusiveStartKey != null
                     ? dataModelMapper.ToAttributeMap(request.ExclusiveStartKey)
                     : null,
                 ConsistentRead = request.ConsistentRead,
                 ReturnConsumedCapacity = GetReturnConsumedCapacity()
             };
+        }
+
+        // DynamoDB reports that there may be more items whenever the limit is reached, even if there are none. Reading one
+        // more than was asked for shows whether there are.
+        private static int GetLimitWithNextItem(int limit)
+        {
+            return limit < int.MaxValue ? limit + 1 : limit;
         }
 
         private static string GetByPredicateIndexName(string tableName)

@@ -151,8 +151,8 @@ Seen while planning, by reading only. Each needs a failing test before it goes i
 | `CommittedIsolatedGetItemService.BatchGetItemAsync` | Matches results to keys by position, but DynamoDB does not guarantee the order and omits missing items | 1 |
 | `UnCommittedIsolatedGetItemService.TransactGetItemsAsync` | Returns the internal transaction attributes, which the other reads remove | 1 |
 | `CommittedIsolatedGetItemService` | Does not retry if the transaction finishes during the read and its image is deleted, so may fail | 1 |
-| `InMemoryRDFTripleStore`, backward queries | Stops before index 0, so may omit the first entry | 3 |
-| `InMemoryRDFTripleStore.ScanRDFTriplesAsync` | `hasNextPage` looks inverted: the file store calculates it the opposite way | 3 |
+| `AmazonDynamoDBRDFTripleStore`, `UpdateAllEdgesVersion` | Ignores the version given, and adds 1 to the expected one. The other stores use the version given | 3 |
+| Filtered `Single` queries | Never finish if the last page is empty. The store now avoids this, except when DynamoDB ends a page early at 1 MB, or every item in it is a placeholder | 5 |
 
 ## Decisions
 

@@ -20,8 +20,14 @@ the numbers stable, because tests refer to them.
 | 12 | [An OR in a condition bypasses locks](#12-an-or-in-a-condition-bypasses-locks) | Isolation lost | Reading the code | Fixed 2026-12-23 |
 | 13 | [Quick writes never resolve conflicts](#13-quick-writes-never-resolve-conflicts) | Writes fail until housekeeping runs | Testing the fix for bug 12 | Fixed 2026-12-23 |
 | 14 | [Condition checks refused in large writes](#14-condition-checks-refused-in-large-writes) | Valid writes fail | Reading the code | **Open** |
+| 15 | [In-memory writes are not all or nothing](#15-in-memory-writes-are-not-all-or-nothing) | Half a failed write is kept | Comparing with DynamoDB | Fixed 2026-12-23 |
+| 16 | [In-memory backward queries miss an item](#16-in-memory-backward-queries-miss-an-item) | Missing results, or a crash | Comparing with DynamoDB | Fixed 2026-12-23 |
+| 17 | [In-memory deletes corrupt the index](#17-in-memory-deletes-corrupt-the-index) | Queries miss an item or crash | Reading the code | Fixed 2026-12-23 |
+| 18 | [Failed conditions raise the wrong error](#18-failed-conditions-raise-the-wrong-error) | Conflicts not retried in tests | Comparing with DynamoDB | Fixed 2026-12-23 |
+| 19 | [Queries never finish if the last page is full](#19-queries-never-finish-if-the-last-page-is-full) | Endless loop on DynamoDB | Making the in-memory store match DynamoDB | Fixed 2026-12-23 |
+| 20 | [File store writes are not all or nothing](#20-file-store-writes-are-not-all-or-nothing) | Half a failed write is kept | Reading the code | **Open** |
 
-Bugs 1 to 8 and 11 to 14 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were reproduced in
+Bugs 1 to 8, 11 to 14 and 19 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were reproduced in
 the C#. The tests for 1 to 8 are in `LockProtocolTests`, and for 11 to 13 in
 `DynamoDBTransactionIntegrationTests`. Bug 14 has not been reproduced. Bug 7 was seen only in the
 model. Bugs 9 and 10 are in `GraphlessDB.Storage.FileBased`, and their tests are in
@@ -214,7 +220,69 @@ check, and the transaction is rolled back. No data is harmed.
 - **Open.** Belongs to Phase 2 of `PLAN.md`, as the condition has to be translated for
   an item that has a placeholder row.
 
+### 15. In-memory writes are not all or nothing
+
+`InMemoryRDFTripleStore` made each change in a request in turn, so when one failed its
+condition the earlier ones were kept. DynamoDB makes all of them or none.
+
+- Fixed by: rewriting the store so that a write builds new state, which replaces the
+  old state only if every change succeeds.
+- Test: `FailedWriteChangesNothing`.
+
+### 16. In-memory backward queries miss an item
+
+Backward queries stopped before the first entry in the index. A query for a prefix
+that sorts after every entry threw `ArgumentOutOfRangeException`. Scans reported a next
+page only when there was none. Several unit tests had been written to expect the
+missing item.
+
+- Fixed by: the same rewrite.
+- Tests: the `Backward` and `Scan` tests in `InMemoryRDFTripleStoreTests`.
+
+### 17. In-memory deletes corrupt the index
+
+Index entries were deleted by predicate alone. If several subjects shared a predicate,
+the entry for another subject could be removed, leaving one for a deleted item.
+
+- Fixed by: the same rewrite.
+- Test: `DeleteRemovesTheRightItemWhenPredicatesAreShared`.
+
+### 18. Failed conditions raise the wrong error
+
+Adding an item that exists, or changing one that does not, raised
+`GraphlessDBOperationException` in the in-memory and file stores. The DynamoDB store
+raises `GraphlessDBConcurrencyException`, which `MutateAsync` retries. So retries
+could not be tested without DynamoDB. The in-memory store also ignored the condition
+on `IncrementAllEdgesVersion`.
+
+- Fixed by: raising `GraphlessDBConcurrencyException` in both.
+- Tests: `MultiNodeCreateAsync` and `MultiRelatedNodeUpdateAsync`, which now run on all
+  three stores.
+
+### 19. Queries never finish if the last page is full
+
+DynamoDB says that there may be more items whenever a page is full, even if there are
+none. The DynamoDB store passed that on as `HasNextPage`. A filtered `Single` or
+`SingleOrDefault` query then waited for ever for the next page, and other queries
+reported a next page that did not exist.
+
+- Fixed by: asking DynamoDB for one more item than needed, in
+  `AmazonDynamoDBRDFTripleStore`. Each query may read one more item than before.
+- Tests: `QueryRDFTriplesAsyncOnlyReportsANextPageIfThereIsOne`, and
+  `GraphDBDynamoDBLocalTests`, which runs the graph tests on DynamoDB Local.
+- The query code itself still cannot handle an empty last page. See `PLAN.md`.
+
+### 20. File store writes are not all or nothing
+
+`FileBasedRDFTripleStore` has the same fault as bug 15.
+
+- **Open.**
+
 ## Test gaps
+
+`RDFTripleStoreDynamoDBLocalTests` makes the same random requests to the in-memory store
+and to the DynamoDB store, and compares the responses. It leaves out scans,
+`UpdateAllEdgesVersion`, and requests with two operations on one item.
 
 `DynamoDBTransactionIntegrationTests` had never run. Its tests now run against
 DynamoDB Local through `DynamoDBLocalTests`, using `utils/run-integration-tests.sh`,

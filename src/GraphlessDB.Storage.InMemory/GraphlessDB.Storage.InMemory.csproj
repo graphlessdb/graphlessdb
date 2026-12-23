@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="GraphlessDB.Storage.Tests" />
+    <InternalsVisibleTo Include="GraphlessDB.Storage.DynamoDB.Tests" />
   </ItemGroup>
 
   <ItemGroup>

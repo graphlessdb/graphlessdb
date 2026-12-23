@@ -411,10 +411,7 @@ GraphlessDB.Storage.InMemory/Storage.Services.InMemory/InMemoryNodeEventProcesso
 GraphlessDB.Storage.InMemory/Storage.Services.InMemory/InMemoryRDFEventReader.cs,Todo,3
 GraphlessDB.Storage.InMemory/Storage.Services.InMemory/InMemoryRDFTripleStore.cs,Todo,3
 GraphlessDB.Storage.InMemory/Storage.Services.InMemory/InMemoryRDFTripleStoreConsumedCapacity.cs,Todo,3
-GraphlessDB.Storage.InMemory/Storage.Services.InMemory/InMemoryRDFTripleStoreIndex.cs,Trusted,
-GraphlessDB.Storage.InMemory/Storage.Services.InMemory/InMemoryRDFTripleStoreIndexTable.cs,Trusted,
-GraphlessDB.Storage.InMemory/Storage.Services.InMemory/InMemoryRDFTripleStorePartition.cs,Trusted,
-GraphlessDB.Storage.InMemory/Storage.Services.InMemory/InMemoryRDFTripleStoreTable.cs,Trusted,
+GraphlessDB.Storage.InMemory/Storage.Services.InMemory/InMemoryRDFTripleStoreTable.cs,Todo,3
 GraphlessDB.Storage/Storage.Services/CachedRDFTripleStore.cs,Todo,3
 GraphlessDB.Storage/Storage.Services/ConcurrentMemoryCache.cs,Trusted,
 GraphlessDB.Storage/Storage.Services/IMemoryCache.cs,Trusted,

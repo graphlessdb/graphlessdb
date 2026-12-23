@@ -205,7 +205,7 @@ namespace GraphlessDB.Storage.FileBased.Tests
 
             await store.WriteRDFTriplesAsync(addRequest, CancellationToken.None);
 
-            await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(async () =>
+            await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(async () =>
             {
                 await store.WriteRDFTriplesAsync(addRequest, CancellationToken.None);
             });
@@ -276,7 +276,7 @@ namespace GraphlessDB.Storage.FileBased.Tests
                 false,
                 [WriteRDFTriple.Create(new UpdateRDFTriple(TableName, triple, new VersionDetailCondition(null, null)))]);
 
-            await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(async () =>
+            await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(async () =>
             {
                 await store.WriteRDFTriplesAsync(updateRequest, CancellationToken.None);
             });
@@ -399,7 +399,7 @@ namespace GraphlessDB.Storage.FileBased.Tests
                 false,
                 [WriteRDFTriple.Create(new DeleteRDFTriple(TableName, triple.AsKey(), new VersionDetailCondition(null, null)))]);
 
-            await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(async () =>
+            await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(async () =>
             {
                 await store.WriteRDFTriplesAsync(deleteRequest, CancellationToken.None);
             });
@@ -757,7 +757,7 @@ namespace GraphlessDB.Storage.FileBased.Tests
                     new VersionDetailCondition(null, null),
                     10))]);
 
-            await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(async () =>
+            await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(async () =>
             {
                 await store.WriteRDFTriplesAsync(updateRequest, CancellationToken.None);
             });
@@ -832,7 +832,7 @@ namespace GraphlessDB.Storage.FileBased.Tests
                     key,
                     new VersionDetailCondition(null, null)))]);
 
-            await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(async () =>
+            await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(async () =>
             {
                 await store.WriteRDFTriplesAsync(incrementRequest, CancellationToken.None);
             });
@@ -901,7 +901,7 @@ namespace GraphlessDB.Storage.FileBased.Tests
                     key,
                     new VersionDetailCondition(null, null)))]);
 
-            await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(async () =>
+            await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(async () =>
             {
                 await store.WriteRDFTriplesAsync(checkRequest, CancellationToken.None);
             });
