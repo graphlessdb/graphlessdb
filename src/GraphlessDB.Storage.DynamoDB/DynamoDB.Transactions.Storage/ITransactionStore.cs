@@ -24,6 +24,13 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         Dictionary<string, AttributeValue> GetKey(
             TransactionId id);
 
+        /// <summary>
+        /// Gets a check that fails unless the transaction is still active. Including it in the write that takes an
+        /// item lock stops an item being locked for a transaction which has already finished.
+        /// </summary>
+        ConditionCheck GetActiveCheck(
+            TransactionId id);
+
         Task<bool> ContainsAsync(
             TransactionId id,
             CancellationToken cancellationToken);

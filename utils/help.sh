@@ -13,5 +13,6 @@ Utils Scripts:
   get-solution-coverage.sh              - Run coverage for all tests in solution, outputs JSON with line/branch coverage percentages
   run-build.sh                          - Build the GraphlessDB.sln solution with optimal settings
   run-tests.sh                          - Run all tests in GraphlessDB.sln solution (requires prior build)
+  run-verification.sh                   - Verify the Dafny proofs in src/Verification (needs z3 on the PATH)
 
 EOF

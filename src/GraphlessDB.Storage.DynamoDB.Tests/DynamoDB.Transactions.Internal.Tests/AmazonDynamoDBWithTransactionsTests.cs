@@ -175,6 +175,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
         private sealed class MockTransactionStore : ITransactionStore
         {
+            public ConditionCheck GetActiveCheck(TransactionId id) => throw new System.NotImplementedException();
+
             public Func<CancellationToken, Task<Transaction>> AddAsyncFunc { get; set; } = ct => Task.FromResult(Transaction.CreateNew());
             public Func<TransactionId, bool, CancellationToken, Task<Transaction>> GetAsyncFunc { get; set; } = (id, consistent, ct) => Task.FromResult(Transaction.CreateNew());
             public Func<Transaction, CancellationToken, Task<Transaction>> UpdateAsyncFunc { get; set; } = (txn, ct) => Task.FromResult(txn);

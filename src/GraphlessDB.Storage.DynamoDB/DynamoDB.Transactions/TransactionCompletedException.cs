@@ -10,8 +10,18 @@ using System;
 
 namespace GraphlessDB.DynamoDB.Transactions
 {
+    /// <summary>
+    /// The transaction has already been decided. The derived exceptions say which way.
+    /// </summary>
     public class TransactionCompletedException : Exception
     {
+        public TransactionCompletedException()
+        {
+        }
 
+        public TransactionCompletedException(string? message, Exception? innerException)
+            : base(message, innerException)
+        {
+        }
     }
 }

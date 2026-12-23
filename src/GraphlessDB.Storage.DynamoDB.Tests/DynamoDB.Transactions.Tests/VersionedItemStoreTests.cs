@@ -202,6 +202,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
         private sealed class MockTransactionStore : ITransactionStore
         {
+            public ConditionCheck GetActiveCheck(TransactionId id) => new ConditionCheck();
+
             private readonly Func<TransactionId, bool, CancellationToken, Task<Transaction>>? _getAsync;
 
             public MockTransactionStore(
@@ -2410,7 +2412,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var amazonDynamoDB = new MockAmazonDynamoDB(
                 transactWriteItemsAsync: (request, _) =>
                 {
-                    Assert.AreEqual(1, request.TransactItems.Count);
+                    Assert.AreEqual(2, request.TransactItems.Count);
+                    Assert.IsNotNull(request.TransactItems[1].ConditionCheck);
                     Assert.IsNotNull(request.TransactItems[0].Update);
                     return Task.FromResult(new TransactWriteItemsResponse());
                 });
@@ -2451,7 +2454,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var amazonDynamoDB = new MockAmazonDynamoDB(
                 transactWriteItemsAsync: (request, _) =>
                 {
-                    Assert.AreEqual(1, request.TransactItems.Count);
+                    Assert.AreEqual(2, request.TransactItems.Count);
+                    Assert.IsNotNull(request.TransactItems[1].ConditionCheck);
                     Assert.IsNotNull(request.TransactItems[0].Update);
                     return Task.FromResult(new TransactWriteItemsResponse());
                 });
@@ -2492,7 +2496,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var amazonDynamoDB = new MockAmazonDynamoDB(
                 transactWriteItemsAsync: (request, _) =>
                 {
-                    Assert.AreEqual(1, request.TransactItems.Count);
+                    Assert.AreEqual(2, request.TransactItems.Count);
+                    Assert.IsNotNull(request.TransactItems[1].ConditionCheck);
                     Assert.IsNotNull(request.TransactItems[0].Update);
                     return Task.FromResult(new TransactWriteItemsResponse());
                 });

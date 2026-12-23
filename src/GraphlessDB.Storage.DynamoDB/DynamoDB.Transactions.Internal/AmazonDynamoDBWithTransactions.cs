@@ -174,29 +174,12 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                     case TransactionState.Active:
                         if ((transaction.LastUpdateDateTime + request.RollbackAfterDuration) < DateTime.UtcNow)
                         {
-                            try
-                            {
-                                await RollbackTransactionAsync(transaction.GetId(), cancellationToken);
-                            }
-                            catch (TransactionCompletedException)
-                            {
-                                // Transaction is already completed, ignore
-                            }
-                            return new HouseKeepTransactionResponse(transaction, HouseKeepTransactionAction.RolledBack, null);
+                            return await FinishTransactionAsync(transaction, cancellationToken);
                         }
                         return new HouseKeepTransactionResponse(transaction, HouseKeepTransactionAction.None, null);
                     case TransactionState.Committing: // NOTE: falling through to ROLLED_BACK
                     case TransactionState.RollingBack:
-                        // This could call either commit or rollback - they'll both do the right thing if it's already committed
-                        try
-                        {
-                            await RollbackTransactionAsync(transaction.GetId(), cancellationToken);
-                        }
-                        catch (TransactionCompletedException)
-                        {
-                            // Transaction is already completed, ignore
-                        }
-                        return new HouseKeepTransactionResponse(transaction, HouseKeepTransactionAction.RolledBack, null);
+                        return await FinishTransactionAsync(transaction, cancellationToken);
                     default:
                         throw new TransactionAssertionException(transaction.Id, "Unexpected state in transaction: " + transaction.State);
                 }
@@ -205,6 +188,25 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             {
                 return new HouseKeepTransactionResponse(transaction, HouseKeepTransactionAction.None, ex);
             }
+        }
+
+        // Rolls the transaction back, unless it has been decided that it commits, in which case the commit is finished
+        private async Task<HouseKeepTransactionResponse> FinishTransactionAsync(Transaction transaction, CancellationToken cancellationToken)
+        {
+            try
+            {
+                await RollbackTransactionAsync(transaction.GetId(), cancellationToken);
+            }
+            catch (TransactionCommittedException)
+            {
+                return new HouseKeepTransactionResponse(transaction, HouseKeepTransactionAction.Committed, null);
+            }
+            catch (TransactionCompletedException)
+            {
+                // Transaction is already completed, ignore
+            }
+
+            return new HouseKeepTransactionResponse(transaction, HouseKeepTransactionAction.RolledBack, null);
         }
 
         private async Task<Transaction> ProcessOutstandingRequestsAsync(Transaction transaction, CancellationToken cancellationToken)
@@ -665,6 +667,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
 
                 transaction = await ProcessTransactionAsync(transaction, false, cancellationToken);
 
+                switch (transaction.State)
+                {
+                    case TransactionState.Committing:
+                    case TransactionState.Committed:
+                        throw new TransactionCommittedException(transaction.Id);
+                    case TransactionState.RollingBack:
+                    case TransactionState.RolledBack:
+                        throw new TransactionRolledBackException(transaction.Id);
+                }
+
                 var applyRequestRequest = new ApplyRequestRequest(
                         transaction,
                         request,
@@ -675,16 +687,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 response = await versionedItemStore.ApplyRequestAsync(
                     applyRequestRequest,
                     cancellationToken);
-
-                switch (transaction.State)
-                {
-                    case TransactionState.Committing:
-                    case TransactionState.Committed:
-                        throw new TransactionCommittedException(transaction.Id);
-                    case TransactionState.RollingBack:
-                    case TransactionState.RolledBack:
-                        throw new TransactionRolledBackException(transaction.Id);
-                }
             }
             catch (Exception ex) when (ex is TransactionNotFoundException or TransactionCommittedException or TransactionRolledBackException)
             {
@@ -692,14 +694,22 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 var itemKeys = itemTransactionStatesByKey.Select(v => v.Key).ToImmutableList();
                 var rollbackImages = await itemImageStore.GetItemImagesAsync(new TransactionVersion(transaction.Id, requestId), cancellationToken);
                 var rollbackImagesByKey = rollbackImages.ToImmutableDictionary(k => k.Key);
-                await versionedItemStore.ReleaseLocksAsync(
-                    transaction.GetId(),
-                    transaction.GetId(),
-                    itemKeys,
-                    true,
-                    itemTransactionStatesByKey,
-                    rollbackImagesByKey,
-                    cancellationToken);
+                try
+                {
+                    await versionedItemStore.ReleaseLocksAsync(
+                        transaction.GetId(),
+                        transaction.GetId(),
+                        itemKeys,
+                        true,
+                        itemTransactionStatesByKey,
+                        rollbackImagesByKey,
+                        cancellationToken);
+                }
+                catch (Exception releaseException) when (releaseException is TransactionCanceledException or NotSupportedException)
+                {
+                    // Expected when whoever finished the transaction has already released its locks and deleted its
+                    // images. The caller needs to know that the transaction finished, not that there was nothing to do.
+                }
 
                 throw;
             }

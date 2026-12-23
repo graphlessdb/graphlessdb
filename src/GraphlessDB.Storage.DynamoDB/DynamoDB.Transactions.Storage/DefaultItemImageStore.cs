@@ -100,7 +100,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 }
             };
 
-            await amazonDynamoDB.PutItemAsync(putItemRequest, cancellationToken);
+            try
+            {
+                await amazonDynamoDB.PutItemAsync(putItemRequest, cancellationToken);
+            }
+            catch (ConditionalCheckFailedException)
+            {
+                // Another process has already saved the images for this request, perhaps before stopping part way
+                // through. They were saved before any of its writes were applied, and the items have been locked since,
+                // so keep them.
+            }
         }
 
         public async Task DeleteItemImagesAsync(

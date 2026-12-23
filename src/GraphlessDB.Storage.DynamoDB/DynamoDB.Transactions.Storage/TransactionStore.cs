@@ -36,7 +36,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             var request = new ScanRequest
             {
                 TableName = options.Value.TransactionTableName,
-                AttributesToGet = [TransactionAttributeName.TXID.Value],
                 ConsistentRead = true,
                 Limit = limit,
             };
@@ -52,6 +51,22 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         {
             return new Dictionary<string, AttributeValue> {
                 { TransactionAttributeName.TXID.Value, AttributeValueFactory.CreateS(id.Id) }
+            };
+        }
+
+        public ConditionCheck GetActiveCheck(TransactionId id)
+        {
+            return new ConditionCheck
+            {
+                TableName = options.Value.TransactionTableName,
+                Key = GetKey(id),
+                ConditionExpression = $"#{TransactionAttributeName.STATE.Value} = :{TransactionAttributeName.STATE.Value}_expected",
+                ExpressionAttributeNames = new Dictionary<string, string> {
+                    { $"#{TransactionAttributeName.STATE.Value}", TransactionAttributeName.STATE.Value },
+                },
+                ExpressionAttributeValues = new Dictionary<string, AttributeValue> {
+                    { $":{TransactionAttributeName.STATE.Value}_expected", AttributeValueFactory.CreateS(StatePending) },
+                },
             };
         }
 

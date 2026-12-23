@@ -1,0 +1,153 @@
+# Bugs found by formal verification
+
+Every bug found while verifying GraphlessDB with Dafny, whether by a proof or by
+reading the code closely enough to model it. Add new bugs at the end, and keep
+the numbers stable, because tests refer to them.
+
+| # | Bug | Impact | Found by | Status |
+| --- | --- | --- | --- | --- |
+| 1 | [Write applied after rollback](#1-write-applied-after-rollback) | Data corruption | Modelling, confirmed by Dafny | Fixed 2026-12-23 |
+| 2 | [Write applied during rollback survives](#2-write-applied-during-rollback-survives) | Data corruption | Modelling, confirmed by Dafny | Fixed 2026-12-23 |
+| 3 | [Slow rollback overwrites another transaction](#3-slow-rollback-overwrites-another-transaction) | Data corruption | Modelling, confirmed by Dafny | Fixed 2026-12-23 |
+| 4 | [Rollback fails after a lock conflict](#4-rollback-fails-after-a-lock-conflict) | Error, locks held for longer | Reading the code | Fixed 2026-12-23 |
+| 5 | [Housekeeping always fails](#5-housekeeping-always-fails) | Abandoned transactions are never cleaned up | Reading the code | Fixed 2026-12-23 |
+| 6 | [Crash after backup prevents commit](#6-crash-after-backup-prevents-commit) | Transaction can only be rolled back | Reading the code | Fixed 2026-12-23 |
+| 7 | [Finished transaction can take a lock](#7-finished-transaction-can-take-a-lock) | Item can stay locked | Dafny | Fixed 2026-12-23 |
+| 8 | [Finished transactions are mistaken for errors](#8-finished-transactions-are-mistaken-for-errors) | Failed writes, misleading results | Testing the fix for bug 5 | Fixed 2026-12-23 |
+
+All of them are in `GraphlessDB.Storage.DynamoDB`. All but
+bug 7 were reproduced in the C#, and their tests are in `LockProtocolTests`. Bug 7
+was seen only in the model.
+
+## The fix for bugs 1, 2, 3, 4 and 7
+
+- **Guarded release**, in `VersionedItemStore.ToReleaseLockTransactWriteItem`.
+  Nothing is written unless the transaction holds the lock. A backup is restored
+  only if it still does. During a rollback, an item seen as unapplied is unlocked
+  only if it is still unapplied. If a condition fails, `ReleaseLocksAsync` reads
+  the items again and retries, up to 5 times.
+- **Fenced acquire**, in `VersionedItemStore.AcquireLocksAsync`. The write that
+  takes the locks also checks that the transaction is still active
+  (`ITransactionStore.GetActiveCheck`). The check uses one of the items DynamoDB
+  allows in a call, so a request for 100 items is locked in two calls.
+- `ProcessRequestAsync` now checks the transaction before applying a write rather
+  than after. The proof shows this is not needed for safety. It makes the caller
+  get `TransactionRolledBackException`, not a failed condition.
+
+`GuardedAndFencedIsCorrect` in `Protocol.dfy` proves the first two sufficient.
+`Counterexamples.dfy` shows that neither is sufficient alone.
+
+## Details
+
+### 1. Write applied after rollback
+
+A transaction was rolled back while its client was waiting to lock an item. The
+client then locked the item, applied its write, and only afterwards checked the
+transaction. It reverted using what it knew from before the write, so it removed
+the lock and left the new value.
+
+- Example: an item holding 1 was left at 11 by a rolled back transaction.
+- Fixed by: fenced acquire.
+- Proof: `LateApplyBreaksAtomicity`. Test: `Bug1WriteIsNotAppliedAfterRollback`.
+
+`ShouldNotApplyAfterRollback` covers a similar case, but only for an item that did
+not exist before, which worked. It also never runs: see [Test gaps](#test-gaps).
+
+### 2. Write applied during rollback survives
+
+A rollback read an item before the client's write was applied, and unlocked it
+after. The unlock did not check that the item was still unapplied, so the new
+value stayed. The client was told that its write had succeeded.
+
+- Example: an item holding 1 was left at 11 by a rolled back transaction.
+- Fixed by: guarded release.
+- Proof: `ApplyDuringRollbackBreaksAtomicity`. Test:
+  `Bug2WriteAppliedDuringRollbackIsUndone`.
+
+### 3. Slow rollback overwrites another transaction
+
+Two processes rolled back the same transaction. After the first had finished,
+another transaction committed a new value. The second process then restored its
+backup, with no condition on the write.
+
+- Example: a committed value of 99 was replaced by 1.
+- Fixed by: guarded release.
+- Proof: `StaleRestoreBreaksIsolation`. Test:
+  `Bug3SlowRollbackKeepsAnotherCommittedTransaction`.
+
+### 4. Rollback fails after a lock conflict
+
+When a transaction could not lock an item because another held it, rolling back
+tried to release that item too. It threw `NotSupportedException` ("Rollback
+without backup image not supported") if the other transaction had applied a
+write. Because locks are released together, any others it held stayed locked.
+
+- Fixed by: guarded release, which skips items the transaction does not hold.
+- Test: `Bug4RollbackSucceedsWhileAnotherTransactionHoldsTheItem`.
+
+### 5. Housekeeping always fails
+
+`RunHouseKeepingAsync` threw `KeyNotFoundException` if there were any
+transactions. `DefaultTransactionStore.ListAsync` fetched only the transaction id
+(`AttributesToGet`), but then read the state, version and date as well.
+
+- Fixed by: fetching the whole row. DynamoDB charges for a scan by the size of the
+  rows read, not the attributes returned, so this does not use more capacity.
+- Test: `Bug5HousekeepingCleansUpAbandonedAndFinishedTransactions`.
+
+### 6. Crash after backup prevents commit
+
+If a client stopped after saving an item's backup but before applying its write,
+no other process could finish the commit. Each attempt saved the backup again,
+which failed with `ConditionalCheckFailedException` because it existed. The
+transaction could still be rolled back, so no data was lost.
+
+- Fixed by: keeping the existing backup, in
+  `DefaultItemImageStore.AddItemImagesAsync`. It cannot be out of date, because the
+  fenced acquire (see above) means that the items have been locked ever since.
+- Proof: `FailingOnExistingBackupPreventsCommit` shows the problem.
+  `GuardedAndFencedIsCorrect` proves that keeping the backup is safe, and
+  `LoneProcessCanCommit` that one process can now finish the work.
+- Tests: `Bug6AnotherProcessCanCommitAfterCrashBetweenBackupAndApply` and
+  `Bug6KeptBackupIsRestoredByRollback`.
+
+### 7. Finished transaction can take a lock
+
+A client could lock an item for a transaction that had already finished. If the
+client then stopped, no process was responsible for releasing the lock. Other
+transactions could not use the item until the transaction row was deleted.
+
+- Fixed by: fenced acquire.
+- Proof: `GuardsAloneAreNotEnough` shows the problem, and `NoStrandedLock` is part
+  of what is proved of the fixed design.
+- Test: `Bug1WriteIsNotAppliedAfterRollback` follows the same path, and checks
+  that the item is left unlocked.
+
+### 8. Finished transactions are mistaken for errors
+
+Two places drive a transaction that belongs to someone else, and expect that it
+may finish first. Both caught `TransactionCompletedException`. Nothing threw it,
+and `TransactionCommittedException` and `TransactionRolledBackException` did not
+derive from it, so they were not caught.
+
+- Resolving a lock conflict: if the other transaction committed just as it was
+  being rolled back for being stale, the caller's own write failed with "Transaction
+  is already committed", although its transaction was still active.
+- Housekeeping: after correctly finishing an interrupted commit, it reported the
+  action `None` and an error. This was hidden by bug 5.
+- Fixed by: deriving both exceptions from `TransactionCompletedException`, and
+  adding `HouseKeepTransactionAction.Committed` to report a finished commit.
+- Tests: `Bug8LockIsTakenWhenItsStaleOwnerCommitsDuringConflictResolution` and
+  `Bug8HousekeepingReportsThatItFinishedACommit`.
+
+## Test gaps
+
+`DynamoDBTransactionIntegrationTests` never runs. The class has no `[TestClass]`,
+and nothing in the repository implements `ITestDynamoDBService`. The fixes have
+been tested against an in-memory DynamoDB, but not a real one.
+
+`CanFetchNodesUsingCursorAsync` in `GraphlessDB.Tests` fails occasionally, with one
+more user than expected on the last page. It does not use the DynamoDB code. The
+in-memory variant passed 3,693 times in a row, which points to
+`FileBasedGraphDBTests`: its tests share a folder, and errors when emptying it are
+ignored. The cause has not been confirmed.

@@ -463,6 +463,17 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         }
 
         [TestMethod]
+        public async Task AddItemImagesAsyncKeepsExistingImages()
+        {
+            var mockAmazonDynamoDB = new MockAmazonDynamoDB(
+                putItemAsync: (request, ct) => throw new ConditionalCheckFailedException("The conditional request failed"));
+
+            var store = CreateDefaultItemImageStore(amazonDynamoDB: mockAmazonDynamoDB);
+
+            await store.AddItemImagesAsync(CreateTransactionVersion("tx-123", 1), [CreateItemRecord()], CancellationToken.None);
+        }
+
+        [TestMethod]
         public async Task DeleteItemImagesAsyncCallsDeleteWithCorrectKey()
         {
             DeleteItemRequest? capturedRequest = null;

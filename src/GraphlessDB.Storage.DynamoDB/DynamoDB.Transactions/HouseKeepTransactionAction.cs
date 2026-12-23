@@ -13,5 +13,6 @@ namespace GraphlessDB.DynamoDB.Transactions
         None,
         Removed,
         RolledBack,
+        Committed,
     }
 }
