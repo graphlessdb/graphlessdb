@@ -218,7 +218,9 @@ check, and the transaction is rolled back. No data is harmed.
 
 `DynamoDBTransactionIntegrationTests` had never run. Its tests now run against
 DynamoDB Local through `DynamoDBLocalTests`, using `utils/run-integration-tests.sh`,
-and in CI. Without DynamoDB Local they are reported as skipped. On the first run 9 of
+and in CI. Without DynamoDB Local they are reported as skipped. They also run
+against `InMemoryDynamoDB`, a test double, through `InMemoryIntegrationTests`, which
+needs no container. Putting bugs 11 to 13 back makes the same tests fail on both. On the first run 9 of
 60 failed: 2 because of bug 11, and 7 because the tests were out of date. One of the 7
 expected bug 7.
 

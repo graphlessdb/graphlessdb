@@ -2467,12 +2467,15 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             // Earlier versions could, so there may be items that were left locked
             await scope1.ServiceProvider.GetRequiredService<IAmazonDynamoDB>().PutItemAsync(
-                testDynamoDBService.GetTableName(),
-                key1
-                    .Add(ItemAttributeName.TXID.Value, AttributeValueFactory.CreateS(t1.Id))
-                    .Add(ItemAttributeName.TRANSIENT.Value, AttributeValueFactory.CreateS("1"))
-                    .Add(ItemAttributeName.DATE.Value, AttributeValueFactory.CreateN("0"))
-                    .ToDictionary(k => k.Key, v => v.Value),
+                new PutItemRequest
+                {
+                    TableName = testDynamoDBService.GetTableName(),
+                    Item = key1
+                        .Add(ItemAttributeName.TXID.Value, AttributeValueFactory.CreateS(t1.Id))
+                        .Add(ItemAttributeName.TRANSIENT.Value, AttributeValueFactory.CreateS("1"))
+                        .Add(ItemAttributeName.DATE.Value, AttributeValueFactory.CreateN("0"))
+                        .ToDictionary(k => k.Key, v => v.Value),
+                },
                 cancellationToken);
             await assertService1.AssertItemLockedAsync(testDynamoDBService.GetTableName(), key1, null, t1.Id, true, false, false, cancellationToken); // locked and "null", but don't check the transaction item
 

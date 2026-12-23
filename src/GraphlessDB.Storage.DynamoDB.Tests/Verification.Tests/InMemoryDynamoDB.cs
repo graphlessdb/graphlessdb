@@ -9,7 +9,9 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.IO;
 using System.Linq;
+using System.Net;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -21,18 +23,23 @@ namespace GraphlessDB.Verification.Tests
     /// <summary>
     /// The rows behind one or more <see cref="InMemoryDynamoDB"/> clients. All tables use a single string hash key.
     /// </summary>
-    internal sealed class InMemoryTables(ImmutableDictionary<string, string> keyNamesByTable)
+    internal sealed class InMemoryTables(
+        ImmutableDictionary<string, string> keyNamesByTable,
+        ImmutableDictionary<string, string>? indexKeyNamesByTable = null)
     {
         private readonly object _lock = new();
         private readonly Dictionary<(string Table, string Key), Dictionary<string, AttributeValue>> _rows = [];
 
         public ImmutableDictionary<string, string> KeyNamesByTable { get; } = keyNamesByTable;
 
+        // A string attribute which is the key of an index, for tables that have one
+        public ImmutableDictionary<string, string> IndexKeyNamesByTable { get; } = indexKeyNamesByTable ?? ImmutableDictionary<string, string>.Empty;
+
         public Dictionary<string, AttributeValue> Read(string table, Dictionary<string, AttributeValue> key)
         {
             lock (_lock)
             {
-                return _rows.TryGetValue(RowKey(table, key), out var row) ? new(row) : [];
+                return _rows.TryGetValue(RowKey(table, key), out var row) ? Clone(row) : [];
             }
         }
 
@@ -40,65 +47,151 @@ namespace GraphlessDB.Verification.Tests
         {
             lock (_lock)
             {
-                return _rows.Where(r => r.Key.Table == table).Select(r => new Dictionary<string, AttributeValue>(r.Value)).ToList();
+                return _rows.Where(r => r.Key.Table == table).Select(r => Clone(r.Value)).ToList();
             }
         }
 
-        // Applies every write, or none of them. Returns the rows whose condition failed (null where it held).
-        public List<Dictionary<string, AttributeValue>?> Write(List<RowWrite> writes)
+        // Applies every write, or none of them. Returns the outcome of each, in order.
+        public List<RowResult> Write(List<RowWrite> writes)
         {
             lock (_lock)
             {
-                var failures = writes
+                var results = writes
                     .Select(w =>
                     {
                         var row = _rows.GetValueOrDefault(RowKey(w.Table, w.Key)) ?? [];
-                        return w.Condition(row) ? null : new Dictionary<string, AttributeValue>(row);
+                        if (!w.Condition(Clone(row)))
+                        {
+                            return new RowResult(ConditionalCheckFailed, null, Clone(row), []);
+                        }
+
+                        var updated = w.Update == null ? row : w.Update(Clone(row.Count == 0 ? w.Key : row));
+                        return new RowResult(Validate(w.Table, updated), updated == null ? null : Clone(updated), Clone(row), Clone(updated ?? []));
                     })
                     .ToList();
 
-                if (failures.All(f => f == null))
+                if (results.All(r => r.Error == null))
                 {
-                    foreach (var write in writes)
+                    foreach (var (write, result) in writes.Zip(results).Where(w => w.First.Update != null))
                     {
-                        var rowKey = RowKey(write.Table, write.Key);
-                        var updated = write.Update(new(_rows.GetValueOrDefault(rowKey) ?? write.Key));
-                        if (updated == null)
+                        if (result.Stored == null)
                         {
-                            _rows.Remove(rowKey);
+                            _rows.Remove(RowKey(write.Table, write.Key));
                         }
                         else
                         {
-                            _rows[rowKey] = updated;
+                            _rows[RowKey(write.Table, write.Key)] = result.Stored;
                         }
                     }
                 }
 
-                return failures;
+                return results;
             }
         }
 
         public Dictionary<string, AttributeValue> KeyOf(string table, Dictionary<string, AttributeValue> item)
         {
-            var name = KeyNamesByTable[table];
-            return new() { [name] = item[name] };
+            return KeyNamesByTable.TryGetValue(table ?? string.Empty, out var name) && item.TryGetValue(name, out var value)
+                ? new() { [name] = value }
+                : [];
+        }
+
+        public const string ConditionalCheckFailed = "ConditionalCheckFailed";
+
+        private string? Validate(string table, Dictionary<string, AttributeValue>? row)
+        {
+            return row != null
+                && IndexKeyNamesByTable.TryGetValue(table, out var index)
+                && row.TryGetValue(index, out var value)
+                && value.S == null
+                ? $"One or more parameter values were invalid: Type mismatch for Index Key {index} Expected: S"
+                : null;
         }
 
         private (string Table, string Key) RowKey(string table, Dictionary<string, AttributeValue> key)
         {
-            return (table, key[KeyNamesByTable[table]].S);
+            if (string.IsNullOrEmpty(table) || !KeyNamesByTable.TryGetValue(table, out var name))
+            {
+                throw new ResourceNotFoundException($"Cannot do operations on a non-existent table: {table}");
+            }
+
+            return key.TryGetValue(name, out var value) && value.S != null
+                ? (table, value.S)
+                : throw InMemoryDynamoDB.ValidationException("The provided key element does not match the schema");
+        }
+
+        // Rows are copied in and out, as they would be by a network call
+        private static Dictionary<string, AttributeValue> Clone(Dictionary<string, AttributeValue> row)
+        {
+            return row.ToDictionary(a => a.Key, a => Clone(a.Value));
+        }
+
+        private static AttributeValue Clone(AttributeValue value)
+        {
+            var clone = new AttributeValue
+            {
+                S = value.S,
+                N = value.N,
+                SS = [.. value.SS ?? []],
+                NS = [.. value.NS ?? []],
+                BS = [.. (value.BS ?? []).Select(Clone)],
+            };
+
+            if (value.B != null)
+            {
+                clone.B = Clone(value.B);
+            }
+
+            if (value.IsBOOLSet)
+            {
+                clone.BOOL = value.BOOL;
+            }
+
+            if (value.NULL)
+            {
+                clone.NULL = true;
+            }
+
+            if (value.IsLSet)
+            {
+                clone.L = [.. value.L.Select(Clone)];
+                clone.IsLSet = true;
+            }
+
+            if (value.IsMSet)
+            {
+                clone.M = Clone(value.M);
+                clone.IsMSet = true;
+            }
+
+            return clone;
+        }
+
+        private static MemoryStream Clone(MemoryStream value)
+        {
+            return new MemoryStream(value.ToArray());
         }
     }
 
+    // Update is null if the row is only checked, and returns null to delete it
     internal sealed record RowWrite(
         string Table,
         Dictionary<string, AttributeValue> Key,
         Func<Dictionary<string, AttributeValue>, bool> Condition,
-        Func<Dictionary<string, AttributeValue>, Dictionary<string, AttributeValue>?> Update);
+        Func<Dictionary<string, AttributeValue>, Dictionary<string, AttributeValue>?>? Update,
+        bool ReturnsFailedRow = false);
+
+    internal sealed record RowResult(
+        string? Error,
+        Dictionary<string, AttributeValue>? Stored,
+        Dictionary<string, AttributeValue> Old,
+        Dictionary<string, AttributeValue> New);
 
     /// <summary>
     /// A DynamoDB client over <see cref="InMemoryTables"/> supporting just the calls and expressions used by the
     /// transaction protocol. Anything else throws, so that a test cannot pass by an expression being ignored.
+    /// InMemoryIntegrationTests runs the same tests against this as DynamoDBLocalTests does against DynamoDB Local.
+    /// Known differences: it accepts reserved words as attribute names, and has no size or throughput limits.
     /// </summary>
 #pragma warning disable CA1852 // DispatchProxy generates a subclass at run time
     internal class InMemoryDynamoDB : DispatchProxy
@@ -125,6 +218,7 @@ namespace GraphlessDB.Verification.Tests
                 UpdateItemRequest r => RunAsync(r, () => Update(r)),
                 DeleteItemRequest r => RunAsync(r, () => Delete(r)),
                 ScanRequest r => RunAsync(r, () => Scan(r)),
+                BatchGetItemRequest r => RunAsync(r, () => BatchGet(r)),
                 TransactGetItemsRequest r => RunAsync(r, () => TransactGet(r)),
                 TransactWriteItemsRequest r => RunAsync(r, () => TransactWrite(r)),
                 DescribeTableRequest r => RunAsync(r, () => new DescribeTableResponse
@@ -145,33 +239,80 @@ namespace GraphlessDB.Verification.Tests
             return execute();
         }
 
+        public static AmazonDynamoDBException ValidationException(string message)
+        {
+            return new AmazonDynamoDBException(message) { ErrorCode = "ValidationException", StatusCode = HttpStatusCode.BadRequest };
+        }
+
         private GetItemResponse Get(GetItemRequest r)
         {
+            CheckNames(r.ExpressionAttributeNames, null, r.ProjectionExpression);
             var row = _tables.Read(r.TableName, r.Key);
-            return new GetItemResponse { Item = row, IsItemSet = row.Count > 0 };
+            return new GetItemResponse { Item = Project(row, r.ProjectionExpression, r.ExpressionAttributeNames), IsItemSet = row.Count > 0 };
+        }
+
+        // DynamoDB does not return items in the order requested, and leaves out those that do not exist
+        private BatchGetItemResponse BatchGet(BatchGetItemRequest r)
+        {
+            return new BatchGetItemResponse
+            {
+                Responses = r.RequestItems.ToDictionary(
+                    t => t.Key,
+                    t => t.Value.Keys
+                        .Select(k => _tables.Read(t.Key, k))
+                        .Where(row => row.Count > 0)
+                        .Select(row => Project(row, t.Value.ProjectionExpression, t.Value.ExpressionAttributeNames))
+                        .Reverse()
+                        .ToList()),
+                UnprocessedKeys = [],
+            };
+        }
+
+        private static Dictionary<string, AttributeValue> Project(
+            Dictionary<string, AttributeValue> row, string? projection, Dictionary<string, string>? names)
+        {
+            if (string.IsNullOrWhiteSpace(projection))
+            {
+                return row;
+            }
+
+            var attributes = projection.Split(',').Select(a => Name(a.Trim(), names ?? [])).ToHashSet();
+            return row.Where(a => attributes.Contains(a.Key)).ToDictionary(a => a.Key, a => a.Value);
         }
 
         private PutItemResponse Put(PutItemRequest r)
         {
-            WriteOne(PutWrite(r.TableName, r.Item, r.ConditionExpression, r.ExpressionAttributeNames, r.ExpressionAttributeValues));
-            return new PutItemResponse();
+            var result = WriteOne(PutWrite(r.TableName, r.Item, r.ConditionExpression, r.ExpressionAttributeNames, r.ExpressionAttributeValues));
+            return new PutItemResponse { Attributes = Returned(r.ReturnValues, result) };
         }
 
         private UpdateItemResponse Update(UpdateItemRequest r)
         {
-            WriteOne(UpdateWrite(r.TableName, r.Key, r.UpdateExpression, r.ConditionExpression, r.ExpressionAttributeNames, r.ExpressionAttributeValues));
-            return new UpdateItemResponse();
+            var result = WriteOne(UpdateWrite(r.TableName, r.Key, r.UpdateExpression, r.ConditionExpression, r.ExpressionAttributeNames, r.ExpressionAttributeValues));
+            return new UpdateItemResponse { Attributes = Returned(r.ReturnValues, result) };
         }
 
         private DeleteItemResponse Delete(DeleteItemRequest r)
         {
-            WriteOne(new RowWrite(
+            CheckNames(r.ExpressionAttributeNames, r.ExpressionAttributeValues, r.ConditionExpression);
+            var result = WriteOne(new RowWrite(
                 r.TableName,
                 r.Key,
                 row => (r.Expected ?? []).All(e => AreEqual(row.GetValueOrDefault(e.Key), e.Value.Value))
                     && Condition(row, r.ConditionExpression, r.ExpressionAttributeNames, r.ExpressionAttributeValues),
                 _ => null));
-            return new DeleteItemResponse();
+            return new DeleteItemResponse { Attributes = Returned(r.ReturnValues, result) };
+        }
+
+        private static Dictionary<string, AttributeValue> Returned(ReturnValue? returnValues, RowResult result)
+        {
+            return returnValues?.Value switch
+            {
+                null or "NONE" => [],
+                "ALL_OLD" => result.Old,
+                "ALL_NEW" => result.New,
+                _ => throw new NotSupportedException(returnValues.Value),
+            };
         }
 
         private ScanResponse Scan(ScanRequest r)
@@ -192,25 +333,49 @@ namespace GraphlessDB.Verification.Tests
             return new TransactGetItemsResponse
             {
                 Responses = r.TransactItems
-                    .Select(i => new ItemResponse { Item = _tables.Read(i.Get.TableName, i.Get.Key) })
+                    .Select(i =>
+                    {
+                        CheckNames(i.Get.ExpressionAttributeNames, null, i.Get.ProjectionExpression);
+                        return new ItemResponse
+                        {
+                            Item = Project(_tables.Read(i.Get.TableName, i.Get.Key), i.Get.ProjectionExpression, i.Get.ExpressionAttributeNames)
+                        };
+                    })
                     .ToList()
             };
         }
 
         private TransactWriteItemsResponse TransactWrite(TransactWriteItemsRequest r)
         {
-            if (r.TransactItems.Count > 100)
+            if (r.TransactItems.Count is 0 or > 100)
             {
-                throw new AmazonDynamoDBException("Member must have length less than or equal to 100");
+                throw ValidationException("Member must have length between 1 and 100");
             }
 
-            var failures = _tables.Write(r.TransactItems.Select(ToRowWrite).ToList());
-            if (failures.Any(f => f != null))
+            var writes = r.TransactItems.Select(ToRowWrite).ToList();
+            if (writes.DistinctBy(w => (w.Table, w.Key[_tables.KeyNamesByTable[w.Table]].S)).Count() < writes.Count)
+            {
+                throw ValidationException("Transaction request cannot include multiple operations on one item");
+            }
+
+            var results = _tables.Write(writes);
+            if (results.Any(f => f.Error != null))
             {
                 throw new TransactionCanceledException("Transaction cancelled")
                 {
-                    CancellationReasons = failures
-                        .Select(f => new CancellationReason { Code = f == null ? "None" : "ConditionalCheckFailed", Item = f })
+                    CancellationReasons = results
+                        .Zip(writes, (result, write) => new CancellationReason
+                        {
+                            Code = result.Error switch
+                            {
+                                null => "None",
+                                InMemoryTables.ConditionalCheckFailed => InMemoryTables.ConditionalCheckFailed,
+                                _ => "ValidationError",
+                            },
+                            Message = result.Error,
+                            // Only returned if asked for
+                            Item = result.Error == InMemoryTables.ConditionalCheckFailed && write.ReturnsFailedRow ? result.Old : [],
+                        })
                         .ToList()
                 };
             }
@@ -222,28 +387,56 @@ namespace GraphlessDB.Verification.Tests
         {
             if (i.Put != null)
             {
-                return PutWrite(i.Put.TableName, i.Put.Item, i.Put.ConditionExpression, i.Put.ExpressionAttributeNames, i.Put.ExpressionAttributeValues);
+                return PutWrite(i.Put.TableName, i.Put.Item, i.Put.ConditionExpression, i.Put.ExpressionAttributeNames, i.Put.ExpressionAttributeValues)
+                    with
+                { ReturnsFailedRow = IsAllOld(i.Put.ReturnValuesOnConditionCheckFailure) };
             }
 
             if (i.Update != null)
             {
-                return UpdateWrite(i.Update.TableName, i.Update.Key, i.Update.UpdateExpression, i.Update.ConditionExpression, i.Update.ExpressionAttributeNames, i.Update.ExpressionAttributeValues);
+                return UpdateWrite(i.Update.TableName, i.Update.Key, i.Update.UpdateExpression, i.Update.ConditionExpression, i.Update.ExpressionAttributeNames, i.Update.ExpressionAttributeValues)
+                    with
+                { ReturnsFailedRow = IsAllOld(i.Update.ReturnValuesOnConditionCheckFailure) };
             }
 
             if (i.Delete != null)
             {
+                CheckNames(i.Delete.ExpressionAttributeNames, i.Delete.ExpressionAttributeValues, i.Delete.ConditionExpression);
                 return new RowWrite(
                     i.Delete.TableName,
                     i.Delete.Key,
                     row => Condition(row, i.Delete.ConditionExpression, i.Delete.ExpressionAttributeNames, i.Delete.ExpressionAttributeValues),
-                    _ => null);
+                    _ => null,
+                    IsAllOld(i.Delete.ReturnValuesOnConditionCheckFailure));
             }
 
+            CheckNames(i.ConditionCheck.ExpressionAttributeNames, i.ConditionCheck.ExpressionAttributeValues, i.ConditionCheck.ConditionExpression);
             return new RowWrite(
                 i.ConditionCheck.TableName,
                 i.ConditionCheck.Key,
                 row => Condition(row, i.ConditionCheck.ConditionExpression, i.ConditionCheck.ExpressionAttributeNames, i.ConditionCheck.ExpressionAttributeValues),
-                row => row.Count > i.ConditionCheck.Key.Count ? row : null);
+                null,
+                IsAllOld(i.ConditionCheck.ReturnValuesOnConditionCheckFailure));
+        }
+
+        private static bool IsAllOld(ReturnValuesOnConditionCheckFailure? value)
+        {
+            return value == ReturnValuesOnConditionCheckFailure.ALL_OLD;
+        }
+
+        // Every name and value must be used, and every one used must be given
+        private static void CheckNames(
+            Dictionary<string, string>? names, Dictionary<string, AttributeValue>? values, params string?[] expressions)
+        {
+            var used = expressions
+                .SelectMany(e => Regex.Matches(e ?? string.Empty, @"[#:]\w+").Select(m => m.Value))
+                .ToHashSet();
+            var given = (names ?? []).Keys.Concat((values ?? []).Keys).ToHashSet();
+            if (!used.SetEquals(given))
+            {
+                used.SymmetricExceptWith(given);
+                throw ValidationException($"Names or values that are unused or not defined: {string.Join(", ", used)}");
+            }
         }
 
         private RowWrite PutWrite(
@@ -253,6 +446,7 @@ namespace GraphlessDB.Verification.Tests
             Dictionary<string, string>? names,
             Dictionary<string, AttributeValue>? values)
         {
+            CheckNames(names, values, condition);
             return new RowWrite(
                 table,
                 _tables.KeyOf(table, item),
@@ -268,6 +462,7 @@ namespace GraphlessDB.Verification.Tests
             Dictionary<string, string>? names,
             Dictionary<string, AttributeValue>? values)
         {
+            CheckNames(names, values, update, condition);
             return new RowWrite(
                 table,
                 key,
@@ -275,12 +470,15 @@ namespace GraphlessDB.Verification.Tests
                 row => ApplyUpdate(row, update, names ?? [], values ?? []));
         }
 
-        private void WriteOne(RowWrite write)
+        private RowResult WriteOne(RowWrite write)
         {
-            if (_tables.Write([write])[0] != null)
+            var result = _tables.Write([write])[0];
+            return result.Error switch
             {
-                throw new ConditionalCheckFailedException("The conditional request failed");
-            }
+                null => result,
+                InMemoryTables.ConditionalCheckFailed => throw new ConditionalCheckFailedException("The conditional request failed"),
+                _ => throw ValidationException(result.Error),
+            };
         }
 
         private static Dictionary<string, AttributeValue> ApplyUpdate(
@@ -395,7 +593,9 @@ namespace GraphlessDB.Verification.Tests
 
         private static bool AreEqual(AttributeValue? a, AttributeValue b)
         {
-            return a != null && a.S == b.S && a.N == b.N;
+            return (b.S, b.N) == (null, null)
+                ? throw new NotSupportedException("Only strings and numbers can be compared")
+                : a != null && a.S == b.S && a.N == b.N;
         }
     }
 }

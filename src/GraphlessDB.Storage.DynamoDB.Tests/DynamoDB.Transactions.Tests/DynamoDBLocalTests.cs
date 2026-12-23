@@ -8,18 +8,12 @@
 
 using System;
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Linq;
-using System.Reflection;
-using System.Threading;
 using System.Threading.Tasks;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
 using Amazon.Runtime;
-using GraphlessDB.DynamoDB.Transactions.Internal;
 using GraphlessDB.DynamoDB.Transactions.Storage;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.DynamoDB.Transactions.Tests
@@ -39,11 +33,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         private static readonly string ImageTable = $"images-{Suffix}";
 
         private static AmazonDynamoDBClient? _client;
-
-        public static IEnumerable<object[]> TestNames => typeof(DynamoDBTransactionIntegrationTests)
-            .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-            .Where(IsTest)
-            .Select(m => new object[] { m.Name });
 
         [ClassInitialize]
         public static async Task ClassInitializeAsync(TestContext context)
@@ -77,13 +66,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         }
 
         [TestMethod]
-        public void FindsTheIntegrationTests()
-        {
-            Assert.IsTrue(TestNames.Count() >= 60);
-        }
-
-        [TestMethod]
-        [DynamicData(nameof(TestNames))]
+        [DynamicData(nameof(IntegrationTestRunner.TestNames), typeof(IntegrationTestRunner))]
         public async Task RunAsync(string name)
         {
             if (_client == null)
@@ -91,28 +74,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 Assert.Inconclusive($"{EndpointVariable} is not set");
             }
 
-            using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            await using var provider = new ServiceCollection()
-                .AddDynamoDBTransactionsWithDefaultStorage()
-                // The tests expect conflicts to be resolved at once, not after the other transaction has gone stale
-                .Configure<AmazonDynamoDBOptions>(o => o.TransactionStaleDuration = TimeSpan.Zero)
-                .Configure<TransactionStoreOptions>(o => o.TransactionTableName = TransactionTable)
-                .Configure<ItemImageStoreOptions>(o => o.ItemImageTableName = ImageTable)
-                .Configure<FailingAmazonDynamoDBOptions>(_ => { })
-                .AddSingleton<ITestDynamoDBService, TestDynamoDBService>()
-                .AddSingleton<IAmazonDynamoDB>(p => new FailingAmazonDynamoDB(
-                    p.GetRequiredService<IOptions<FailingAmazonDynamoDBOptions>>(), _client))
-                .AddScoped<TestAssertService>()
-                .BuildServiceProvider();
-
-            var test = typeof(DynamoDBTransactionIntegrationTests).GetMethod(name)!;
-            await (Task)test.Invoke(new DynamoDBTransactionIntegrationTests(), [provider, cancellation.Token])!;
-        }
-
-        private static bool IsTest(MethodInfo method)
-        {
-            return method.GetParameters().Select(p => p.ParameterType)
-                .SequenceEqual([typeof(ServiceProvider), typeof(CancellationToken)]);
+            await IntegrationTestRunner.RunAsync(name, _client, ItemTable, TransactionTable, ImageTable);
         }
 
         private static async Task CreateTableAsync(AmazonDynamoDBClient client, string name, string key, string? indexKey = null)
@@ -136,20 +98,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 GlobalSecondaryIndexes = indexes,
                 BillingMode = BillingMode.PAY_PER_REQUEST,
             });
-        }
-
-        private sealed class TestDynamoDBService : ITestDynamoDBService
-        {
-            public string GetTableName()
-            {
-                return ItemTable;
-            }
-
-            public ImmutableDictionary<string, AttributeValue> NewKey()
-            {
-                return ImmutableDictionary<string, AttributeValue>.Empty
-                    .Add("Id", new AttributeValue(Guid.NewGuid().ToString("N")));
-            }
         }
     }
 }
