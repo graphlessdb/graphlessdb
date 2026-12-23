@@ -14,6 +14,7 @@ using System.Numerics;
 using System.Threading;
 using GraphlessDB.Domain.Graph;
 using GraphlessDB.Verified.LockDecision;
+using GraphlessDB.Text;
 using GraphlessDB.Verified.StoreDecision;
 using StoreDecisions = GraphlessDB.Verified.StoreDecision.__default;
 
@@ -130,6 +131,7 @@ namespace GraphlessDB.Storage.Services.InMemory
         /// </summary>
         public InMemoryRDFTripleStoreTable Write(WriteRDFTriplesRequest request)
         {
+            request = request with { Items = request.Items.Select(ToWellFormed).ToImmutableList() };
             request.CheckItemsAreDistinct();
             var effects = request
                 .Items
@@ -278,7 +280,35 @@ namespace GraphlessDB.Storage.Services.InMemory
         {
             return string.IsNullOrWhiteSpace(key.Subject)
                 ? throw new ArgumentException("Subject cannot be null or whitespace.", nameof(key))
-                : key;
+                : ToWellFormed(key);
+        }
+
+        // DynamoDB is sent UTF-8, which cannot have half a character
+        private static WriteRDFTriple ToWellFormed(WriteRDFTriple value)
+        {
+            return value switch
+            {
+                { Add: { } add } => WriteRDFTriple.Create(add with { Item = ToWellFormed(add.Item) }),
+                { Update: { } update } => WriteRDFTriple.Create(update with { Item = ToWellFormed(update.Item) }),
+                { Delete: { } delete } => WriteRDFTriple.Create(delete with { Key = ToWellFormed(delete.Key) }),
+                _ => value,
+            };
+        }
+
+        private static RDFTripleKey ToWellFormed(RDFTripleKey key)
+        {
+            return new RDFTripleKey(Utf8Text.ToWellFormed(key.Subject), Utf8Text.ToWellFormed(key.Predicate));
+        }
+
+        private static RDFTriple ToWellFormed(RDFTriple item)
+        {
+            return item with
+            {
+                Subject = Utf8Text.ToWellFormed(item.Subject),
+                Predicate = Utf8Text.ToWellFormed(item.Predicate),
+                IndexedObject = Utf8Text.ToWellFormed(item.IndexedObject),
+                Object = Utf8Text.ToWellFormed(item.Object),
+            };
         }
 
         private static RDFTripleKeyWithPartition ToKeyWithPartition(RDFTriple item)
@@ -290,7 +320,7 @@ namespace GraphlessDB.Storage.Services.InMemory
         {
             foreach (var (a, b) in parts)
             {
-                var result = string.CompareOrdinal(a, b);
+                var result = Utf8Text.Comparer.Compare(a, b);
                 if (result != 0)
                 {
                     return result;

@@ -45,7 +45,7 @@ namespace GraphlessDB.Domain.Graph
 
         public static bool IsHasBlob(string graphName, string value)
         {
-            return value.StartsWith($"{graphName}#${Name}#", StringComparison.Ordinal);
+            return value.StartsWith($"{graphName}#{Name}#", StringComparison.Ordinal);
         }
 
         public static string IsHasBlobWithType(string graphName, string typeName)

@@ -32,7 +32,8 @@ namespace GraphlessDB.Domain.Graph
 
         public static GlobalId Parse(string value)
         {
-            var parts = Encoding.UTF8.GetString(Convert.FromBase64String(value)).Split('#');
+            // The type's name cannot contain a #, but the id can
+            var parts = Encoding.UTF8.GetString(Convert.FromBase64String(value)).Split('#', 2);
             if (parts.Length != 2)
             {
                 throw new ArgumentException("Could not parse global id");

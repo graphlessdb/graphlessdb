@@ -49,5 +49,13 @@ namespace GraphlessDB.Storage.Services.InMemory
                 return events;
             }
         }
+
+        public void ReturnRDFTripleEvents(ImmutableList<RDFTriple> values)
+        {
+            lock (_locker)
+            {
+                _events = values.AddRange(_events);
+            }
+        }
     }
 }

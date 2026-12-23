@@ -1,0 +1,84 @@
+include "LockDecision.dfy"
+include "StoreDecision.dfy"
+
+// What the graph does with the store's rows: what a put writes for each node, how the
+// rows for properties change, and where each query starts when reading a page.
+//
+// This is shipped code: utils/run-verification.sh generates C# from it, which
+// RDFTripleGraphQueryService calls. Graph.dfy and GraphPages.dfy prove what follows from it.
+module GraphDecision {
+  import opened LockDecision
+  import opened StoreDecision
+
+  datatype NodePut = NotPut | CreateNode | UpdateNode | DeleteNode
+
+  datatype EdgePuts = NoEdgePuts | OnlyRemoves | SomeAdded
+
+  // What was read before deleting a node
+  datatype NodeRead = NodeRead(stored: Option<Version>, hasOtherEdges: bool)
+
+  datatype NodeWrite =
+    | NothingToWrite
+    | Refused                                       // the C# throws GraphlessDBOperationException
+    | OutOfDate                                     // the C# throws GraphlessDBConcurrencyException
+    | AddNode
+    | ReplaceNode(condition: Condition)
+    | RemoveNode(condition: Condition)
+    | SetEdgesVersion(condition: Condition, edges: int)
+    | CountEdge
+    | CheckNode(condition: Condition)
+
+  // What to write to a node's own row
+  //   version:       of the node that the caller gave, if any
+  //   edgePuts:      the edges in the same request that start or end at the node
+  //   isChecked:     the caller wants the node's edges to be as they were
+  //   isUnprotected: the caller asked for no checks on the node's edges
+  //   read:          only for deleting a node that is protected
+  function DecideNode(put: NodePut, version: Version, edgePuts: EdgePuts, isChecked: bool, isUnprotected: bool, read: NodeRead): NodeWrite {
+    var edges := if isChecked then Some(version.edges) else None;
+    match put
+    case CreateNode => if isChecked then Refused else AddNode
+    case UpdateNode => ReplaceNode(Condition(Some(version.node - 1), edges))
+    case DeleteNode =>
+      if edgePuts.SomeAdded? then Refused
+      else if isUnprotected then RemoveNode(Condition(Some(version.node - 1), edges))
+      else if IsStale(version, isChecked, read.stored) then OutOfDate
+      else if read.hasOtherEdges then Refused
+      else RemoveNode(Condition(Some(version.node - 1), Some(read.stored.value.edges)))
+    case NotPut =>
+      if edgePuts.NoEdgePuts? then (if isChecked then CheckNode(Condition(Some(version.node), edges)) else NothingToWrite)
+      else if isChecked then SetEdgesVersion(Condition(Some(version.node), edges), version.edges + 1)
+      else if isUnprotected then CountEdge
+      else Refused
+  }
+
+  // The node has changed since the caller read it
+  predicate IsStale(version: Version, isChecked: bool, stored: Option<Version>) {
+    || stored.None?
+    || stored.value.node != version.node - 1
+    || (isChecked && stored.value.edges != version.edges)
+  }
+
+  datatype RowChange = KeepRow | AddRow | ReplaceRow | RemoveRow
+
+  // How to make a row what it should be
+  function ChangeRow(isStored: bool, isWanted: bool, isSame: bool): RowChange {
+    if !isWanted then (if isStored then RemoveRow else KeepRow)
+    else if !isStored then AddRow
+    else if isSame then KeepRow
+    else ReplaceRow
+  }
+
+  datatype Start = AtTheEnd | AtCursor | Nowhere
+
+  // Where to start reading the keys with a prefix, to find those after the cursor.
+  // The store accepts a start only if it has the prefix.
+  function StartAfter(hasPrefix: bool, isBeforePrefix: bool, forward: bool): Start {
+    if hasPrefix then AtCursor
+    else if isBeforePrefix == forward then AtTheEnd
+    else Nowhere
+  }
+
+  // Whether there is another page, having found some different keys
+  predicate HasMore(found: nat, limit: nat, anyQueryHasMore: bool) { found > limit || anyQueryHasMore }
+}

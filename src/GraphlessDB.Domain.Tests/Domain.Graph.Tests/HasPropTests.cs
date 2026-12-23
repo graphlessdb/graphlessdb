@@ -110,10 +110,11 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void ConstructorThrowsWhenPropertyValueContainsHash()
+        public void PropertyValueCanContainHash()
         {
-            Assert.ThrowsException<ArgumentException>(() =>
-                new HasProp("graph", "typeName", "propName", "prop#value", "subject"));
+            var value = new HasProp("graph", "typeName", "propName", "prop#value", "subject").ToString();
+            Assert.AreEqual("prop#value", HasProp.Parse(value).PropertyValue);
+            Assert.AreEqual("subject", HasProp.Parse(value).Subject);
         }
 
         [TestMethod]
@@ -287,10 +288,9 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void ParseThrowsWhenTooManyParts()
+        public void ParseTakesExtraPartsAsTheValue()
         {
-            Assert.ThrowsException<GraphlessDBOperationException>(() =>
-                HasProp.Parse("graph1#prop#typeName#propName#propValue#subject#extra"));
+            Assert.AreEqual("propValue#more", HasProp.Parse("graph1#prop#typeName#propName#propValue#more#subject").PropertyValue);
         }
 
         [TestMethod]

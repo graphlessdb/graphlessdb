@@ -628,9 +628,7 @@ namespace GraphlessDB.Query.Services.Tests
                 .GetAsync(true, ConnectionArguments.FirstMax, cancellationToken);
 
             Assert.IsNotNull(edges);
-            // TODO: This should return 2 edges (1 IN + 1 OUT), but currently returns 1.
-            // This may indicate a bug in InAndOutToEdgeConnectionQuery implementation.
-            Assert.AreEqual(1, edges.Edges.Count);
+            Assert.AreEqual(2, edges.Edges.Count);
         }
 
         [TestMethod]
@@ -662,9 +660,7 @@ namespace GraphlessDB.Query.Services.Tests
                 .GetAsync(true, ConnectionArguments.FirstMax, cancellationToken);
 
             Assert.IsNotNull(edges);
-            // TODO: This should return 2 edges (1 IN + 1 OUT), but currently returns 1.
-            // This may indicate a bug in InAndOutToEdgeConnectionQuery implementation.
-            Assert.AreEqual(1, edges.Edges.Count);
+            Assert.AreEqual(2, edges.Edges.Count);
         }
     }
 }

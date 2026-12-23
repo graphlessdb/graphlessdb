@@ -124,12 +124,23 @@ and 14).
 
 ### Phase 4: Graph (size 3)
 
+**Status, 2026-12-23:** the design is proved, and the 25 bugs found are fixed (65 to 89 in `BUGS.md`).
+
+- `Graph.dfy` proves that any number of puts at once keep nodes, edges and properties consistent, that no edge is left
+  without its nodes unless the caller asks for no check, and that a put based on an old version is refused.
+- `GraphPages.dfy` proves that paging returns each result once and in order, however many queries make up a page.
+- `KeyText.dfy` proves that ids and predicates read back as written, and `Numbers.dfy` that numbers sort in order as text.
+- What to write for a node, which rows change, and where a page starts and ends are proved code that ships.
+- **Assumed:** a caller has read the node it updates, ids are not used again, and random 62-bit stamps never repeat.
+- **Not done:** the C# around the decisions, and the text it writes, are tested, not proved. So is reading cursors back, which
+  is left to the JSON serializer. So the files stay `Todo` in the ledger.
+
 - Prove: a write keeps nodes, edges, properties and version counters consistent; no
   edge is left without its nodes; and a stale version is always rejected.
 - Prove: paging returns each result exactly once, in order, in both directions.
 - Prove: ids, predicates and cursors read back as they were written.
 - Code: `RDFTripleGraphQueryService`, `RDFTripleFactory`,
-  `RDFTripleExclusiveStartKeyService`, and the predicate, key and cursor types.
+  `RowPages`, and the predicate, key and cursor types.
 
 ### Phase 5: Queries (size 3)
 
@@ -174,8 +185,6 @@ Seen while planning, by reading only. Each needs a failing test before it goes i
 | Where | Suspicion | Phase |
 | --- | --- | --- |
 | Filtered `Single` queries | Never finish if the last page is empty. The stores no longer return an empty page and say that there are more | 5 |
-| `InMemoryNodeEventProcessor`, `FileBasedNodeEventProcessor` | Events already taken from the queue are lost if a handler fails | 4 |
-| Queries for properties in `RDFTripleGraphQueryService` | Ask for 1,000 at a time, and ignore that there may be more | 4 |
 
 ## Decisions
 

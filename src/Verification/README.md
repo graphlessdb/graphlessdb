@@ -7,7 +7,7 @@ with the item locking protocol behind DynamoDB transactions
 Run `utils/run-verification.sh`. It needs `z3` on the `PATH`; Dafny itself is
 restored as a local .NET tool.
 
-The five files named `…Decision.dfy` are shipped code. The script generates
+The six files named `…Decision.dfy` are shipped code. The script generates
 `GraphlessDB.Verified/Generated/Decisions.g.cs` from them, which the library calls.
 The generated file is committed, so building needs neither Dafny nor `z3`. CI fails
 if it is out of date.
@@ -28,6 +28,11 @@ if it is out of date.
 | `StoreDecision.dfy` | What a write does to an item, what is on a page, and when to ask DynamoDB for more. The shipped C# is generated from this |
 | `StoreContract.dfy` | What every store promises: writes are all or nothing, and paging returns each item once |
 | `Cache.dfy` | Proof that the cache never hides a finished write, and why each safeguard is needed |
+| `GraphDecision.dfy` | What to write for a node, which property rows change, and where a page starts. The shipped C# is generated from this |
+| `Graph.dfy` | Any number of concurrent puts, with the theorem that the graph stays consistent |
+| `GraphPages.dfy` | Proof that pages made from several queries give each result once, in order |
+| `KeyText.dfy` | Proof that ids and predicates read back as written, and of how text is sorted |
+| `Numbers.dfy` | Proof that numbers stored as text sort in order |
 | `Reads.dfy` | Proof that it is the committed value at the instant of the read |
 | `LockRelease.dfy` | Properties of that decision, and the logic it replaced |
 | `Protocol.dfy` | One item, one transaction and any number of concurrent processes, with the safety theorem |
@@ -58,6 +63,10 @@ runs it in random interleavings.
 The four stores did not behave alike. `StoreContract.dfy` states what all of them promise, and `StoreContractTests`
 runs the same tests on each. `StoreComparison` makes the same random requests to two stores and compares the responses.
 
+The graph could be left inconsistent by concurrent updates and by deletes, and some pages were wrong. `Graph.dfy` and
+`GraphPages.dfy` prove the replacements. `GraphContractTests` runs the same tests on every store, including random
+changes compared with a simple graph in memory.
+
 ## What is and is not covered
 
 The decisions that ship are the ones proved. The C# that converts to and from the release
@@ -74,3 +83,7 @@ tested, not proved.
 
 `StoreContract.dfy` covers a write to one store at a time. How long the partition index in DynamoDB lags
 behind the items is not covered: queries that use it can be out of date.
+
+`Graph.dfy` assumes that a caller has read the version of the node it updates, that ids are not used again, and that each
+write to an edge has a different random stamp. `KeyText.dfy` and `Numbers.dfy` are models of the C#, which is
+compared with them on random values.

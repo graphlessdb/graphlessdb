@@ -17,5 +17,10 @@ namespace GraphlessDB.Storage.Services.InMemory
         void OnRDFTripleUpdated(RDFTriple value);
 
         ImmutableList<RDFTriple> DequeueRDFTripleEvents();
+
+        /// <summary>
+        /// Puts back events that were not processed, before any that have been added since.
+        /// </summary>
+        void ReturnRDFTripleEvents(ImmutableList<RDFTriple> values);
     }
 }

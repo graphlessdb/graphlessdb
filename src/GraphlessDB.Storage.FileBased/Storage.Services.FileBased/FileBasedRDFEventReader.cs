@@ -50,5 +50,13 @@ namespace GraphlessDB.Storage.Services.FileBased
                 return events;
             }
         }
+
+        public void ReturnRDFTripleEvents(ImmutableList<RDFTriple> values)
+        {
+            lock (_locker)
+            {
+                _events = values.AddRange(_events);
+            }
+        }
     }
 }

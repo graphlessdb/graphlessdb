@@ -33,9 +33,9 @@ namespace GraphlessDB.Domain.Graph
                 throw new ArgumentException("Cannot be null, empty, whitespace or contain #", nameof(propertyName));
             }
 
-            if (propertyValue == null || propertyValue.Contains('#'))
+            if (propertyValue == null)
             {
-                throw new ArgumentException("Cannot be null, empty, whitespace or contain #", nameof(propertyValue));
+                throw new ArgumentException("Cannot be null", nameof(propertyValue));
             }
 
             if (string.IsNullOrWhiteSpace(subject) || subject.Contains('#'))
@@ -69,12 +69,13 @@ namespace GraphlessDB.Domain.Graph
         public static HasProp Parse(string value)
         {
             var parts = value.Split('#');
-            if (parts.Length != 6 || parts[1] != Name)
+            if (parts.Length < 6 || parts[1] != Name)
             {
                 throw new GraphlessDBOperationException("Invalid format");
             }
 
-            return new HasProp(parts[0], parts[2], parts[3], parts[4], parts[5]);
+            // The value is the only part that can contain a #
+            return new HasProp(parts[0], parts[2], parts[3], string.Join('#', parts[4..^1]), parts[^1]);
         }
 
         public override string ToString()
@@ -92,7 +93,7 @@ namespace GraphlessDB.Domain.Graph
             return $"{graphName}#{Name}#{typeName}#{propertyName}#";
         }
 
-        // TODO This implicitly does a BeginsWith search.  It should be split into two and have an Equals version also
+        // Finds the values that begin with this one
         public static string PropertiesByTypePropertyNameAndValue(string graphName, string typeName, string propertyName, string propertyValue)
         {
             return $"{graphName}#{Name}#{typeName}#{propertyName}#{propertyValue}";

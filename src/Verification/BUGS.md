@@ -70,6 +70,31 @@ the numbers stable, because tests refer to them.
 | 62 | [Empty values cannot be stored](#62-empty-values-cannot-be-stored) | Error | Testing | Fixed 2026-12-23 |
 | 63 | [In-memory store reports a different error](#63-in-memory-store-reports-a-different-error) | Tests see the wrong error | Comparing with DynamoDB | Fixed 2026-12-23 |
 | 64 | [File store accepts invalid requests](#64-file-store-accepts-invalid-requests) | Errors missed in tests | Comparing the stores | Fixed 2026-12-23 |
+| 65 | [Clearing a graph clears others](#65-clearing-a-graph-clears-others) | Data loss | Reading the code | Fixed 2026-12-23 |
+| 66 | [In-and-out queries return only in-edges](#66-in-and-out-queries-return-only-in-edges) | Missing results | Reading the code | Fixed 2026-12-23 |
+| 67 | [Paging back from a cursor is wrong](#67-paging-back-from-a-cursor-is-wrong) | Wrong results | Reading the code | Fixed 2026-12-23 |
+| 68 | [Second page of all edge types fails](#68-second-page-of-all-edge-types-fails) | Error | Reading the code | Fixed 2026-12-23 |
+| 69 | [Overlapping values repeat results](#69-overlapping-values-repeat-results) | Results repeated | Reading the code | Fixed 2026-12-23 |
+| 70 | [Text with a # cannot be saved](#70-text-with-a--cannot-be-saved) | Error | Reading the code | Fixed 2026-12-23 |
+| 71 | [Long values are not found](#71-long-values-are-not-found) | Missing results | Reading the code | Fixed 2026-12-23 |
+| 72 | [Shortening splits a character](#72-shortening-splits-a-character) | Error on DynamoDB | Reading the code | Fixed 2026-12-23 |
+| 73 | [Some characters are out of order](#73-some-characters-are-out-of-order) | Results repeated or missed | Modelling | Fixed 2026-12-23 |
+| 74 | [Edges of busy nodes cannot be updated](#74-edges-of-busy-nodes-cannot-be-updated) | Error, or old rows kept | Planning | Fixed 2026-12-23 |
+| 75 | [Deletes leave property rows](#75-deletes-leave-property-rows) | Deleted items found by queries | Reading the code | Fixed 2026-12-23 |
+| 76 | [Changes after 100 characters are lost](#76-changes-after-100-characters-are-lost) | Wrong value stored | Reading the code | Fixed 2026-12-23 |
+| 77 | [Different writes share a token](#77-different-writes-share-a-token) | Writes silently lost | Reading the code | Fixed 2026-12-23 |
+| 78 | [Cursors lose children](#78-cursors-lose-children) | Wrong position | Reading the code | Fixed 2026-12-23 |
+| 79 | [Ids cannot contain a #](#79-ids-cannot-contain-a-) | Error | Reading the code | Fixed 2026-12-23 |
+| 80 | [Old versions are not recognised](#80-old-versions-are-not-recognised) | Wrong result | Reading the code | Fixed 2026-12-23 |
+| 81 | [Shortened results say there are no more](#81-shortened-results-say-there-are-no-more) | Missing results | Reading the code | Fixed 2026-12-23 |
+| 82 | [Some numbers are out of order](#82-some-numbers-are-out-of-order) | Wrong order, missed results | Modelling | Fixed 2026-12-23 |
+| 83 | [Edge can be added to a node being deleted](#83-edge-can-be-added-to-a-node-being-deleted) | Edge without a node | Modelling | Fixed 2026-12-23 |
+| 84 | [Edge cannot be deleted twice in a second](#84-edge-cannot-be-deleted-twice-in-a-second) | Error | Reading the code | Fixed 2026-12-23 |
+| 85 | [Concurrent edge updates damage the index](#85-concurrent-edge-updates-damage-the-index) | Wrong query results | Modelling | Fixed 2026-12-23 |
+| 86 | [Node with edges can be deleted](#86-node-with-edges-can-be-deleted) | Edge without a node | Modelling | Fixed 2026-12-23 |
+| 87 | [Deleted node breaks queries](#87-deleted-node-breaks-queries) | Error | Reading the code | Fixed 2026-12-23 |
+| 88 | [Equals finds longer values](#88-equals-finds-longer-values) | Wrong results | Reading the code | Fixed 2026-12-23 |
+| 89 | [Events are lost if a handler fails](#89-events-are-lost-if-a-handler-fails) | Events lost | Planning | Fixed 2026-12-23 |
 
 Bugs 1 to 8, 11 to 14, 19 and 21 to 47 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were
 reproduced in the C#, and 14 and 31 to 46 on DynamoDB Local as well as in memory, apart from 43. Bug 44 could be
@@ -81,6 +106,10 @@ for 31 to 47 in `WholeTransactionTests`. Bug 7 was seen only in the model. Bugs 
 Bugs 20 and 48 to 64 are in the four stores. `StoreContractTests` runs the same tests on each store, and
 `StoreComparison` compares them on random requests. All were reproduced before they were fixed, except
 55, the unprocessed keys in 56, 61 and the empty value in 62, whose tests were written with the fix and fail if it is removed.
+
+Bugs 65 to 89 are in the graph. `GraphContractTests` runs the same tests on the in-memory and file stores and on
+DynamoDB Local; the tests for 77 to 82 are in `GraphValuesTests`, and for 89 in the tests of each event processor. All were
+reproduced before they were fixed. Bug 72 failed only on DynamoDB.
 
 ## The fix for bugs 1, 2, 3, 4 and 7
 
@@ -691,6 +720,198 @@ It accepted any table name, and two operations on one item in a request.
 - Fixed by: as 48.
 - Test: `TableMustExist`, `ItemCannotBeWrittenTwiceInOneRequest`.
 
+### 65. Clearing a graph clears others
+
+`ClearAsync` deleted every graph in the table with a name that starts with the one given, so clearing `app` also deleted `app2`.
+
+- Fixed by: including the `#` that ends the name.
+- Test: `Bug65ClearLeavesOtherGraphsAlone`.
+
+### 66. In-and-out queries return only in-edges
+
+`GetInAndOutToEdgeConnectionAsync` left out the edges in the other direction. Four tests expected the wrong number, two with a note that it looked wrong.
+
+- Fixed by: reading both directions and merging them. An edge from a node to itself is returned once.
+- Test: `Bug66InAndOutEdgesIncludeBoth`.
+
+### 67. Paging back from a cursor is wrong
+
+A cursor held a position for each partition, which was only right in the direction it was made for. Paging back from the first result returned every result.
+
+- Fixed by: starting every query after the last result returned. `GraphPages.dfy` proves that each result is read once, in order.
+- Test: `Bug67PagesCanBeReadBackFromAnyCursor`.
+
+### 68. Second page of all edge types fails
+
+Reading the edges of every type threw an exception on the second page.
+
+- Fixed by: as 67.
+- Test: `Bug68EdgesOfEveryTypeCanBePaged`.
+
+### 69. Overlapping values repeat results
+
+Looking for values that begin with `a` or `ab` returned a node once for each value that it matched.
+
+- Fixed by: leaving out repeats when merging.
+- Test: `Bug69NodeMatchingTwoValuesIsReturnedOnce`.
+
+### 70. Text with a # cannot be saved
+
+A node could not be saved if a queryable property contained a `#`. Edges could.
+
+- Fixed by: allowing it. The value is the only part of the key that can contain one, so the key can still be read back, as `KeyText.dfy` proves.
+- Test: `Bug70PropertyCanHaveAHash`.
+
+### 71. Long values are not found
+
+Only the first 100 characters are in the key, but queries looked for the whole value there.
+
+- Fixed by: looking for the first 100, and then comparing the whole value.
+- Test: `Bug71LongValuesCanBeFound`.
+
+### 72. Shortening splits a character
+
+If the 100th character was half of an emoji, the key sent to DynamoDB was not the key read back, and the next update failed.
+
+- Fixed by: not splitting it. The in-memory store now replaces half characters as DynamoDB does.
+- Test: `Bug72LongValueCanEndWithinACharacter`.
+
+### 73. Some characters are out of order
+
+DynamoDB sorts by UTF-8 bytes, and .NET by UTF-16 units, which differ for emoji and other characters from U+10000. Merging partitions, and the in-memory and file stores, used the second.
+
+- Fixed by: comparing as DynamoDB does, in `Utf8Text`.
+- Test: `Bug73TextIsInTheOrderOfItsBytes`.
+
+### 74. Edges of busy nodes cannot be updated
+
+Only the first 1,000 property rows of a node were read, so an edge with rows after those could not be updated.
+
+- Fixed by: reading them all, from whichever of the two nodes has fewer.
+- Test: `Bug74EdgeOfABusyNodeCanBeUpdated`.
+
+### 75. Deletes leave property rows
+
+The rows to delete were worked out from the entity given, not from what was stored.
+
+- Fixed by: deleting the rows that are stored.
+- Test: `Bug75DeletedEdgeLeavesNothing`, `Bug75DeletedNodeLeavesNothing`.
+
+### 76. Changes after 100 characters are lost
+
+If a node's property changed only after its first 100 characters, its row kept the old value.
+
+- Fixed by: comparing the whole row.
+- Test: `Bug76UpdateKeepsTheWholeValue`.
+
+### 77. Different writes share a token
+
+Tokens were cut to 36 characters, so a second write with a long id, differing only at the end, was taken for a repeat of the first.
+
+- Fixed by: using a hash of a long id.
+- Test: `Bug77DifferentMutationsHaveDifferentTokens`.
+
+### 78. Cursors lose children
+
+`GetSubTree` kept only the last child of each node in a cursor.
+
+- Fixed by: keeping them all.
+- Test: `Bug78EveryChildOfACursorIsKept`.
+
+### 79. Ids cannot contain a #
+
+A global id could be made from an id with a `#`, but not read back.
+
+- Fixed by: splitting at the first `#`.
+- Test: `Bug79IdsAreReadBackAsTheyWereWritten`.
+
+### 80. Old versions are not recognised
+
+`HasBlob.IsHasBlob` was always false, because of a stray `$`. Its test had the same mistake.
+
+- Fixed by: removing it.
+- Test: `Bug80BlobIsRecognised`.
+
+### 81. Shortened results say there are no more
+
+`Truncate` left results out without setting `HasNextPage`.
+
+- Fixed by: setting it, or `HasPreviousPage` when reading backward.
+- Test: `Bug81TruncatedConnectionHasMore`.
+
+### 82. Some numbers are out of order
+
+Stored as text, -1.5 came after -1, and 2.5E+20 could come before 2E+20.
+
+- Fixed by: changing how those are stored. `Numbers.dfy` proves the order. See the migration note below.
+- Test: `Bug82NumbersSortInOrder`, `RandomNumbersSortInOrder`.
+
+### 83. Edge can be added to a node being deleted
+
+One request could delete a node and add an edge to it.
+
+- Fixed by: refusing it.
+- Test: `Bug83EdgeCannotBeCreatedToANodeBeingDeleted`.
+
+### 84. Edge cannot be deleted twice in a second
+
+The record of a deleted edge has the time to the second, so deleting it, adding it again and deleting it within a second failed.
+
+- Fixed by: recording the time in full.
+- Test: `Bug84EdgeCanBeDeletedTwiceInASecond`.
+
+### 85. Concurrent edge updates damage the index
+
+Two updates to an edge at once could both succeed, leaving property rows from each.
+
+- Fixed by: giving each write to an edge its own stamp, which the next write must match. `StampIsNeeded` in `Graph.dfy` shows why.
+- Test: `Bug85ConcurrentEdgeUpdatesLeaveOneOfThem`.
+
+### 86. Node with edges can be deleted
+
+Nothing checked for remaining edges.
+
+- Fixed by: refusing it, unless the edges are deleted in the same request or the caller asks for no check.
+- Test: `Bug86NodeWithEdgesCannotBeDeleted`, `Bug86EdgesInEitherDirectionPreventDeletion`.
+
+### 87. Deleted node breaks queries
+
+The index can be out of date. If it had a node that was since deleted, the whole query failed.
+
+- Fixed by: leaving the node out.
+- Test: `Bug87DeletedNodeIsLeftOut`.
+
+### 88. Equals finds longer values
+
+Looking for `ab` with `Equals` also returned `abc`.
+
+- Fixed by: matching the whole value.
+- Test: `Bug88EqualsOnlyFindsEqualValues`.
+
+### 89. Events are lost if a handler fails
+
+In the in-memory and file stores, an event whose handler failed was lost, with all those after it.
+
+- Fixed by: putting them back, to be tried again in order next time.
+- Test: `Bug89EventsAreNotLostWhenAHandlerFails`.
+
+## Stored data affected by these fixes
+
+- **Numbers (82):** negative `float`, `double` and `decimal` values are stored differently, and so are `float` and
+  `double` values below 0.0001 or from 1E+15. Until rewritten, those already stored can be out of order or not found.
+  Updating a node or edge rewrites its rows. No other number changes: 20,000 random values of each kind were compared with the old code.
+- **Edges (85):** an edge written by an earlier version has no stamp, so its first update is not protected.
+- **Rows left behind (75):** updating or deleting the node or edge removes them. Those of nodes already deleted remain.
+
+## Known limits of the graph
+
+- Text is sorted together with the `#` after it, so "John Smith" comes before "John". A space, `!` and `"` are lower than
+  `#`. Fixing it would mean rewriting every stored property.
+- The decimals `1.0` and `1` are stored differently, so one is not found by looking for the other.
+- If a property changes while pages ordered by it are being read, the node can appear at both places, or neither.
+- `ConnectionExtensions.GetPagedConnection` compares cursors as text, which is not their order. Nothing in the library uses it.
+- An event whose handler always fails holds up those after it.
+
 ## Test gaps
 
 `GetItemCommittedConcurrentCommit` was meant to check a read during a commit. It did not,
@@ -721,3 +942,6 @@ longer has the second.
 
 Fixing bugs 31 to 47 meant removing 17 unit tests that required the old behaviour, such as returning
 a backup as the new values. `WholeTransactionTests` covers the same cases against both databases.
+
+Fixing bugs 65 to 89 meant changing 13 unit tests that required the old behaviour, and removing those of
+`RDFTripleExclusiveStartKeyService`, which no longer exists. `GraphContractTests` covers paging instead.

@@ -7,16 +7,23 @@
  */
 
 using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq;
+using System.Numerics;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using GraphlessDB.Domain.Graph;
-using GraphlessDB.Linq;
 using GraphlessDB.Storage;
 using GraphlessDB.Storage.Services;
+using GraphlessDB.Text;
+using GraphlessDB.Verified.GraphDecision;
+using GraphlessDB.Verified.LockDecision;
+using GraphlessDB.Verified.StoreDecision;
 using Microsoft.Extensions.Logging;
+using GraphDecisions = GraphlessDB.Verified.GraphDecision.__default;
 
 namespace GraphlessDB.Domain.Graph.Services
 {
@@ -25,7 +32,6 @@ namespace GraphlessDB.Domain.Graph.Services
         IRDFTripleFactory rdfTripleFactory,
         IRDFTripleStore rdfTripleStore,
         IGraphCursorSerializationService cursorSerializer,
-        IRDFTripleExclusiveStartKeyService exclusiveStartKeyService,
         ILogger<RDFTripleGraphQueryService> logger) : IGraphQueryService
     {
         public async Task ClearAsync(CancellationToken cancellationToken)
@@ -45,7 +51,8 @@ namespace GraphlessDB.Domain.Graph.Services
                 var rdfRequest = new QueryRDFTriplesByPartitionAndPredicateRequest(
                     settings.TableName,
                     partition.ToString(CultureInfo.InvariantCulture),
-                    settings.GraphName,
+                    // With the # so as not to find those of a graph with a name that begins with this one's
+                    $"{settings.GraphName}#",
                     null,
                     true,
                     1000,
@@ -215,1054 +222,327 @@ namespace GraphlessDB.Domain.Graph.Services
             GetConnectionByTypeRequest request,
             CancellationToken cancellationToken)
         {
-            var options = graphSettingsService.GetGraphSettings();
-            var scanIndexForward = GetScanIndexForward(request.ConnectionArguments);
-            var limit = GetLimit(request.ConnectionArguments);
-            var exclusiveStartKeyCursor = exclusiveStartKeyService
-                .TryGetHasTypeCursor(request.ConnectionArguments);
-
-            var queryCount = options.PartitionCount;
-            var rdfResponseArray = await Task.WhenAll(
-                Enumerable
-                    .Range(0, queryCount)
-                    .Select(async queryIndex =>
-                    {
-                        if (!IsRequestRequired(queryIndex, exclusiveStartKeyCursor))
-                        {
-                            return null;
-                        }
-
-                        var partition = queryIndex.ToString(CultureInfo.InvariantCulture);
-                        var rdfRequest = new QueryRDFTriplesByPartitionAndPredicateRequest(
-                            options.TableName,
-                            partition,
-                            HasType.ByType(options.GraphName, request.TypeName),
-                            exclusiveStartKeyService.TryGetHasTypeExclusiveStartKey(request.ConnectionArguments, queryIndex, request.TypeName),
-                            scanIndexForward,
-                            limit,
-                            true,
-                            false);
-
-                        return await rdfTripleStore.QueryRDFTriplesByPartitionAndPredicateAsync(rdfRequest, cancellationToken);
-                    }));
+            var cursorKey = GetCursorNode(request.ConnectionArguments) is { } node
+                ? node.HasType?.Subject ?? throw new NotSupportedException("Cursor type not supported")
+                : null;
 
             // TODO: If the request was meant to be consistent read but it used an index where that is
             // not guaranteed then we need to do an addition consistent read on the main table for each item
             // before proceeding
+            var page = await ReadPartitionsAsync(
+                HasType.ByType(graphSettingsService.GetGraphSettings().GraphName, request.TypeName),
+                [(string.Empty, null)],
+                cursorKey,
+                request.ConnectionArguments,
+                GetScanIndexForward(request.ConnectionArguments),
+                cancellationToken);
 
-            var rdfResponses = rdfResponseArray.ToImmutableList();
-            var orderedRdfTriples = rdfResponses
-                .SelectMany((response, queryIndex) => response?.Items.Select(rdfTriple => new RDFTripleWithQueryIndex(queryIndex, rdfTriple)) ?? [])
-                .OrderByDirection(v => v.RDFTriple.Predicate, !scanIndexForward, StringComparer.Ordinal)
-                .ThenBy(v => v.QueryIndex) // NOTE If the predicates match then ensure ordering by partition
+            var edges = page
+                .Rows
+                .Select(row => new RelayEdge<INode>(ToCursor(row.Item), rdfTripleFactory.GetNode(row.Item)))
                 .ToImmutableList();
-
-            var allEdges = ToHasTypeRelayEdges(rdfResponses, orderedRdfTriples, exclusiveStartKeyCursor?.QueryCursors, rdfTripleFactory.GetNode);
-
-            var edges = allEdges
-                .Take(limit)
-                .ToImmutableList();
-
-            var usedLast = request.ConnectionArguments.Last.HasValue;
-            var pageInfo = new PageInfo(
-                !usedLast && (allEdges.Count > edges.Count || rdfResponses.Any(r => r?.HasNextPage ?? false)),
-                usedLast && (allEdges.Count > edges.Count || rdfResponses.Any(r => r?.HasNextPage ?? false)),
-                edges.Select(e => e.Cursor).FirstOrDefault() ?? string.Empty,
-                edges.Select(e => e.Cursor).LastOrDefault() ?? string.Empty);
 
             return new GetConnectionResponse(
-                new Connection<RelayEdge<INode>, INode>(edges, pageInfo));
+                new Connection<RelayEdge<INode>, INode>(edges, ToPageInfo(page, request.ConnectionArguments, edges.Select(e => e.Cursor))));
         }
 
-        private static bool IsRequestRequired(int requestIndex, HasTypeCursor? exclusiveStartKeyCursor)
-        {
-            // If this is using an exclusive start key but no cursor info for this particular partition was found
-            // this means that we reached the end of this partition already so it doesnt need to be searched
-            if (exclusiveStartKeyCursor == null)
-            {
-                return true;
-            }
-
-            var queryCursor = exclusiveStartKeyCursor.QueryCursors[requestIndex];
-            return queryCursor.Position != PartitionPosition.Finish;
-        }
-
-        private static bool IsRequestRequired(int requestIndex, HasPropCursor? exclusiveStartKeyCursor)
-        {
-            // If this is using an exclusive start key but no cursor info for this particular partition was found
-            // this means that we reached the end of this partition already so it doesnt need to be searched
-            if (exclusiveStartKeyCursor == null)
-            {
-                return true;
-            }
-
-            var queryCursor = exclusiveStartKeyCursor.QueryCursors[requestIndex];
-            return queryCursor.Position != PartitionPosition.Finish;
-        }
-
-        public async Task<GetConnectionResponse> GetConnectionByTypeAndPropertyNameAsync(
+        public Task<GetConnectionResponse> GetConnectionByTypeAndPropertyNameAsync(
             GetConnectionByTypeAndPropertyNameRequest request,
             CancellationToken cancellationToken)
         {
-            var options = graphSettingsService.GetGraphSettings();
-            var scanIndexForward = GetScanIndexForward(request.ConnectionArguments, request.OrderDesc);
-            var limit = GetLimit(request.ConnectionArguments);
-            var exclusiveStartKeyCursor = exclusiveStartKeyService
-                .TryGetHasPropCursor(request.ConnectionArguments);
-
-            var queryCount = options.PartitionCount;
-            var rdfResponseArray = await Task.WhenAll(
-                Enumerable
-                    .Range(0, queryCount)
-                    .Select(async queryIndex =>
-                    {
-                        if (!IsRequestRequired(queryIndex, exclusiveStartKeyCursor))
-                        {
-                            return null;
-                        }
-
-                        var partition = queryIndex.ToString(CultureInfo.InvariantCulture);
-                        var rdfRequest = new QueryRDFTriplesByPartitionAndPredicateRequest(
-                           options.TableName,
-                           partition,
-                           HasProp.PropertiesByTypeAndPropertyName(options.GraphName, request.TypeName, request.PropertyName),
-                           exclusiveStartKeyService.TryGetPropertiesByTypeAndPropertyNameExclusiveStartKey(request.ConnectionArguments, queryIndex, request.TypeName, request.PropertyName),
-                           scanIndexForward,
-                           limit,
-                           true,
-                           false);
-
-                        return await rdfTripleStore.QueryRDFTriplesByPartitionAndPredicateAsync(rdfRequest, cancellationToken);
-                    }));
-
-            // TODO: If the request was meant to be consistent read but it used an index where that is
-            // not guaranteed then we need to do an addition consistent read on the main table for each item
-            // before proceeding
-
-            var rdfResponses = rdfResponseArray.ToImmutableList();
-            var orderedRdfTriples = rdfResponses
-                .SelectMany((response, queryIndex) => response?.Items.Select(rdfTriple => new RDFTripleWithQueryIndex(queryIndex, rdfTriple)) ?? [])
-                .OrderByDirection(v => v.RDFTriple.Predicate, !scanIndexForward, StringComparer.Ordinal)
-                .ThenBy(v => v.QueryIndex) // NOTE If the predicates match then ensure ordering by partition
-                .ToImmutableList();
-
-            var allEdges = ToHasPropRelayEdges(rdfResponses, orderedRdfTriples, exclusiveStartKeyCursor?.QueryCursors, v => v.Subject);
-
-            var edges = allEdges
-                .Take(limit)
-                .ToImmutableList();
-
-            var getNodesRequest = new GetNodesRequest(
-                edges.Select(e => e.Node).ToImmutableList(),
-                request.ConsistentRead);
-
-            var getNodesResponse = await this.GetNodesAsync(getNodesRequest, cancellationToken);
-            var nodesById = getNodesResponse.Nodes.ToImmutableDictionary(k => k.Node.Id);
-            var nodeEdges = getNodesResponse
-                .Nodes
-                .Select((node, i) => new RelayEdge<INode>(edges[i].Cursor, node.Node))
-                .ToImmutableList();
-
-            var usedLast = request.ConnectionArguments.Last.HasValue;
-            var pageInfo = new PageInfo(
-                !usedLast && (allEdges.Count > edges.Count || rdfResponses.Any(r => r?.HasNextPage ?? false)),
-                usedLast && (allEdges.Count > edges.Count || rdfResponses.Any(r => r?.HasNextPage ?? false)),
-                edges.Select(e => e.Cursor).FirstOrDefault() ?? string.Empty,
-                edges.Select(e => e.Cursor).LastOrDefault() ?? string.Empty);
-
-            return new GetConnectionResponse(
-                new Connection<RelayEdge<INode>, INode>(nodeEdges, pageInfo));
+            return GetConnectionByPropertyAsync(
+                request.TypeName,
+                request.PropertyName,
+                [(string.Empty, null)],
+                request.OrderDesc,
+                request.ConnectionArguments,
+                request.ConsistentRead,
+                cancellationToken);
         }
 
-        private ImmutableList<RelayEdge<T>> ToHasPropRelayEdges<T>(
-            ImmutableList<QueryRDFTriplesResponse?> rdfResponses,
-            ImmutableList<RDFTripleWithQueryIndex> orderedRdfTriples,
-            ImmutableList<HasPropCursorQueryCursor>? queryCursors,
-            Func<RDFTriple, T> nodeSelector)
-        {
-            var queryCount = rdfResponses.Count;
-
-            var dataByQueryIndex = Enumerable
-                .Range(0, queryCount)
-                .ToImmutableDictionary(k => k, v => rdfResponses[v]);
-
-            queryCursors ??= Enumerable
-                    .Range(0, queryCount)
-                    .Select(i => new HasPropCursorQueryCursor(
-                        i,
-                        // If no data in the partition then we must already be at the end
-                        rdfResponses[i]?.Items.Count > 0 ? PartitionPosition.Start : PartitionPosition.Finish,
-                        null))
-                    .ToImmutableList();
-
-            var dataPositionByQueryIndex = Enumerable
-                .Range(0, queryCount)
-                .Select(i => 0)
-                .ToImmutableList();
-
-            var allEdges = ImmutableList<RelayEdge<T>>.Empty;
-            for (var i = 0; i < orderedRdfTriples.Count; i++)
-            {
-                var rdfTripleWithQueryIndex = orderedRdfTriples[i];
-                var rdfTriple = rdfTripleWithQueryIndex.RDFTriple;
-                var queryIndex = rdfTripleWithQueryIndex.QueryIndex;
-
-                queryCursors = queryCursors.SetItem(
-                    queryIndex,
-                    new HasPropCursorQueryCursor(
-                        queryIndex,
-                        PartitionPosition.Cursor,
-                        new HasPropCursorPartitionCursor(rdfTriple.Subject, HasProp.Parse(rdfTriple.Predicate).PropertyValue, rdfTriple.Partition)));
-
-                var cursor = cursorSerializer.Serialize(Cursor.Create(ToHasPropCursorItem(rdfTriple, queryCursors)));
-                var edge = new RelayEdge<T>(cursor, nodeSelector(rdfTriple));
-                allEdges = allEdges.Add(edge);
-
-                // Update partition cursors
-                var countInQuery = dataByQueryIndex[queryIndex]?.Items.Count ?? 0;
-                var newIndexInQuery = dataPositionByQueryIndex[queryIndex] + 1;
-                dataPositionByQueryIndex = dataPositionByQueryIndex.SetItem(queryIndex, newIndexInQuery);
-
-                var queryHasNextPage = dataByQueryIndex[queryIndex]?.HasNextPage ?? false;
-                if (newIndexInQuery >= countInQuery && !queryHasNextPage)
-                {
-                    queryCursors = queryCursors.SetItem(
-                        queryIndex,
-                        new HasPropCursorQueryCursor(queryIndex, PartitionPosition.Finish, null));
-                }
-            }
-
-            return allEdges;
-        }
-
-        private ImmutableList<RelayEdge<T>> ToHasTypeRelayEdges<T>(
-            ImmutableList<QueryRDFTriplesResponse?> rdfResponses,
-            ImmutableList<RDFTripleWithQueryIndex> orderedRdfTriples,
-            ImmutableList<HasTypeCursorQueryCursor>? queryCursors,
-            Func<RDFTriple, T> nodeSelector)
-        {
-            var queryCount = rdfResponses.Count;
-
-            var dataByQueryIndex = Enumerable
-                .Range(0, queryCount)
-                .ToImmutableDictionary(k => k, v => rdfResponses[v]);
-
-            queryCursors ??= Enumerable
-                    .Range(0, queryCount)
-                    .Select(i => new HasTypeCursorQueryCursor(
-                        i,
-                        // If no data in the partition then we must already be at the end
-                        rdfResponses[i]?.Items.Count > 0 ? PartitionPosition.Start : PartitionPosition.Finish,
-                        null))
-                    .ToImmutableList();
-
-            var dataPositionByQueryIndex = Enumerable
-                .Range(0, queryCount)
-                .Select(i => 0)
-                .ToImmutableList();
-
-            var allEdges = ImmutableList<RelayEdge<T>>.Empty;
-            for (var i = 0; i < orderedRdfTriples.Count; i++)
-            {
-                var rdfTripleWithQueryIndex = orderedRdfTriples[i];
-                var rdfTriple = rdfTripleWithQueryIndex.RDFTriple;
-                var queryIndex = rdfTripleWithQueryIndex.QueryIndex;
-
-                queryCursors = queryCursors.SetItem(
-                    queryIndex,
-                    new HasTypeCursorQueryCursor(
-                        queryIndex,
-                        PartitionPosition.Cursor,
-                        new HasTypeCursorPartitionCursor(rdfTriple.Subject, rdfTriple.Partition)));
-
-                var cursor = cursorSerializer.Serialize(Cursor.Create(ToHasTypeCursorItem(rdfTriple, queryCursors)));
-                var edge = new RelayEdge<T>(cursor, nodeSelector(rdfTriple));
-                allEdges = allEdges.Add(edge);
-
-                // Update partition cursors
-                var countInQuery = dataByQueryIndex[queryIndex]?.Items.Count ?? 0;
-                var newIndexInQuery = dataPositionByQueryIndex[queryIndex] + 1;
-                dataPositionByQueryIndex = dataPositionByQueryIndex.SetItem(queryIndex, newIndexInQuery);
-
-                var queryHasNextPage = dataByQueryIndex[queryIndex]?.HasNextPage ?? false;
-                if (newIndexInQuery >= countInQuery && !queryHasNextPage)
-                {
-                    queryCursors = queryCursors.SetItem(
-                        queryIndex,
-                        new HasTypeCursorQueryCursor(queryIndex, PartitionPosition.Finish, null));
-                }
-            }
-
-            return allEdges;
-        }
-
-        public async Task<GetConnectionResponse> GetConnectionByTypePropertyNameAndValueAsync(
+        public Task<GetConnectionResponse> GetConnectionByTypePropertyNameAndValueAsync(
             GetConnectionByTypePropertyNameAndValueRequest request,
             CancellationToken cancellationToken)
         {
-            var options = graphSettingsService.GetGraphSettings();
-            var scanIndexForward = GetScanIndexForward(request.ConnectionArguments, request.OrderDesc);
-            var limit = GetLimit(request.ConnectionArguments);
-            var exclusiveStartKeyCursor = exclusiveStartKeyService.TryGetHasPropCursor(request.ConnectionArguments);
-            var queryCount = options.PartitionCount;
-            var rdfResponseArray = await Task.WhenAll(
-                Enumerable
-                    .Range(0, queryCount)
-                    .Select(async queryIndex =>
-                    {
-                        if (!IsRequestRequired(queryIndex, exclusiveStartKeyCursor))
-                        {
-                            return null;
-                        }
-
-                        var partition = queryIndex.ToString(CultureInfo.InvariantCulture);
-                        var rdfRequest = new QueryRDFTriplesByPartitionAndPredicateRequest(
-                            options.TableName,
-                            partition,
-                            HasProp.PropertiesByTypePropertyNameAndValue(options.GraphName, request.TypeName, request.PropertyName, request.PropertyValue),
-                            exclusiveStartKeyService.TryGetPropertiesByTypePropertyNameAndValueExclusiveStartKey(request.ConnectionArguments, queryIndex, request.TypeName, request.PropertyName),
-                            scanIndexForward,
-                            limit,
-                            true,
-                            false);
-
-                        return await rdfTripleStore.QueryRDFTriplesByPartitionAndPredicateAsync(rdfRequest, cancellationToken);
-                    }));
-
-            var rdfResponses = rdfResponseArray.ToImmutableList();
-            var orderedRdfTriples = rdfResponses
-                .SelectMany((response, queryIndex) => response?.Items.Select(rdfTriple => new RDFTripleWithQueryIndex(queryIndex, rdfTriple)) ?? [])
-                .OrderByDirection(v => v.RDFTriple.Predicate, !scanIndexForward, StringComparer.Ordinal)
-                .ThenBy(v => v.QueryIndex) // NOTE If the predicates match then ensure ordering by partition
-                .ToImmutableList();
-
-            var allEdges = ToHasPropRelayEdges(rdfResponses, orderedRdfTriples, exclusiveStartKeyCursor?.QueryCursors, v => v.Subject);
-
-            var edges = allEdges
-                .Take(limit)
-                .ToImmutableList();
-
-            var getNodesRequest = new GetNodesRequest(
-                edges.Select(e => e.Node).ToImmutableList(),
-                request.ConsistentRead);
-
-            var getNodesResponse = await this.GetNodesAsync(getNodesRequest, cancellationToken);
-            var nodesById = getNodesResponse.Nodes.ToImmutableDictionary(k => k.Node.Id);
-            var nodeEdges = getNodesResponse
-                .Nodes
-                .Select((node, i) => new RelayEdge<INode>(edges[i].Cursor, node.Node))
-                .ToImmutableList();
-
-            var usedLast = request.ConnectionArguments.Last.HasValue;
-            var pageInfo = new PageInfo(
-                !usedLast && (allEdges.Count > edges.Count || rdfResponses.Any(r => r?.HasNextPage ?? false)),
-                usedLast && (allEdges.Count > edges.Count || rdfResponses.Any(r => r?.HasNextPage ?? false)),
-                edges.Select(e => e.Cursor).FirstOrDefault() ?? string.Empty,
-                edges.Select(e => e.Cursor).LastOrDefault() ?? string.Empty);
-
-            return new GetConnectionResponse(
-                new Connection<RelayEdge<INode>, INode>(nodeEdges, pageInfo));
+            return GetConnectionByPropertyAsync(
+                request.TypeName,
+                request.PropertyName,
+                [GetValueFilter(request.PropertyOperator, request.PropertyValue)],
+                request.OrderDesc,
+                request.ConnectionArguments,
+                request.ConsistentRead,
+                cancellationToken);
         }
 
-        public async Task<GetConnectionResponse> GetConnectionByTypePropertyNameAndValuesAsync(
+        public Task<GetConnectionResponse> GetConnectionByTypePropertyNameAndValuesAsync(
             GetConnectionByTypePropertyNameAndValuesRequest request,
             CancellationToken cancellationToken)
         {
-            var options = graphSettingsService.GetGraphSettings();
-            var scanIndexForward = GetScanIndexForward(request.ConnectionArguments, request.OrderDesc);
-            var limit = GetLimit(request.ConnectionArguments);
-            var exclusiveStartKeyCursor = exclusiveStartKeyService
-                .TryGetHasPropCursor(request.ConnectionArguments);
+            return GetConnectionByPropertyAsync(
+                request.TypeName,
+                request.PropertyName,
+                request.PropertyValues.Select(value => GetValueFilter(request.PropertyOperator, value)).ToImmutableList(),
+                request.OrderDesc,
+                request.ConnectionArguments,
+                request.ConsistentRead,
+                cancellationToken);
+        }
 
-            // The number of requests is the product of the partitions and values and is deterministic on subsequent pages
-            // The cursors returned must track the state of each of these requests
-            var queryCount = options.PartitionCount * request.PropertyValues.Count;
-            var rdfResponseArray = await Task.WhenAll(
-                Enumerable
-                    .Range(0, queryCount)
-                    .Select(async queryIndex =>
-                    {
-                        if (!IsRequestRequired(queryIndex, exclusiveStartKeyCursor))
-                        {
-                            return null;
-                        }
+        private async Task<GetConnectionResponse> GetConnectionByPropertyAsync(
+            string typeName,
+            string propertyName,
+            ImmutableList<(string KeyPrefix, Func<string, bool>? IsMatch)> filters,
+            bool orderDesc,
+            ConnectionArguments page,
+            bool consistentRead,
+            CancellationToken cancellationToken)
+        {
+            string? cursorKey = null;
+            if (GetCursorNode(page) is { } node)
+            {
+                var cursor = node.HasProp ?? throw new NotSupportedException("Cursor type not supported");
+                cursorKey = $"{cursor.PropertyValue}#{cursor.Subject}";
+            }
 
-                        var (partition, propertyValueIndex) = Math.DivRem(queryIndex, request.PropertyValues.Count);
-                        var rdfRequest = new QueryRDFTriplesByPartitionAndPredicateRequest(
-                            options.TableName,
-                            partition.ToString(CultureInfo.InvariantCulture),
-                            HasProp.PropertiesByTypePropertyNameAndValue(options.GraphName, request.TypeName, request.PropertyName, request.PropertyValues[propertyValueIndex]),
-                            exclusiveStartKeyService.TryGetPropertiesByTypePropertyNameAndValueExclusiveStartKey(request.ConnectionArguments, queryIndex, request.TypeName, request.PropertyName),
-                            scanIndexForward,
-                            limit,
-                            true,
-                            false);
+            var rowPage = await ReadPartitionsAsync(
+                HasProp.PropertiesByTypeAndPropertyName(graphSettingsService.GetGraphSettings().GraphName, typeName, propertyName),
+                filters,
+                cursorKey,
+                page,
+                GetScanIndexForward(page, orderDesc),
+                cancellationToken);
 
-                        return await rdfTripleStore.QueryRDFTriplesByPartitionAndPredicateAsync(rdfRequest, cancellationToken);
-                    }));
+            var response = await TryGetNodesAsync(
+                new TryGetNodesRequest(rowPage.Rows.Select(row => row.Item.Subject).ToImmutableList(), consistentRead),
+                cancellationToken);
 
-            var rdfResponses = rdfResponseArray.ToImmutableList();
-            var orderedRdfTriples = rdfResponses
-                .SelectMany((response, queryIndex) => response?.Items.Select(rdfTriple => new RDFTripleWithQueryIndex(queryIndex, rdfTriple)) ?? [])
-                .OrderByDirection(v => v.RDFTriple.Predicate, !scanIndexForward, StringComparer.Ordinal)
-                .ThenBy(v => v.QueryIndex) // NOTE If the predicates match then ensure ordering by partition
-                .ToImmutableList();
-
-            var allEdges = ToHasPropRelayEdges(rdfResponses, orderedRdfTriples, exclusiveStartKeyCursor?.QueryCursors, v => v.Subject);
-
-            var edges = allEdges
-                .Take(limit)
-                .ToImmutableList();
-
-            var getNodesRequest = new GetNodesRequest(
-                edges.Select(e => e.Node).ToImmutableList(),
-                request.ConsistentRead);
-
-            var getNodesResponse = await this.GetNodesAsync(getNodesRequest, cancellationToken);
-            var nodesById = getNodesResponse.Nodes.ToImmutableDictionary(k => k.Node.Id);
-            var nodeEdges = getNodesResponse
+            // A node may have been deleted since its property was read from the index, so it is left out
+            var cursors = rowPage.Rows.Select(row => ToCursor(row.Item)).ToImmutableList();
+            var edges = response
                 .Nodes
-                .Select((node, i) => new RelayEdge<INode>(edges[i].Cursor, node.Node))
+                .Zip(cursors)
+                .Where(e => e.First != null)
+                .Select(e => new RelayEdge<INode>(e.Second, e.First!.Node))
                 .ToImmutableList();
-
-            var usedLast = request.ConnectionArguments.Last.HasValue;
-            var pageInfo = new PageInfo(
-                !usedLast && (allEdges.Count > edges.Count || rdfResponses.Any(r => r?.HasNextPage ?? false)),
-                usedLast && (allEdges.Count > edges.Count || rdfResponses.Any(r => r?.HasNextPage ?? false)),
-                edges.Select(e => e.Cursor).FirstOrDefault() ?? string.Empty,
-                edges.Select(e => e.Cursor).LastOrDefault() ?? string.Empty);
 
             return new GetConnectionResponse(
-                new Connection<RelayEdge<INode>, INode>(nodeEdges, pageInfo));
+                new Connection<RelayEdge<INode>, INode>(edges, ToPageInfo(rowPage, page, cursors)));
         }
 
-        public async Task<ToEdgeQueryResponse> GetInToEdgeConnectionAsync(
-            ToEdgeQueryRequest request,
-            CancellationToken cancellationToken)
-        {
-            if (request.EdgeTypeName != null)
-            {
-                return await GetInToOneEdgeTypeConnectionAsync(request, cancellationToken);
-            }
-
-            return await GetInToAllEdgeTypesConnectionAsync(request, cancellationToken);
-        }
-
-        private static string GetInToOneEdgeTypeConnectionPredicate(
-            GraphSettings options,
-            ToEdgeQueryRequest request)
-        {
-            if (request.EdgeTypeName == null)
-            {
-                throw new GraphlessDBOperationException("Edge type name was expected");
-            }
-
-            if (request.FilterBy != null && request.OrderBy != null)
-            {
-                if (request.FilterBy.PropertyName != request.OrderBy.PropertyName)
-                {
-                    throw new NotSupportedException("Using different properties for filtering and ordering is not supported");
-                }
-
-                return HasInEdgeProp
-                    .EdgesByTypeNodeInTypeEdgeTypeAndPropertyNameAndBeginsWithValue(options.GraphName, request.NodeTypeName, request.EdgeTypeName, request.FilterBy.PropertyName, request.FilterBy.PropertyOperator, request.FilterBy.PropertyValue)
-                    .ToString();
-            }
-
-            if (request.FilterBy != null)
-            {
-                return HasInEdgeProp
-                    .EdgesByTypeNodeInTypeEdgeTypeAndPropertyNameAndBeginsWithValue(options.GraphName, request.NodeTypeName, request.EdgeTypeName, request.FilterBy.PropertyName, request.FilterBy.PropertyOperator, request.FilterBy.PropertyValue)
-                    .ToString();
-            }
-
-            if (request.OrderBy != null)
-            {
-                return HasInEdgeProp
-                    .EdgesByTypeNodeInTypeEdgeTypeAndPropertyName(options.GraphName, request.NodeTypeName, request.EdgeTypeName, request.OrderBy.PropertyName)
-                    .ToString();
-            }
-
-            return HasInEdge
-                .EdgesByTypeNodeInTypeAndEdgeType(options.GraphName, request.NodeTypeName, request.EdgeTypeName)
-                .ToString();
-        }
-
-        private async Task<ToEdgeQueryResponse> GetInToOneEdgeTypeConnectionAsync(
-            ToEdgeQueryRequest request,
-            CancellationToken cancellationToken)
-        {
-            if (request.EdgeTypeName == null)
-            {
-                throw new GraphlessDBOperationException("EdgeTypeName was expected");
-            }
-
-            var childPage = request.ConnectionArguments;
-            var pagedConnection = request.NodeConnection;
-            var options = graphSettingsService.GetGraphSettings();
-            var scanIndexForward = GetScanIndexForward(request.ConnectionArguments, request.OrderBy?.Direction == OrderDirection.Desc);
-            var limit = GetLimit(request.ConnectionArguments);
-            var rdfResponses = await Task.WhenAll(pagedConnection
-                .Edges
-                .Select(async (nodeConnectionEdge, i) =>
-                {
-                    var nodeInKey = nodeConnectionEdge.Node.Id;
-
-                    var exclusiveStartKey = i == 0
-                        ? exclusiveStartKeyService.TryGetHasEdgeExclusiveStartKey(childPage, options, request)
-                        : null;
-
-                    var rdfRequest = new QueryRDFTriplesRequest(
-                        options.TableName,
-                        nodeInKey,
-                        GetInToOneEdgeTypeConnectionPredicate(options, request),
-                        exclusiveStartKey,
-                        scanIndexForward,
-                        limit,
-                        request.ConsistentRead,
-                        false);
-
-                    var rdfResponse = await rdfTripleStore.QueryRDFTriplesAsync(
-                        rdfRequest,
-                        cancellationToken);
-
-                    return new { Parent = nodeConnectionEdge, RdfResponse = rdfResponse };
-                }));
-
-            var rdfTripleAndParents = rdfResponses
-                .SelectMany(rdfResponse => rdfResponse
-                    .RdfResponse
-                    .Items
-                    .Select(rdfTriple =>
-                    {
-                        return new { rdfResponse.Parent, RdfTriple = rdfTriple };
-                    })
-                )
-                .ToImmutableList();
-
-            var allEdges = rdfTripleAndParents
-                .Select(r =>
-                {
-                    if (HasInEdge.IsPredicate(r.RdfTriple.Predicate))
-                    {
-                        var predicate = HasInEdge.Parse(r.RdfTriple.Predicate);
-                        if (r.RdfTriple.Subject != predicate.NodeInId)
-                        {
-                            throw new GraphlessDBOperationException("Invalid predicate for subject");
-                        }
-
-                        var cursor = cursorSerializer.Deserialize(r.Parent.Cursor);
-                        cursor = cursor.AddAsParentToRoot(ToCursorItem(r.RdfTriple, []));
-                        var node = new EdgeKey(predicate.EdgeTypeName, predicate.NodeInId, predicate.NodeOutId);
-                        return new RelayEdge<EdgeKey>(cursorSerializer.Serialize(cursor), node);
-                    }
-
-                    if (HasInEdgeProp.IsPredicate(r.RdfTriple.Predicate))
-                    {
-                        var predicate = HasInEdgeProp.Parse(r.RdfTriple.Predicate);
-                        if (r.RdfTriple.Subject != predicate.NodeInId)
-                        {
-                            throw new GraphlessDBOperationException("Invalid predicate for subject");
-                        }
-
-                        var cursor = cursorSerializer.Deserialize(r.Parent.Cursor);
-                        cursor = cursor.AddAsParentToRoot(ToCursorItem(r.RdfTriple, []));
-                        var node = new EdgeKey(predicate.EdgeTypeName, predicate.NodeInId, predicate.NodeOutId);
-                        return new RelayEdge<EdgeKey>(cursorSerializer.Serialize(cursor), node);
-                    }
-
-                    throw new GraphlessDBOperationException("Expected HasInEdge or HasInEdgeProp type");
-                })
-                .ToImmutableList();
-
-            var edges = allEdges
-                .Take(limit)
-                .ToImmutableList();
-
-            var usedLast = request.ConnectionArguments?.Last.HasValue ?? false;
-            var pageInfo = new PageInfo(
-                !usedLast && (allEdges.Count > edges.Count || rdfResponses.Any(r => r.RdfResponse.HasNextPage)),
-                usedLast && (allEdges.Count > edges.Count || rdfResponses.Any(r => r.RdfResponse.HasNextPage)),
-                edges.Select(e => e.Cursor).FirstOrDefault() ?? string.Empty,
-                edges.Select(e => e.Cursor).LastOrDefault() ?? string.Empty);
-
-            return new ToEdgeQueryResponse(
-                new Connection<RelayEdge<EdgeKey>, EdgeKey>(edges, pageInfo));
-        }
-
-
-        private async Task<ToEdgeQueryResponse> GetInToAllEdgeTypesConnectionAsync(
-            ToEdgeQueryRequest request,
+        // Every partition is read for every filter
+        private async Task<RowPage> ReadPartitionsAsync(
+            string prefix,
+            ImmutableList<(string KeyPrefix, Func<string, bool>? IsMatch)> filters,
+            string? cursorKey,
+            ConnectionArguments page,
+            bool forward,
             CancellationToken cancellationToken)
         {
             var options = graphSettingsService.GetGraphSettings();
-            var exclusiveStartKey = exclusiveStartKeyService.TryGetHasEdgeExclusiveStartKey(request.ConnectionArguments, options, request);
-            var scanIndexForward = GetScanIndexForward(request.ConnectionArguments, request.OrderBy?.Direction == OrderDirection.Desc);
-            var limit = GetLimit(request.ConnectionArguments);
-            var rdfResponses = await Task.WhenAll(request
-                .NodeConnection
-                .Edges
-                .Select(async nodeConnectionEdge =>
-                {
-                    if (request.OrderBy != null || request.FilterBy != null)
-                    {
-                        throw new NotSupportedException("Ordering and / or filtering when searching for all edge types is not supported");
-                    }
+            var limit = GetLimit(page);
+            var pages = await Task.WhenAll(Enumerable
+                .Range(0, options.PartitionCount)
+                .Select(partition => partition.ToString(CultureInfo.InvariantCulture))
+                .SelectMany(partition => filters.Select(filter => RowPages.ReadAsync(
+                    new RowQuery(
+                        prefix,
+                        filter.KeyPrefix,
+                        filter.IsMatch,
+                        (predicateBeginsWith, startPredicate) => rdfTripleStore.QueryRDFTriplesByPartitionAndPredicateAsync(
+                            new QueryRDFTriplesByPartitionAndPredicateRequest(
+                                options.TableName,
+                                partition,
+                                predicateBeginsWith,
+                                // The predicate of a node's row ends with its id
+                                startPredicate != null
+                                    ? new RDFTripleKeyWithPartition(startPredicate.Split('#')[^1], startPredicate, partition)
+                                    : null,
+                                forward,
+                                limit,
+                                true,
+                                false),
+                            cancellationToken)),
+                    cursorKey,
+                    forward,
+                    limit))));
 
-                    var rdfRequest = new QueryRDFTriplesRequest(
-                        options.TableName,
-                        nodeConnectionEdge.Node.Id,
-                        HasInEdge.EdgesByTypeNodeInType(options.GraphName, request.NodeTypeName),
-                        exclusiveStartKey,
-                        scanIndexForward,
-                        limit,
-                        request.ConsistentRead,
-                        false);
-
-                    return await rdfTripleStore.QueryRDFTriplesAsync(rdfRequest, cancellationToken);
-                }));
-
-            var allEdges = rdfResponses
-                .SelectMany(response => response.Items)
-                .OrderByDirection(item => item.Predicate, !scanIndexForward, StringComparer.Ordinal)
-                .Select(rdfTriple =>
-                {
-                    var predicate = HasInEdge.Parse(rdfTriple.Predicate);
-                    if (rdfTriple.Subject != predicate.NodeInId)
-                    {
-                        throw new GraphlessDBOperationException("Invalid predicate for subject");
-                    }
-
-                    var cursorItem = ToCursorItem(rdfTriple, []);
-                    return new RelayEdge<EdgeKey>(
-                        cursorSerializer.Serialize(Cursor.Create(cursorItem)),
-                        new EdgeKey(predicate.EdgeTypeName, predicate.NodeInId, predicate.NodeOutId));
-                })
-                .ToImmutableList();
-
-            var edges = allEdges
-                .Take(limit)
-                .ToImmutableList();
-
-            var usedLast = request.ConnectionArguments?.Last.HasValue ?? false;
-
-            var pageInfo = new PageInfo(
-                !usedLast && (allEdges.Count > edges.Count || rdfResponses.Any(r => r.HasNextPage)),
-                usedLast && (allEdges.Count > edges.Count || rdfResponses.Any(r => r.HasNextPage)),
-                edges.Select(e => e.Cursor).FirstOrDefault() ?? string.Empty,
-                edges.Select(e => e.Cursor).LastOrDefault() ?? string.Empty);
-
-            return new ToEdgeQueryResponse(
-                new Connection<RelayEdge<EdgeKey>, EdgeKey>(edges, pageInfo));
+            return RowPages.Merge(pages, forward, limit);
         }
 
-        public async Task<ToEdgeQueryResponse> GetOutToEdgeConnectionAsync(
+        // Only the beginning of a long value is in the predicate, and a value can contain the # that is after it
+        private static (string KeyPrefix, Func<string, bool>? IsMatch) GetValueFilter(PropertyOperator propertyOperator, string propertyValue)
+        {
+            var value = Utf8Text.ToWellFormed(propertyValue);
+            var keyText = RDFTripleFactory.GetKeyText(value);
+            return propertyOperator switch
+            {
+                PropertyOperator.Equals => ($"{keyText}#", stored => stored == value),
+                PropertyOperator.StartsWith => (keyText, keyText == value ? null : stored => stored.StartsWith(value, StringComparison.Ordinal)),
+                _ => throw new NotSupportedException("Property operator not supported"),
+            };
+        }
+
+        public Task<ToEdgeQueryResponse> GetInToEdgeConnectionAsync(
             ToEdgeQueryRequest request,
             CancellationToken cancellationToken)
         {
-            if (request.EdgeTypeName != null)
+            return GetEdgeConnectionAsync(request, [HasInEdge.Name], cancellationToken);
+        }
+
+        public Task<ToEdgeQueryResponse> GetOutToEdgeConnectionAsync(
+            ToEdgeQueryRequest request,
+            CancellationToken cancellationToken)
+        {
+            return GetEdgeConnectionAsync(request, [HasOutEdge.Name], cancellationToken);
+        }
+
+        public Task<ToEdgeQueryResponse> GetInAndOutToEdgeConnectionAsync(
+            ToEdgeQueryRequest request,
+            CancellationToken cancellationToken)
+        {
+            return request.EdgeTypeName == null
+                ? throw new NotSupportedException("In and out to all edge types is not supported")
+                : GetEdgeConnectionAsync(request, [HasInEdge.Name, HasOutEdge.Name], cancellationToken);
+        }
+
+        // The edges of each node in turn. Those of one node are in order of the property, if any, and then of their ids.
+        // The key of an edge is the same in both directions, so one from a node to itself is found once.
+        private async Task<ToEdgeQueryResponse> GetEdgeConnectionAsync(
+            ToEdgeQueryRequest request,
+            ImmutableList<string> directions,
+            CancellationToken cancellationToken)
+        {
+            if (request.EdgeTypeName == null && (request.OrderBy != null || request.FilterBy != null))
             {
-                return await GetOutToOneEdgeTypeConnectionAsync(request, cancellationToken);
+                throw new NotSupportedException("Ordering and / or filtering when searching for all edge types is not supported");
             }
 
-            return await GetOutToAllEdgeTypesConnectionAsync(request, cancellationToken);
-        }
-
-        public async Task<ToEdgeQueryResponse> GetInAndOutToEdgeConnectionAsync(
-            ToEdgeQueryRequest request,
-            CancellationToken cancellationToken)
-        {
-            if (request.EdgeTypeName != null)
+            if (request.FilterBy != null && request.OrderBy != null && request.FilterBy.PropertyName != request.OrderBy.PropertyName)
             {
-                return await GetInAndOutToOneEdgeTypeConnectionAsync(request, cancellationToken);
+                throw new NotSupportedException("Using different properties for filtering and ordering is not supported");
             }
 
-            throw new NotSupportedException("In and out to all edge types is not supported");
-            // return await GetInAndOutToAllEdgeTypesConnectionAsync(request, cancellationToken);
-        }
-
-        private async Task<ToEdgeQueryResponse> GetOutToAllEdgeTypesConnectionAsync(
-            ToEdgeQueryRequest request,
-            CancellationToken cancellationToken)
-        {
             var options = graphSettingsService.GetGraphSettings();
-            var exclusiveStartKey = exclusiveStartKeyService.TryGetHasEdgeExclusiveStartKey(request.ConnectionArguments, options, request);
-            var scanIndexForward = GetScanIndexForward(request.ConnectionArguments, request.OrderBy?.Direction == OrderDirection.Desc);
+            var forward = GetScanIndexForward(request.ConnectionArguments, request.OrderBy?.Direction == OrderDirection.Desc);
             var limit = GetLimit(request.ConnectionArguments);
-            var rdfResponses = await Task.WhenAll(request
-                .NodeConnection
-                .Edges
-                .Select(async nodeConnectionEdge =>
-                {
-                    var rdfRequest = new QueryRDFTriplesRequest(
-                        options.TableName,
-                        nodeConnectionEdge.Node.Id,
-                        HasOutEdge.EdgesByTypeNodeOutType(options.GraphName, request.NodeTypeName),
-                        exclusiveStartKey,
-                        scanIndexForward,
-                        limit,
-                        request.ConsistentRead,
-                        false);
+            var filter = request.FilterBy != null
+                ? GetValueFilter(request.FilterBy.PropertyOperator, request.FilterBy.PropertyValue)
+                : (KeyPrefix: string.Empty, IsMatch: null);
 
-                    return await rdfTripleStore.QueryRDFTriplesAsync(rdfRequest, cancellationToken);
-                }));
+            // The cursor is an edge of one of the nodes. The nodes before that one have been read.
+            var nodes = request.NodeConnection.Edges;
+            string? cursorKey = null;
+            if (GetCursorNode(request.ConnectionArguments) is { EndOfData: null } cursorNode)
+            {
+                (var nodeId, cursorKey) = GetEdgeCursorKey(cursorNode, request);
+                var index = nodes.FindIndex(n => n.Node.Id == nodeId);
+                nodes = index < 0
+                    ? throw new GraphlessDBOperationException("The cursor is not for an edge of these nodes")
+                    : nodes.RemoveRange(0, index);
+            }
 
-            var rdfTriples = rdfResponses
-                .SelectMany(response => response.Items)
-                .OrderByDirection(item => item.Predicate, !scanIndexForward, StringComparer.Ordinal)
+            var pages = await Task.WhenAll(nodes.Select(async (node, i) =>
+            {
+                var directionPages = await Task.WhenAll(directions.Select(direction => RowPages.ReadAsync(
+                    new RowQuery(
+                        GetEdgePrefix(options, request, direction),
+                        filter.KeyPrefix,
+                        filter.IsMatch,
+                        (predicateBeginsWith, startPredicate) => rdfTripleStore.QueryRDFTriplesAsync(
+                            new QueryRDFTriplesRequest(
+                                options.TableName,
+                                node.Node.Id,
+                                predicateBeginsWith,
+                                startPredicate != null ? new RDFTripleKey(node.Node.Id, startPredicate) : null,
+                                forward,
+                                limit,
+                                request.ConsistentRead,
+                                false),
+                            cancellationToken)),
+                    i == 0 ? cursorKey : null,
+                    forward,
+                    limit)));
+
+                return RowPages.Merge(directionPages, forward, limit);
+            }));
+
+            var page = RowPages.Truncate(
+                pages.SelectMany(p => p.Rows).ToImmutableList(),
+                pages.Any(p => p.HasNextPage),
+                limit);
+
+            // The rows are in the order of the nodes, so each belongs to the one that its position says
+            var parents = pages.SelectMany((p, i) => p.Rows.Select(_ => nodes[i]));
+            var edges = page
+                .Rows
+                .Zip(parents)
+                .Select(e => ToEdge(e.First.Item, e.Second))
                 .ToImmutableList();
-
-            var allEdges = rdfTriples
-                .Select(rdfTriple =>
-                {
-                    var predicate = HasOutEdge.Parse(rdfTriple.Predicate);
-                    if (rdfTriple.Subject != predicate.NodeOutId)
-                    {
-                        throw new GraphlessDBOperationException("Invalid predicate for subject");
-                    }
-
-                    var cursorItem = ToCursorItem(rdfTriple, []);
-                    return new RelayEdge<EdgeKey>(
-                        cursorSerializer.Serialize(Cursor.Create(cursorItem)),
-                        new EdgeKey(predicate.EdgeTypeName, predicate.NodeInId, predicate.NodeOutId));
-                })
-                .ToImmutableList();
-
-            var edges = allEdges
-                .Take(limit)
-                .ToImmutableList();
-
-            var usedLast = request.ConnectionArguments?.Last.HasValue ?? false;
-
-            var pageInfo = new PageInfo(
-                !usedLast && (allEdges.Count > edges.Count || rdfResponses.Any(r => r.HasNextPage)),
-                usedLast && (allEdges.Count > edges.Count || rdfResponses.Any(r => r.HasNextPage)),
-                edges.Select(e => e.Cursor).FirstOrDefault() ?? string.Empty,
-                edges.Select(e => e.Cursor).LastOrDefault() ?? string.Empty);
 
             return new ToEdgeQueryResponse(
-                new Connection<RelayEdge<EdgeKey>, EdgeKey>(edges, pageInfo));
+                new Connection<RelayEdge<EdgeKey>, EdgeKey>(edges, ToPageInfo(page, request.ConnectionArguments, edges.Select(e => e.Cursor))));
         }
 
-        private static string GetOutToOneEdgeTypeConnectionPredicate(GraphSettings options, ToEdgeQueryRequest request)
+        private static string GetEdgePrefix(GraphSettings options, ToEdgeQueryRequest request, string direction)
         {
+            var isIn = direction == HasInEdge.Name;
+            var propertyName = request.FilterBy?.PropertyName ?? request.OrderBy?.PropertyName;
             if (request.EdgeTypeName == null)
             {
-                throw new GraphlessDBOperationException("Edge type name was expected");
+                return isIn
+                    ? HasInEdge.EdgesByTypeNodeInType(options.GraphName, request.NodeTypeName)
+                    : HasOutEdge.EdgesByTypeNodeOutType(options.GraphName, request.NodeTypeName);
             }
 
-            if (request.FilterBy != null && request.OrderBy != null)
+            if (propertyName == null)
             {
-                if (request.FilterBy.PropertyName != request.OrderBy.PropertyName)
-                {
-                    throw new NotSupportedException("Using different properties for filtering and ordering is not supported");
-                }
-
-                return HasOutEdgeProp
-                    .EdgesByTypeNodeOutTypeEdgeTypeAndPropertyNameAndBeginsWithValue(options.GraphName, request.NodeTypeName, request.EdgeTypeName, request.FilterBy.PropertyName, request.FilterBy.PropertyOperator, request.FilterBy.PropertyValue)
-                    .ToString();
+                return isIn
+                    ? HasInEdge.EdgesByTypeNodeInTypeAndEdgeType(options.GraphName, request.NodeTypeName, request.EdgeTypeName)
+                    : HasOutEdge.EdgesByTypeNodeOutTypeAndEdgeType(options.GraphName, request.NodeTypeName, request.EdgeTypeName);
             }
 
-            if (request.FilterBy != null)
-            {
-                return HasOutEdgeProp
-                    .EdgesByTypeNodeOutTypeEdgeTypeAndPropertyNameAndBeginsWithValue(options.GraphName, request.NodeTypeName, request.EdgeTypeName, request.FilterBy.PropertyName, request.FilterBy.PropertyOperator, request.FilterBy.PropertyValue)
-                    .ToString();
-            }
-
-            if (request.OrderBy != null)
-            {
-                return HasOutEdgeProp
-                    .EdgesByTypeNodeOutTypeEdgeTypeAndPropertyName(options.GraphName, request.NodeTypeName, request.EdgeTypeName, request.OrderBy.PropertyName)
-                    .ToString();
-            }
-
-            return HasOutEdge
-                .EdgesByTypeNodeOutTypeAndEdgeType(options.GraphName, request.NodeTypeName, request.EdgeTypeName)
-                .ToString();
+            return isIn
+                ? HasInEdgeProp.EdgesByTypeNodeInTypeEdgeTypeAndPropertyName(options.GraphName, request.NodeTypeName, request.EdgeTypeName, propertyName)
+                : HasOutEdgeProp.EdgesByTypeNodeOutTypeEdgeTypeAndPropertyName(options.GraphName, request.NodeTypeName, request.EdgeTypeName, propertyName);
         }
 
-        public async Task<ToEdgeQueryResponse> GetOutToOneEdgeTypeConnectionAsync(
-            ToEdgeQueryRequest request,
-            CancellationToken cancellationToken)
+        // The node whose edge it is, and what comes after the prefix in the edge's predicate
+        private static (string NodeId, string Key) GetEdgeCursorKey(CursorNode node, ToEdgeQueryRequest request)
         {
-            if (request.EdgeTypeName == null)
+            var hasProperty = request.FilterBy != null || request.OrderBy != null;
+            var (nodeId, edgeKey, value) = node switch
             {
-                throw new GraphlessDBOperationException("EdgeTypeName was expected");
-            }
+                { HasInEdge: { } c } when !hasProperty => (c.Subject, new EdgeKey(c.EdgeTypeName, c.Subject, c.NodeOutId), null),
+                { HasOutEdge: { } c } when !hasProperty => (c.Subject, new EdgeKey(c.EdgeTypeName, c.NodeInId, c.Subject), null),
+                { HasInEdgeProp: { } c } when hasProperty => (c.Subject, new EdgeKey(c.EdgeTypeName, c.Subject, c.NodeOutId), c.PropertyValue),
+                { HasOutEdgeProp: { } c } when hasProperty => (c.Subject, new EdgeKey(c.EdgeTypeName, c.NodeInId, c.Subject), c.PropertyValue),
+                _ => throw new NotSupportedException("Cursor type not supported"),
+            };
 
-            var childPage = request.ConnectionArguments;
-            var pagedConnection = request.NodeConnection;
-            var options = graphSettingsService.GetGraphSettings();
-            var scanIndexForward = GetScanIndexForward(request.ConnectionArguments, request.OrderBy?.Direction == OrderDirection.Desc);
-            var limit = GetLimit(request.ConnectionArguments);
-            var rdfResponses = await Task.WhenAll(pagedConnection
-                .Edges
-                .Select(async (nodeConnectionEdge, i) =>
-                {
-                    var nodeOutKey = nodeConnectionEdge.Node.Id;
-
-                    var exclusiveStartKey = i == 0
-                        ? exclusiveStartKeyService.TryGetHasEdgeExclusiveStartKey(childPage, options, request)
-                        : null;
-
-                    var rdfRequest = new QueryRDFTriplesRequest(
-                        options.TableName,
-                        nodeOutKey,
-                        GetOutToOneEdgeTypeConnectionPredicate(options, request),
-                        exclusiveStartKey,
-                        scanIndexForward,
-                        limit,
-                        request.ConsistentRead,
-                        false);
-
-                    var rdfResponse = await rdfTripleStore.QueryRDFTriplesAsync(
-                        rdfRequest,
-                        cancellationToken);
-
-                    return new { Parent = nodeConnectionEdge, RdfResponse = rdfResponse };
-                }));
-
-            var rdfTripleAndParents = rdfResponses
-                .SelectMany(rdfResponse => rdfResponse
-                    .RdfResponse
-                    .Items
-                    .Select(rdfTriple =>
-                    {
-                        return new { rdfResponse.Parent, RdfTriple = rdfTriple };
-                    }))
-                .ToImmutableList();
-
-            var allEdges = rdfTripleAndParents
-                .Select(r =>
-                {
-                    if (HasOutEdge.IsPredicate(r.RdfTriple.Predicate))
-                    {
-                        var predicate = HasOutEdge.Parse(r.RdfTriple.Predicate);
-                        if (r.RdfTriple.Subject != predicate.NodeOutId)
-                        {
-                            throw new GraphlessDBOperationException("Invalid predicate for subject");
-                        }
-
-                        var cursor = cursorSerializer.Deserialize(r.Parent.Cursor);
-                        cursor = cursor.AddAsParentToRoot(ToCursorItem(r.RdfTriple, []));
-                        var node = new EdgeKey(predicate.EdgeTypeName, predicate.NodeInId, predicate.NodeOutId);
-                        return new RelayEdge<EdgeKey>(cursorSerializer.Serialize(cursor), node);
-                    }
-
-                    if (HasOutEdgeProp.IsPredicate(r.RdfTriple.Predicate))
-                    {
-                        var predicate = HasOutEdgeProp.Parse(r.RdfTriple.Predicate);
-                        if (r.RdfTriple.Subject != predicate.NodeOutId)
-                        {
-                            throw new GraphlessDBOperationException("Invalid predicate for subject");
-                        }
-
-                        var cursor = cursorSerializer.Deserialize(r.Parent.Cursor);
-                        cursor = cursor.AddAsParentToRoot(ToCursorItem(r.RdfTriple, []));
-                        var node = new EdgeKey(predicate.EdgeTypeName, predicate.NodeInId, predicate.NodeOutId);
-                        return new RelayEdge<EdgeKey>(cursorSerializer.Serialize(cursor), node);
-                    }
-
-                    throw new GraphlessDBOperationException("Expected HasOutEdge or HasOutEdgeProp type");
-                })
-                .ToImmutableList();
-
-            var edges = allEdges
-                .Take(limit)
-                .ToImmutableList();
-
-            var usedLast = request.ConnectionArguments?.Last.HasValue ?? false;
-            var pageInfo = new PageInfo(
-               !usedLast && (allEdges.Count > edges.Count || rdfResponses.Any(r => r.RdfResponse.HasNextPage)),
-                usedLast && (allEdges.Count > edges.Count || rdfResponses.Any(r => r.RdfResponse.HasNextPage)),
-                edges.Select(e => e.Cursor).FirstOrDefault() ?? string.Empty,
-                edges.Select(e => e.Cursor).LastOrDefault() ?? string.Empty);
-
-            return new ToEdgeQueryResponse(
-                new Connection<RelayEdge<EdgeKey>, EdgeKey>(edges, pageInfo));
+            var start = hasProperty ? $"{value}#" : request.EdgeTypeName == null ? $"{edgeKey.TypeName}#" : string.Empty;
+            return (nodeId, $"{start}{edgeKey.InId}#{edgeKey.OutId}");
         }
 
-        public async Task<ToEdgeQueryResponse> GetInAndOutToOneEdgeTypeConnectionAsync(
-            ToEdgeQueryRequest request,
-            CancellationToken cancellationToken)
+        private RelayEdge<EdgeKey> ToEdge(RDFTriple row, RelayEdge<INode> parent)
         {
-            if (request.EdgeTypeName == null)
+            IPredicate predicate = row.Predicate switch
             {
-                throw new GraphlessDBOperationException("EdgeTypeName was expected");
+                var p when HasInEdge.IsPredicate(p) => HasInEdge.Parse(p),
+                var p when HasOutEdge.IsPredicate(p) => HasOutEdge.Parse(p),
+                var p when HasInEdgeProp.IsPredicate(p) => HasInEdgeProp.Parse(p),
+                var p when HasOutEdgeProp.IsPredicate(p) => HasOutEdgeProp.Parse(p),
+                _ => throw new GraphlessDBOperationException("Expected HasInEdge, HasInEdgeProp, HasOutEdge or HasOutEdgeProp type"),
+            };
+
+            var key = ToEdgeKey(predicate);
+            var nodeId = predicate is HasInEdge or HasInEdgeProp ? key.InId : key.OutId;
+            if (row.Subject != nodeId)
+            {
+                throw new GraphlessDBOperationException("Invalid predicate for subject");
             }
 
-            var childPage = request.ConnectionArguments;
-            var pagedConnection = request.NodeConnection;
-            var options = graphSettingsService.GetGraphSettings();
-            var scanIndexForward = GetScanIndexForward(request.ConnectionArguments, request.OrderBy?.Direction == OrderDirection.Desc);
-            var limit = GetLimit(request.ConnectionArguments);
-
-            // TODO: THIS FUNCTIONALITY IS WRONG
-            // NOTE: Always deterministically process the IN before the OUT
-            // so that the IN / OUT specific exclusive start key doesnt get used incorrectly
-            var rdfResponses = await Task.WhenAll(pagedConnection
-                .Edges
-                .Select(async (nodeConnectionEdge, i) =>
-                {
-                    var nodeKey = nodeConnectionEdge.Node.Id;
-
-                    var exclusiveStartKey = i == 0
-                        ? exclusiveStartKeyService.TryGetHasEdgeExclusiveStartKey(childPage, options, request)
-                        : null;
-
-                    QueryRDFTriplesResponse? responseIn = null;
-                    var predicateIn = GetInToOneEdgeTypeConnectionPredicate(options, request);
-                    if (exclusiveStartKey == null || exclusiveStartKey.Predicate.StartsWith(predicateIn, StringComparison.Ordinal))
-                    {
-                        var rdfRequestIn = new QueryRDFTriplesRequest(
-                            options.TableName,
-                            nodeKey,
-                            predicateIn,
-                            exclusiveStartKey,
-                            scanIndexForward,
-                            limit,
-                            request.ConsistentRead,
-                            false);
-
-                        responseIn = await rdfTripleStore.QueryRDFTriplesAsync(
-                            rdfRequestIn,
-                            cancellationToken);
-                    }
-
-                    QueryRDFTriplesResponse? responseOut = null;
-                    var predicateOut = GetOutToOneEdgeTypeConnectionPredicate(options, request);
-                    if (exclusiveStartKey != null && exclusiveStartKey.Predicate.StartsWith(predicateOut, StringComparison.Ordinal) || false)
-                    {
-                        var rdfRequestOut = new QueryRDFTriplesRequest(
-                            options.TableName,
-                            nodeKey,
-                            predicateOut,
-                            exclusiveStartKey,
-                            scanIndexForward,
-                            limit,
-                            request.ConsistentRead,
-                            false);
-
-                        responseOut = await rdfTripleStore.QueryRDFTriplesAsync(
-                            rdfRequestOut,
-                            cancellationToken);
-                    }
-
-                    return new { Parent = nodeConnectionEdge, RdfRequestIn = responseIn, RdfResponseOut = responseOut };
-                }));
-
-            var rdfTripleAndParents = rdfResponses
-                .SelectMany(rdfResponse =>
-                {
-                    if (rdfResponse.RdfRequestIn != null && rdfResponse.RdfResponseOut != null)
-                    {
-                        return rdfResponse.RdfRequestIn.Items.Select(rdfTriple =>
-                        {
-                            return new { rdfResponse.Parent, RdfTriple = rdfTriple };
-                        }).Concat(rdfResponse.RdfResponseOut.Items.Select(rdfTriple =>
-                        {
-                            return new { rdfResponse.Parent, RdfTriple = rdfTriple };
-                        }));
-                    }
-
-                    if (rdfResponse.RdfRequestIn != null)
-                    {
-                        return rdfResponse.RdfRequestIn.Items.Select(rdfTriple =>
-                        {
-                            return new { rdfResponse.Parent, RdfTriple = rdfTriple };
-                        });
-                    }
-
-                    if (rdfResponse.RdfResponseOut != null)
-                    {
-                        return rdfResponse.RdfResponseOut.Items.Select(rdfTriple =>
-                        {
-                            return new { rdfResponse.Parent, RdfTriple = rdfTriple };
-                        });
-                    }
-
-                    throw new NotSupportedException();
-                })
-                .ToImmutableList();
-
-            var allEdges = rdfTripleAndParents
-                .Select(r =>
-                {
-                    if (HasInEdge.IsPredicate(r.RdfTriple.Predicate))
-                    {
-                        var predicate = HasInEdge.Parse(r.RdfTriple.Predicate);
-                        if (r.RdfTriple.Subject != predicate.NodeInId)
-                        {
-                            throw new GraphlessDBOperationException("Invalid predicate for subject");
-                        }
-
-                        var cursor = cursorSerializer.Deserialize(r.Parent.Cursor);
-                        cursor = cursor.AddAsParentToRoot(ToCursorItem(r.RdfTriple, []));
-                        var node = new EdgeKey(predicate.EdgeTypeName, predicate.NodeInId, predicate.NodeOutId);
-                        return new RelayEdge<EdgeKey>(cursorSerializer.Serialize(cursor), node);
-                    }
-
-                    if (HasOutEdge.IsPredicate(r.RdfTriple.Predicate))
-                    {
-                        var predicate = HasOutEdge.Parse(r.RdfTriple.Predicate);
-                        if (r.RdfTriple.Subject != predicate.NodeOutId)
-                        {
-                            throw new GraphlessDBOperationException("Invalid predicate for subject");
-                        }
-
-                        var cursor = cursorSerializer.Deserialize(r.Parent.Cursor);
-                        cursor = cursor.AddAsParentToRoot(ToCursorItem(r.RdfTriple, []));
-                        var node = new EdgeKey(predicate.EdgeTypeName, predicate.NodeInId, predicate.NodeOutId);
-                        return new RelayEdge<EdgeKey>(cursorSerializer.Serialize(cursor), node);
-                    }
-
-                    if (HasInEdgeProp.IsPredicate(r.RdfTriple.Predicate))
-                    {
-                        var predicate = HasInEdgeProp.Parse(r.RdfTriple.Predicate);
-                        if (r.RdfTriple.Subject != predicate.NodeInId)
-                        {
-                            throw new GraphlessDBOperationException("Invalid predicate for subject");
-                        }
-
-                        var cursor = cursorSerializer.Deserialize(r.Parent.Cursor);
-                        cursor = cursor.AddAsParentToRoot(ToCursorItem(r.RdfTriple, []));
-                        var node = new EdgeKey(predicate.EdgeTypeName, predicate.NodeInId, predicate.NodeOutId);
-                        return new RelayEdge<EdgeKey>(cursorSerializer.Serialize(cursor), node);
-                    }
-
-                    if (HasOutEdgeProp.IsPredicate(r.RdfTriple.Predicate))
-                    {
-                        var predicate = HasOutEdgeProp.Parse(r.RdfTriple.Predicate);
-                        if (r.RdfTriple.Subject != predicate.NodeOutId)
-                        {
-                            throw new GraphlessDBOperationException("Invalid predicate for subject");
-                        }
-
-                        var cursor = cursorSerializer.Deserialize(r.Parent.Cursor);
-                        cursor = cursor.AddAsParentToRoot(ToCursorItem(r.RdfTriple, []));
-                        var node = new EdgeKey(predicate.EdgeTypeName, predicate.NodeInId, predicate.NodeOutId);
-                        return new RelayEdge<EdgeKey>(cursorSerializer.Serialize(cursor), node);
-                    }
-
-                    throw new GraphlessDBOperationException("Expected HasInEdge, HasInEdgeProp, HasOutEdge or HasOutEdgeProp type");
-                })
-                .DistinctBy(e => e.Node) // Bug fix incase in and out result in the same edge
-                .ToImmutableList();
-
-            var edges = allEdges
-                .Take(limit)
-                .ToImmutableList();
-
-            var usedLast = request.ConnectionArguments?.Last.HasValue ?? false;
-            var pageInfo = new PageInfo(
-                !usedLast && (allEdges.Count > edges.Count || rdfResponses.Any(r => r.RdfRequestIn != null && r.RdfRequestIn.HasNextPage || r.RdfResponseOut != null && r.RdfResponseOut.HasNextPage)),
-                usedLast && (allEdges.Count > edges.Count || rdfResponses.Any(r => r.RdfRequestIn != null && r.RdfRequestIn.HasNextPage || r.RdfResponseOut != null && r.RdfResponseOut.HasNextPage)),
-                edges.Select(e => e.Cursor).FirstOrDefault() ?? string.Empty,
-                edges.Select(e => e.Cursor).LastOrDefault() ?? string.Empty);
-
-            return new ToEdgeQueryResponse(
-                new Connection<RelayEdge<EdgeKey>, EdgeKey>(edges, pageInfo));
+            var cursor = cursorSerializer.Deserialize(parent.Cursor).AddAsParentToRoot(ToCursorNode(row));
+            return new RelayEdge<EdgeKey>(cursorSerializer.Serialize(cursor), key);
         }
 
         public async Task PutAsync(
@@ -1274,197 +554,340 @@ namespace GraphlessDB.Domain.Graph.Services
                 throw new NotSupportedException("EdgeByPropChecks are not currently supported");
             }
 
-            var nodeEdgeUpdatesByKey = request
-                .PutEntities
-                .OfType<IEdge>()
-                .SelectMany(e =>
-                {
-                    return new[] {
-                        e.InId,
-                        e.OutId,
-                    };
-                })
+            var entities = request.PutEntities;
+            var nodes = entities.OfType<INode>().ToImmutableDictionary(node => node.Id);
+            var edges = entities.OfType<IEdge>().ToImmutableDictionary(edge => edge.ToEdgeKey());
+            var checks = request.AllEdgesCheckForNodes.ToImmutableDictionary(node => node.Id);
+            var unprotectedIds = request.NoEdgeChecksForNodeIds.ToImmutableHashSet();
+
+            // Every node that is put, checked, or at either end of an edge that is put
+            var nodeWrites = await Task.WhenAll(nodes
+                .Keys
+                .Concat(checks.Keys)
+                .Concat(edges.Keys.SelectMany(key => new[] { key.InId, key.OutId }))
                 .Distinct()
-                .ToImmutableHashSet();
+                // Those that need nothing to be read are first, so that an invalid request fails at once
+                .OrderBy(id => nodes.TryGetValue(id, out var node) && GetOperation(node) != PutOperation.Create)
+                .Select(id => GetNodeWritesAsync(
+                    id,
+                    nodes.GetValueOrDefault(id),
+                    checks.GetValueOrDefault(id),
+                    edges,
+                    request.WithoutNodeEdgeChecks || unprotectedIds.Contains(id),
+                    cancellationToken)));
 
-            var checkNodesByKey = request
-                .AllEdgesCheckForNodes
-                .ToImmutableDictionary(k => k.Id);
+            var edgeWrites = await Task.WhenAll(edges.Values.Select(edge => GetEdgeWritesAsync(edge, cancellationToken)));
 
-            var putNodesByKey = request
-                .PutEntities
-                .OfType<INode>()
-                .Select(n => n.ToKey())
-                .ToImmutableHashSet();
+            await rdfTripleStore.WriteRDFTriplesAsync(
+                new WriteRDFTriplesRequest(
+                    request.MutationId.Next(),
+                    false,
+                    nodeWrites.Concat(edgeWrites).SelectMany(writes => writes).ToImmutableList()),
+                cancellationToken);
+        }
 
-            var nodesWithoutEdgeChecks = nodeEdgeUpdatesByKey
-                .Where(v => !putNodesByKey.Contains(v) && !checkNodesByKey.ContainsKey(v))
-                .ToImmutableList();
+        // What to write for a node, as decided by src/Verification/GraphDecision.dfy. Graph.dfy proves that the graph then
+        // stays consistent, however many puts there are at once.
+        private async Task<ImmutableList<WriteRDFTriple>> GetNodeWritesAsync(
+            string id,
+            INode? node,
+            INode? check,
+            ImmutableDictionary<EdgeKey, IEdge> edges,
+            bool isUnprotected,
+            CancellationToken cancellationToken)
+        {
+            var options = graphSettingsService.GetGraphSettings();
+            var key = new RDFTripleKey(id, new HasType(options.GraphName, GlobalId.Parse(id).TypeName, id).ToString());
+            PutOperation? operation = node == null ? null : GetOperation(node);
+            var version = (node ?? check)?.Version ?? VersionDetail.New;
+            var touching = edges.Values.Where(edge => edge.InId == id || edge.OutId == id).ToImmutableList();
+            var read = operation == PutOperation.Delete && !isUnprotected
+                ? await ReadBeforeDeleteAsync(key, version, check != null, edges, touching.Count, cancellationToken)
+                : NodeRead.create(Option<_IVersion>.create_None(), true);
 
-            var noEdgeChecksForNodeIdSet = request.NoEdgeChecksForNodeIds.ToImmutableHashSet();
-            if (!request.WithoutNodeEdgeChecks && nodesWithoutEdgeChecks.Where(nodeId => !noEdgeChecksForNodeIdSet.Contains(nodeId)).Any())
+            var write = GraphDecisions.DecideNode(
+                operation switch
+                {
+                    null => NodePut.create_NotPut(),
+                    PutOperation.Create => NodePut.create_CreateNode(),
+                    PutOperation.Update => NodePut.create_UpdateNode(),
+                    PutOperation.Delete => NodePut.create_DeleteNode(),
+                    _ => throw new NotSupportedException(),
+                },
+                ToVersion(version),
+                touching.IsEmpty
+                    ? EdgePuts.create_NoEdgePuts()
+                    : touching.All(edge => GetOperation(edge) == PutOperation.Delete) ? EdgePuts.create_OnlyRemoves() : EdgePuts.create_SomeAdded(),
+                check != null,
+                isUnprotected,
+                read);
+
+            switch (write)
             {
-                throw new GraphlessDBOperationException("Specify WithoutNodeEdgeChecks or all nodes which have edge updates must be supplied in either PutEntities or CheckNodes");
+                case { is_NothingToWrite: true }:
+                    return [];
+                case { is_Refused: true }:
+                    throw new GraphlessDBOperationException(operation switch
+                    {
+                        null => "Specify WithoutNodeEdgeChecks or all nodes which have edge updates must be supplied in either PutEntities or CheckNodes",
+                        PutOperation.Create => "Checking node and edges on a new entity is not supported",
+                        _ => "A node cannot be deleted while it has edges, unless they are deleted in the same request",
+                    });
+                case { is_OutOfDate: true }:
+                    throw new GraphlessDBConcurrencyException("The node to be deleted is out of date");
+                case { is_SetEdgesVersion: true }:
+                    return [WriteRDFTriple.Create(new UpdateRDFTripleAllEdgesVersion(
+                        options.TableName, key, ToCondition(write.dtor_condition), (int)write.dtor_edges))];
+                case { is_CountEdge: true }:
+                    return [WriteRDFTriple.Create(new IncrementRDFTripleAllEdgesVersion(options.TableName, key, VersionDetailCondition.None))];
+                case { is_CheckNode: true }:
+                    return [WriteRDFTriple.Create(new CheckRDFTripleVersion(options.TableName, key, ToCondition(write.dtor_condition)))];
+                default:
+                    break;
             }
 
-            var putEntityGroups = await Task.WhenAll(request
-                .PutEntities
-                .Select(async entity =>
+            // The rows are read after the version is known, or by the caller having read the version being replaced
+            var stored = operation == PutOperation.Create
+                ? []
+                : await GetPropRdfTriplesAsync(id, cancellationToken);
+            var wanted = operation == PutOperation.Delete
+                ? []
+                : rdfTripleFactory.GetHasPropRDFTriples(node!);
+            var item = rdfTripleFactory.GetHasTypeRDFTriple(node!);
+            return
+            [
+                write switch
                 {
-                    var checkNodeAndEdges = checkNodesByKey.ContainsKey(entity.ToKey());
-                    return await GetWriteRDFTriplesAsync(entity, checkNodeAndEdges, cancellationToken);
-                }));
+                    { is_AddNode: true } => WriteRDFTriple.Create(new AddRDFTriple(options.TableName, item)),
+                    { is_ReplaceNode: true } => WriteRDFTriple.Create(new UpdateRDFTriple(options.TableName, item, ToCondition(write.dtor_condition))),
+                    { is_RemoveNode: true } => WriteRDFTriple.Create(new DeleteRDFTriple(options.TableName, key, ToCondition(write.dtor_condition))),
+                    _ => throw new NotSupportedException(),
+                },
+                WriteRDFTriple.Create(new AddRDFTriple(options.TableName, rdfTripleFactory.GetHasBlobRDFTriple(node!))),
+                .. GetRowChanges(options.TableName, stored, wanted),
+            ];
+        }
 
-            var putEntities = putEntityGroups
-                .SelectMany(e => e)
+        // Its version, and then whether it has edges other than those being put
+        private async Task<_INodeRead> ReadBeforeDeleteAsync(
+            RDFTripleKey key,
+            VersionDetail version,
+            bool isChecked,
+            ImmutableDictionary<EdgeKey, IEdge> edges,
+            int touchingCount,
+            CancellationToken cancellationToken)
+        {
+            var options = graphSettingsService.GetGraphSettings();
+            var response = await rdfTripleStore.GetRDFTriplesAsync(new GetRDFTriplesRequest(options.TableName, [key], true), cancellationToken);
+            var stored = response.Items.Single()?.VersionDetail is { } value
+                ? Option<_IVersion>.create_Some(ToVersion(value))
+                : Option<_IVersion>.create_None();
+            if (GraphDecisions.IsStale(ToVersion(version), isChecked, stored))
+            {
+                return NodeRead.create(stored, true);
+            }
+
+            var typeName = GlobalId.Parse(key.Subject).TypeName;
+            var hasOtherEdges = await Task.WhenAll(
+                HasOtherEdgeAsync(HasInEdge.EdgesByTypeNodeInType(options.GraphName, typeName), p => ToEdgeKey(HasInEdge.Parse(p))),
+                HasOtherEdgeAsync(HasOutEdge.EdgesByTypeNodeOutType(options.GraphName, typeName), p => ToEdgeKey(HasOutEdge.Parse(p))));
+
+            return NodeRead.create(stored, hasOtherEdges.Any(has => has));
+
+            async Task<bool> HasOtherEdgeAsync(string predicateBeginsWith, Func<string, EdgeKey> parse)
+            {
+                RDFTripleKey? startKey = null;
+                while (true)
+                {
+                    // One more than those being put is enough
+                    var page = await rdfTripleStore.QueryRDFTriplesAsync(
+                        new QueryRDFTriplesRequest(options.TableName, key.Subject, predicateBeginsWith, startKey, true, touchingCount + 1, true, false),
+                        cancellationToken);
+                    if (page.Items.Any(item => !edges.ContainsKey(parse(item.Predicate))))
+                    {
+                        return true;
+                    }
+
+                    if (!page.HasNextPage || page.Items.IsEmpty)
+                    {
+                        return false;
+                    }
+
+                    startKey = page.Items[^1].AsKey();
+                }
+            }
+        }
+
+        // An edge's row has a stamp, which is different each time that it is written. The property rows are only right to
+        // change if they were read after a stamp that is still there when the change is made.
+        private async Task<ImmutableList<WriteRDFTriple>> GetEdgeWritesAsync(IEdge edge, CancellationToken cancellationToken)
+        {
+            var options = graphSettingsService.GetGraphSettings();
+            var operation = GetOperation(edge);
+            var stamp = NewStamp();
+            var items = rdfTripleFactory
+                .GetHasEdgeRDFTriples(edge)
+                .Select(item => item with { VersionDetail = stamp })
                 .ToImmutableList();
+            var wanted = operation == PutOperation.Delete ? [] : rdfTripleFactory.GetHasEdgePropRDFTriples(edge);
+            if (operation == PutOperation.Create)
+            {
+                return
+                [
+                    .. items.Select(item => WriteRDFTriple.Create(new AddRDFTriple(options.TableName, item))),
+                    .. GetRowChanges(options.TableName, [], wanted),
+                ];
+            }
 
-            var nodesWithoutEdgeChecksSet = nodesWithoutEdgeChecks.ToHashSet();
-
-            var nodeEdgeUpdateEntities = nodeEdgeUpdatesByKey
-                .Where(nodeEdgeUpdateKey => !putNodesByKey.Contains(nodeEdgeUpdateKey) && !nodesWithoutEdgeChecksSet.Contains(nodeEdgeUpdateKey))
-                .Select(nodeEdgeUpdateKey => GetUpdateTransactWriteItemForAllEdgeIncrementWithCheck(checkNodesByKey[nodeEdgeUpdateKey], true, true))
+            // Edges written by an earlier version of the library have no stamp until they are next written
+            var response = await rdfTripleStore.GetRDFTriplesAsync(
+                new GetRDFTriplesRequest(options.TableName, items.Select(item => item.AsKey()).ToImmutableList(), true),
+                cancellationToken);
+            var conditions = response
+                .Items
+                .Select(item => item?.VersionDetail is { } value
+                    ? new VersionDetailCondition(value.NodeVersion, value.AllEdgesVersion)
+                    : VersionDetailCondition.None)
                 .ToImmutableList();
+            var stored = await GetEdgePropRdfTriplesAsync(edge.ToEdgeKey(), cancellationToken);
+            var history = operation == PutOperation.Delete ? rdfTripleFactory.GetHadEdgeRDFTriples(edge) : [];
+            return
+            [
+                .. items.Select((item, i) => operation == PutOperation.Delete
+                    ? WriteRDFTriple.Create(new DeleteRDFTriple(options.TableName, item.AsKey(), conditions[i]))
+                    : WriteRDFTriple.Create(new UpdateRDFTriple(options.TableName, item, conditions[i]))),
+                .. GetRowChanges(options.TableName, stored, wanted),
+                .. history.Select(item => WriteRDFTriple.Create(new AddRDFTriple(options.TableName, item))),
+            ];
+        }
 
-            var autoNodeEdgeUpdates = nodesWithoutEdgeChecks
-                .Select(GetUpdateTransactWriteItemForAllEdgeIncrementWithoutCheck)
+        private static VersionDetail NewStamp()
+        {
+            return new VersionDetail(RandomNumberGenerator.GetInt32(int.MaxValue), RandomNumberGenerator.GetInt32(int.MaxValue));
+        }
+
+        // The changes that make the stored rows into those that are wanted
+        private static ImmutableList<WriteRDFTriple> GetRowChanges(string tableName, ImmutableList<RDFTriple> stored, ImmutableList<RDFTriple> wanted)
+        {
+            var storedByKey = stored.ToImmutableDictionary(row => row.AsKey());
+            var wantedByKey = wanted.ToImmutableDictionary(row => row.AsKey());
+            return storedByKey
+                .Keys
+                .Union(wantedByKey.Keys)
+                .Select(key =>
+                {
+                    var (old, row) = (storedByKey.GetValueOrDefault(key), wantedByKey.GetValueOrDefault(key));
+                    return GraphDecisions.ChangeRow(old != null, row != null, old == row) switch
+                    {
+                        { is_AddRow: true } => WriteRDFTriple.Create(new AddRDFTriple(tableName, row!)),
+                        { is_ReplaceRow: true } => WriteRDFTriple.Create(new UpdateRDFTriple(tableName, row!, VersionDetailCondition.None)),
+                        { is_RemoveRow: true } => WriteRDFTriple.Create(new DeleteRDFTriple(tableName, key, VersionDetailCondition.None)),
+                        _ => null,
+                    };
+                })
+                .OfType<WriteRDFTriple>()
                 .ToImmutableList();
+        }
 
-            var checkEntities = request
-                .AllEdgesCheckForNodes
-                .Where(node => !putNodesByKey.Contains(node.ToKey()) && !nodeEdgeUpdatesByKey.Contains(node.ToKey()))
-                .Select(node => GetCheckTransactionWriteItem(node, true, true))
-                .ToImmutableList();
+        private static _IVersion ToVersion(VersionDetail value)
+        {
+            return Verified.StoreDecision.Version.create(value.NodeVersion, value.AllEdgesVersion);
+        }
 
-            var writeEntities = putEntities
-                .AddRange(nodeEdgeUpdateEntities)
-                .AddRange(checkEntities)
-                .AddRange(autoNodeEdgeUpdates);
+        private static VersionDetailCondition ToCondition(_ICondition value)
+        {
+            return new VersionDetailCondition(ToNullable(value.dtor_node), ToNullable(value.dtor_edges));
 
-            var dataRequest = new WriteRDFTriplesRequest(request.MutationId.Next(), false, writeEntities);
-
-            await rdfTripleStore.WriteRDFTriplesAsync(dataRequest, cancellationToken);
+            static int? ToNullable(_IOption<BigInteger> option) => option.is_Some ? (int)option.dtor_value : null;
         }
 
         public async Task<ImmutableList<RDFTriple>> GetPropRdfTriplesAsync(
             string nodeId,
             CancellationToken cancellationToken)
         {
-            var options = graphSettingsService.GetGraphSettings();
-
-            var response = await rdfTripleStore.QueryRDFTriplesAsync(
-                new QueryRDFTriplesRequest(
-                    options.TableName,
-                    nodeId,
-                    HasProp.PropertiesByType(options.GraphName, GlobalId.Parse(nodeId).TypeName),
-                    null,
-                    true,
-                    1000,
-                    true,
-                    false),
-                cancellationToken);
-
-            return response.Items;
-        }
-
-        private async Task<ImmutableList<RDFTriple>> GetHasEdgePropRdfTriplesAsync(
-            string edgeTypeName,
-            string nodeInId,
-            string nodeOutId,
-            CancellationToken cancellationToken)
-        {
-            var hasInTask = GetHasInEdgePropRdfTriplesAsync(edgeTypeName, nodeInId, nodeOutId, cancellationToken);
-            var hasOutTask = GetHasOutEdgePropRdfTriplesAsync(edgeTypeName, nodeInId, nodeOutId, cancellationToken);
-            var hasIn = await hasInTask;
-            var hasOut = await hasOutTask;
-            return hasIn.AddRange(hasOut);
-        }
-
-        private async Task<ImmutableList<RDFTriple>> GetHasInEdgePropRdfTriplesAsync(
-            string edgeTypeName,
-            string nodeInId,
-            string nodeOutId,
-            CancellationToken cancellationToken)
-        {
-            var options = graphSettingsService.GetGraphSettings();
-
-            var response = await rdfTripleStore.QueryRDFTriplesAsync(
-                new QueryRDFTriplesRequest(
-                    options.TableName,
-                    nodeInId,
-                    HasInEdgeProp.EdgesByTypeNodeInTypeAndEdgeType(options.GraphName, GlobalId.Parse(nodeInId).TypeName, edgeTypeName),
-                    null,
-                    true,
-                    1000,
-                    true,
-                    false),
-                cancellationToken);
-
-            // TODO Currently post filtering
-            return response
-                .Items
-                .Where(t =>
-                {
-                    var predicate = HasInEdgeProp.Parse(t.Predicate);
-                    return predicate.NodeInId == nodeInId && predicate.NodeOutId == nodeOutId;
-                })
-                .ToImmutableList();
-        }
-
-        private async Task<ImmutableList<RDFTriple>> GetHasOutEdgePropRdfTriplesAsync(
-            string edgeTypeName,
-            string nodeInId,
-            string nodeOutId,
-            CancellationToken cancellationToken)
-        {
-            var options = graphSettingsService.GetGraphSettings();
-
-            var response = await rdfTripleStore.QueryRDFTriplesAsync(
-                new QueryRDFTriplesRequest(
-                    options.TableName,
-                    nodeOutId,
-                    HasOutEdgeProp.EdgesByTypeNodeOutTypeAndEdgeType(options.GraphName, GlobalId.Parse(nodeOutId).TypeName, edgeTypeName),
-                    null,
-                    true,
-                    1000,
-                    true,
-                    false),
-                cancellationToken);
-
-            // TODO Currently post filtering
-            return response
-                .Items
-                .Where(t =>
-                {
-                    var predicate = HasOutEdgeProp.Parse(t.Predicate);
-                    return predicate.NodeInId == nodeInId && predicate.NodeOutId == nodeOutId;
-                })
-                .ToImmutableList();
-        }
-
-        private Task<ImmutableList<WriteRDFTriple>> GetWriteRDFTriplesAsync(IEntity entity, bool checkNodeAndEdges, CancellationToken cancellationToken)
-        {
-            return entity switch
+            var prefix = HasProp.PropertiesByType(graphSettingsService.GetGraphSettings().GraphName, GlobalId.Parse(nodeId).TypeName);
+            var rows = ImmutableList<RDFTriple>.Empty;
+            QueryRDFTriplesResponse? page = null;
+            do
             {
-                INode node when GetOperation(node) == PutOperation.Create => Task.FromResult(GetCreateWriteRDFTriple(node, false, checkNodeAndEdges)),
-                INode node when GetOperation(node) == PutOperation.Update => GetUpdateTransactWriteItemsAsync(node, true, checkNodeAndEdges, cancellationToken),
-                INode node when GetOperation(node) == PutOperation.Delete => Task.FromResult(GetDeleteTransactWriteItems(node, true, checkNodeAndEdges)),
-                IEdge edge when GetOperation(edge) == PutOperation.Create => Task.FromResult(GetCreateTransactWriteItems(edge, false, checkNodeAndEdges)),
-                IEdge edge when GetOperation(edge) == PutOperation.Update => GetUpdateTransactWriteItemsAsync(edge, cancellationToken),
-                IEdge edge when GetOperation(edge) == PutOperation.Delete => Task.FromResult(GetDeleteTransactWriteItems(edge, true, checkNodeAndEdges)),
-                _ => throw new NotSupportedException()
-            };
+                page = await ReadRowsAsync(nodeId, prefix, page, cancellationToken);
+                rows = rows.AddRange(page.Items);
+            }
+            while (page.HasNextPage);
+
+            return rows;
         }
 
-        private WriteRDFTriple GetCheckTransactionWriteItem(INode node, bool checkNode, bool checkAllEdges)
+        private Task<QueryRDFTriplesResponse> ReadRowsAsync(
+            string nodeId, string prefix, QueryRDFTriplesResponse? previousPage, CancellationToken cancellationToken)
         {
-            return WriteRDFTriple.Create(
-                new CheckRDFTripleVersion(
+            return rdfTripleStore.QueryRDFTriplesAsync(
+                new QueryRDFTriplesRequest(
                     graphSettingsService.GetGraphSettings().TableName,
-                    rdfTripleFactory.GetHasTypeRDFTriple(node).AsKey(),
-                    new VersionDetailCondition(
-                        checkNode ? node.Version.NodeVersion : null,
-                        checkAllEdges ? node.Version.AllEdgesVersion : null)));
+                    nodeId,
+                    prefix,
+                    previousPage?.Items[^1].AsKey(),
+                    true,
+                    1000,
+                    true,
+                    false),
+                cancellationToken);
+        }
+
+        // The rows for an edge's properties are among those for all of a node's edges of that type, which can be many. Both
+        // of its nodes have the same rows for it, so this only reads all of those for the node which has fewer.
+        private async Task<ImmutableList<RDFTriple>> GetEdgePropRdfTriplesAsync(EdgeKey key, CancellationToken cancellationToken)
+        {
+            var options = graphSettingsService.GetGraphSettings();
+            var (inType, outType) = (GlobalId.Parse(key.InId).TypeName, GlobalId.Parse(key.OutId).TypeName);
+            var inPrefix = HasInEdgeProp.EdgesByTypeNodeInTypeAndEdgeType(options.GraphName, inType, key.TypeName);
+            var outPrefix = HasOutEdgeProp.EdgesByTypeNodeOutTypeAndEdgeType(options.GraphName, outType, key.TypeName);
+            var rows = ImmutableList<RDFTriple>.Empty;
+            QueryRDFTriplesResponse? inPage = null;
+            QueryRDFTriplesResponse? outPage = null;
+            do
+            {
+                var inTask = ReadRowsAsync(key.InId, inPrefix, inPage, cancellationToken);
+                var outTask = ReadRowsAsync(key.OutId, outPrefix, outPage, cancellationToken);
+                (inPage, outPage) = (await inTask, await outTask);
+                rows = rows
+                    .AddRange(inPage.Items.Where(row => ToEdgeKey(HasInEdgeProp.Parse(row.Predicate)).Equals(key)))
+                    .AddRange(outPage.Items.Where(row => ToEdgeKey(HasOutEdgeProp.Parse(row.Predicate)).Equals(key)));
+            }
+            while (inPage.HasNextPage && outPage.HasNextPage);
+
+            if (!inPage.HasNextPage && !outPage.HasNextPage)
+            {
+                return rows;
+            }
+
+            // The rows not yet read, as the other node must have them
+            var known = rows.Select(row => row.AsKey()).ToImmutableHashSet();
+            var others = rows
+                .Select(row => row.Subject == key.InId && HasInEdgeProp.IsPredicate(row.Predicate)
+                    ? new RDFTripleKey(key.OutId, $"{outPrefix}{row.Predicate[inPrefix.Length..]}")
+                    : new RDFTripleKey(key.InId, $"{inPrefix}{row.Predicate[outPrefix.Length..]}"))
+                .Where(other => !known.Contains(other))
+                .ToImmutableList();
+            if (others.IsEmpty)
+            {
+                return rows;
+            }
+
+            var response = await rdfTripleStore.GetRDFTriplesAsync(new GetRDFTriplesRequest(options.TableName, others, true), cancellationToken);
+            return rows.AddRange(response.Items.OfType<RDFTriple>());
+        }
+
+        private static EdgeKey ToEdgeKey(IPredicate predicate)
+        {
+            return predicate switch
+            {
+                HasInEdge p => new EdgeKey(p.EdgeTypeName, p.NodeInId, p.NodeOutId),
+                HasOutEdge p => new EdgeKey(p.EdgeTypeName, p.NodeInId, p.NodeOutId),
+                HasInEdgeProp p => new EdgeKey(p.EdgeTypeName, p.NodeInId, p.NodeOutId),
+                HasOutEdgeProp p => new EdgeKey(p.EdgeTypeName, p.NodeInId, p.NodeOutId),
+                _ => throw new NotSupportedException(),
+            };
         }
 
         private static PutOperation GetOperation(INode node)
@@ -1497,227 +920,6 @@ namespace GraphlessDB.Domain.Graph.Services
             return PutOperation.Update;
         }
 
-        private ImmutableList<WriteRDFTriple> GetCreateWriteRDFTriple(INode node, bool checkNode, bool checkAllEdges)
-        {
-            if (checkNode || checkAllEdges)
-            {
-                throw new NotSupportedException("Checking node and edges on a new entity is not supported");
-            }
-
-            var options = graphSettingsService.GetGraphSettings();
-
-            var rdfTriples = rdfTripleFactory
-                .GetHasPropRDFTriples(node)
-                .Add(rdfTripleFactory.GetHasTypeRDFTriple(node))
-                .Add(rdfTripleFactory.GetHasBlobRDFTriple(node));
-
-            return rdfTriples
-                .Select(rdfTriple => WriteRDFTriple.Create(new AddRDFTriple(options.TableName, rdfTriple)))
-                .ToImmutableList();
-        }
-
-        private ImmutableList<WriteRDFTriple> GetCreateTransactWriteItems(IEdge edge, bool checkNode, bool checkAllEdges)
-        {
-            if (checkNode || checkAllEdges)
-            {
-                throw new NotSupportedException("Checking node and edges on a new entity is not supported");
-            }
-
-            var options = graphSettingsService.GetGraphSettings();
-
-            var rdfTriples = rdfTripleFactory
-                .GetHasEdgeRDFTriples(edge)
-                .AddRange(rdfTripleFactory.GetHasEdgePropRDFTriples(edge));
-
-            return rdfTriples
-                .Select(rdfTriple => WriteRDFTriple.Create(
-                    new AddRDFTriple(
-                        options.TableName,
-                        rdfTriple)))
-                .ToImmutableList();
-        }
-
-        private WriteRDFTriple GetUpdateTransactWriteItemForAllEdgeIncrementWithoutCheck(string id)
-        {
-            var options = graphSettingsService.GetGraphSettings();
-
-            return WriteRDFTriple.Create(
-                new IncrementRDFTripleAllEdgesVersion(
-                    options.TableName,
-                    new RDFTripleKey(id, new HasType(options.GraphName, GlobalId.Parse(id).TypeName, id).ToString()),
-                    VersionDetailCondition.None));
-        }
-
-        private WriteRDFTriple GetUpdateTransactWriteItemForAllEdgeIncrementWithCheck(
-            INode node, bool checkNode, bool checkAllEdges)
-        {
-            return WriteRDFTriple.Create(
-                new UpdateRDFTripleAllEdgesVersion(
-                    graphSettingsService.GetGraphSettings().TableName,
-                    rdfTripleFactory.GetHasTypeRDFTriple(node).AsKey(),
-                    new VersionDetailCondition(
-                        checkNode ? node.Version.NodeVersion : null,
-                        checkAllEdges ? node.Version.AllEdgesVersion : null),
-                    node.Version.AllEdgesVersion + 1));
-        }
-
-        private async Task<ImmutableList<WriteRDFTriple>> GetUpdateTransactWriteItemsAsync(
-            INode node, bool checkNode, bool checkAllEdges, CancellationToken cancellationToken)
-        {
-            var options = graphSettingsService.GetGraphSettings();
-            var newPropRdfTriples = rdfTripleFactory.GetHasPropRDFTriples(node);
-            var existingPropRdfTriples = await GetPropRdfTriplesAsync(node.Id, cancellationToken);
-            var newPropRdfTriplesByPredicate = newPropRdfTriples.ToImmutableDictionary(k => k.Predicate);
-            var existingPropRdfTriplesByPredicate = existingPropRdfTriples.ToImmutableDictionary(k => k.Predicate);
-
-            // Update the HasType RDFTriple
-            var hasTypeRDFTriple = WriteRDFTriple.Create(
-                new UpdateRDFTriple(
-                    options.TableName,
-                    rdfTripleFactory.GetHasTypeRDFTriple(node),
-                    new VersionDetailCondition(
-                        checkNode ? node.Version.NodeVersion - 1 : null,
-                        checkAllEdges ? node.Version.AllEdgesVersion : null)));
-
-            // Add a new HasBlob RDFTriple
-            var hasBlobRDFTriple = WriteRDFTriple.Create(
-                new AddRDFTriple(
-                    options.TableName,
-                    rdfTripleFactory.GetHasBlobRDFTriple(node)));
-
-            // Remove property RDFTriples which arent in target state but are in current state
-            var deletedPropRDFTriples = existingPropRdfTriples
-                .Where(existingPropRdfTriple => !newPropRdfTriplesByPredicate.ContainsKey(existingPropRdfTriple.Predicate))
-                .Select(existingPropRdfTriple => WriteRDFTriple.Create(new DeleteRDFTriple(
-                    options.TableName,
-                    existingPropRdfTriple.AsKey(),
-                    VersionDetailCondition.None)))
-                .ToImmutableList();
-
-            // Add property RDFTriple which are in target state and not in current state
-            var addedPropRDFTriples = newPropRdfTriples
-                .Where(newPropRdfTriple => !existingPropRdfTriplesByPredicate.ContainsKey(newPropRdfTriple.Predicate))
-                .Select(newPropRdfTriple => WriteRDFTriple.Create(new AddRDFTriple(
-                    options.TableName,
-                    newPropRdfTriple)))
-                .ToImmutableList();
-
-            return [hasTypeRDFTriple, hasBlobRDFTriple, .. deletedPropRDFTriples, .. addedPropRDFTriples];
-        }
-
-        private async Task<ImmutableList<WriteRDFTriple>> GetUpdateTransactWriteItemsAsync(
-            IEdge edge, CancellationToken cancellationToken)
-        {
-            var options = graphSettingsService.GetGraphSettings();
-            var newPropRdfTriples = rdfTripleFactory.GetHasEdgePropRDFTriples(edge);
-            var existingPropRdfTriples = await GetHasEdgePropRdfTriplesAsync(edge.GetType().Name, edge.InId, edge.OutId, cancellationToken);
-            var newPropRdfTriplesByPredicate = newPropRdfTriples.ToImmutableDictionary(k => k.Predicate);
-            var existingPropRdfTriplesByPredicate = existingPropRdfTriples.ToImmutableDictionary(k => k.Predicate);
-
-            var comparison = existingPropRdfTriplesByPredicate
-                .CompareTo(newPropRdfTriplesByPredicate, v => v, v => v);
-
-            var hasEdgeRDFTriples = rdfTripleFactory
-                .GetHasEdgeRDFTriples(edge)
-                .Select(rdfTriple => WriteRDFTriple.Create(
-                    new UpdateRDFTriple(
-                        options.TableName,
-                        rdfTriple,
-                        VersionDetailCondition.None)))
-                .ToImmutableList();
-
-            // Remove property RDFTriples which arent in target state but are in current state
-            var deletedPropRDFTriples = comparison
-                .OnlyIn1
-                .Select(existingPropRdfTriple => WriteRDFTriple.Create(new DeleteRDFTriple(
-                    options.TableName,
-                    existingPropRdfTriple.Value.AsKey(),
-                    VersionDetailCondition.None)))
-                .ToImmutableList();
-
-            // Add property RDFTriple which are in target state and not in current state
-            var addedPropRDFTriples = comparison
-                .OnlyIn2
-                .Select(v => WriteRDFTriple.Create(new AddRDFTriple(
-                    options.TableName,
-                    v.Value)))
-                .ToImmutableList();
-
-            var updatedRDFTriples = comparison
-                .Different
-                .Select(v => WriteRDFTriple.Create(new UpdateRDFTriple(
-                    options.TableName,
-                    v.Value.Item2,
-                    VersionDetailCondition.None)))
-                .ToImmutableList();
-
-            return hasEdgeRDFTriples
-                .AddRange(updatedRDFTriples)
-                .AddRange(deletedPropRDFTriples)
-                .AddRange(addedPropRDFTriples);
-        }
-
-        private ImmutableList<WriteRDFTriple> GetDeleteTransactWriteItems(INode node, bool checkNode, bool checkAllEdges)
-        {
-            var options = graphSettingsService.GetGraphSettings();
-
-            var deleteHasTypeRDFTriple = WriteRDFTriple.Create(
-                new DeleteRDFTriple(
-                    options.TableName,
-                    rdfTripleFactory.GetHasTypeRDFTriple(node).AsKey(),
-                    new VersionDetailCondition(
-                        checkNode ? node.Version.NodeVersion - 1 : null,
-                        checkAllEdges ? node.Version.AllEdgesVersion : null)));
-
-            var deleteHasPropRDFTriples = rdfTripleFactory
-                .GetHasPropRDFTriples(node)
-                .Select(rdfTriple => WriteRDFTriple.Create(
-                    new DeleteRDFTriple(
-                        options.TableName,
-                        rdfTriple.AsKey(),
-                        VersionDetailCondition.None)))
-                .ToImmutableList();
-
-            var addHasBlobRDFTriple = WriteRDFTriple.Create(
-                new AddRDFTriple(
-                    options.TableName,
-                    rdfTripleFactory.GetHasBlobRDFTriple(node)));
-
-            return deleteHasPropRDFTriples
-                .Add(deleteHasTypeRDFTriple)
-                .Add(addHasBlobRDFTriple);
-        }
-
-#pragma warning disable IDE0060 // Remove unused parameter
-        private ImmutableList<WriteRDFTriple> GetDeleteTransactWriteItems(IEdge edge, bool checkNode, bool checkAllEdges)
-#pragma warning restore IDE0060 // Remove unused parameter
-        {
-            var options = graphSettingsService.GetGraphSettings();
-
-            // TODO Add a node check ???
-
-            var rdfTriplesToDelete = rdfTripleFactory
-                .GetHasEdgeRDFTriples(edge)
-                .AddRange(rdfTripleFactory.GetHasEdgePropRDFTriples(edge))
-                .Select(rdfTriple => WriteRDFTriple.Create(
-                    new DeleteRDFTriple(
-                        options.TableName,
-                        rdfTriple.AsKey(),
-                        VersionDetailCondition.None)))
-                .ToImmutableList();
-
-            var rdfTriplesToAdd = rdfTripleFactory
-                .GetHadEdgeRDFTriples(edge)
-                .Select(rdfTriple => WriteRDFTriple.Create(
-                    new AddRDFTriple(
-                        options.TableName,
-                        rdfTriple)))
-                .ToImmutableList();
-
-            return rdfTriplesToDelete
-                .AddRange(rdfTriplesToAdd);
-        }
-
         private static int GetLimit(ConnectionArguments? connectionArguments)
         {
             if (connectionArguments == null)
@@ -1739,46 +941,41 @@ namespace GraphlessDB.Domain.Graph.Services
             return scanForward;
         }
 
-        private static CursorNode ToHasTypeCursorItem(RDFTriple value, ImmutableList<HasTypeCursorQueryCursor> queryCursors)
+        // The cursors of the rows that were read, even if a node has since been deleted
+        private static PageInfo ToPageInfo(RowPage page, ConnectionArguments? connectionArguments, IEnumerable<string> cursors)
         {
-            if (!HasType.IsPredicate(value.Predicate))
-            {
-                throw new GraphlessDBOperationException("Expected HasType RDFTriple");
-            }
-
-            return CursorNode.Empty with
-            {
-                HasType = new HasTypeCursor(value.Subject, value.Partition, queryCursors)
-            };
+            var usedLast = connectionArguments?.Last.HasValue ?? false;
+            return new PageInfo(
+                !usedLast && page.HasNextPage,
+                usedLast && page.HasNextPage,
+                cursors.FirstOrDefault() ?? string.Empty,
+                cursors.LastOrDefault() ?? string.Empty);
         }
 
-        private static CursorNode ToHasPropCursorItem(RDFTriple value, ImmutableList<HasPropCursorQueryCursor> queryCursors)
+        private CursorNode? GetCursorNode(ConnectionArguments? connectionArguments)
         {
-            if (!HasProp.IsPredicate(value.Predicate))
-            {
-                throw new GraphlessDBOperationException("Expected HasProp RDFTriple");
-            }
-
-            return CursorNode.Empty with
-            {
-                HasProp = new HasPropCursor(value.Subject, HasProp.Parse(value.Predicate).PropertyValue, value.Partition, queryCursors)
-            };
+            var cursor = connectionArguments?.After ?? connectionArguments?.Before;
+            return cursor == null
+                ? null
+                : cursorSerializer.Deserialize(cursor).GetRootNodeOrDefault() ?? throw new NotSupportedException("Cursor type not supported");
         }
 
-        private static CursorNode ToCursorItem(RDFTriple value, ImmutableList<RDFTripleQueryPosition> valuesByQuery)
+        private string ToCursor(RDFTriple row)
+        {
+            return cursorSerializer.Serialize(Cursor.Create(ToCursorNode(row)));
+        }
+
+        // The row is all that is needed to continue. The positions of each query, which used to be here too, are not.
+        private static CursorNode ToCursorNode(RDFTriple value)
         {
             if (HasType.IsPredicate(value.Predicate))
             {
-                return ToHasTypeCursorItem(value, valuesByQuery
-                    .Select(v => new HasTypeCursorQueryCursor(v.Index, v.Position, v.RDFTriple != null ? new HasTypeCursorPartitionCursor(v.RDFTriple.Subject, v.RDFTriple.Partition) : null))
-                    .ToImmutableList());
+                return CursorNode.Empty with { HasType = new HasTypeCursor(value.Subject, value.Partition, []) };
             }
 
             if (HasProp.IsPredicate(value.Predicate))
             {
-                return ToHasPropCursorItem(value, valuesByQuery
-                    .Select(v => new HasPropCursorQueryCursor(v.Index, v.Position, v.RDFTriple != null ? new HasPropCursorPartitionCursor(v.RDFTriple.Subject, HasProp.Parse(v.RDFTriple.Predicate).PropertyValue, v.RDFTriple.Partition) : null))
-                    .ToImmutableList());
+                return CursorNode.Empty with { HasProp = new HasPropCursor(value.Subject, HasProp.Parse(value.Predicate).PropertyValue, value.Partition, []) };
             }
 
             if (HasInEdge.IsPredicate(value.Predicate))

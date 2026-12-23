@@ -8,7 +8,7 @@ REPO_ROOT="$(dirname "$SCRIPT_DIR")"
 BUILD_DIR="$(mktemp -d)"
 trap 'rm -rf "$BUILD_DIR"' EXIT
 
-SHIPPED=(LockDecision.dfy ReadDecision.dfy RequestDecision.dfy ExpressionDecision.dfy StoreDecision.dfy)
+SHIPPED=(LockDecision.dfy ReadDecision.dfy RequestDecision.dfy ExpressionDecision.dfy StoreDecision.dfy GraphDecision.dfy)
 GENERATED=GraphlessDB.Verified/Generated/Decisions.g.cs
 TABLE=Verification/ReleaseDecisions.csv
 
