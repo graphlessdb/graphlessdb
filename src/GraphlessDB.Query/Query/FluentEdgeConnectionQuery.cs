@@ -8,7 +8,6 @@
 
 using System;
 using System.Collections.Immutable;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GraphlessDB.Collections;
@@ -66,19 +65,10 @@ namespace GraphlessDB.Query
         {
             var updatedQuery = configure(Query);
             var resultContext = await GraphQueryService.GetAsync(updatedQuery, cancellationToken);
-            var result = resultContext
+            return resultContext
                 .GetRootResult<EdgeConnectionResult>()
                 .Connection
                 .AsType<TEdge>();
-
-            return result with
-            {
-                PageInfo = result.PageInfo with
-                {
-                    HasNextPage = resultContext.ResultItems.Values.Where(v => v.IsConnection() && v.GetPageInfo().HasNextPage).Any(),
-                    HasPreviousPage = resultContext.ResultItems.Values.Where(v => v.IsConnection() && v.GetPageInfo().HasPreviousPage).Any(),
-                }
-            };
         }
 
 #pragma warning disable CA1720

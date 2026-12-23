@@ -144,6 +144,17 @@ and 14).
 
 ### Phase 5: Queries (size 3)
 
+**Status, 2026-12-23:** the design is proved, and the 19 bugs found are fixed (90 to 108 in `BUGS.md`).
+
+- `Queries.dfy` says which items each kind of query has, from plain lists, and proves that reading them in pages of any size
+  gives exactly those, for queries nested to any depth. Pages end, and one that is said to have a next page does.
+- Where nothing is repeated, it also proves that the pages have the same items in the same order as reading everything at once.
+- One engine that follows the proof replaces the 38 files that ran queries. When a page is full, where to go on from a
+  cursor, whose turn it is in a zip, and what comparisons mean are proved code that ships.
+- **Assumed:** the graph does not change between pages.
+- **Not done:** the C# around the decisions, and the filters other than their comparisons, are tested, not proved. So the files
+  stay `Todo` in the ledger.
+
 - Define what each query means on a plain in-memory graph, then prove that each
   executor and filter returns the same result.
 - Code: the executors, `GraphNodeFilterService`, `GraphEdgeFilterService`,
@@ -182,9 +193,7 @@ eventually happens.
 Seen while planning, by reading only. Each needs a failing test before it goes in
 `BUGS.md`.
 
-| Where | Suspicion | Phase |
-| --- | --- | --- |
-| Filtered `Single` queries | Never finish if the last page is empty. The stores no longer return an empty page and say that there are more | 5 |
+None are left.
 
 ## Decisions
 

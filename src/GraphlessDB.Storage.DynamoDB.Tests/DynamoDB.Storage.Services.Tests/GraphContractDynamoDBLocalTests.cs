@@ -29,6 +29,9 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
     [TestClass]
     public sealed class GraphContractDynamoDBLocalTests : GraphContractTests
     {
+        // This store is slower
+        protected override int RandomGraphCount => 20;
+
         private static readonly string TransactionTable = $"transactions-{Guid.NewGuid():N}";
         private static readonly string ImageTable = $"images-{Guid.NewGuid():N}";
 

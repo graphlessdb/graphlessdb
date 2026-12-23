@@ -726,23 +726,23 @@ namespace GraphlessDB.Query.Tests
         }
 
         [TestMethod]
-        public void WithConsistentReadWhereNodeConnectionQueryReturnsSameInstance()
+        public void WithConsistentReadWhereNodeConnectionQueryIsPassedToThePredicate()
         {
             var query = new WhereNodeConnectionQuery(_ => System.Threading.Tasks.Task.FromResult(true), ConnectionArguments.Default, 25, false, null);
             var node = new GraphQueryNode(query);
             var result = node.WithConsistentRead(true);
 
-            Assert.AreSame(node, result);
+            Assert.IsTrue(((WhereNodeConnectionQuery)result.Query).ConsistentRead);
         }
 
         [TestMethod]
-        public void WithConsistentReadWhereEdgeConnectionQueryReturnsSameInstance()
+        public void WithConsistentReadWhereEdgeConnectionQueryIsPassedToThePredicate()
         {
             var query = new WhereEdgeConnectionQuery(_ => System.Threading.Tasks.Task.FromResult(true), ConnectionArguments.Default, 25, false, null);
             var node = new GraphQueryNode(query);
-            var result = node.WithConsistentRead(false);
+            var result = node.WithConsistentRead(true);
 
-            Assert.AreSame(node, result);
+            Assert.IsTrue(((WhereEdgeConnectionQuery)result.Query).ConsistentRead);
         }
 
         [TestMethod]

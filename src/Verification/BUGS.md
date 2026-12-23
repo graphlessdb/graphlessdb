@@ -95,6 +95,25 @@ the numbers stable, because tests refer to them.
 | 87 | [Deleted node breaks queries](#87-deleted-node-breaks-queries) | Error | Reading the code | Fixed 2026-12-23 |
 | 88 | [Equals finds longer values](#88-equals-finds-longer-values) | Wrong results | Reading the code | Fixed 2026-12-23 |
 | 89 | [Events are lost if a handler fails](#89-events-are-lost-if-a-handler-fails) | Events lost | Planning | Fixed 2026-12-23 |
+| 90 | [Edge filters are ignored](#90-edge-filters-are-ignored) | Wrong results | Random queries | Fixed 2026-12-23 |
+| 91 | [Less than means greater than](#91-less-than-means-greater-than) | Wrong results | Reading the code | Fixed 2026-12-23 |
+| 92 | [Filters and results sort text differently](#92-filters-and-results-sort-text-differently) | Wrong results | Reading the code | Fixed 2026-12-23 |
+| 93 | [Where can loop for ever](#93-where-can-loop-for-ever) | Endless loop | Random queries | Fixed 2026-12-23 |
+| 94 | [Where reads inconsistently](#94-where-reads-inconsistently) | Out of date results | Reading the code | Fixed 2026-12-23 |
+| 95 | [Single counts the wrong items](#95-single-counts-the-wrong-items) | Wrong result, or an error | Random queries | Fixed 2026-12-23 |
+| 96 | [Paging edges of several nodes fails](#96-paging-edges-of-several-nodes-fails) | Error | Random queries | Fixed 2026-12-23 |
+| 97 | [Nodes at both ends of edges are missed](#97-nodes-at-both-ends-of-edges-are-missed) | Missing or repeated results | Random queries | Fixed 2026-12-23 |
+| 98 | [Pages cannot be read backward](#98-pages-cannot-be-read-backward) | Error | Random queries | Fixed 2026-12-23 |
+| 99 | [Zip fails if a side is empty](#99-zip-fails-if-a-side-is-empty) | Error | Random queries | Fixed 2026-12-23 |
+| 100 | [Empty next pages, and short pages](#100-empty-next-pages-and-short-pages) | Misleading results | Random queries | Fixed 2026-12-23 |
+| 101 | [Missing edge is waited for](#101-missing-edge-is-waited-for) | Endless retry | Reading the code | Fixed 2026-12-23 |
+| 102 | [Deleted edge stops queries](#102-deleted-edge-stops-queries) | Endless retry | Reading the code | Fixed 2026-12-23 |
+| 103 | [Node filter looks at 25 edges](#103-node-filter-looks-at-25-edges) | Wrong results | Reading the code | Fixed 2026-12-23 |
+| 104 | [Filter fails if a node was deleted](#104-filter-fails-if-a-node-was-deleted) | Error | Reading the code | Fixed 2026-12-23 |
+| 105 | [Unsupported node filter is ignored](#105-unsupported-node-filter-is-ignored) | Wrong results | Reading the code | Fixed 2026-12-23 |
+| 106 | [Unsupported order finds nothing](#106-unsupported-order-finds-nothing) | Missing results | Reading the code | Fixed 2026-12-23 |
+| 107 | [Page size is ignored](#107-page-size-is-ignored) | More reads than asked for | Reading the code | Fixed 2026-12-23 |
+| 108 | [Generated filters name the wrong edge](#108-generated-filters-name-the-wrong-edge) | Wrong results | Testing the fix for bug 103 | Fixed 2026-12-23 |
 
 Bugs 1 to 8, 11 to 14, 19 and 21 to 47 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were
 reproduced in the C#, and 14 and 31 to 46 on DynamoDB Local as well as in memory, apart from 43. Bug 44 could be
@@ -110,6 +129,13 @@ Bugs 20 and 48 to 64 are in the four stores. `StoreContractTests` runs the same 
 Bugs 65 to 89 are in the graph. `GraphContractTests` runs the same tests on the in-memory and file stores and on
 DynamoDB Local; the tests for 77 to 82 are in `GraphValuesTests`, and for 89 in the tests of each event processor. All were
 reproduced before they were fixed. Bug 72 failed only on DynamoDB.
+
+Bugs 90 to 108 are in queries. "Random queries" compares queries on random graphs with the same query on plain lists. The old
+code gave a wrong answer to 353 of 1,920 (18%). `GraphContractTests` runs all of the tests on the in-memory and file stores and on
+DynamoDB Local. Each of these bugs was reproduced on the old code, in memory.
+
+Most came from how a query was run: each kind had its own code for working out what to read next, and they did not agree.
+It has been replaced by one engine, `QuerySources`, which `Queries.dfy` describes.
 
 ## The fix for bugs 1, 2, 3, 4 and 7
 
@@ -895,6 +921,139 @@ In the in-memory and file stores, an event whose handler failed was lost, with a
 - Fixed by: putting them back, to be tried again in order next time.
 - Test: `Bug89EventsAreNotLostWhenAHandlerFails`.
 
+### 90. Edge filters are ignored
+
+A filter on a property of an edge was applied only if the store could do it, which is for `Eq` and `BeginsWith` on the property that the results are ordered by. Any other filter was silently ignored.
+
+- Fixed by: applying the filter to what the store returns. `FilteringInTheStoreChangesNothing` in `Queries.dfy` proves that doing both is right.
+- Test: `Bug90EdgesAreFilteredByEveryKindOfFilter`.
+
+### 91. Less than means greater than
+
+`StringFilter.Lt` was reversed. Two unit tests expected it.
+
+- Fixed by: using the proved comparison.
+- Test: `Bug91LessThanMeansLessThan`.
+
+### 92. Filters and results sort text differently
+
+As bug 73, but in `Lt`, `Le`, `Gt` and `Ge`: characters from U+10000 were compared by UTF-16 unit.
+
+- Fixed by: comparing as the stores do.
+- Test: `Bug92TextIsComparedInTheOrderOfTheStore`.
+
+### 93. Where can loop for ever
+
+`Where` followed by `SingleOrDefault`, or by another `Where`, might never finish. It could also say that there is a next page, which was then empty.
+
+- Fixed by: a new query engine, described above.
+- Test: `Bug93WhereFinishes`, `Bug93WhereOnlyHasANextPageIfItHasItems`.
+
+### 94. Where reads inconsistently
+
+The predicate was always told not to use consistent reads, whatever the query asked for.
+
+- Fixed by: passing the setting on.
+- Test: `Bug94WhereIsToldToReadConsistently`.
+
+### 95. Single counts the wrong items
+
+With a filter on edges, `Single` and `SingleOrDefault` failed because of edges that the filter should have left out, or returned one of them.
+
+- Fixed by: as 90 and 93. `ReadSingle` in `Queries.dfy` proves the count.
+- Test: `Bug95SingleCountsTheItemsThatMatch`.
+
+### 96. Paging edges of several nodes fails
+
+Reading the edges of a list of nodes in pages could fail with "Matching cursor not found" or "The cursor is not for an edge of these nodes".
+
+- Fixed by: as 93.
+- Test: `Bug96NodesOfFilteredNodesEdgesArePaged`.
+
+### 97. Nodes at both ends of edges are missed
+
+The cursor for `InAndOutFromEdges` did not say which end of the edge it was for, so the next page left out the other end, repeated it, or never ended.
+
+- Fixed by: adding the end to the cursor. Old cursors are still accepted.
+- Test: `Bug97BothEndsOfAnEdgeCanBeOnDifferentPages`.
+
+### 98. Pages cannot be read backward
+
+`ConnectionArguments.GetLast` always failed with "First or Last must be specified".
+
+- Fixed by: as 93.
+- Test: `Bug98PagesCanBeReadBackward`.
+
+### 99. Zip fails if a side is empty
+
+`Zip` failed on the second page if one side had no items, and in some other cases.
+
+- Fixed by: as 93.
+- Test: `Bug99ZipCanHaveAnEmptySide`.
+
+### 100. Empty next pages, and short pages
+
+`HasNextPage` was true if any part of the query had more, even if none of it would be in the result. Pages could be shorter than asked for, with more to come.
+
+- Fixed by: reading on until the page is full and it is known whether there is more. `ReadPage` in `Queries.dfy` proves this.
+- Test: `Bug100ThereIsOnlyANextPageIfItHasItems`.
+
+### 101. Missing edge is waited for
+
+Reading an edge that does not exist was retried for ever, more and more slowly, instead of failing.
+
+- Fixed by: throwing `EdgesNotFoundException` at once.
+- Test: `Bug101MissingEdgeIsReported`.
+
+### 102. Deleted edge stops queries
+
+As bug 87, for edges. If the index still had an edge that was since deleted, the whole query was retried for ever.
+
+- Fixed by: leaving the edge out.
+- Test: `Bug102DeletedEdgeIsLeftOut`.
+
+### 103. Node filter looks at 25 edges
+
+A filter on the nodes at the other end of a node's edges looked only at the first 25 edges.
+
+- Fixed by: looking at all of them.
+- Test: `Bug103FilterLooksAtAllOfTheNodesEdges`.
+
+### 104. Filter fails if a node was deleted
+
+The same filter, and those on the nodes of an edge, failed if the edge was to a deleted node.
+
+- Fixed by: ignoring such an edge.
+- Test: `Bug104FilterIgnoresEdgesToDeletedNodes`.
+
+### 105. Unsupported node filter is ignored
+
+Filtering nodes by the properties of their edges did nothing.
+
+- Fixed by: throwing `NotSupportedException`.
+- Test: `Bug105FilterThatIsNotSupportedIsRefused`.
+
+### 106. Unsupported order finds nothing
+
+Ordering edges by a property that is not queryable returned no edges.
+
+- Fixed by: throwing an exception, as for nodes.
+- Test: `Bug106EdgesCannotBeOrderedByAPropertyThatIsNotQueryable`.
+
+### 107. Page size is ignored
+
+After `FirstOrDefault` and `SingleOrDefault`, the `PageSize` option for edges had no effect.
+
+- Fixed by: using it.
+- Test: `Bug107PageSizeIsUsedAfterFirstOrDefault`.
+
+### 108. Generated filters name the wrong edge
+
+Generated edge filters had the name in the schema (`UserLikesUser`), but edges are stored by the name of the class (`UserLikesUserEdge`).
+
+- Fixed by: generating the name of the class.
+- Test: `Bug108GeneratedFilterNamesTheTypeOfTheEdge`.
+
 ## Stored data affected by these fixes
 
 - **Numbers (82):** negative `float`, `double` and `decimal` values are stored differently, and so are `float` and
@@ -911,6 +1070,22 @@ In the in-memory and file stores, an event whose handler failed was lost, with a
 - If a property changes while pages ordered by it are being read, the node can appear at both places, or neither.
 - `ConnectionExtensions.GetPagedConnection` compares cursors as text, which is not their order. Nothing in the library uses it.
 - An event whose handler always fails holds up those after it.
+
+## Changes in behaviour from bugs 90 to 108
+
+- These now throw an exception instead of giving wrong results: ordering edges by a property that is not queryable, filtering
+  nodes by properties of their edges, reading a zip backward, and reading an inner part of a query backward.
+- A missing edge is reported at once. Queries are no longer retried as a whole, which was only done for missing edges.
+- The result context has only the final result, not those of the inner parts of the query.
+- The cursors of `Zip` and `InAndOutFromEdges` have changed. Those of other queries have not.
+
+## Known limits of queries
+
+- Queries for the nodes of edges, and zips, give each node once on a page. It can come again on a later page, because the
+  cursor does not say which nodes have been returned. No node is missed.
+- With reads that are not consistent, an edge that was only just added can be left out.
+- Text filters on a property that has no value never match, not even `Ne`.
+- `IntFilter` is not supported, and says so.
 
 ## Test gaps
 
@@ -945,3 +1120,7 @@ a backup as the new values. `WholeTransactionTests` covers the same cases agains
 
 Fixing bugs 65 to 89 meant changing 13 unit tests that required the old behaviour, and removing those of
 `RDFTripleExclusiveStartKeyService`, which no longer exists. `GraphContractTests` covers paging instead.
+
+Fixing bugs 90 to 108 meant removing the 149 unit tests of the old query executors, which no longer exist. They tested each step
+with mocks. `GraphContractTests` covers what they were for on real stores: 7,200 random queries in memory, and 960 on each of the
+file store and DynamoDB Local. Five other tests that required the old behaviour were changed.

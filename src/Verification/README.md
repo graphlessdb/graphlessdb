@@ -7,7 +7,7 @@ with the item locking protocol behind DynamoDB transactions
 Run `utils/run-verification.sh`. It needs `z3` on the `PATH`; Dafny itself is
 restored as a local .NET tool.
 
-The six files named `…Decision.dfy` are shipped code. The script generates
+The seven files named `…Decision.dfy` are shipped code. The script generates
 `GraphlessDB.Verified/Generated/Decisions.g.cs` from them, which the library calls.
 The generated file is committed, so building needs neither Dafny nor `z3`. CI fails
 if it is out of date.
@@ -33,6 +33,8 @@ if it is out of date.
 | `GraphPages.dfy` | Proof that pages made from several queries give each result once, in order |
 | `KeyText.dfy` | Proof that ids and predicates read back as written, and of how text is sorted |
 | `Numbers.dfy` | Proof that numbers stored as text sort in order |
+| `QueryDecision.dfy` | When a page is full, where to go on from a cursor, and what a filter's comparisons mean. The shipped C# is generated from this |
+| `Queries.dfy` | What each kind of query means, with the theorem that its pages have exactly those items |
 | `Reads.dfy` | Proof that it is the committed value at the instant of the read |
 | `LockRelease.dfy` | Properties of that decision, and the logic it replaced |
 | `Protocol.dfy` | One item, one transaction and any number of concurrent processes, with the safety theorem |
@@ -67,6 +69,10 @@ The graph could be left inconsistent by concurrent updates and by deletes, and s
 `GraphPages.dfy` prove the replacements. `GraphContractTests` runs the same tests on every store, including random
 changes compared with a simple graph in memory.
 
+Almost one in five random queries gave a wrong answer, or none. `PagesGiveWhatBelongs` in `Queries.dfy` proves the replacement:
+whatever the size of the pages, together they have exactly the items that the query means. `GraphContractTests` compares random
+queries with plain lists on every store.
+
 ## What is and is not covered
 
 The decisions that ship are the ones proved. The C# that converts to and from the release
@@ -87,3 +93,5 @@ behind the items is not covered: queries that use it can be out of date.
 `Graph.dfy` assumes that a caller has read the version of the node it updates, that ids are not used again, and that each
 write to an edge has a different random stamp. `KeyText.dfy` and `Numbers.dfy` are models of the C#, which is
 compared with them on random values.
+
+`Queries.dfy` is a model of the C# engine, apart from the decisions. It assumes that the graph does not change between pages.

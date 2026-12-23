@@ -7,6 +7,7 @@
  */
 
 using System;
+using QueryDecisions = GraphlessDB.Verified.QueryDecision.__default;
 
 namespace GraphlessDB.Query
 {
@@ -24,25 +25,25 @@ namespace GraphlessDB.Query
             //     return false;
             // }
 
-            if (source.Le != null && !(value <= source.Le))
+            if (source.Le != null && !QueryDecisions.IsAtMost(value.CompareTo(source.Le.Value)))
             {
                 return false;
             }
 
             // public string? Lt { get; set; }
-            if (source.Lt != null && !(value < source.Lt))
+            if (source.Lt != null && !QueryDecisions.IsBelow(value.CompareTo(source.Lt.Value)))
             {
                 return false;
             }
 
             // public string? Ge { get; set; }
-            if (source.Ge != null && !(value >= source.Ge))
+            if (source.Ge != null && !QueryDecisions.IsAtLeast(value.CompareTo(source.Ge.Value)))
             {
                 return false;
             }
 
             // public string? Gt { get; set; }
-            if (source.Gt != null && !(value > source.Gt))
+            if (source.Gt != null && !QueryDecisions.IsAbove(value.CompareTo(source.Gt.Value)))
             {
                 return false;
             }

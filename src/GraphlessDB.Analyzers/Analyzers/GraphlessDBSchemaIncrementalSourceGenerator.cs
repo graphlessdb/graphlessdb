@@ -378,7 +378,7 @@ namespace GraphlessDB.Analyzers
             }
             generatedString.AppendLine($"          public global::GraphlessDB.Query.EdgeFilter? GetEdgeFilter()");
             generatedString.AppendLine($"          {{");
-            generatedString.AppendLine($"               return new global::GraphlessDB.Query.EdgeFilter(\"{edge.Name}\",\"{edge.In.NodeName}\",\"{edge.Out.NodeName}\", null, null,");
+            generatedString.AppendLine($"               return new global::GraphlessDB.Query.EdgeFilter(\"{edge.Name}Edge\",\"{edge.In.NodeName}\",\"{edge.Out.NodeName}\", null, null,");
             generatedString.AppendLine($"                    global::System.Collections.Immutable.ImmutableList<global::GraphlessDB.Query.ValueFilterItem>.Empty");
             foreach (var property in edge.Properties.Items)
             {

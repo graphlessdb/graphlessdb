@@ -93,24 +93,24 @@ namespace GraphlessDB.Query.Tests
         #region IsMatch - Lt Tests
 
         [TestMethod]
-        public void IsMatchReturnsTrueWhenValueIsGreaterThanLt()
+        public void IsMatchReturnsFalseWhenValueIsGreaterThanLt()
         {
             var filter = new StringFilter { Lt = "abc" };
-            Assert.IsTrue(filter.IsMatch("test"));
+            Assert.IsFalse(filter.IsMatch("test"));
         }
 
         [TestMethod]
-        public void IsMatchReturnsFalseWhenValueIsLessThanOrEqualToLt()
+        public void IsMatchReturnsFalseWhenValueIsEqualToLt()
         {
             var filter = new StringFilter { Lt = "test" };
             Assert.IsFalse(filter.IsMatch("test"));
         }
 
         [TestMethod]
-        public void IsMatchReturnsFalseWhenValueIsLessThanLt()
+        public void IsMatchReturnsTrueWhenValueIsLessThanLt()
         {
             var filter = new StringFilter { Lt = "test" };
-            Assert.IsFalse(filter.IsMatch("abc"));
+            Assert.IsTrue(filter.IsMatch("abc"));
         }
 
         #endregion

@@ -8,6 +8,8 @@
 
 using System;
 using System.Linq;
+using GraphlessDB.Text;
+using QueryDecisions = GraphlessDB.Verified.QueryDecision.__default;
 
 namespace GraphlessDB.Query
 {
@@ -25,22 +27,22 @@ namespace GraphlessDB.Query
                 return false;
             }
 
-            if (source.Le != null && string.CompareOrdinal(value, source.Le) > 0)
+            if (source.Le != null && !QueryDecisions.IsAtMost(Utf8Text.Comparer.Compare(value, source.Le)))
             {
                 return false;
             }
 
-            if (source.Lt != null && string.CompareOrdinal(value, source.Lt) <= 0)
+            if (source.Lt != null && !QueryDecisions.IsBelow(Utf8Text.Comparer.Compare(value, source.Lt)))
             {
                 return false;
             }
 
-            if (source.Ge != null && string.CompareOrdinal(value, source.Ge) < 0)
+            if (source.Ge != null && !QueryDecisions.IsAtLeast(Utf8Text.Comparer.Compare(value, source.Ge)))
             {
                 return false;
             }
 
-            if (source.Gt != null && string.CompareOrdinal(value, source.Gt) <= 0)
+            if (source.Gt != null && !QueryDecisions.IsAbove(Utf8Text.Comparer.Compare(value, source.Gt)))
             {
                 return false;
             }

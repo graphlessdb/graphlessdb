@@ -18,6 +18,9 @@ namespace GraphlessDB.Tests
     [TestClass]
     public sealed class FileBasedGraphContractTests : GraphContractTests
     {
+        // This store is slower
+        protected override int RandomGraphCount => 20;
+
         private static string? _testStoragePath;
 
         [ClassInitialize]

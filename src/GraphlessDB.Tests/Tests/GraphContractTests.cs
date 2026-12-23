@@ -27,7 +27,7 @@ namespace GraphlessDB.Tests
     /// What the graph promises, whichever store it uses. The numbers are those in src/Verification/BUGS.md.
     /// </summary>
     [TestClass]
-    public abstract class GraphContractTests
+    public abstract partial class GraphContractTests
     {
         private const string Username = nameof(User.Username);
         private const string Likes = nameof(UserLikesUserEdge);
