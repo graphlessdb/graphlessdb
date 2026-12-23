@@ -180,13 +180,13 @@ module Counterexamples {
 
   // Checking before applying does not stop schedule 3.
   lemma EarlyCheckAloneIsNotEnough()
-    ensures var c := Config(Design(true, false, false, true), AddOp(10));
+    ensures var c := Config(Design(true, false, false, true, true), AddOp(10));
             var s := Run(c, Start(), StaleRestore);
             s.Some? &&
             var t := Do(c, s.value, Release(2));
             && t.Some? && !Isolated(s.value, t.value)
   {
-    var c := Config(Design(true, false, false, true), AddOp(10));
+    var c := Config(Design(true, false, false, true, true), AddOp(10));
     var s, done := Start(), [];
     s, done := Then(c, s, done, Acquire(0));
     s, done := Then(c, s, done, Backup(0));
@@ -204,13 +204,13 @@ module Counterexamples {
 
   // Fencing without the guards does not stop schedule 3 either.
   lemma FenceAloneIsNotEnough()
-    ensures var c := Config(Design(true, false, true, true), AddOp(10));
+    ensures var c := Config(Design(true, false, true, true, true), AddOp(10));
             var s := Run(c, Start(), StaleRestore);
             s.Some? &&
             var t := Do(c, s.value, Release(2));
             && t.Some? && !Isolated(s.value, t.value)
   {
-    var c := Config(Design(true, false, true, true), AddOp(10));
+    var c := Config(Design(true, false, true, true, true), AddOp(10));
     var s, done := Start(), [];
     s, done := Then(c, s, done, Acquire(0));
     s, done := Then(c, s, done, Backup(0));
@@ -229,13 +229,13 @@ module Counterexamples {
   // Guards without the fence let a client lock an item for a transaction that
   // has already finished. If it then crashes, nobody releases that lock.
   lemma GuardsAloneAreNotEnough()
-    ensures var c := Config(Design(true, true, false, true), AddOp(10));
+    ensures var c := Config(Design(true, true, false, true, true), AddOp(10));
             var s := Run(c, Start(), OtherProcessRollsBack);
             s.Some? &&
             var t := Do(c, s.value, Acquire(0));
             && t.Some? && !NoStrandedLock(t.value)
   {
-    var c := Config(Design(true, true, false, true), AddOp(10));
+    var c := Config(Design(true, true, false, true, true), AddOp(10));
     var s, done := Start(), [];
     s, done := Then(c, s, done, MarkRollingBack(1));
     s, done := Then(c, s, done, LoadImages(1));
@@ -251,13 +251,13 @@ module Counterexamples {
   ghost const CrashAfterBackup := [Acquire(0), Backup(0), Crash(0), Acquire(1)]
 
   lemma FailingOnExistingBackupPreventsCommit()
-    ensures var c := Config(Design(true, true, true, false), AddOp(10));
+    ensures var c := Config(Design(true, true, true, false, true), AddOp(10));
             var s := Run(c, Start(), CrashAfterBackup);
             s.Some? &&
             var t := Do(c, s.value, Backup(1));
             t.Some? && t.value.procs[1].Idle? && t.value.tx.Active? && !t.value.item.applied
   {
-    var c := Config(Design(true, true, true, false), AddOp(10));
+    var c := Config(Design(true, true, true, false, true), AddOp(10));
     var s, done := Start(), [];
     s, done := Then(c, s, done, Acquire(0));
     s, done := Then(c, s, done, Backup(0));
@@ -308,5 +308,24 @@ module Counterexamples {
     s, done := Then(c, s, done, DeleteImages(0));
     s, done := Then(c, s, done, Finalise(0));
     assert done == ClientApplies + [MarkRollingBack(0)] + Completes;
+  }
+
+  // Without the guard on backups, a process that stalls before backing up the item
+  // can save the value of a later transaction, which a reader could then be given.
+  lemma UnguardedBackupSavesTheWrongValue()
+    ensures var c := Config(Design(true, true, true, true, false), AddOp(10));
+            exists done: seq<Step>, s :: Run(c, Start(), done) == Some(s)
+              && s.image == Some(99) && s.before == Some(1)
+  {
+    var c := Config(Design(true, true, true, true, false), AddOp(10));
+    var s, done := Start(), [];
+    s, done := Then(c, s, done, Acquire(0));
+    s, done := Then(c, s, done, MarkRollingBack(1));
+    s, done := Then(c, s, done, LoadImages(1));
+    s, done := Then(c, s, done, ReadItem(1));
+    s, done := Then(c, s, done, Release(1));
+    s, done := Then(c, s, done, DeleteImages(1));
+    s, done := Then(c, s, done, Others(Item(Some(99), None, false, false)));
+    s, done := Then(c, s, done, Backup(0));
   }
 }

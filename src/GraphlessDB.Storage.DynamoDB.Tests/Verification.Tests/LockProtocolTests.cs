@@ -12,12 +12,9 @@ using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
 using GraphlessDB.DynamoDB.Transactions;
-using GraphlessDB.DynamoDB.Transactions.Internal;
 using GraphlessDB.DynamoDB.Transactions.Storage;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
@@ -52,7 +49,7 @@ namespace GraphlessDB.Verification.Tests
         [TestMethod]
         public async Task CommitAndRollbackWorkWithoutInterference()
         {
-            using var client = new Client(_tables);
+            using var client = new TransactionClient(_tables);
 
             var rolledBack = await client.Db.BeginTransactionAsync(Token);
             await client.Db.UpdateItemAsync(rolledBack, SetAmount(Written), Token);
@@ -72,8 +69,8 @@ namespace GraphlessDB.Verification.Tests
         [Timeout(30000)]
         public async Task Bug1WriteIsNotAppliedAfterRollback()
         {
-            using var client = new Client(_tables);
-            using var other = new Client(_tables);
+            using var client = new TransactionClient(_tables);
+            using var other = new TransactionClient(_tables);
             var id = await client.Db.BeginTransactionAsync(Token);
 
             client.Events.OnAcquireLockAsync = async (_, _, token) =>
@@ -94,8 +91,8 @@ namespace GraphlessDB.Verification.Tests
         [Timeout(30000)]
         public async Task Bug2WriteAppliedDuringRollbackIsUndone()
         {
-            using var client = new Client(_tables);
-            using var other = new Client(_tables);
+            using var client = new TransactionClient(_tables);
+            using var other = new TransactionClient(_tables);
             var id = await client.Db.BeginTransactionAsync(Token);
 
             var itemRead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -129,9 +126,9 @@ namespace GraphlessDB.Verification.Tests
         [Timeout(30000)]
         public async Task Bug3SlowRollbackKeepsAnotherCommittedTransaction()
         {
-            using var client = new Client(_tables);
-            using var slow = new Client(_tables);
-            using var fast = new Client(_tables);
+            using var client = new TransactionClient(_tables);
+            using var slow = new TransactionClient(_tables);
+            using var fast = new TransactionClient(_tables);
             var id = await client.Db.BeginTransactionAsync(Token);
             await client.Db.UpdateItemAsync(id, SetAmount(Written), Token);
 
@@ -158,8 +155,8 @@ namespace GraphlessDB.Verification.Tests
         [TestMethod]
         public async Task Bug4RollbackSucceedsWhileAnotherTransactionHoldsTheItem()
         {
-            using var holder = new Client(_tables);
-            using var client = new Client(_tables);
+            using var holder = new TransactionClient(_tables);
+            using var client = new TransactionClient(_tables);
             var held = await holder.Db.BeginTransactionAsync(Token);
             await holder.Db.UpdateItemAsync(held, SetAmount(Written), Token);
 
@@ -177,7 +174,7 @@ namespace GraphlessDB.Verification.Tests
         [TestMethod]
         public async Task LargestAllowedRequestCanBeLockedAndCommitted()
         {
-            using var client = new Client(_tables);
+            using var client = new TransactionClient(_tables);
             var id = await client.Db.BeginTransactionAsync(Token);
             await client.Db.TransactWriteItemsAsync(id, new TransactWriteItemsRequest
             {
@@ -205,13 +202,13 @@ namespace GraphlessDB.Verification.Tests
         [TestMethod]
         public async Task Bug5HousekeepingCleansUpAbandonedAndFinishedTransactions()
         {
-            using var client = new Client(_tables);
+            using var client = new TransactionClient(_tables);
             var finished = await client.Db.BeginTransactionAsync(Token);
             await client.Db.CommitTransactionAsync(finished, Token);
             var abandoned = await client.Db.BeginTransactionAsync(Token);
             await client.Db.UpdateItemAsync(abandoned, SetAmount(Written), Token);
 
-            using var housekeeper = new Client(_tables);
+            using var housekeeper = new TransactionClient(_tables);
             var response = await housekeeper.Db.RunHouseKeepingAsync(
                 new RunHouseKeepingRequest(10, TimeSpan.Zero, TimeSpan.Zero), Token);
 
@@ -230,10 +227,10 @@ namespace GraphlessDB.Verification.Tests
         [TestMethod]
         public async Task Bug6AnotherProcessCanCommitAfterCrashBetweenBackupAndApply()
         {
-            using var client = new Client(_tables);
+            using var client = new TransactionClient(_tables);
             var id = await CrashBeforeApplyAsync(client);
 
-            using var other = new Client(_tables);
+            using var other = new TransactionClient(_tables);
             await other.Db.CommitTransactionAsync(id, Token);
 
             Assert.AreEqual(TransactionState.Committed, await other.StateAsync(id, Token));
@@ -245,10 +242,10 @@ namespace GraphlessDB.Verification.Tests
         [TestMethod]
         public async Task Bug6KeptBackupIsRestoredByRollback()
         {
-            using var client = new Client(_tables);
+            using var client = new TransactionClient(_tables);
             var id = await CrashBeforeApplyAsync(client);
 
-            using var other = new Client(_tables);
+            using var other = new TransactionClient(_tables);
 
             // Any further request first applies the outstanding write, using the backup which is already there
             await other.Db.GetItemAsync(
@@ -265,14 +262,14 @@ namespace GraphlessDB.Verification.Tests
         [TestMethod]
         public async Task Bug8HousekeepingReportsThatItFinishedACommit()
         {
-            using var client = new Client(_tables);
+            using var client = new TransactionClient(_tables);
             var id = await client.Db.BeginTransactionAsync(Token);
             await client.Db.UpdateItemAsync(id, SetAmount(Written), Token);
             client.Events.OnDoCommitBeginAsync = (_, _) => Task.FromResult(true);
             await client.Db.CommitTransactionAsync(id, Token);
             Assert.AreEqual(TransactionState.Committing, await client.StateAsync(id, Token));
 
-            using var housekeeper = new Client(_tables);
+            using var housekeeper = new TransactionClient(_tables);
             var response = await housekeeper.Db.RunHouseKeepingAsync(
                 new RunHouseKeepingRequest(10, TimeSpan.Zero, TimeSpan.Zero), Token);
 
@@ -286,12 +283,12 @@ namespace GraphlessDB.Verification.Tests
         [TestMethod]
         public async Task Bug8LockIsTakenWhenItsStaleOwnerCommitsDuringConflictResolution()
         {
-            using var owner = new Client(_tables);
+            using var owner = new TransactionClient(_tables);
             var owning = await owner.Db.BeginTransactionAsync(Token);
             await owner.Db.UpdateItemAsync(owning, SetAmount(Written), Token);
 
             // The owner looks abandoned, so the client tries to roll it back, but it commits just before that
-            using var client = new Client(_tables, TimeSpan.Zero);
+            using var client = new TransactionClient(_tables, TimeSpan.Zero);
             client.BeforeRequest = async request =>
             {
                 if (request is UpdateItemRequest { TableName: "transactions" } update
@@ -312,7 +309,7 @@ namespace GraphlessDB.Verification.Tests
             Assert.IsFalse(IsLocked());
         }
 
-        private async Task<TransactionId> CrashBeforeApplyAsync(Client client)
+        private async Task<TransactionId> CrashBeforeApplyAsync(TransactionClient client)
         {
             var id = await client.Db.BeginTransactionAsync(Token);
             client.Events.OnApplyRequestAsync = (_, _, _) => throw new InvalidOperationException("Crash");
@@ -347,43 +344,6 @@ namespace GraphlessDB.Verification.Tests
         private bool IsLocked()
         {
             return _tables.Read("items", Key()).ContainsKey(ItemAttributeName.TXID.Value);
-        }
-
-        // One process: its own service scope and caches, over shared tables.
-        private sealed class Client : IDisposable
-        {
-            private readonly ServiceProvider _provider;
-            private readonly IServiceScope _scope;
-
-            public Client(InMemoryTables tables, TimeSpan? staleDuration = null)
-            {
-                _provider = new ServiceCollection()
-                    .AddDynamoDBTransactionsWithDefaultStorage()
-                    .Configure<AmazonDynamoDBOptions>(o => o.TransactionStaleDuration = staleDuration ?? o.TransactionStaleDuration)
-                    .Configure<TransactionStoreOptions>(o => o.TransactionTableName = "transactions")
-                    .Configure<ItemImageStoreOptions>(o => o.ItemImageTableName = "images")
-                    .AddSingleton<IAmazonDynamoDB>(InMemoryDynamoDB.Create(tables, r => BeforeRequest(r)))
-                    .BuildServiceProvider();
-                _scope = _provider.CreateScope();
-            }
-
-            public Func<object, Task> BeforeRequest { get; set; } = _ => Task.CompletedTask;
-
-            public IAmazonDynamoDBWithTransactions Db => _scope.ServiceProvider.GetRequiredService<IAmazonDynamoDBWithTransactions>();
-
-            public ITransactionServiceEvents Events => _scope.ServiceProvider.GetRequiredService<ITransactionServiceEvents>();
-
-            public async Task<TransactionState> StateAsync(TransactionId id, CancellationToken cancellationToken)
-            {
-                var store = _scope.ServiceProvider.GetRequiredService<ITransactionStore>();
-                return (await store.GetAsync(id, true, cancellationToken)).State;
-            }
-
-            public void Dispose()
-            {
-                _scope.Dispose();
-                _provider.Dispose();
-            }
         }
     }
 }

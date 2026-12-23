@@ -77,6 +77,10 @@ randomised comparison tests. That is weaker evidence, and would not be 100%.
 
 ### Phase 1: Transaction reads (size 1)
 
+**Done 2026-12-23**, apart from the C# around the decision, which is tested rather than
+proved, as for lock release. `Reads.dfy` proves that a committed read returns the value that
+was committed at the instant the item was read. It found bugs 21 to 30 in `BUGS.md`.
+
 - Prove: a committed read returns the last committed value, never an uncommitted or
   rolled back one, and each result belongs to the key requested.
 - Code: `CommittedIsolatedGetItemService`, `UnCommittedIsolatedGetItemService`,
@@ -148,9 +152,6 @@ Seen while planning, by reading only. Each needs a failing test before it goes i
 
 | Where | Suspicion | Phase |
 | --- | --- | --- |
-| `CommittedIsolatedGetItemService.BatchGetItemAsync` | Matches results to keys by position, but DynamoDB does not guarantee the order and omits missing items | 1 |
-| `UnCommittedIsolatedGetItemService.TransactGetItemsAsync` | Returns the internal transaction attributes, which the other reads remove | 1 |
-| `CommittedIsolatedGetItemService` | Does not retry if the transaction finishes during the read and its image is deleted, so may fail | 1 |
 | `AmazonDynamoDBRDFTripleStore`, `UpdateAllEdgesVersion` | Ignores the version given, and adds 1 to the expected one. The other stores use the version given | 3 |
 | Filtered `Single` queries | Never finish if the last page is empty. The store now avoids this, except when DynamoDB ends a page early at 1 MB, or every item in it is a placeholder | 5 |
 

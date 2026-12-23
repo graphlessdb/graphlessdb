@@ -314,6 +314,7 @@ GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/CommittedIsolatedGet
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/CommittedIsolationLevelServiceType.cs,Trusted,
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/IFullyAppliedRequestService.cs,Trusted,
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/IIsolatedGetItemService.cs,Trusted,
+GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/ItemProjection.cs,Todo,2
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/ITransactionServiceEvents.cs,Trusted,
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/InMemoryFullyAppliedRequestService.cs,Todo,2
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/IsolationLevelServiceType.cs,Trusted,
@@ -461,7 +462,7 @@ GraphlessDB.Storage/Storage/VersionDetailCondition.cs,Trusted,
 GraphlessDB.Storage/Storage/WriteRDFTriple.cs,Trusted,
 GraphlessDB.Storage/Storage/WriteRDFTriplesRequest.cs,Trusted,
 GraphlessDB.Storage/Storage/WriteRDFTriplesResponse.cs,Trusted,
-GraphlessDB.Verified/Generated/LockDecision.g.cs,Proved,
+GraphlessDB.Verified/Generated/Decisions.g.cs,Proved,
 GraphlessDB/DefaultGraph.cs,Trusted,
 GraphlessDB/GraphDB.cs,Trusted,
 GraphlessDB/GraphDBExtensions.cs,Todo,6

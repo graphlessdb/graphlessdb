@@ -402,7 +402,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var store = CreateVersionedItemStore(requestService: requestService);
             var request = new GetItemRequest { TableName = "TestTable" };
 
-            var result = await store.GetItemsToBackupAsync(request, CancellationToken.None);
+            var result = await store.GetItemsToBackupAsync(new TransactionId("tx1"), request, CancellationToken.None);
 
             Assert.AreEqual(0, result.Count);
         }
@@ -429,6 +429,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         {
                             Item = new Dictionary<string, AttributeValue>
                             {
+                                { ItemAttributeName.TXID.Value, AttributeValueFactory.CreateS("tx1") },
                                 { "Id", AttributeValueFactory.CreateS("TestId") },
                                 { "Value", AttributeValueFactory.CreateS("TestValue") }
                             }
@@ -439,7 +440,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var store = CreateVersionedItemStore(requestService: requestService, amazonDynamoDB: amazonDynamoDB);
             var request = new PutItemRequest { TableName = "TestTable" };
 
-            var result = await store.GetItemsToBackupAsync(request, CancellationToken.None);
+            var result = await store.GetItemsToBackupAsync(new TransactionId("tx1"), request, CancellationToken.None);
 
             Assert.AreEqual(1, result.Count);
             Assert.AreEqual(itemKey, result[0].Key);
@@ -869,6 +870,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         {
                             Item = new Dictionary<string, AttributeValue>
                             {
+                                { ItemAttributeName.TXID.Value, AttributeValueFactory.CreateS("tx1") },
                                 { "Id", AttributeValueFactory.CreateS("Id1") },
                                 { "Value", AttributeValueFactory.CreateS("Value1") }
                             }
@@ -877,6 +879,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         {
                             Item = new Dictionary<string, AttributeValue>
                             {
+                                { ItemAttributeName.TXID.Value, AttributeValueFactory.CreateS("tx1") },
                                 { "Id", AttributeValueFactory.CreateS("Id2") },
                                 { "Value", AttributeValueFactory.CreateS("Value2") }
                             }
@@ -887,7 +890,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var store = CreateVersionedItemStore(requestService: requestService, amazonDynamoDB: amazonDynamoDB);
             var request = new PutItemRequest { TableName = "TestTable" };
 
-            var result = await store.GetItemsToBackupAsync(request, CancellationToken.None);
+            var result = await store.GetItemsToBackupAsync(new TransactionId("tx1"), request, CancellationToken.None);
 
             Assert.AreEqual(2, result.Count);
         }
@@ -1134,6 +1137,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         {
                             Item = new Dictionary<string, AttributeValue>
                             {
+                                { ItemAttributeName.TXID.Value, AttributeValueFactory.CreateS("tx1") },
                                 { "Id", AttributeValueFactory.CreateS("TestId") },
                                 { "Value", AttributeValueFactory.CreateS("TestValue") }
                             }
@@ -1144,7 +1148,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var store = CreateVersionedItemStore(requestService: requestService, amazonDynamoDB: amazonDynamoDB);
             var request = new DeleteItemRequest { TableName = "TestTable" };
 
-            var result = await store.GetItemsToBackupAsync(request, CancellationToken.None);
+            var result = await store.GetItemsToBackupAsync(new TransactionId("tx1"), request, CancellationToken.None);
 
             Assert.AreEqual(1, result.Count);
         }
@@ -1171,6 +1175,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         {
                             Item = new Dictionary<string, AttributeValue>
                             {
+                                { ItemAttributeName.TXID.Value, AttributeValueFactory.CreateS("tx1") },
                                 { "Id", AttributeValueFactory.CreateS("TestId") },
                                 { "Value", AttributeValueFactory.CreateS("TestValue") }
                             }
@@ -1181,7 +1186,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var store = CreateVersionedItemStore(requestService: requestService, amazonDynamoDB: amazonDynamoDB);
             var request = new UpdateItemRequest { TableName = "TestTable" };
 
-            var result = await store.GetItemsToBackupAsync(request, CancellationToken.None);
+            var result = await store.GetItemsToBackupAsync(new TransactionId("tx1"), request, CancellationToken.None);
 
             Assert.AreEqual(1, result.Count);
         }
@@ -2116,6 +2121,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         {
                             Item = new Dictionary<string, AttributeValue>
                             {
+                                { ItemAttributeName.TXID.Value, AttributeValueFactory.CreateS("tx1") },
                                 { "Id", AttributeValueFactory.CreateS("TestId") },
                                 { "Value", AttributeValueFactory.CreateS("TestValue") }
                             }
@@ -2126,7 +2132,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var store = CreateVersionedItemStore(requestService: requestService, amazonDynamoDB: amazonDynamoDB);
             var request = new PutItemRequest { TableName = "TestTable" };
 
-            var result = await store.GetItemsToBackupAsync(request, CancellationToken.None);
+            var result = await store.GetItemsToBackupAsync(new TransactionId("tx1"), request, CancellationToken.None);
 
             Assert.AreEqual(1, result.Count);
         }
@@ -2279,7 +2285,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var store = CreateVersionedItemStore(requestService: requestService, amazonDynamoDB: amazonDynamoDB);
             var request = new GetItemRequest { TableName = "TestTable" };
 
-            var result = await store.GetItemsToBackupAsync(request, CancellationToken.None);
+            var result = await store.GetItemsToBackupAsync(new TransactionId("tx1"), request, CancellationToken.None);
 
             Assert.AreEqual(0, result.Count);
         }
@@ -2382,7 +2388,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 }
             };
 
-            var result = await store.GetItemsToBackupAsync(request, CancellationToken.None);
+            var result = await store.GetItemsToBackupAsync(new TransactionId("tx1"), request, CancellationToken.None);
 
             Assert.AreEqual(0, result.Count);
         }
@@ -3266,7 +3272,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var store = CreateVersionedItemStore(requestService: requestService);
 
             var result = await store.GetItemsToBackupAsync(
-                new GetItemRequest { TableName = "TestTable", Key = new Dictionary<string, AttributeValue>() },
+                new TransactionId("tx1"), new GetItemRequest { TableName = "TestTable", Key = new Dictionary<string, AttributeValue>() },
                 CancellationToken.None);
 
             Assert.AreEqual(0, result.Count);

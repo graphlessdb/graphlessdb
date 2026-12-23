@@ -26,9 +26,19 @@ the numbers stable, because tests refer to them.
 | 18 | [Failed conditions raise the wrong error](#18-failed-conditions-raise-the-wrong-error) | Conflicts not retried in tests | Comparing with DynamoDB | Fixed 2026-12-23 |
 | 19 | [Queries never finish if the last page is full](#19-queries-never-finish-if-the-last-page-is-full) | Endless loop on DynamoDB | Making the in-memory store match DynamoDB | Fixed 2026-12-23 |
 | 20 | [File store writes are not all or nothing](#20-file-store-writes-are-not-all-or-nothing) | Half a failed write is kept | Reading the code | **Open** |
+| 21 | [Batch reads return the wrong item](#21-batch-reads-return-the-wrong-item) | Wrong value, or an error | Reading the code | Fixed 2026-12-23 |
+| 22 | [Reading two items locked by one transaction fails](#22-reading-two-items-locked-by-one-transaction-fails) | Error | Reading the code | Fixed 2026-12-23 |
+| 23 | [Reads fail if a transaction finishes meanwhile](#23-reads-fail-if-a-transaction-finishes-meanwhile) | Error | Reading the code | Fixed 2026-12-23 |
+| 24 | [Items locked only for reading cannot be read](#24-items-locked-only-for-reading-cannot-be-read) | Error until the transaction ends | Reading the code | Fixed 2026-12-23 |
+| 25 | [Projections ignored for locked items](#25-projections-ignored-for-locked-items) | Extra attributes returned | Reading the code | Fixed 2026-12-23 |
+| 26 | [Deleted items can still be read after the commit](#26-deleted-items-can-still-be-read-after-the-commit) | Isolation lost | Dafny | Fixed 2026-12-23 |
+| 27 | [Transactional reads can see half a transaction](#27-transactional-reads-can-see-half-a-transaction) | Isolation lost | Modelling | Fixed 2026-12-23 |
+| 28 | [Uncommitted transactional reads return internal attributes](#28-uncommitted-transactional-reads-return-internal-attributes) | Internal data exposed | Reading the code | Fixed 2026-12-23 |
+| 29 | [Batch reads differ from DynamoDB](#29-batch-reads-differ-from-dynamodb) | Empty items, failed retries | Reading the code | Fixed 2026-12-23 |
+| 30 | [Late backup saves another transaction's value](#30-late-backup-saves-another-transactions-value) | Backup never deleted, wrong value read | Dafny | Fixed 2026-12-23 |
 
-Bugs 1 to 8, 11 to 14 and 19 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were reproduced in
-the C#. The tests for 1 to 8 are in `LockProtocolTests`, and for 11 to 13 in
+Bugs 1 to 8, 11 to 14, 19 and 21 to 30 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were
+reproduced in the C#. The tests for 1 to 8 are in `LockProtocolTests`, and for 11 to 13 in
 `DynamoDBTransactionIntegrationTests`. Bug 14 has not been reproduced. Bug 7 was seen only in the
 model. Bugs 9 and 10 are in `GraphlessDB.Storage.FileBased`, and their tests are in
 `FileBasedRDFTripleStoreTests`.
@@ -278,7 +288,104 @@ reported a next page that did not exist.
 
 - **Open.**
 
+### 21. Batch reads return the wrong item
+
+DynamoDB returns the items of a batch in any order, and leaves out any that do not
+exist. The committed batch read matched them to the keys requested by position, so could
+return the backup of a different item. It could also not identify them if the key was not
+in the projection.
+
+- Fixed by: matching items by key, which is now always requested.
+- `AmazonDynamoDBWithTransactions` refuses batch reads at a given isolation level, so this
+  and bug 29 affected only code calling the read services directly.
+- Test: `Bug21BatchReadReturnsTheRightItems` and `Bug21BatchReadDoesNotNeedTheKeyToBeProjected`.
+
+### 22. Reading two items locked by one transaction fails
+
+A committed read of several items looked up the transaction once for each, then failed
+because it had the same one twice.
+
+- Fixed by: looking up each transaction once.
+- Test: `Bug22TransactReadOfTwoItemsLockedByOneTransaction`.
+
+### 23. Reads fail if a transaction finishes meanwhile
+
+A committed read finds the item locked, then looks up the transaction, then its backup. If
+the transaction finished in between, either could have gone, and the read failed.
+
+- Fixed by: reading the item again, up to 10 times.
+- Test: `Bug23ReadSucceedsIfTheTransactionFinishesMeanwhile`.
+
+### 24. Items locked only for reading cannot be read
+
+If a transaction had only read an item, or had not yet written to it, a committed read
+still looked for a backup. There is none for a read, so it failed.
+
+- Fixed by: returning the item itself unless the write has been applied.
+- Test: `Bug24ItemLockedOnlyForReadingCanBeRead`.
+
+### 25. Projections ignored for locked items
+
+When a committed read returned a backup, it returned all of its attributes.
+
+- Fixed by: `ItemProjection`.
+- Test: `Bug25ReadOfALockedItemHonoursTheProjection`, and `ItemProjectionDynamoDBLocalTests`,
+  which compares it with DynamoDB Local.
+
+### 26. Deleted items can still be read after the commit
+
+A delete is not applied until the locks are released. Between the commit and that, a
+committed read still returned the item, along with the new values of the others. If the
+committing process crashed, that lasted until something else finished the transaction.
+
+- Fixed by: the proved decision, `CommittedRead`.
+- Test: `Bug26DeletedItemIsGoneOnceItsTransactionCommits`.
+
+### 27. Transactional reads can see half a transaction
+
+The items are read at one instant, and their transactions looked up later. If one
+committed in between, its new value was returned for an item it had already written, and the
+old value for one it had not.
+
+- Fixed by: reading the items again if a transaction is found to have committed since. This costs one
+  more read when an item is in the middle of being committed.
+- Test: `Bug27TransactReadNeverSeesHalfATransaction`, and
+  `TransactReadIsAllOrNothingWheneverTheTransactionFinishes`, which tries every point at which
+  the transaction can finish.
+
+### 28. Uncommitted transactional reads return internal attributes
+
+`TransactGetItemsAsync` at the uncommitted level returned items as stored, with the
+transaction attributes, and returned placeholders for items that do not exist.
+
+- Fixed by: removing them, as the other reads do.
+- Test: `Bug28UncommittedTransactReadHidesTransactionDetails`.
+
+### 29. Batch reads differ from DynamoDB
+
+Placeholders were returned as empty items, though DynamoDB leaves out items that do not
+exist. `UnprocessedKeys` had the attributes that GraphlessDB adds to the request, so failed if
+requested again.
+
+- Fixed by: leaving the items out, and returning the keys as they were requested.
+- Test: `Bug29PlaceholdersAreLeftOutOfBatchReads` and
+  `BatchGetItemAsyncReturnsUnprocessedKeysAsRequested`.
+
+### 30. Late backup saves another transaction's value
+
+If a process stalled between locking an item and backing it up, and its transaction was
+rolled back meanwhile, it backed up whatever the item held by then. Rollback never used that
+backup, but a committed read under way could.
+
+- Fixed by: backing up only items that the transaction still has locked, for which
+  `IVersionedItemStore.GetItemsToBackupAsync` now takes the transaction id.
+- Test: `Bug30LateBackupDoesNotSaveAnotherTransactionsValue`.
+
 ## Test gaps
+
+`GetItemCommittedConcurrentCommit` was meant to check a read during a commit. It did not,
+because the response it set up for the transaction was never used, and it hid the wrong
+backup. Both are now fixed.
 
 `RDFTripleStoreDynamoDBLocalTests` makes the same random requests to the in-memory store
 and to the DynamoDB store, and compares the responses. It leaves out scans,

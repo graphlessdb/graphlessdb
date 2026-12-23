@@ -85,8 +85,9 @@ def main():
         group, lines = rows[f]["group"], code(f)
         if group == "Proved":
             # Count what was written, as the generated C# is mostly boilerplate
-            source = pathlib.Path("Verification") / pathlib.Path(f).name.replace(".g.cs", ".dfy")
-            totals[group] += len(code(source))
+            header = (SRC / f).read_text(encoding="utf-8-sig").splitlines()[1]
+            for source in re.findall(r"\w+\.dfy", header):
+                totals[group] += len(code(pathlib.Path("Verification") / source))
         else:
             totals[group] += len(lines)
         if group not in GROUPS:

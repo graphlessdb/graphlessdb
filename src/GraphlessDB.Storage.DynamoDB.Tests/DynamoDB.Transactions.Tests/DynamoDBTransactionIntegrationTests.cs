@@ -1015,7 +1015,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 .Add(new GetItemRequest
                 {
                     TableName = imageOptions.Value.ItemImageTableName,
-                    Key = itemImageStore0.GetKey(new TransactionVersion(t1.Id, 1)),
+                    Key = itemImageStore0.GetKey(new TransactionVersion(t1.Id, 2)),
                     ConsistentRead = true
                 });
 

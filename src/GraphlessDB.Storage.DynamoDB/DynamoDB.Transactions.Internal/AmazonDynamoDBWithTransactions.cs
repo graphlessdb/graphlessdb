@@ -654,7 +654,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             CancellationToken cancellationToken)
         {
             var itemTransactionStatesByKey = await AcquireItemLocksAsync(transaction, request, cancellationToken);
-            var itemsToBackup = await versionedItemStore.GetItemsToBackupAsync(request, cancellationToken);
+            var itemsToBackup = await versionedItemStore.GetItemsToBackupAsync(transaction.GetId(), request, cancellationToken);
             var itemsToBackupByKey = itemsToBackup.ToImmutableDictionary(k => k.Key);
             await itemImageStore.AddItemImagesAsync(new TransactionVersion(transaction.Id, requestId), itemsToBackup, cancellationToken);
 

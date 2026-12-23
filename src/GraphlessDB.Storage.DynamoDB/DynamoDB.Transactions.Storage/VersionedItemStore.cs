@@ -402,6 +402,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         }
 
         public async Task<ImmutableList<ItemRecord>> GetItemsToBackupAsync(
+            TransactionId id,
             AmazonDynamoDBRequest request,
             CancellationToken cancellationToken)
         {
@@ -447,7 +448,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 })
                 .ToImmutableList();
 
+            // If the lock has gone then so has the need for a backup, and the item may hold another transaction's value
             return itemsAndTransactionStates
+                .Where(v => v.TransactionState.TransactionId == id.Id)
                 .Where(v => !(v.TransactionState.IsApplied || v.TransactionState.IsTransient))
                 .Select(v => new ItemRecord(v.ItemKey, v.Item.ToImmutableDictionary(k => k.Key, v => ImmutableAttributeValue.Create(v.Value))))
                 .ToImmutableList();
@@ -1587,7 +1590,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             };
         }
 
-        private static Verified.LockDecision._IAction ToVerifiedAction(RequestAction action)
+        internal static Verified.LockDecision._IAction ToVerifiedAction(RequestAction action)
         {
             return action switch
             {

@@ -40,11 +40,12 @@ module Protocol {
     checksBeforeApply: bool,  // stop if the transaction has finished, before applying rather than after
     guardedRelease: bool,     // use GuardedRelease
     fencedAcquire: bool,      // take the lock only if the transaction row is still Active, atomically
-    keepsBackup: bool)        // if a backup exists already, carry on with it rather than failing
+    keepsBackup: bool,        // if a backup exists already, carry on with it rather than failing
+    guardedBackup: bool)      // back up only an item we still have locked
 
   // The C# before and after the fix.
-  const Original := Design(false, false, false, false)
-  const Fixed := Design(true, true, true, true)
+  const Original := Design(false, false, false, false, false)
+  const Fixed := Design(true, true, true, true, true)
 
   datatype Config = Config(design: Design, op: Op)
 
@@ -123,7 +124,8 @@ module Protocol {
                   procs := s.procs[p := Acquired(Observe(locked))]))
       case Backup(_) =>
         if !pc.Acquired? then None
-        else if c.op.IsMutating() && s.item.value.Some? && !s.item.applied && !s.item.transient then
+        else if c.op.IsMutating() && s.item.value.Some? && !s.item.applied && !s.item.transient
+                && (c.design.guardedBackup ==> s.item.Ours()) then
           if s.image.Some? then
             Some(s.(procs := s.procs[p := if c.design.keepsBackup then BackedUp(pc.seen) else Idle]))
           else Some(s.(image := s.item.value, procs := s.procs[p := BackedUp(pc.seen)]))
@@ -309,8 +311,8 @@ module Protocol {
 
   // Main theorem: for any operation, any starting item, any number of processes
   // crashing anywhere, and any interleaving, the design is correct.
-  // Nothing is assumed about checksBeforeApply or keepsBackup, which matter for
-  // the errors a caller sees and for recovery, but not for safety.
+  // Nothing is assumed about checksBeforeApply, keepsBackup or guardedBackup, which
+  // matter for the errors a caller sees, recovery and reads, but not for safety.
   lemma GuardedAndFencedIsCorrect(c: Config, s: State, steps: seq<Step>)
     requires c.design.guardedRelease && c.design.fencedAcquire
     requires Init(s)
