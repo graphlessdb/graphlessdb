@@ -25,8 +25,8 @@ if it is out of date.
 | `Expressions.dfy` | Proof that a missing item looks missing, and that nothing else in the expression changes |
 | `Transactions.dfy` | Any number of transactions, items and processes, with the theorem that each is all or nothing |
 | `TransactionExamples.dfy` | How a commit lost a write, and why each safeguard is needed |
-| `StoreDecision.dfy` | What a write does to an item, what is on a page, and when to ask DynamoDB for more. The shipped C# is generated from this |
-| `StoreContract.dfy` | What every store promises: writes are all or nothing, and paging returns each item once |
+| `StoreDecision.dfy` | What a write does to an item, what is on a page, when to ask DynamoDB for more, and how long to wait if it is busy. The shipped C# is generated from this |
+| `StoreContract.dfy` | What every store promises: writes are all or nothing, and paging returns each item once. Also that retries end |
 | `Cache.dfy` | Proof that a scope with the cache never goes back in time, even if DynamoDB lags, and why each safeguard is needed |
 | `GraphDecision.dfy` | What to write for a node, which property rows change, and where a page starts. The shipped C# is generated from this |
 | `Graph.dfy` | Any number of concurrent puts, with the theorem that the graph stays consistent |

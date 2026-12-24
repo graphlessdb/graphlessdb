@@ -32,8 +32,6 @@ namespace GraphlessDB.Storage.Services.DynamoDB
         IRDFTripleStoreConsumedCapacity rdfTripleStoreConsumedCapacity,
         ILogger<AmazonDynamoDBRDFTripleStore> logger) : IRDFTripleStore<StoreType.Data>
     {
-        private const int MaxRetries = 7;
-
         public async Task<GetRDFTriplesResponse> GetRDFTriplesAsync(
            GetRDFTriplesRequest request, CancellationToken cancellationToken)
         {
@@ -56,7 +54,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                     var response = FromDynamoDBResponse(dynamoDBResponse);
                     for (var retry = 0; dynamoDBResponse.UnprocessedKeys?.Count > 0; retry++)
                     {
-                        await DelayAsync(retry, cancellationToken);
+                        await AmazonDynamoDBClientExtensions.DelayRetryAsync(retry, cancellationToken);
                         dynamoDBResponse = await BatchGetItemAsync(
                             new BatchGetItemRequest
                             {
@@ -75,17 +73,6 @@ namespace GraphlessDB.Storage.Services.DynamoDB
             var consumedCapacity = responses.Aggregate(RDFTripleStoreConsumedCapacity.None(), (acc, cur) => Add(acc, cur.ConsumedCapacity));
             rdfTripleStoreConsumedCapacity.AddConsumedCapacity(consumedCapacity);
             return new GetRDFTriplesResponse(request.Keys.Select(key => itemsByKey.GetValueOrDefault(key)).ToImmutableList(), consumedCapacity);
-        }
-
-        // DynamoDB may leave part of a batch undone, for example if it is busy
-        private static async Task DelayAsync(int retry, CancellationToken cancellationToken)
-        {
-            if (retry >= MaxRetries)
-            {
-                throw new GraphlessDBThroughputExceededException("DynamoDB did not process every item in the batch");
-            }
-
-            await Task.Delay(TimeSpan.FromMilliseconds(25 << retry), cancellationToken);
         }
 
         public async Task<WriteRDFTriplesResponse> WriteRDFTriplesAsync(
@@ -122,7 +109,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                 var consumedCapacity = FromConsumedCapacity(response.ConsumedCapacity);
                 for (var retry = 0; response.UnprocessedItems?.Count > 0; retry++)
                 {
-                    await DelayAsync(retry, cancellationToken);
+                    await AmazonDynamoDBClientExtensions.DelayRetryAsync(retry, cancellationToken);
                     response = await BatchWriteItemAsync(
                         new BatchWriteItemRequest
                         {

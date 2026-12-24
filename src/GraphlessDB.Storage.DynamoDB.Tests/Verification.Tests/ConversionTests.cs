@@ -17,6 +17,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
+using GraphlessDB.DynamoDB;
 using GraphlessDB.DynamoDB.Transactions;
 using GraphlessDB.DynamoDB.Transactions.Internal;
 using GraphlessDB.DynamoDB.Transactions.Storage;
@@ -63,6 +64,80 @@ namespace GraphlessDB.Verification.Tests
                 new() { M = Texts.Zip(simple).ToDictionary(p => p.First, p => p.Second) },
             ];
             return [.. nested, new() { L = [.. nested] }, new() { M = nested.Select((v, i) => (v, i)).ToDictionary(p => $"k{p.i}", p => p.v) }];
+        }
+
+        [TestMethod]
+        public void EveryKindOfAttributeValueIsCreatedOrRefused()
+        {
+            var one = new AttributeValue("a");
+            var bytes = new MemoryStream([1, 2]);
+            Assert.AreEqual(Show(new AttributeValue { S = " " }), Show(AttributeValueFactory.CreateS(" ")));
+            Assert.AreEqual(Show(new AttributeValue { N = "-1.5" }), Show(AttributeValueFactory.CreateN("-1.5")));
+            Assert.AreEqual(Show(new AttributeValue { B = bytes }), Show(AttributeValueFactory.CreateB(bytes)));
+            Assert.AreEqual(Show(new AttributeValue { SS = ["a", "b"] }), Show(AttributeValueFactory.CreateSS(["a", "b"])));
+            Assert.AreEqual(Show(new AttributeValue { NS = ["1", "2"] }), Show(AttributeValueFactory.CreateNS(["1", "2"])));
+            Assert.AreEqual(Show(new AttributeValue { BS = [bytes] }), Show(AttributeValueFactory.CreateBS([bytes])));
+            Assert.AreEqual(Show(new AttributeValue { L = [one] }), Show(AttributeValueFactory.CreateL([one])));
+            Assert.AreEqual(Show(new AttributeValue { M = new() { ["k"] = one } }), Show(AttributeValueFactory.CreateM(new() { ["k"] = one })));
+            foreach (var value in Booleans)
+            {
+                Assert.AreEqual(Show(new AttributeValue { BOOL = value }), Show(AttributeValueFactory.CreateBOOL(value)));
+                Assert.AreEqual(value, AttributeValueFactory.CreateNULL(value).NULL);
+            }
+
+            Assert.ThrowsException<ArgumentException>(() => AttributeValueFactory.CreateS(null!));
+            Assert.ThrowsException<ArgumentException>(() => AttributeValueFactory.CreateS(""));
+            Assert.ThrowsException<ArgumentException>(() => AttributeValueFactory.CreateN(null!));
+            Assert.ThrowsException<ArgumentException>(() => AttributeValueFactory.CreateN(""));
+            Assert.ThrowsException<ArgumentException>(() => AttributeValueFactory.CreateN(" "));
+            Assert.ThrowsException<ArgumentNullException>(() => AttributeValueFactory.CreateB(null!));
+            Assert.ThrowsException<ArgumentNullException>(() => AttributeValueFactory.CreateSS(null!));
+            Assert.ThrowsException<ArgumentNullException>(() => AttributeValueFactory.CreateNS(null!));
+            Assert.ThrowsException<ArgumentNullException>(() => AttributeValueFactory.CreateBS(null!));
+            Assert.ThrowsException<ArgumentNullException>(() => AttributeValueFactory.CreateL(null!));
+            Assert.ThrowsException<ArgumentNullException>(() => AttributeValueFactory.CreateM(null!));
+            Assert.ThrowsException<ArgumentException>(() => AttributeValueFactory.CreateSS([]));
+            Assert.ThrowsException<ArgumentException>(() => AttributeValueFactory.CreateNS([]));
+            Assert.ThrowsException<ArgumentException>(() => AttributeValueFactory.CreateBS([]));
+            Assert.ThrowsException<ArgumentException>(() => AttributeValueFactory.CreateL([]));
+            Assert.ThrowsException<ArgumentException>(() => AttributeValueFactory.CreateM([]));
+        }
+
+        [TestMethod]
+        public void EveryKindOfRequestGivesItsTableAndReturnValues()
+        {
+            var old = ReturnValue.ALL_OLD;
+            var put = new TransactWriteItem { Put = new Put { TableName = "t" } };
+            var update = new TransactWriteItem { Update = new Update { TableName = "t" } };
+            var delete = new TransactWriteItem { Delete = new Delete { TableName = "t" } };
+            var check = new TransactWriteItem { ConditionCheck = new ConditionCheck { TableName = "t" } };
+            foreach (var (request, returnValues) in new (AmazonDynamoDBRequest, ReturnValue?)[]
+            {
+                (new GetItemRequest { TableName = "t" }, null),
+                (new PutItemRequest { TableName = "t", ReturnValues = old }, old),
+                (new UpdateItemRequest { TableName = "t", ReturnValues = old }, old),
+                (new DeleteItemRequest { TableName = "t", ReturnValues = old }, old),
+                (new PutItemRequest { TableName = "t" }, null),
+                (new UpdateItemRequest { TableName = "t" }, null),
+                (new DeleteItemRequest { TableName = "t" }, null),
+                (new TransactWriteItemsRequest { TransactItems = [put] }, null),
+                (new TransactWriteItemsRequest { TransactItems = [update] }, null),
+                (new TransactWriteItemsRequest { TransactItems = [delete] }, null),
+                (new TransactWriteItemsRequest { TransactItems = [check] }, null),
+                (new TransactWriteItemsRequest { TransactItems = [put, update, delete, check] }, null),
+            })
+            {
+                Assert.AreEqual("t", request.GetTableName());
+                Assert.AreEqual(returnValues, request.GetReturnValues());
+            }
+
+            // More than one table, none, and no kind of write
+            var other = new TransactWriteItem { Put = new Put { TableName = "other" } };
+            Assert.ThrowsException<InvalidOperationException>(() => new TransactWriteItemsRequest { TransactItems = [put, other] }.GetTableName());
+            Assert.ThrowsException<InvalidOperationException>(() => new TransactWriteItemsRequest { TransactItems = [] }.GetTableName());
+            Assert.ThrowsException<NotSupportedException>(() => new TransactWriteItemsRequest { TransactItems = [new()] }.GetTableName());
+            Assert.ThrowsException<NotSupportedException>(() => new ScanRequest { TableName = "t" }.GetTableName());
+            Assert.IsNull(new ScanRequest { TableName = "t" }.GetReturnValues());
         }
 
         [TestMethod]

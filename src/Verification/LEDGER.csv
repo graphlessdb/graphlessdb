@@ -360,10 +360,10 @@ GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions/TransactionVersion.cs,Trusted
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions/UnknownCompletedTransactionException.cs,Trusted,,
 GraphlessDB.Storage.DynamoDB/DynamoDB/AmazonDynamoDBClientExtensions.cs,Todo,2,
 GraphlessDB.Storage.DynamoDB/DynamoDB/AmazonDynamoDBKeyService.cs,Todo,2,
-GraphlessDB.Storage.DynamoDB/DynamoDB/AmazonDynamoDBRequestExtensions.cs,Todo,2,
-GraphlessDB.Storage.DynamoDB/DynamoDB/AttributeValueFactory.cs,Todo,2,
+GraphlessDB.Storage.DynamoDB/DynamoDB/AmazonDynamoDBRequestExtensions.cs,Tested,,GraphlessDB.Storage.DynamoDB.Tests/Verification.Tests/ConversionTests.cs#EveryKindOfRequestGivesItsTableAndReturnValues
+GraphlessDB.Storage.DynamoDB/DynamoDB/AttributeValueFactory.cs,Tested,,GraphlessDB.Storage.DynamoDB.Tests/Verification.Tests/ConversionTests.cs#EveryKindOfAttributeValueIsCreatedOrRefused
 GraphlessDB.Storage.DynamoDB/DynamoDB/BatchWriteItemOptions.cs,Trusted,,
-GraphlessDB.Storage.DynamoDB/DynamoDB/BatchWriteItemRequestExtensions.cs,Todo,2,
+GraphlessDB.Storage.DynamoDB/DynamoDB/BatchWriteItemRequestExtensions.cs,Tested,,GraphlessDB.Storage.DynamoDB.Tests/DynamoDB.Tests/BatchWriteItemTests.cs#EveryWriteIsInOneBatch
 GraphlessDB.Storage.DynamoDB/DynamoDB/IAmazonDynamoDBKeyService.cs,Trusted,,
 GraphlessDB.Storage.DynamoDB/DynamoDB/ITableSchemaService.cs,Trusted,,
 GraphlessDB.Storage.DynamoDB/DynamoDB/TableSchemaService.cs,Todo,2,

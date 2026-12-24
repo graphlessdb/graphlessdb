@@ -11,6 +11,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
+using GraphlessDB.Domain.Graph;
+using Decision = GraphlessDB.Verified.StoreDecision;
 
 namespace GraphlessDB.DynamoDB
 {
@@ -25,48 +27,36 @@ namespace GraphlessDB.DynamoDB
             var batchedRequests = request.ToBatchedRequests(options.BatchSize);
             foreach (var batchedRequest in batchedRequests)
             {
-                await source.BatchWriteItemWithRetryAsync(batchedRequest, options, cancellationToken);
+                await source.BatchWriteItemWithRetryAsync(batchedRequest, cancellationToken);
             }
         }
 
         private static async Task BatchWriteItemWithRetryAsync(
             this IAmazonDynamoDB source,
             BatchWriteItemRequest request,
-            BatchWriteItemOptions options,
             CancellationToken cancellationToken)
         {
-            var remainingRequest = request;
-            var remainingResponse = await source.BatchWriteItemAsync(remainingRequest, cancellationToken);
-            var backoff = options.InitialBackoff;
-            var attempt = 0;
-            while (remainingResponse.UnprocessedItems.Count > 0)
+            var response = await source.BatchWriteItemAsync(request, cancellationToken);
+            for (var retry = 0; response.UnprocessedItems?.Count > 0; retry++)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                if (options.MaxAttempts.HasValue && attempt > options.MaxAttempts.Value)
-                {
-                    throw new InvalidOperationException("Maximum attempts exceeded");
-                }
-
-                // _logger.LogWarning("UnprocessedItems present, will retry. RetryIntervalSeconds = {RetryIntervalSeconds}", backoff.TotalSeconds);
-                await Task.Delay(backoff, cancellationToken);
-
-                // Update backoff amount
-                backoff *= options.BackoffMultiplier;
-                if (backoff > options.MaxBackoff)
-                {
-                    backoff = options.MaxBackoff;
-                }
-
-                remainingRequest = new BatchWriteItemRequest
-                {
-                    RequestItems = remainingResponse.UnprocessedItems,
-                    ReturnConsumedCapacity = remainingRequest.ReturnConsumedCapacity,
-                    ReturnItemCollectionMetrics = remainingRequest.ReturnItemCollectionMetrics,
-                };
-
-                remainingResponse = await source.BatchWriteItemAsync(remainingRequest, cancellationToken);
+                await DelayRetryAsync(retry, cancellationToken);
+                response = await source.BatchWriteItemAsync(
+                    new BatchWriteItemRequest
+                    {
+                        RequestItems = response.UnprocessedItems,
+                        ReturnConsumedCapacity = request.ReturnConsumedCapacity,
+                        ReturnItemCollectionMetrics = request.ReturnItemCollectionMetrics,
+                    },
+                    cancellationToken);
             }
+        }
+
+        // DynamoDB can leave part of a batch undone, for example if it is busy
+        internal static Task DelayRetryAsync(int retry, CancellationToken cancellationToken)
+        {
+            return Decision.__default.RetryRest(retry)
+                ? Task.Delay(TimeSpan.FromMilliseconds((int)Decision.__default.RetryMilliseconds(retry)), cancellationToken)
+                : throw new GraphlessDBThroughputExceededException("DynamoDB did not process every item in the batch");
         }
     }
 }

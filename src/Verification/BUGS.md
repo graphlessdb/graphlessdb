@@ -145,6 +145,8 @@ the numbers stable, because tests refer to them.
 | 137 | [Committed delete is undone](#137-committed-delete-is-undone) | Lost write | Reading the code to extend the TLA+ model | Fixed 2026-12-24 |
 | 138 | [A read without its lock returns uncommitted data](#138-a-read-without-its-lock-returns-uncommitted-data) | Wrong value | Reading the code to extend the TLA+ model | Fixed 2026-12-24 |
 | 139 | [A leftover lock is reported as a failed condition](#139-a-leftover-lock-is-reported-as-a-failed-condition) | Wrong error, although no condition was given | A recorded run that `Transactions.tla` does not allow | Fixed 2026-12-24 |
+| 140 | [Removing rows never gives up or waits](#140-removing-rows-never-gives-up-or-waits) | Endless loop, and more load on a busy table | Reading the code | Fixed 2026-12-24 |
+| 141 | [A table named by its ARN is refused](#141-a-table-named-by-its-arn-is-refused) | Error on every use | Reading the code | Fixed 2026-12-24 |
 
 Bugs 1 to 8, 11 to 14, 19 and 21 to 47 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were
 reproduced in the C#, and 14 and 31 to 46 on DynamoDB Local as well as in memory, apart from 43. Bug 44 could be
@@ -156,6 +158,9 @@ for 31 to 47 in `WholeTransactionTests`. Bug 7 was seen only in the model. Bugs 
 Bugs 20 and 48 to 64 are in the four stores. `StoreContractTests` runs the same tests on each store, and
 `StoreComparison` compares them on random requests. All were reproduced before they were fixed, except
 55, the unprocessed keys in 56, 61 and the empty value in 62, whose tests were written with the fix and fail if it is removed.
+
+Bugs 140 and 141 are in `GraphlessDB.Storage.DynamoDB`, in code that only DynamoDB needs, so the in-memory store has no equivalent. Their
+tests are in `BatchWriteItemTests` and `TableSchemaServiceTests`, and failed before the fix.
 
 Bugs 65 to 89 are in the graph. `GraphContractTests` runs the same tests on the in-memory and file stores and on
 DynamoDB Local; the tests for 77 to 82 are in `GraphValuesTests`, and for 89 in the tests of each event processor. All were
@@ -1355,6 +1360,25 @@ it first, that request failed, and its exception went to the caller: a condition
 
 - Fixed by: trying again whether or not the release succeeds. If the item is still locked, the caller is told that.
 - Tests: `Bug139LeftoverLockReleasedByAnotherProcessIsNotAFailure`, and the recorded runs.
+
+### 140. Removing rows never gives up or waits
+
+`RemoveRdfTriplesAsync` and `BatchWriteItemAsync` ask DynamoDB again for what it left undone. The limit on attempts was compared with a
+count that never changed, and could not be set in any case. Neither could the waits, which were zero. So while a table was busy they
+sent requests without a pause, for ever.
+
+- Fixed by: waiting 25 ms, and twice as long each time, then failing with `GraphlessDBThroughputExceededException` after 7 retries, as the store
+  has since bug 55. Both now use the same decision, in `StoreDecision.dfy`. `StoreContract.dfy` proves that the waits grow and that they end.
+- Tests: `Bug140BusyDynamoDBIsGivenTimeBeforeEachRetry`, `Bug140RetriesEndIfDynamoDBStaysBusy`. The responses are simulated, as in 55.
+- `MaxAttempts`, `InitialBackoff`, `MaxBackoff` and `BackoffMultiplier` of `BatchWriteItemOptions` still cannot be set, and are not used.
+
+### 141. A table named by its ARN is refused
+
+DynamoDB accepts the ARN of a table in place of its name. The table's keys were kept under the name in the response, then looked up by what was
+asked for, which failed with `KeyNotFoundException`. Asking again also failed, as the name was already there.
+
+- Fixed by: keeping them under what was asked for.
+- Test: `Bug141TableCanBeNamedByItsArn`. The response is simulated.
 
 ## Stored data affected by these fixes
 

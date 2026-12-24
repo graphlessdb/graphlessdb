@@ -308,6 +308,21 @@ module StoreDecision {
     found <= limit
   }
 
+  predicate RetryRest(retry: nat)
+    decreases retry
+  {
+    retry < 7
+  }
+
+  function RetryMilliseconds(retry: nat): nat
+    decreases retry
+  {
+    if retry == 0 then
+      25
+    else
+      2 * RetryMilliseconds(retry - 1)
+  }
+
   import opened LockDecision
 
   datatype Version = Version(node: int, edges: int)
@@ -2217,6 +2232,21 @@ namespace GraphlessDB.Verified.StoreDecision {
     public static bool ReadOn(BigInteger found, BigInteger limit, bool mayHaveMore)
     {
       return (mayHaveMore) && ((found) <= (limit));
+    }
+    public static bool RetryRest(BigInteger retry) {
+      return (retry) < (new BigInteger(7));
+    }
+    public static BigInteger RetryMilliseconds(BigInteger retry) {
+      BigInteger _0___accumulator = BigInteger.One;
+    TAIL_CALL_START: ;
+      if ((retry).Sign == 0) {
+        return (new BigInteger(25)) * (_0___accumulator);
+      } else {
+        _0___accumulator = (_0___accumulator) * (new BigInteger(2));
+        BigInteger _in0 = (retry) - (BigInteger.One);
+        retry = _in0;
+        goto TAIL_CALL_START;
+      }
     }
   }
 

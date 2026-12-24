@@ -38,7 +38,8 @@ namespace GraphlessDB.DynamoDB
                 }
 
                 var fetchedSchema = await _client.DescribeTableAsync(new DescribeTableRequest(tableName), cancellationToken);
-                _tableSchemaCache = _tableSchemaCache.Add(fetchedSchema.Table.TableName, [.. fetchedSchema.Table.KeySchema]);
+                // Not the name in the response, which differs if the table was asked for by its ARN
+                _tableSchemaCache = _tableSchemaCache.Add(tableName, [.. fetchedSchema.Table.KeySchema]);
                 return _tableSchemaCache[tableName];
             }
             finally

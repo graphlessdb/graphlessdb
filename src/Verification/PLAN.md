@@ -97,6 +97,10 @@ and 14).
 - What an item is held for, and how conditions and updates are rewritten, are proved code that ships.
 - **Not proved:** that stored records read back as they were written. It is tested, in both directions, so those files are `Tested`.
 - Recorded runs of the C# were first compared with the model in T4 below. The files that make the requests are `Modelled` since then.
+- The code under them, in `DynamoDB/`, was dealt with on 2026-12-24, and bugs 140 and 141 fixed. The three files that convert values and
+  requests are `Tested`. How long to wait for a busy table, and when to give up, are proved code that ships.
+- **Not done:** `AmazonDynamoDBClientExtensions`, `AmazonDynamoDBKeyService` and `TableSchemaService` stay `Todo`. They wait for requests that
+  are not in `Transactions.tla`, so they fit no group.
 
 - Prove: all or nothing across any number of items and requests, including quick
   transactions, batching, conflicts between transactions, and housekeeping.
