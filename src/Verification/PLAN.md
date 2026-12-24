@@ -59,6 +59,11 @@ These need a change to stored data or the public API, so nothing was changed.
 
 1. **Deleted edges:** the `hadOut` row of a deleted edge has the ids of its two nodes the other way round from `out`, `in` and `hadIn`. Nothing in the
    library reads these rows. Should new rows be written the right way round, although those already stored would differ?
+2. **Values as text:** `GraphSerializationService` writes some types, such as `DateTimeOffset`, `uint` and `byte`, with `ToString()`. That depends on the
+   computer's language settings and does not sort in order. Found by reading, not reproduced. Should they be written as sortable text, or refused?
+3. **Making connections from lists:** `ConnectionExtensions.FromCursor*` and `ToCursor*` say that there is no other page even when there is, and
+   `GetPagedConnection` includes the item that it should start after. Nothing in the library uses them, and existing tests expect it. Change or remove them?
+4. **Sorting edge keys:** `EdgeKey.CompareTo(null)` is -1, so that null sorts last. .NET expects null first. An existing test expects -1. Change it?
 
 ## Goal 1: Dafny
 
@@ -190,8 +195,9 @@ and 14).
 - One engine that follows the proof replaces the 38 files that ran queries. When a page is full, where to go on from a
   cursor, whose turn it is in a zip, and what comparisons mean are proved code that ships.
 - **Assumed:** the graph does not change between pages.
-- **Not done:** the C# around the decisions, and the filters other than their comparisons, are tested, not proved. So the files
-  stay `Todo` in the ledger.
+- **2026-12-24:** the 12 files that make no requests are `Tested`: how queries are built, changed and looked up, and the filters.
+- **Not proved:** in those files, only what comparisons mean is proved. The rest is tested for every kind of query, result and filter.
+- **Not done:** the 17 files that make requests are still `Todo`.
 
 - Define what each query means on a plain in-memory graph, then prove that each
   executor and filter returns the same result.
@@ -207,8 +213,11 @@ and 14).
   be, that walks and searches are exact and end, that giving nodes new keys changes nothing else, and that batches lose nothing.
 - Which edges a tree accepts, and when a batch is full, are proved code that ships.
 - `GeneratedCodeTests` compiles the generated code for every kind of entity and property, and checks each class and method in it.
-- **Not done:** closing the ledger. The C# around the proved decisions, in every phase, is tested against the same specifications
-  but not proved. It fits none of the three groups, so it stays `Todo`.
+- **2026-12-24:** the 20 files that make no requests are `Tested`. The whole text of the generated code is compared with `GeneratedCode.txt`, so
+  no change to it goes unseen, and every kind of invalid schema has a test.
+- **Not proved:** how a schema is read, what code is generated from it, and when lists, dictionaries and graphs are equal. The generator runs inside the
+  compiler and does not use the proved code.
+- **Not done:** `Retry` and `GraphDBExtensions` make requests, and are still `Todo`.
 
 - Prove the collection and tree helpers in `GraphlessDB.Core`.
 - `GraphlessDB.Analyzers` generates code at build time. Proving a Roslyn generator is

@@ -61,12 +61,7 @@ namespace GraphlessDB.Collections
         public static TNode? TryGetNode<TKey, TNode>(this ImmutableTree<TKey, TNode> source, TKey key)
             where TKey : notnull
         {
-            if (source.Nodes.ByKey.TryGetValue(key, out var node))
-            {
-                return node;
-            }
-
-            return default;
+            return source.Nodes.ByKey.GetValueOrDefault(key);
         }
 
         public static TKey GetSingleChildNodeKey<TKey, TNode>(this ImmutableTree<TKey, TNode> source, TKey key)
@@ -122,12 +117,7 @@ namespace GraphlessDB.Collections
         public static TKey GetParentKey<TKey, TNode>(this ImmutableTree<TKey, TNode> source, TKey key)
             where TKey : notnull
         {
-            if (source.TryGetParentKey(key, out var parentKey))
-            {
-                return parentKey ?? throw new InvalidOperationException();
-            }
-
-            throw new InvalidOperationException();
+            return source.TryGetParentKey(key, out var parentKey) ? parentKey! : throw new InvalidOperationException();
         }
 
         public static bool TryGetParentKey<TKey, TNode>(this ImmutableTree<TKey, TNode> source, TKey key, out TKey? parentKey)
@@ -268,7 +258,7 @@ namespace GraphlessDB.Collections
                 Edges = source.Edges with
                 {
                     ByInKey = GetByInKey(source, edge),
-                    ByOutKey = GetByOutKey(source, edge)
+                    ByOutKey = source.Edges.ByOutKey.Add(childOutKey, [edge])
                 }
             };
         }
@@ -281,12 +271,12 @@ namespace GraphlessDB.Collections
         {
             while (!key.Equals(ancestorKey))
             {
-                if (!source.TryGetParentKey(key, out var parentKey) || parentKey == null)
+                if (!source.TryGetParentKey(key, out var parentKey))
                 {
                     return false;
                 }
 
-                key = parentKey;
+                key = parentKey!;
             }
 
             return true;
@@ -308,16 +298,6 @@ namespace GraphlessDB.Collections
             return new ImmutableTree<TKey, TNode>(
                 new ImmutableNodeList<TNode, TKey>(source.Nodes.ByKey.ToDictionary(kv => keySelector(kv.Key), kv => kv.Value).ToImmutableDictionary()),
                 new ImmutableEdgeList<KeyPair<TKey>, TKey>(GetEdges(source.Edges.ByInKey), GetEdges(source.Edges.ByOutKey)));
-        }
-
-        private static ImmutableDictionary<TKey, ImmutableList<KeyPair<TKey>>> GetByOutKey<TKey, TNode>(ImmutableTree<TKey, TNode> source, KeyPair<TKey> edge) where TKey : notnull
-        {
-            if (source.Edges.ByOutKey.TryGetValue(edge.OutKey, out var value))
-            {
-                return source.Edges.ByOutKey.SetItem(edge.OutKey, value.Add(edge));
-            }
-
-            return source.Edges.ByOutKey.Add(edge.OutKey, [edge]);
         }
 
         private static ImmutableDictionary<TKey, ImmutableList<KeyPair<TKey>>> GetByInKey<TKey, TNode>(ImmutableTree<TKey, TNode> source, KeyPair<TKey> edge) where TKey : notnull

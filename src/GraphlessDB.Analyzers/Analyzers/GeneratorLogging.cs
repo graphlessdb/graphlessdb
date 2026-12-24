@@ -40,51 +40,36 @@ namespace GraphlessDB.Analyzers
         {
             lock (s_lock)
             {
-                try
+                if (s_logFilePath is null)
                 {
-                    if (s_logFilePath is null)
-                    {
-                        return;
-                    }
-                    if (File.Exists(s_logFilePath) is false)
-                    {
-                        File.WriteAllText(s_logFilePath, string.Empty);
-                    }
-                    if (messageLogLevel < s_loggingLevel)
-                    {
-                        return;
-                    }
-                    string _logMessage = message + "\n";
-                    if (messageLogLevel > LoggingLevel.Info)
-                    {
-                        _logMessage = $"[{messageLogLevel} start]\n" + _logMessage + $"[{messageLogLevel} end]\n\n";
-                    }
-                    if (!s_logMessages.Contains(_logMessage))
-                    {
-                        File.AppendAllText(s_logFilePath, _logMessage);
-                        s_logMessages.Add(_logMessage);
-                    }
+                    return;
                 }
-                catch (Exception ex)
+                if (File.Exists(s_logFilePath) is false)
                 {
-                    if (s_logFilePath is null)
-                    {
-                        return;
-                    }
-                    File.AppendAllText(s_logFilePath, $"[-] Exception occurred in logging: {ex.Message} \n");
+                    File.WriteAllText(s_logFilePath, string.Empty);
+                }
+                if (messageLogLevel < s_loggingLevel)
+                {
+                    return;
+                }
+                string _logMessage = message + "\n";
+                if (messageLogLevel > LoggingLevel.Info)
+                {
+                    _logMessage = $"[{messageLogLevel} start]\n" + _logMessage + $"[{messageLogLevel} end]\n\n";
+                }
+                if (!s_logMessages.Contains(_logMessage))
+                {
+                    File.AppendAllText(s_logFilePath, _logMessage);
+                    s_logMessages.Add(_logMessage);
                 }
             }
         }
 
         public static void EndLogging()
         {
-            if (s_logFilePath is null)
-            {
-                return;
-            }
             if (File.Exists(s_logFilePath))
             {
-                File.AppendAllText(s_logFilePath, $"[+] Logging ended at {GetDateTimeUtc()}\n");
+                File.AppendAllText(s_logFilePath!, $"[+] Logging ended at {GetDateTimeUtc()}\n");
             }
         }
 

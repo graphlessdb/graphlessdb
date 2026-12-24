@@ -142,11 +142,13 @@ def run(tool, copy, project, names, faults, left, reached, jobs):
 
 
 def report(files, faults, noticed, reached, args, named):
-    harmless = {(r["file"], r["kind"], r["code"]) for r in rows(HARMLESS)} if HARMLESS.exists() else set()
+    # The code of a fault is cut off if it is long
+    harmless = [(r["file"], r["kind"], r["code"]) for r in rows(HARMLESS)] if HARMLESS.exists() else []
+    is_harmless = lambda f: any((file, kind) == (f["File"], f["Kind"]) and (code == f["Code"] or len(f["Code"]) >= 100 and code.startswith(f["Code"])) for file, kind, code in harmless)
     totals = {f: collections.Counter() for f in files}
     missed = []
     for i, f in faults.items():
-        kind = "caught" if noticed.get(i) else "harmless" if (f["File"], f["Kind"], f["Code"]) in harmless else "missed"
+        kind = "caught" if noticed.get(i) else "harmless" if is_harmless(f) else "missed"
         totals[f["File"]][kind] += 1
         if kind == "missed":
             missed.append(f"{f['File']}:{f['Line']}: {f['Kind']}: {f['Code']}{'' if reached[i] or f['IsStatic'] else ' (not reached)'}")

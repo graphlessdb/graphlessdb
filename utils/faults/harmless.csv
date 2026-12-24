@@ -12,3 +12,14 @@ GraphlessDB.Domain/Domain.Graph.Services/SortableNumber.cs,literal,0 in pointAt 
 GraphlessDB.Domain/Domain.Graph.Services/SortableNumber.cs,literal,false in false,The size of zero is the same with either sign
 GraphlessDB.Storage.InMemory/Storage.Services.InMemory/InMemoryRDFTripleStoreTable.cs,literal,"0 in index.KeyComparer.Compare(key, lowerBound) < 0",The key that is the lower bound itself matches too
 GraphlessDB.Domain/Domain.Graph/MutationId.cs,literal,"$""{_index}-{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(_clientMutationId)))}"" in $""{_index}-{C",What is added at the end is cut off
+GraphlessDB.Query/Query/StringFilterExtensions.cs,always,source.Ge != null,Every text is at or after null
+GraphlessDB.Core/Collections/ImmutableStructuralEqualityComparer.cs,literal,0 in = 0,Where a hash code starts from does not matter
+GraphlessDB.Analyzers/Analyzers/GraphlessDBSchemaIncrementalSourceGenerator.cs,left out,"GeneratorLogging.LogMessage($""IsGraphlessDBAttribute"");",Nothing is logged unless a developer changes the code to set a path
+GraphlessDB.Analyzers/Analyzers/GraphlessDBSchemaIncrementalSourceGenerator.cs,literal,"$""IsGraphlessDBAttribute"" in $""IsGraphlessDBAttribute""",Nothing is logged unless a developer changes the code to set a path
+GraphlessDB.Analyzers/Analyzers/GraphlessDBSchemaIncrementalSourceGenerator.cs,left out,"GeneratorLogging.LogMessage($""GetGraphSchema"");",Nothing is logged unless a developer changes the code to set a path
+GraphlessDB.Analyzers/Analyzers/GraphlessDBSchemaIncrementalSourceGenerator.cs,literal,"$""GetGraphSchema"" in $""GetGraphSchema""",Nothing is logged unless a developer changes the code to set a path
+GraphlessDB.Analyzers/Analyzers/GraphlessDBSchemaIncrementalSourceGenerator.cs,left out,"GeneratorLogging.LogMessage($""GetGraphlessDBModels [{attributeList.Count} attributes]"");",Nothing is logged unless a developer changes the code to set a path
+GraphlessDB.Analyzers/Analyzers/GraphlessDBSchemaIncrementalSourceGenerator.cs,literal,"$""GetGraphlessDBModels [{attributeList.Count} attributes]"" in $""GetGraphlessDBModels [{attributeList.Count} attributes]""",Nothing is logged unless a developer changes the code to set a path
+GraphlessDB.Analyzers/Analyzers/GraphlessDBSchemaIncrementalSourceGenerator.cs,left out,"GeneratorLogging.LogMessage(ex.ToString(), LoggingLevel.Error);",Nothing is logged unless a developer changes the code to set a path
+GraphlessDB.Analyzers/Analyzers/GraphlessDBSchemaIncrementalSourceGenerator.cs,always,"attribute.AttributeClass?.Name == ""GraphlessDBSchemaAttribute""",The compiler gives only those with this name
+GraphlessDB.Analyzers/Analyzers/GraphSchemaParser.cs,literal,1 in line.Length - kind.Length - 1,Two would also cut off the space before the {

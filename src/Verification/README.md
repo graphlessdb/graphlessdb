@@ -102,7 +102,7 @@ whatever the size of the pages, together they have exactly the items that the qu
 queries with plain lists on every store.
 
 Queries are trees, and `Trees.dfy` proves that they stay trees as they are built. The code generator is not proved.
-`GeneratedCodeTests` compiles what it generates, and checks it against the schema.
+`GeneratedCodeTests` compiles what it generates, checks it against the schema, and compares all of its text with `GeneratedCode.txt`.
 
 ## What is and is not covered
 

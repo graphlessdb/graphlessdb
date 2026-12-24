@@ -10,8 +10,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\GraphlessDB.Analyzers\GraphlessDB.Analyzers.csproj" />
+    <ProjectReference Include="..\GraphlessDB.Analyzers\GraphlessDB.Analyzers.csproj" Aliases="global,Analyzers" />
     <ProjectReference Include="..\GraphlessDB\GraphlessDB.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="GeneratedCode.txt" />
   </ItemGroup>
 
   <ItemGroup>
