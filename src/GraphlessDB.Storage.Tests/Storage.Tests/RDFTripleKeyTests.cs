@@ -35,7 +35,13 @@ namespace GraphlessDB.Storage.Tests
                 }
             }
 
-            // The first part that differs decides
+            // The first part that differs decides, whatever comes after it
+            Assert.IsTrue(new RDFTripleKey("a", "b") < new RDFTripleKey("b", "a"));
+            Assert.IsTrue(new RDFTripleKey("b", "a") > new RDFTripleKey("a", "b"));
+
+            // Nothing comes before any key
+            Assert.IsTrue(new RDFTripleKey("a", "a").CompareTo(null) > 0);
+
             static RDFTripleKey[] Keys(string a) => [new RDFTripleKey(a, "p"), new RDFTripleKey("s", a)];
         }
 

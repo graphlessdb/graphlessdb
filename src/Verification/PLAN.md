@@ -13,7 +13,7 @@ is in exactly one of these groups, and none is unclassified**:
 | --- | --- | --- |
 | **Proved** | Logic written in Dafny, with the C# generated from it | Machine-checked proof of the code that ships |
 | **Modelled** | The order of I/O calls, in any of the TLA+ specifications | The specification is checked, plus recorded runs of the C# are checked against that same specification |
-| **Tested** | Conversions between formats, such as JSON and the types of the AWS SDK. No requests, and any decision has moved to Dafny | A test of every case, named in the ledger. This is not proof |
+| **Tested** | Code that makes no requests, such as conversions between formats, keys and counters. Any real decision has moved to Dafny | A test of every case, named in the ledger. This is not proof |
 | **Trusted** | Wiring, data types, SDK calls, and the assumptions below | Listed by name, kept free of decisions, tested |
 
 The target is for no branching logic to be in the trusted group. A build check
@@ -122,8 +122,8 @@ and 14).
   in time. DynamoDB applies its writes itself, so that it does so as `StoreDecision.dfy` says is tested against
   DynamoDB Local. So the files stay `Todo` in the ledger, apart from those below.
 - **2026-12-24:** bugs 142 to 144 are fixed. The four files that only convert requests, items and predicates are `Tested`.
-- `EveryCaseTests` also covers the in-memory table, the registration of its services, and the consumed capacity, and `Bug144` tests cover the
-  keys. Those files make no requests, but are not conversions, so they stay `Todo`.
+- The in-memory table, the registration of its services, the consumed capacity and the keys are `Tested` too. They make no requests, and
+  `EveryCaseTests` and the `Bug144` tests cover every case. That the parts of a key are compared in order is still decided in C#.
 - `StoreTraceTests` records the cache, and the events of the in-memory and file stores, for `ScopeCache.tla` and `Events.tla`. Each line is one
   step of the specification. 400 runs for each seed are allowed, and all of 30 deliberate faults in the C# are caught, 20 of them by TLC and the
   others by the tests that record. The six files are `Modelled`.
@@ -141,7 +141,7 @@ and 14).
   - The integrity checker reads a page at a time, so it can report rows that are written while it reads. Only its requests are modelled, not
     what it makes of the rows, which its unit tests cover. `ClearAllDataAsync` ends only once nothing else is writing.
   - `RunHouseKeepingAsync`, the consumed capacity and errors other than being busy are tested, but not recorded.
-  - What is left of this phase is the in-memory table, the registration of its services, the consumed capacity and the keys.
+- Nothing in this phase is left as `Todo`.
 
 - Write one specification of `IRDFTripleStore`, and show that the in-memory, file,
   DynamoDB and cached stores all meet it. The cache's staleness is part of it.

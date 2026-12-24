@@ -24,7 +24,7 @@ LOGIC = re.compile(
     r" [-+*/%<>] | \? .*:|\.(Where|First\w*|Single\w*|Last\w*|OrderBy\w*|ThenBy\w*|Any|All|"
     r"Skip\w*|Take\w*|GroupBy|Aggregate|SelectMany|Contains\w*|StartsWith|Substring|Split)\(")
 
-# Tested files only convert between formats, so must not wait for anything
+# Tested files make no requests, so must not wait for anything
 REQUEST = re.compile(r"\b(async|await|Task)\b")
 
 # The phase of PLAN.md that will verify each project
