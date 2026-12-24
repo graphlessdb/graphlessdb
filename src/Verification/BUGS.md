@@ -1,6 +1,6 @@
 # Bugs found by formal verification
 
-Every bug found while verifying GraphlessDB with Dafny, whether by a proof or by
+Every bug found while verifying GraphlessDB with Dafny and TLA+, whether by a proof or by
 reading the code closely enough to model it. Add new bugs at the end, and keep
 the numbers stable, because tests refer to them.
 
@@ -127,6 +127,12 @@ the numbers stable, because tests refer to them.
 | 119 | [Incomplete schemas are accepted](#119-incomplete-schemas-are-accepted) | Entities missing, with no message | Reading the code | Fixed 2026-12-24 |
 | 120 | [Names used twice are not reported](#120-names-used-twice-are-not-reported) | Unclear errors | Reading the code | Fixed 2026-12-24 |
 | 121 | [Node without CreatedAt does not compile](#121-node-without-createdat-does-not-compile) | Unclear errors | Checking the generated code | Fixed 2026-12-24 |
+| 122 | [Committed writes are reported as failed](#122-committed-writes-are-reported-as-failed) | Large writes made twice, or thought lost | TLC | Fixed 2026-12-24 |
+| 123 | [Finished write is reported as failed if removed](#123-finished-write-is-reported-as-failed-if-removed) | As 122, but rare | TLC | Fixed 2026-12-24 |
+| 124 | [Large writes can block each other for ever](#124-large-writes-can-block-each-other-for-ever) | Writes that never succeed | TLC | Fixed 2026-12-24 |
+| 125 | [Reads fail if an item is being written](#125-reads-fail-if-an-item-is-being-written) | Error when busy | Modelling for TLA+ | Fixed 2026-12-24 |
+| 126 | [Finishing a transaction sets its date back](#126-finishing-a-transaction-sets-its-date-back) | Transactions removed too soon | Modelling for TLA+ | Fixed 2026-12-24 |
+| 127 | [Write rolled back by another process is not retried](#127-write-rolled-back-by-another-process-is-not-retried) | Error when busy | Modelling for TLA+ | Fixed 2026-12-24 |
 
 Bugs 1 to 8, 11 to 14, 19 and 21 to 47 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were
 reproduced in the C#, and 14 and 31 to 46 on DynamoDB Local as well as in memory, apart from 43. Bug 44 could be
@@ -152,6 +158,11 @@ It has been replaced by one engine, `QuerySources`, which `Queries.dfy` describe
 
 Bugs 109 to 121 are in the core collections and the code generator. Each was reproduced before it was fixed. `RandomTreesAreAsTheProofSays`
 compares 500 random trees with a list of parents. `GeneratedCodeTests` generates code from schemas, compiles it, and calls everything in it.
+
+Bugs 122 to 127 are about what callers are told, and whether they ever succeed, which the Dafny proofs leave out. "Large" means a
+write of more than 100 items, or one made while quick transactions are turned off. 122 to 126 were reproduced before they were
+fixed, by `TransactionProgressTests`. The test for 127 was written with the fix, and fails without it. `BusyTransactionTests` makes 13,500
+random writes to busy items, with crashes and housekeeping, and checks what each caller was told.
 
 ## The fix for bugs 1, 2, 3, 4 and 7
 
@@ -1161,6 +1172,59 @@ Every node must have `CreatedAt: DateTime` in the schema. Without it, the genera
 - Fixed by: saying so.
 - Test: `Bug121NodesMustHaveCreatedAt`.
 
+### 122. Committed writes are reported as failed
+
+DynamoDB cancels a transactional request if another is writing to one of its items at that moment (`TransactionConflict`), and the
+AWS SDK does not try again. The library did not allow for this. If it happened while a large write was releasing its locks, the write
+had been committed but the caller got an exception. The graph then tried the write again. A lost response to the commit did the same.
+
+- Fixed by: once the outcome is decided, failing to release the locks is not an error. It is tried up to 5 times, and is then left to
+  whoever next needs the items, or to housekeeping. If an error turns out to have come after the commit, the call succeeds.
+- Specification: `CallersAreToldTheTruth` in `Transactions.tla`. `Bug122.cfg` and `Bug122LostResponse.cfg` show the bug.
+- Tests: `Bug122CommittedWriteIsNotReportedAsFailed` and three others, `CallersAreToldTheTruth`.
+
+### 123. Finished write is reported as failed if removed
+
+If another process finished a committed transaction, and housekeeping then removed it, the process that made it got
+`TransactionNotFoundException`. Housekeeping normally waits 5 minutes, so this needed a slow process or a short wait.
+
+- Fixed by: treating a transaction that has been removed after its outcome was decided as finished.
+- Specification: `Bug123.cfg` shows the bug.
+- Test: `Bug123CommittedWriteIsNotReportedAsFailedIfAnotherProcessRemovesIt`.
+
+### 124. Large writes can block each other for ever
+
+Large writes locked their items in the order given. Two that named the same items in different orders could each lock what the
+other needed, both give up, and both try again, without end. In the test, both failed 30 times out of 30.
+
+- Fixed by: `LockOrder`. Large writes and reads lock items in the same order, whatever order they are given in. Whoever has the last
+  item that is wanted by others can then always finish.
+- Specification: `EveryoneFinishes` in `Progress.tla`. `Bug124.cfg` shows the bug.
+- Tests: `Bug124LargeWritesToTheSameItemsDoNotBlockEachOtherForEver`, `Bug124LargeReadsLockInTheSameOrderAsWrites`.
+
+### 125. Reads fail if an item is being written
+
+DynamoDB also cancels a transactional read for the reason given in bug 122, and the exception went to the caller.
+
+- Fixed by: `BusyItems`, which tries again up to 5 times, waiting a little longer each time.
+- Test: `Bug125ReadsWaitForItemsBeingWritten`.
+
+### 126. Finishing a transaction sets its date back
+
+Committing or rolling back wrote the date that the process had in memory, which was that of the start of the transaction.
+Housekeeping could then remove the transaction as soon as it finished.
+
+- Fixed by: writing the current date.
+- Test: `Bug126FinishingATransactionUpdatesItsDate`.
+
+### 127. Write rolled back by another process is not retried
+
+A process that needs an item can roll back a transaction that has not been updated for 10 seconds. If that was a large write by the
+graph, its caller got `TransactionRolledBackException`, which the graph does not retry.
+
+- Fixed by: reporting it as `GraphlessDBConcurrencyException`, as for other conflicts.
+- Test: `Bug127WriteRolledBackByAnotherProcessCanBeRetried`.
+
 ## Stored data affected by these fixes
 
 - **Numbers (82):** negative `float`, `double` and `decimal` values are stored differently, and so are `float` and
@@ -1190,6 +1254,21 @@ Every node must have `CreatedAt: DateTime` in the schema. Without it, the genera
 
 - `AddNode`, `AddEdge` and `AddSubTree` on a tree throw an `ArgumentException` if the result would not be a tree.
 - Schemas that are incomplete, use a name twice, or have a node without `CreatedAt: DateTime` are refused. Generated files have new names.
+
+## Changes in behaviour from bugs 122 to 127
+
+- `CommitTransactionAsync`, and large writes and reads, can succeed while items are still locked. Committed reads are right
+  meanwhile. The next write to the items releases them once the transaction is 10 seconds old, and so does housekeeping, so it must be run.
+- Large writes and reads lock items in order of their keys, not in the order given.
+- Housekeeping still reports transactions that it cannot finish.
+
+## Known limits of transactions
+
+- A client that makes requests one at a time with a transaction id chooses the order in which items are locked. Two that choose
+  different orders can keep blocking each other.
+- A quick write that DynamoDB cancels because its items are busy is not tried again by the transaction library. The graph does so.
+- If the response to a commit is lost, and the transaction is finished and removed before the caller asks again, the caller is told
+  that the transaction was not found.
 
 ## Known limits of queries
 
@@ -1222,7 +1301,8 @@ needs no container. Putting bugs 11 to 13 back makes the same tests fail on both
 60 failed: 2 because of bug 11, and 7 because the tests were out of date. One of the 7
 expected bug 7.
 
-Nothing has been tested against DynamoDB in AWS.
+Nothing has been tested against DynamoDB in AWS. This matters most for bugs 122 and 125, because DynamoDB Local has not been seen
+to cancel a request for being busy. The tests imitate it from the AWS documentation.
 
 `RandomTransactionTests` runs the library in 700 random interleavings with crashes, and checks that
 items hold exactly what was committed. It fails if bug 31 is put back. It makes only one kind of write,
@@ -1243,3 +1323,6 @@ with mocks. `GraphContractTests` covers what they were for on real stores: 7,200
 file store and DynamoDB Local. Five other tests that required the old behaviour were changed.
 
 Fixing bugs 109 and 111 meant changing two unit tests that required the old behaviour.
+
+The mock request service in `AmazonDynamoDBWithTransactionsTests` said that every request had no items, so two tests stopped testing
+anything with the fix for bug 124. It now returns one for each item.

@@ -84,7 +84,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
 
         public async Task<TransactGetItemsResponse> TransactGetItemsAsync(TransactGetItemsRequest request, CancellationToken cancellationToken)
         {
-            var response = await client.TransactGetItemsAsync(
+            var response = await client.TransactGetItemsWhenFreeAsync(
                 new TransactGetItemsRequest
                 {
                     TransactItems = request

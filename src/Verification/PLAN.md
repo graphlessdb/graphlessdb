@@ -191,12 +191,22 @@ eventually happens.
 | T3 | Graph over DynamoDB: indexes that lag, the cache, stream events | What can a reader see, and when? |
 | T4 | Checks on the real system | Do recorded C# runs match the specification? |
 
+**Status, 2026-12-24:** T1 and T2 are done, and the 6 bugs found are fixed (122 to 127 in `BUGS.md`). T3 and T4 are not started.
+
+- **T1:** `Transactions.tla` follows the C# one DynamoDB request at a time, with crashes, housekeeping, busy items and lost responses.
+  It agrees with Phase 2 that transactions are all or nothing. It adds that callers are told what really happened.
+- **T2:** `Progress.tla` shows that large writes could block each other for ever, and that locking in one order prevents it.
+  Every call ends, and with housekeeping running no item stays locked.
+- **Limits:** TLC checks 1 to 3 clients, 1 or 2 items and 1 housekeeper. Each client makes one call, by one process. The largest
+  scenario has 4 million states. With busy items as well it has 12 million, which was run once and passed. Items that do not exist,
+  and reads, are left to the Dafny proofs.
+- **Assumed:** a process that is still running is not mistaken for one that has crashed, for progress only.
+
 - Total size 3. T1 and T2 come first, since they cover what the Dafny proof
   explicitly leaves out.
 - TLC checks small instances exhaustively, so it finds design faults but is not a
   proof. The Dafny proofs carry the unbounded guarantee.
-- TLC needs only Java, which is installed, and `tla2tools.jar`, which would be a new
-  download pinned to a version.
+- TLC needs only Java and `tla2tools.jar`, which `utils/run-tla.sh` downloads. The version is pinned, and its checksum checked.
 
 ## Suspected bugs to confirm
 

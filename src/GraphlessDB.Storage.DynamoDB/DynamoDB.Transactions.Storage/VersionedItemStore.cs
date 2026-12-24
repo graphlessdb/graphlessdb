@@ -31,7 +31,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         IAmazonDynamoDB amazonDynamoDB) : IVersionedItemStore
     {
         private const string ConditionalCheckFailed = "ConditionalCheckFailed";
-        private const int MaxReleaseAttempts = 5;
+        private const int MaxReleaseAttempts = BusyItems.MaxAttempts;
 
         public async Task<ImmutableDictionary<ItemKey, ItemTransactionState>> AcquireLocksAsync(
             Transaction transaction,
@@ -259,6 +259,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 {
                     // Another process driving this transaction changed an item after we read it, so read it again
                 }
+                catch (TransactionCanceledException ex) when (attempt < MaxReleaseAttempts && BusyItems.IsCause(ex))
+                {
+                    await BusyItems.DelayAsync(attempt, cancellationToken);
+                }
             }
         }
 
@@ -302,7 +306,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         {
             var responses = await Task.WhenAll(
                 ToBatchedRequests(request, options.Value.TransactGetItemCountMaxValue)
-                .Select(r => amazonDynamoDB.TransactGetItemsAsync(r, cancellationToken)));
+                .Select(r => amazonDynamoDB.TransactGetItemsWhenFreeAsync(r, cancellationToken)));
 
             return new TransactGetItemsResponse
             {
@@ -425,7 +429,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                     .ToList()
             };
 
-            var getItemsResponse = await amazonDynamoDB.TransactGetItemsAsync(getItemsRequest, cancellationToken);
+            var getItemsResponse = await amazonDynamoDB.TransactGetItemsWhenFreeAsync(getItemsRequest, cancellationToken);
 
             var itemsAndTransactionStates = getItemsResponse
                 .Responses
@@ -642,7 +646,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             var items = new Queue<Dictionary<string, AttributeValue>>();
             if (missing.Contains(false))
             {
-                var response = await amazonDynamoDB.TransactGetItemsAsync(new TransactGetItemsRequest
+                var response = await amazonDynamoDB.TransactGetItemsWhenFreeAsync(new TransactGetItemsRequest
                 {
                     TransactItems = transactGetItemsRequest.TransactItems.Where((_, i) => !missing[i]).ToList()
                 }, cancellationToken);

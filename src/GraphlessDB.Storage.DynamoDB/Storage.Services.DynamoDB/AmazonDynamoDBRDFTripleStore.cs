@@ -821,6 +821,10 @@ namespace GraphlessDB.Storage.Services.DynamoDB
             {
                 throw new GraphlessDBConcurrencyException("Failed to put entities as another transaction is changing them.", ex);
             }
+            catch (TransactionRolledBackException ex)
+            {
+                throw new GraphlessDBConcurrencyException("Failed to put entities as another process rolled the transaction back.", ex);
+            }
         }
 
         private async Task<ScanResponse> ScanAsync(

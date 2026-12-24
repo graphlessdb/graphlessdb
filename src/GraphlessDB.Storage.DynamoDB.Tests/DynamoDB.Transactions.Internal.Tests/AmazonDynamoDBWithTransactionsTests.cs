@@ -248,11 +248,32 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
         private sealed class MockRequestService : IRequestService
         {
-            public Func<AmazonDynamoDBRequest, CancellationToken, Task<ImmutableList<ItemRequestDetail>>> GetItemRequestDetailsAsyncFunc { get; set; } = (req, ct) => Task.FromResult(ImmutableList<ItemRequestDetail>.Empty);
+            public Func<AmazonDynamoDBRequest, CancellationToken, Task<ImmutableList<ItemRequestDetail>>> GetItemRequestDetailsAsyncFunc { get; set; } = (req, ct) => Task.FromResult(CreateDetails(req));
             public Func<Transaction, CancellationToken, Task<ImmutableList<LockedItemRequestAction>>> GetItemRequestActionsAsyncFunc { get; set; } = (txn, ct) => Task.FromResult(ImmutableList<LockedItemRequestAction>.Empty);
 
             public Task<ImmutableList<ItemRequestDetail>> GetItemRequestDetailsAsync(AmazonDynamoDBRequest request, CancellationToken cancellationToken) => GetItemRequestDetailsAsyncFunc(request, cancellationToken);
             public Task<ImmutableList<LockedItemRequestAction>> GetItemRequestActionsAsync(Transaction transaction, CancellationToken cancellationToken) => GetItemRequestActionsAsyncFunc(transaction, cancellationToken);
+
+            // One for each item, as the real service has
+            private static ImmutableList<ItemRequestDetail> CreateDetails(AmazonDynamoDBRequest request)
+            {
+                var count = request switch
+                {
+                    TransactGetItemsRequest get => get.TransactItems.Count,
+                    TransactWriteItemsRequest write => write.TransactItems.Count,
+                    _ => 0,
+                };
+
+                return Enumerable
+                    .Range(0, count)
+                    .Select(i => new ItemRequestDetail(
+                        ItemKey.Create("TestTable", ImmutableDictionary<string, AttributeValue>.Empty.Add("Id", new AttributeValue { S = $"{i}" })),
+                        RequestAction.Get,
+                        null,
+                        ImmutableDictionary<string, string>.Empty,
+                        ImmutableDictionary<string, ImmutableAttributeValue>.Empty))
+                    .ToImmutableList();
+            }
         }
 
         private sealed class MockTransactionServiceEvents : ITransactionServiceEvents

@@ -164,6 +164,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
 
         public async Task<Transaction> UpdateAsync(Transaction transaction, CancellationToken cancellationToken)
         {
+            transaction = transaction with { LastUpdateDateTime = DateTime.UtcNow };
             try
             {
                 var updateItemRequest = new UpdateItemRequest

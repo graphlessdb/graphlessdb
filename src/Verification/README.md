@@ -37,11 +37,17 @@ if it is out of date.
 | `Queries.dfy` | What each kind of query means, with the theorem that its pages have exactly those items |
 | `CollectionDecision.dfy` | Which edges a tree accepts, and when a batch is full. The shipped C# is generated from this |
 | `Trees.dfy` | Proof that trees stay trees, that walks end and visit each node once, and that batches lose nothing |
+| `tla/Transactions.tla` | What clients, housekeeping and DynamoDB can do to each other, one request at a time, and what each caller is told |
+| `tla/Progress.tla` | Whether large writes to the same items can block each other for ever |
+| `tla/*.cfg` | The scenarios that TLC checks, and what to expect of each |
 | `Reads.dfy` | Proof that it is the committed value at the instant of the read |
 | `LockRelease.dfy` | Properties of that decision, and the logic it replaced |
 | `Protocol.dfy` | One item, one transaction and any number of concurrent processes, with the safety theorem |
 | `Counterexamples.dfy` | Schedules that broke the original design, and why each part of the fix is needed |
 | `ReleaseDecisions.csv` | Generated from `LockRelease.dfy`, and used by `LockReleaseConformanceTests` to check the C# that calls the decision |
+
+Run `utils/run-tla.sh` to check the TLA+ specifications, which takes about a minute. It needs Java, and downloads TLC the first time.
+After changing the algorithm in `Transactions.tla`, run it with `--translate`.
 
 ## Results
 
@@ -86,7 +92,10 @@ in `Protocol.dfy` was transcribed by hand, and is supported only by the replayed
 
 `Protocol.dfy` covers a single item in detail. `Transactions.dfy` covers all of them together, with less
 detail on each. Neither covers uncommitted reads. They prove that a lone process can finish a decided
-transaction, but not that contending processes always make progress.
+transaction, but not that contending processes always make progress. The TLA+ specifications cover that, for a few clients.
+
+They are models too, transcribed by hand. TLC searches every interleaving of a small number of clients, so it finds faults but does
+not prove that there are none with more.
 
 `Expressions.dfy` proves how the text of an expression is changed. What DynamoDB then makes of
 the text is assumed, and tested against DynamoDB Local. How requests and backups are stored is

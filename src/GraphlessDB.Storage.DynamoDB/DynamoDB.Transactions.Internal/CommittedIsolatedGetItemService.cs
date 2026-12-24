@@ -159,7 +159,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             var committed = new Dictionary<string, Holder>();
             for (var attempt = 1; ; attempt++)
             {
-                var response = await client.TransactGetItemsAsync(
+                var response = await client.TransactGetItemsWhenFreeAsync(
                     new TransactGetItemsRequest
                     {
                         TransactItems = gets

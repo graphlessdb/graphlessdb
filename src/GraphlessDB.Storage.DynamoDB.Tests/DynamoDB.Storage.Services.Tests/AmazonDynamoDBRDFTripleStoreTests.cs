@@ -1026,6 +1026,19 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
         }
 
         [TestMethod]
+        public async Task Bug127WriteRolledBackByAnotherProcessCanBeRetried()
+        {
+            var client = new MockAmazonDynamoDBClient(
+                transactWriteItemsHandler: (request, ct) => throw new TransactionRolledBackException("id", "Test error"));
+            var store = CreateStore(client);
+            var addRequest = WriteRDFTriple.Create(new AddRDFTriple(TableName, CreateTriple()));
+            var request = new WriteRDFTriplesRequest("token", false, [addRequest]);
+
+            // The graph tries again after this exception, but not after others
+            await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(() => store.WriteRDFTriplesAsync(request, CancellationToken.None));
+        }
+
+        [TestMethod]
         public async Task ScanAsyncWrapsInternalServerErrorException()
         {
             var client = new MockAmazonDynamoDBClient(

@@ -23,21 +23,26 @@ namespace GraphlessDB.Verification.Tests
         private readonly ServiceProvider _provider;
         private readonly IServiceScope _scope;
 
-        public TransactionClient(InMemoryTables tables, TimeSpan? staleDuration = null)
-            : this(null, tables, string.Empty, staleDuration)
+        public TransactionClient(InMemoryTables tables, TimeSpan? staleDuration = null, int? batchSize = null)
+            : this(null, tables, string.Empty, staleDuration, batchSize)
         {
         }
 
         public TransactionClient(IAmazonDynamoDB dynamoDB, string tablePrefix)
-            : this(dynamoDB, null, tablePrefix, null)
+            : this(dynamoDB, null, tablePrefix, null, null)
         {
         }
 
-        private TransactionClient(IAmazonDynamoDB? dynamoDB, InMemoryTables? tables, string tablePrefix, TimeSpan? staleDuration)
+        private TransactionClient(IAmazonDynamoDB? dynamoDB, InMemoryTables? tables, string tablePrefix, TimeSpan? staleDuration, int? batchSize)
         {
             _provider = new ServiceCollection()
                 .AddDynamoDBTransactionsWithDefaultStorage()
-                .Configure<AmazonDynamoDBOptions>(o => o.TransactionStaleDuration = staleDuration ?? o.TransactionStaleDuration)
+                .Configure<AmazonDynamoDBOptions>(o =>
+                {
+                    o.TransactionStaleDuration = staleDuration ?? o.TransactionStaleDuration;
+                    o.TransactWriteItemCountMaxValue = batchSize ?? o.TransactWriteItemCountMaxValue;
+                    o.TransactGetItemCountMaxValue = batchSize ?? o.TransactGetItemCountMaxValue;
+                })
                 .Configure<TransactionStoreOptions>(o => o.TransactionTableName = tablePrefix + "transactions")
                 .Configure<ItemImageStoreOptions>(o => o.ItemImageTableName = tablePrefix + "images")
                 .AddSingleton(dynamoDB ?? InMemoryDynamoDB.Create(tables!, r => BeforeRequest(r)))

@@ -281,6 +281,7 @@ GraphlessDB.Query/Query/ZipNodeConnectionQuery.cs,Trusted,
 GraphlessDB.Query/ServiceCollectionExtensions.cs,Trusted,
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/AmazonDynamoDBOptions.cs,Trusted,
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/AmazonDynamoDBWithTransactions.cs,Todo,2
+GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/BusyItems.cs,Todo,2
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/CommittedIsolatedGetItemService.cs,Todo,1
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/CommittedIsolationLevelServiceType.cs,Trusted,
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/IFullyAppliedRequestService.cs,Trusted,
@@ -289,6 +290,7 @@ GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/ITransactionServiceE
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/InMemoryFullyAppliedRequestService.cs,Todo,2
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/IsolationLevelServiceType.cs,Trusted,
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/ItemProjection.cs,Todo,2
+GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/LockOrder.cs,Todo,2
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/TransactWriteItemsResponseExtended.cs,Trusted,
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/TransactionServiceEvents.cs,Trusted,
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/UnCommittedIsolatedGetItemService.cs,Todo,1

@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Amazon.DynamoDBv2;
@@ -73,6 +74,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             await CompleteTransactionAsync(id, true, cancellationToken);
         }
 
+        // Once the outcome is decided it cannot change, so being unable to clean up is not a failure. Whoever next needs
+        // the items does it, or housekeeping. Transactions.tla shows why callers have to be told the outcome instead.
         private async Task CompleteTransactionAsync(
             TransactionId id,
             bool rollback,
@@ -95,12 +98,14 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                             }, cancellationToken);
                             await ProcessTransactionAsync(transaction, processOutstandingRequests, cancellationToken);
                             return;
+                        case TransactionState.Committing:
                         case TransactionState.Committed:
                             if (rollback)
                             {
                                 throw new TransactionCommittedException(transaction.Id, "The transaction is already committed");
                             }
                             return;
+                        case TransactionState.RollingBack:
                         case TransactionState.RolledBack:
                             if (rollback)
                             {
@@ -203,20 +208,35 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
         // Rolls the transaction back, unless it has been decided that it commits, in which case the commit is finished
         private async Task<HouseKeepTransactionResponse> FinishTransactionAsync(Transaction transaction, CancellationToken cancellationToken)
         {
+            var action = HouseKeepTransactionAction.RolledBack;
             try
             {
                 await RollbackTransactionAsync(transaction.GetId(), cancellationToken);
             }
             catch (TransactionCommittedException)
             {
-                return new HouseKeepTransactionResponse(transaction, HouseKeepTransactionAction.Committed, null);
+                action = HouseKeepTransactionAction.Committed;
             }
             catch (TransactionCompletedException)
             {
                 // Transaction is already completed, ignore
             }
 
-            return new HouseKeepTransactionResponse(transaction, HouseKeepTransactionAction.RolledBack, null);
+            try
+            {
+                var latest = await transactionStore.GetAsync(transaction.GetId(), false, cancellationToken);
+                if (latest.State is TransactionState.Committing or TransactionState.RollingBack)
+                {
+                    // Tidying up failed. Doing it again here, rather than hiding it, reports why if it still fails.
+                    await TidyUpAsync(latest, cancellationToken);
+                }
+            }
+            catch (Exception ex) when (ex is TransactionNotFoundException or TransactionCompletedException)
+            {
+                // Another process has tidied up
+            }
+
+            return new HouseKeepTransactionResponse(transaction, action, null);
         }
 
         private async Task ProcessOutstandingRequestsAsync(Transaction transaction, CancellationToken cancellationToken)
@@ -742,42 +762,55 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                     // process has added a request, because that request may not have been applied.
                     return transaction;
                 case TransactionState.Committing:
-                    if (transactionServiceEvents.OnDoCommitBeginAsync != null)
-                    {
-                        var skip = await transactionServiceEvents.OnDoCommitBeginAsync(transaction.GetId(), cancellationToken);
-                        if (skip)
-                        {
-                            return transaction;
-                        }
-                    }
-
-                    await versionedItemStore.ReleaseLocksAsync(transaction, false, ImmutableDictionary<ItemKey, ItemRecord>.Empty, cancellationToken);
-                    await itemImageStore.DeleteItemImagesAsync(transaction, cancellationToken);
-                    return await transactionStore.UpdateAsync(transaction with
-                    {
-                        Version = transaction.Version + 1,
-                        State = TransactionState.Committed
-                    }, cancellationToken);
                 case TransactionState.RollingBack:
-                    if (transactionServiceEvents.OnDoRollbackBeginAsync != null)
+                    try
                     {
-                        await transactionServiceEvents.OnDoRollbackBeginAsync(transaction.GetId(), cancellationToken);
+                        return await TidyUpAsync(transaction, cancellationToken);
                     }
-
-                    TransactionAssertionException.TxAssert(TransactionState.RollingBack == transaction.State, transaction.Id, "Transaction state is not " + TransactionState.RollingBack);
-
-                    var rollbackImages = await GetItemImagesAsync(transaction, cancellationToken);
-                    var rollbackImagesByKey = rollbackImages.ToImmutableDictionary(k => k.Key);
-                    await versionedItemStore.ReleaseLocksAsync(transaction, true, rollbackImagesByKey, cancellationToken);
-                    await itemImageStore.DeleteItemImagesAsync(transaction, cancellationToken);
-                    return await transactionStore.UpdateAsync(transaction with
+                    catch (Exception ex) when (ex is TransactionNotFoundException or AmazonServiceException or AmazonClientException or HttpRequestException)
                     {
-                        Version = transaction.Version + 1,
-                        State = TransactionState.RolledBack
-                    }, cancellationToken);
+                        // Either another process has finished it, and it has since been removed, or it can be done later
+                        return transaction;
+                    }
                 default:
                     return transaction;
             }
+        }
+
+        // Releases the locks of a transaction whose outcome is decided, and removes its backups
+        private async Task<Transaction> TidyUpAsync(Transaction transaction, CancellationToken cancellationToken)
+        {
+            var commits = transaction.State == TransactionState.Committing;
+            var rollbackImagesByKey = ImmutableDictionary<ItemKey, ItemRecord>.Empty;
+            if (commits)
+            {
+                if (transactionServiceEvents.OnDoCommitBeginAsync != null)
+                {
+                    var skip = await transactionServiceEvents.OnDoCommitBeginAsync(transaction.GetId(), cancellationToken);
+                    if (skip)
+                    {
+                        return transaction;
+                    }
+                }
+            }
+            else
+            {
+                if (transactionServiceEvents.OnDoRollbackBeginAsync != null)
+                {
+                    await transactionServiceEvents.OnDoRollbackBeginAsync(transaction.GetId(), cancellationToken);
+                }
+
+                TransactionAssertionException.TxAssert(TransactionState.RollingBack == transaction.State, transaction.Id, "Transaction state is not " + TransactionState.RollingBack);
+                rollbackImagesByKey = (await GetItemImagesAsync(transaction, cancellationToken)).ToImmutableDictionary(k => k.Key);
+            }
+
+            await versionedItemStore.ReleaseLocksAsync(transaction, !commits, rollbackImagesByKey, cancellationToken);
+            await itemImageStore.DeleteItemImagesAsync(transaction, cancellationToken);
+            return await transactionStore.UpdateAsync(transaction with
+            {
+                Version = transaction.Version + 1,
+                State = commits ? TransactionState.Committed : TransactionState.RolledBack
+            }, cancellationToken);
         }
 
         public Task<BatchGetItemResponse> BatchGetItemAsync(BatchGetItemRequest request, CancellationToken cancellationToken = default)
@@ -822,37 +855,35 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             // }
 
             var transaction = await BeginTransactionAsync(cancellationToken);
+            var responses = new ItemResponse[request.TransactItems.Count];
             try
             {
-                var locker = new SemaphoreSlim(1);
-                var responses = await Task.WhenAll(request
-                    .TransactItems
-                    .ToListBatches(options.Value.TransactGetItemCountMaxValue)
-                    .Select(async batch =>
+                var lockOrder = await LockOrder.GetAsync(requestService, request, cancellationToken);
+                foreach (var batch in lockOrder.ToListBatches(options.Value.TransactGetItemCountMaxValue))
+                {
+                    var batchTransactGetItemsRequest = new TransactGetItemsRequest
                     {
-                        await locker.WaitAsync(cancellationToken);
-                        try
-                        {
-                            var batchTransactGetItemsRequest = new TransactGetItemsRequest { TransactItems = batch };
-                            return await TransactGetItemsAsync(transaction, batchTransactGetItemsRequest, cancellationToken);
-                        }
-                        finally
-                        {
-                            locker.Release();
-                        }
-                    }));
+                        TransactItems = batch.Select(index => request.TransactItems[index]).ToList()
+                    };
+
+                    var response = await TransactGetItemsAsync(transaction, batchTransactGetItemsRequest, cancellationToken);
+                    foreach (var (index, itemResponse) in batch.Zip(response.Responses))
+                    {
+                        responses[index] = itemResponse;
+                    }
+                }
 
                 await CommitTransactionAsync(transaction, cancellationToken);
-                return new TransactGetItemsResponse
-                {
-                    Responses = responses.SelectMany(r => r.Responses).ToList()
-                };
             }
             catch (Exception)
             {
-                await RollbackTransactionAsync(transaction, cancellationToken);
-                throw;
+                if (!await IsCommittedAfterFailureAsync(transaction, cancellationToken))
+                {
+                    throw;
+                }
             }
+
+            return new TransactGetItemsResponse { Responses = [.. responses] };
         }
 
         public async Task<TransactWriteItemsResponse> TransactWriteItemsAsync(
@@ -881,8 +912,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             var transaction = await BeginTransactionAsync(cancellationToken);
             try
             {
-                var transactionBatches = request
-                    .TransactItems
+                var lockOrder = await LockOrder.GetAsync(requestService, request, cancellationToken);
+                var transactionBatches = lockOrder
+                    .Select(index => request.TransactItems[index])
                     .ToListBatches(options.Value.TransactWriteItemCountMaxValue);
 
                 foreach (var transactionBatch in transactionBatches)
@@ -896,12 +928,29 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 }
 
                 await CommitTransactionAsync(transaction, cancellationToken);
-                return new TransactWriteItemsResponse();
             }
             catch (Exception)
             {
-                await RollbackTransactionAsync(transaction, cancellationToken);
-                throw;
+                if (!await IsCommittedAfterFailureAsync(transaction, cancellationToken))
+                {
+                    throw;
+                }
+            }
+
+            return new TransactWriteItemsResponse();
+        }
+
+        // Rolls the transaction back, unless it turns out that it committed, for example if the response was lost
+        private async Task<bool> IsCommittedAfterFailureAsync(TransactionId id, CancellationToken cancellationToken)
+        {
+            try
+            {
+                await RollbackTransactionAsync(id, cancellationToken);
+                return false;
+            }
+            catch (TransactionCommittedException)
+            {
+                return true;
             }
         }
 
