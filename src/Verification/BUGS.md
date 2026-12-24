@@ -143,6 +143,8 @@ the numbers stable, because tests refer to them.
 | 135 | [Failed conditions return our own attributes](#135-failed-conditions-return-our-own-attributes) | Internal data shown, missing items look as if they exist | Reading the code to extend the TLA+ model | Fixed 2026-12-24 |
 | 136 | [A lost lock is reported as a failed condition](#136-a-lost-lock-is-reported-as-a-failed-condition) | Wrong error, although the condition was true | Reading the code to extend the TLA+ model | Fixed 2026-12-24 |
 | 137 | [Committed delete is undone](#137-committed-delete-is-undone) | Lost write | Reading the code to extend the TLA+ model | Fixed 2026-12-24 |
+| 138 | [A read without its lock returns uncommitted data](#138-a-read-without-its-lock-returns-uncommitted-data) | Wrong value | Reading the code to extend the TLA+ model | Fixed 2026-12-24 |
+| 139 | [A leftover lock is reported as a failed condition](#139-a-leftover-lock-is-reported-as-a-failed-condition) | Wrong error, although no condition was given | A recorded run that `Transactions.tla` does not allow | Fixed 2026-12-24 |
 
 Bugs 1 to 8, 11 to 14, 19 and 21 to 47 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were
 reproduced in the C#, and 14 and 31 to 46 on DynamoDB Local as well as in memory, apart from 43. Bug 44 could be
@@ -1335,6 +1337,24 @@ never deleted. The caller had been told that the transaction committed.
 
 - Fixed by: only unlocking them if the transaction was rolled back. Whoever committed it, or housekeeping, finishes it.
 - Tests: `Bug137DeleteIsNotLostWhenAnotherProcessCommitsMeanwhile`.
+
+### 138. A read without its lock returns uncommitted data
+
+A read in a transaction locks the item and then reads it. If another process rolled the transaction back in between, a third could lock the
+item and write to it, and the read returned that value without looking at whose lock it was. That transaction might never commit. An update
+that returns the new item had the same fault when it had been done before.
+
+- Fixed by: reading the lock with the item, and saying that the transaction was rolled back if it is not ours.
+- Tests: `Bug138ReadInATransactionThatLostItsLockIsRefused`, and `Bug138.cfg`, where TLC finds it. Two older tests with a pretend DynamoDB
+  returned items without a lock, which DynamoDB would not do, so they now return it. What they check is the same.
+
+### 139. A leftover lock is reported as a failed condition
+
+If an item is locked by a transaction that no longer has a record, the client releases the lock and tries again. If another process released
+it first, that request failed, and its exception went to the caller: a condition had failed, for a request that may not have had one.
+
+- Fixed by: trying again whether or not the release succeeds. If the item is still locked, the caller is told that.
+- Tests: `Bug139LeftoverLockReleasedByAnotherProcessIsNotAFailure`, and the recorded runs.
 
 ## Stored data affected by these fixes
 

@@ -306,14 +306,22 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                                 k => k.ItemKey,
                                 v => ItemTransactionState.Create(v.ItemKey, v.TransactionStateValue, new LockedItemRequestAction(v.ItemKey, 1, RequestAction.Get)));
 
-                        await versionedItemStore.ReleaseLocksAsync(
-                            id,
-                            owningTransaction,
-                            itemKeys,
-                            true,
-                            itemTransactionStatesByKey,
-                            ImmutableDictionary<ItemKey, ItemRecord>.Empty,
-                            cancellationToken);
+                        try
+                        {
+                            await versionedItemStore.ReleaseLocksAsync(
+                                id,
+                                owningTransaction,
+                                itemKeys,
+                                true,
+                                itemTransactionStatesByKey,
+                                ImmutableDictionary<ItemKey, ItemRecord>.Empty,
+                                cancellationToken);
+                        }
+                        catch (TransactionCanceledException)
+                        {
+                            // Another process has released it, or is about to. The reasons are not about the caller's conditions,
+                            // and trying to lock the items again tells whether they are free.
+                        }
                     }
                 }));
         }

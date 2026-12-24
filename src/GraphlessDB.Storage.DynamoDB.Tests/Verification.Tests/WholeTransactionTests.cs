@@ -703,6 +703,66 @@ namespace GraphlessDB.Verification.Tests
             }
         }
 
+        /// <summary>The value belongs to another transaction, which may never commit.</summary>
+        [TestMethod]
+        [DataRow("one", "")]
+        [DataRow("one", "v")]
+        [DataRow("many", "")]
+        [DataRow("many", "v")]
+        public async Task Bug138ReadInATransactionThatLostItsLockIsRefused(string way, string projection)
+        {
+            using var client = CreateClient();
+            using var other = CreateClient();
+            var id = await client.Db.BeginTransactionAsync(Token);
+            TransactionId? next = null;
+            client.Events.OnApplyRequestAsync = async (_, _, _) =>
+            {
+                await other.Db.RollbackTransactionAsync(id, Token);
+                next = await other.Db.BeginTransactionAsync(Token);
+                await other.Db.UpdateItemAsync(next, SetV("a", "never committed"), Token);
+            };
+
+            var projected = projection.Length > 0 ? projection : null;
+            Func<Task> read = way == "one"
+                ? () => client.Db.GetItemAsync(id, new GetItemRequest { TableName = Items, Key = Key("a"), ProjectionExpression = projected }, Token)
+                : () => client.Db.TransactGetItemsAsync(
+                    id, new() { TransactItems = [new() { Get = new() { TableName = Items, Key = Key("a"), ProjectionExpression = projected } }] }, Token);
+            await Assert.ThrowsExceptionAsync<TransactionRolledBackException>(read);
+
+            await other.Db.RollbackTransactionAsync(next!, Token);
+            Assert.AreEqual("old", await ReadVAsync("a"));
+        }
+
+        /// <summary>The lock is left by a transaction whose record is gone. The caller gave no condition, so none can have failed.</summary>
+        [TestMethod]
+        [DataRow("one")]
+        [DataRow("many")]
+        public async Task Bug139LeftoverLockReleasedByAnotherProcessIsNotAFailure(string way)
+        {
+            using var client = CreateClient();
+            using var other = CreateClient();
+            var gone = await other.Db.BeginTransactionAsync(Token);
+            await other.Db.GetItemAsync(gone, new GetItemRequest { TableName = Items, Key = Key("a") }, Token);
+            await DynamoDB.DeleteItemAsync(
+                new DeleteItemRequest { TableName = TablePrefix + "transactions", Key = new() { [TransactionAttributeName.TXID.Value] = new(gone.Id) } }, Token);
+
+            client.Events.OnReleaseLockFromOtherTransactionAsync = async (_, _, _) =>
+                await PutRawAsync(Items, new(Key("a")) { ["v"] = new("released") });
+            if (way == "one")
+            {
+                var id = await client.Db.BeginTransactionAsync(Token);
+                await client.Db.UpdateItemAsync(id, SetV("a", "new"), Token);
+                await client.Db.CommitTransactionAsync(id, Token);
+            }
+            else
+            {
+                await client.Db.TransactWriteItemsAsync(
+                    new() { TransactItems = [new() { Put = new() { TableName = Items, Item = new(Key("a")) { ["v"] = new("new") } } }] }, Token);
+            }
+
+            Assert.AreEqual("new", await ReadVAsync("a"));
+        }
+
         private async Task<Dictionary<string, AttributeValue>> ReadRawAsync(string id)
         {
             return await GetRawAsync(Items, Key(id));

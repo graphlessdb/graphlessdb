@@ -47,7 +47,7 @@ namespace GraphlessDB.Verification.Tests
                 })
                 .Configure<TransactionStoreOptions>(o => o.TransactionTableName = tablePrefix + "transactions")
                 .Configure<ItemImageStoreOptions>(o => o.ItemImageTableName = tablePrefix + "images")
-                .AddSingleton(dynamoDB ?? InMemoryDynamoDB.Create(tables!, r => BeforeRequest(r), (r, ex) => AfterRequest(r, ex)))
+                .AddSingleton(dynamoDB ?? InMemoryDynamoDB.Create(tables!, r => BeforeRequest(r), (r, ex) => AfterRequest(r, ex), r => IsUnprocessed(r)))
                 .BuildServiceProvider();
             _scope = _provider.CreateScope();
         }
@@ -55,6 +55,9 @@ namespace GraphlessDB.Verification.Tests
         public Func<object, Task> BeforeRequest { get; set; } = _ => Task.CompletedTask;
 
         public Action<object, Exception?> AfterRequest { get; set; } = (_, _) => { };
+
+        /// <summary>Whether to leave part of a batch for the caller to ask for again.</summary>
+        public Func<object, bool> IsUnprocessed { get; set; } = _ => false;
 
         public IAmazonDynamoDBWithTransactions Db => _scope.ServiceProvider.GetRequiredService<IAmazonDynamoDBWithTransactions>();
 

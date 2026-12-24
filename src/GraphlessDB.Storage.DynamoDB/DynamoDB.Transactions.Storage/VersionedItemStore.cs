@@ -134,7 +134,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         }
 
         // Why a write was refused, when it was not because of the caller's condition
-        private async Task<Exception> GetRefusalAsync(Transaction transaction, string otherwise, Exception ex, CancellationToken cancellationToken)
+        private async Task<Exception> GetRefusalAsync(Transaction transaction, string otherwise, Exception? ex, CancellationToken cancellationToken)
         {
             var latest = await transactionStore.GetAsync(transaction.GetId(), true, cancellationToken);
             return Decision.__default.MarkOf(latest.State.ToVerified()) switch
@@ -640,8 +640,12 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
 
             if (updateItemRequest.ReturnValues == ReturnValue.ALL_NEW)
             {
-                updated ??= await GetLockedItemAsync(itemKey, cancellationToken);
-                return new UpdateItemResponse { Attributes = GetItemRecordAndTransactionState(updated).Item1 };
+                return new UpdateItemResponse
+                {
+                    Attributes = updated == null
+                        ? await GetLockedItemAsync(request.Transaction, itemKey, cancellationToken)
+                        : GetItemRecordAndTransactionState(updated).Item1
+                };
             }
 
             return new UpdateItemResponse { Attributes = [] };
@@ -655,7 +659,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 : request.ItemsToBackupByKey[itemKey].AttributeValues.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue());
         }
 
-        private async Task<Dictionary<string, AttributeValue>> GetLockedItemAsync(ItemKey itemKey, CancellationToken cancellationToken)
+        private async Task<Dictionary<string, AttributeValue>> GetLockedItemAsync(
+            Transaction transaction, ItemKey itemKey, CancellationToken cancellationToken)
         {
             var response = await amazonDynamoDB.GetItemAsync(new GetItemRequest
             {
@@ -663,7 +668,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 Key = itemKey.Key.Items.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()),
                 ConsistentRead = true,
             }, cancellationToken);
-            return response.Item ?? [];
+            return await GetReadItemAsync(transaction, response.Item, cancellationToken);
         }
 
         private async Task<TransactGetItemsResponse> ApplyRequestAsync(
@@ -683,9 +688,12 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 {
                     var response = await amazonDynamoDB.TransactGetItemsWhenFreeAsync(new TransactGetItemsRequest
                     {
-                        TransactItems = transactGetItemsRequest.TransactItems.Where((_, i) => !missing[i]).ToList()
+                        TransactItems = transactGetItemsRequest.TransactItems.Where((_, i) => !missing[i]).Select(WithTransactionAttributes).ToList()
                     }, cancellationToken);
-                    items = new(response.Responses.Select(r => GetItemRecordAndTransactionState(r.Item).Item1));
+                    foreach (var itemResponse in response.Responses)
+                    {
+                        items.Enqueue(await GetReadItemAsync(request.Transaction, itemResponse.Item, cancellationToken));
+                    }
                 }
                 catch (TransactionCanceledException ex)
                 {
@@ -701,6 +709,31 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                     .Select(isMissing => new ItemResponse { Item = isMissing ? [] : items.Dequeue() })
                     .ToList()
             };
+        }
+
+        private static TransactGetItem WithTransactionAttributes(TransactGetItem item)
+        {
+            var projection = new ItemProjection(item.Get.ProjectionExpression, item.Get.ExpressionAttributeNames);
+            return new TransactGetItem
+            {
+                Get = new Get
+                {
+                    TableName = item.Get.TableName,
+                    Key = item.Get.Key,
+                    ProjectionExpression = projection.RequestExpression,
+                    ExpressionAttributeNames = projection.RequestNames,
+                }
+            };
+        }
+
+        // Without the lock it could be the value of another transaction, which may never commit
+        private async Task<Dictionary<string, AttributeValue>> GetReadItemAsync(
+            Transaction transaction, Dictionary<string, AttributeValue>? item, CancellationToken cancellationToken)
+        {
+            var (found, state) = GetItemRecordAndTransactionState(item ?? []);
+            return Decision.__default.HasLock(state.TransactionId == transaction.Id, state.IsApplied, state.IsApplied)
+                ? found
+                : throw await GetRefusalAsync(transaction, "Failed to read the item", null, cancellationToken);
         }
 
         // Whether the item does not exist as far as this transaction is concerned, although it has a row
@@ -1016,17 +1049,19 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 return new GetItemResponse { Item = [] };
             }
 
-            // Otherwise it could return the item as it was before it was locked
+            var projection = new ItemProjection(getItemRequest.ProjectionExpression, getItemRequest.ExpressionAttributeNames);
             var response = await amazonDynamoDB.GetItemAsync(new GetItemRequest
             {
                 TableName = getItemRequest.TableName,
                 Key = getItemRequest.Key,
-                ProjectionExpression = getItemRequest.ProjectionExpression,
-                ExpressionAttributeNames = getItemRequest.ExpressionAttributeNames,
+                ProjectionExpression = projection.RequestExpression,
+                ExpressionAttributeNames = projection.RequestNames,
                 ReturnConsumedCapacity = getItemRequest.ReturnConsumedCapacity,
+
+                // Otherwise it could return the item as it was before it was locked
                 ConsistentRead = true,
             }, cancellationToken);
-            return new GetItemResponse { Item = GetItemRecordAndTransactionState(response.Item ?? []).Item1 };
+            return new GetItemResponse { Item = await GetReadItemAsync(request.Transaction, response.Item, cancellationToken) };
         }
 
         // Key attributes may have names that cannot be used in expressions, such as reserved words

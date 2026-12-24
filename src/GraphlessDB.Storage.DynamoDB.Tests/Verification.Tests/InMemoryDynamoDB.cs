@@ -210,15 +210,18 @@ namespace GraphlessDB.Verification.Tests
         private InMemoryTables _tables = null!;
         private Func<object, Task> _beforeRequest = null!;
         private Action<object, Exception?>? _afterRequest;
+        private Func<object, bool>? _isUnprocessed;
 
         // beforeRequest runs before each request is executed, which lets a test pause this client there. afterRequest runs
         // before anything else can happen, with the exception if it failed, and can throw one instead of giving the response.
-        public static IAmazonDynamoDB Create(InMemoryTables tables, Func<object, Task> beforeRequest, Action<object, Exception?>? afterRequest = null)
+        // isUnprocessed can leave part of a batch for the caller to ask for again.
+        public static IAmazonDynamoDB Create(InMemoryTables tables, Func<object, Task> beforeRequest, Action<object, Exception?>? afterRequest = null, Func<object, bool>? isUnprocessed = null)
         {
             var client = Create<IAmazonDynamoDB, InMemoryDynamoDB>();
             ((InMemoryDynamoDB)(object)client)._tables = tables;
             ((InMemoryDynamoDB)(object)client)._beforeRequest = beforeRequest;
             ((InMemoryDynamoDB)(object)client)._afterRequest = afterRequest;
+            ((InMemoryDynamoDB)(object)client)._isUnprocessed = isUnprocessed;
             return client;
         }
 
@@ -231,7 +234,7 @@ namespace GraphlessDB.Verification.Tests
                 UpdateItemRequest r => RunAsync(r, () => Update(r)),
                 DeleteItemRequest r => RunAsync(r, () => Delete(r)),
                 ScanRequest r => RunAsync(r, () => Scan(r)),
-                BatchGetItemRequest r => RunAsync(r, () => BatchGet(r)),
+                BatchGetItemRequest r => BatchGetAsync(r),
                 TransactGetItemsRequest r => RunAsync(r, () => TransactGet(r)),
                 TransactWriteItemsRequest r => RunAsync(r, () => TransactWrite(r)),
                 DescribeTableRequest r => RunAsync(r, () => new DescribeTableResponse
@@ -277,6 +280,42 @@ namespace GraphlessDB.Verification.Tests
             CheckNames(r.ExpressionAttributeNames, null, r.ProjectionExpression);
             var row = _tables.Read(r.TableName, r.Key);
             return new GetItemResponse { Item = Project(row, r.ProjectionExpression, r.ExpressionAttributeNames), IsItemSet = row.Count > 0 };
+        }
+
+        // DynamoDB reads each item of a batch on its own, so others can write in between
+        private async Task<BatchGetItemResponse> BatchGetAsync(BatchGetItemRequest r)
+        {
+            var response = new BatchGetItemResponse { Responses = r.RequestItems.ToDictionary(t => t.Key, _ => new List<Dictionary<string, AttributeValue>>()), UnprocessedKeys = [] };
+            foreach (var (table, items) in r.RequestItems)
+            {
+                KeysAndAttributes With(List<Dictionary<string, AttributeValue>> keys) => new()
+                {
+                    Keys = keys,
+                    ConsistentRead = items.ConsistentRead,
+                    ProjectionExpression = items.ProjectionExpression,
+                    ExpressionAttributeNames = items.ExpressionAttributeNames,
+                };
+                var unprocessed = new List<Dictionary<string, AttributeValue>>();
+                foreach (var key in items.Keys)
+                {
+                    var one = new BatchGetItemRequest { RequestItems = new() { [table] = With([key]) } };
+                    if (_isUnprocessed?.Invoke(one) == true)
+                    {
+                        unprocessed.Add(key);
+                    }
+                    else
+                    {
+                        response.Responses[table].InsertRange(0, (await RunAsync(one, () => BatchGet(one))).Responses[table]);
+                    }
+                }
+
+                if (unprocessed.Count > 0)
+                {
+                    response.UnprocessedKeys.Add(table, With(unprocessed));
+                }
+            }
+
+            return response;
         }
 
         // DynamoDB does not return items in the order requested, and leaves out those that do not exist
