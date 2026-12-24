@@ -51,12 +51,19 @@ Fail(p) ==
   /\ holder' = Free
   /\ UNCHANGED <<written, handled>>
 
+(* So is one that gives up while it has no events. It counts as a failure, so that not every call does. *)
+Cancel(p) ==
+  /\ processor[p].at = "called" /\ failures < MaxFailures /\ failures' = failures + 1
+  /\ processor' = [processor EXCEPT ![p] = Idle]
+  /\ holder' = (IF holder = p THEN Free ELSE holder)
+  /\ UNCHANGED <<written, queue, handled>>
+
 Return(p) ==
   /\ processor[p].at = "returned"
   /\ processor' = [processor EXCEPT ![p] = Idle]
   /\ UNCHANGED <<written, queue, handled, failures, holder>>
 
-Next == Put \/ \E p \in Processors : Call(p) \/ Dequeue(p) \/ Handle(p) \/ Fail(p) \/ Return(p)
+Next == Put \/ \E p \in Processors : Call(p) \/ Dequeue(p) \/ Handle(p) \/ Fail(p) \/ Cancel(p) \/ Return(p)
 Spec == Init /\ [][Next]_vars /\ \A p \in Processors : WF_vars(Call(p) \/ Dequeue(p) \/ Handle(p) \/ Return(p)) 
 
 InOrder == \A i \in DOMAIN handled : handled[i] = i

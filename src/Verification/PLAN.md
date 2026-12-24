@@ -12,7 +12,7 @@ is in exactly one of these groups, and none is unclassified**:
 | Group | Meaning | Evidence |
 | --- | --- | --- |
 | **Proved** | Logic written in Dafny, with the C# generated from it | Machine-checked proof of the code that ships |
-| **Modelled** | The order of I/O calls, proved on a model | Proof of the design, plus recorded runs of the C# checked against the model |
+| **Modelled** | The order of I/O calls, in any of the TLA+ specifications | The specification is checked, plus recorded runs of the C# are checked against that same specification |
 | **Tested** | Conversions between formats, such as JSON and the types of the AWS SDK. No requests, and any decision has moved to Dafny | A test of every case, named in the ledger. This is not proof |
 | **Trusted** | Wiring, data types, SDK calls, and the assumptions below | Listed by name, kept free of decisions, tested |
 
@@ -123,8 +123,13 @@ and 14).
   DynamoDB Local. So the files stay `Todo` in the ledger, apart from those below.
 - **2026-12-24:** bugs 142 to 144 are fixed. The four files that only convert requests, items and predicates are `Tested`.
 - `EveryCaseTests` also covers the in-memory table, the registration of its services, and the consumed capacity, and `Bug144` tests cover the
-  keys. Those files make no requests, but are not conversions, so they stay `Todo`. So do the two event readers, which share state between threads.
-- The nine files that wait for requests or other work are described by no recorded model, so they stay `Todo` as well.
+  keys. Those files make no requests, but are not conversions, so they stay `Todo`.
+- `StoreTraceTests` records the cache, and the events of the in-memory and file stores, for `ScopeCache.tla` and `Events.tla`. Each line is one
+  step of the specification. 400 runs for each seed are allowed, and all of 30 deliberate faults in the C# are caught, 20 of them by TLC and the
+  others by the tests that record. The six files are `Modelled`.
+- **Limits of those recordings:** one item, or one node, with up to 3 calls at once. Calls to the cache go on one at a time, so two threads are never
+  inside it together. Queries by partition are made but not checked, as DynamoDB cannot read their index consistently.
+- The stores themselves and the integrity checker are described by no recorded model yet, so they stay `Todo` as well.
 
 - Write one specification of `IRDFTripleStore`, and show that the in-memory, file,
   DynamoDB and cached stores all meet it. The cache's staleness is part of it.
@@ -250,7 +255,7 @@ eventually happens.
   - A batch read at an isolation level is refused by `AmazonDynamoDBWithTransactions`, on purpose. The recordings make them with the service that
     it would use, `IIsolatedGetItemService`, which the library offers on its own.
   - The code around the requests, such as events, checks of arguments, and methods that only pass a request on, is tested but not recorded.
-  - Only `Transactions.tla` is compared with recordings, not the other specifications.
+  - `Transactions.tla`, `ScopeCache.tla` and `Events.tla` are compared with recordings, but not `IndexedReads.tla` or `Progress.tla`.
 - **Assumed:** a process that is still running is not mistaken for one that has crashed, for progress only.
 
 - Total size 3. T1 and T2 come first, since they cover what the Dafny proof
