@@ -92,4 +92,30 @@ module GraphDecision {
 
   // Whether there is another page, having found some different keys
   predicate HasMore(found: nat, limit: nat, anyQueryHasMore: bool) { found > limit || anyQueryHasMore }
+
+  // --- Pages ---
+
+  datatype PageCheck = PageIsFine | BothCounts | NoCount | BothCursors | WrongCursor | NegativeCount
+
+  // The first items are after a cursor, and the last are before one
+  function CheckPage(hasFirst: bool, hasLast: bool, hasAfter: bool, hasBefore: bool, isNegative: bool): PageCheck {
+    if hasFirst && hasLast then BothCounts
+    else if !hasFirst && !hasLast then NoCount
+    else if hasAfter && hasBefore then BothCursors
+    else if (hasFirst && hasBefore) || (hasLast && hasAfter) then WrongCursor
+    else if isNegative then NegativeCount
+    else PageIsFine
+  }
+
+  datatype More = More(next: bool, previous: bool)
+
+  // More was found in the direction being read, on top of what was known
+  function AddMore(known: More, forward: bool, isMore: bool): More {
+    More(known.next || (isMore && forward), known.previous || (isMore && !forward))
+  }
+
+  // --- Properties ---
+
+  // Whether a property has rows of its own. Some never do, such as when it was deleted.
+  predicate HasRows(isReserved: bool, isQueryable: bool, hasValue: bool) { !isReserved && isQueryable && hasValue }
 }

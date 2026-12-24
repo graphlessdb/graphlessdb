@@ -152,6 +152,8 @@ the numbers stable, because tests refer to them.
 | 144 | [Keys are not sorted as the stores sort them](#144-keys-are-not-sorted-as-the-stores-sort-them) | Wrong order for anyone who sorts or compares keys | Reading the code | Fixed 2026-12-24 |
 | 145 | [The integrity checker relies on reads that can be out of date](#145-the-integrity-checker-relies-on-reads-that-can-be-out-of-date) | Rows left behind, or good rows reported as errors | Writing the specification | Fixed 2026-12-24 |
 | 146 | [Clearing a busy table never gives up or waits](#146-clearing-a-busy-table-never-gives-up-or-waits) | Endless loop, and more load on a busy table | Writing the specification | Fixed 2026-12-24 |
+| 147 | [A cursor for the other direction is read from in the wrong direction](#147-a-cursor-for-the-other-direction-is-read-from-in-the-wrong-direction) | Wrong page | Moving the checks into Dafny | Fixed 2026-12-24 |
+| 148 | [A negative number of items gives an empty page](#148-a-negative-number-of-items-gives-an-empty-page) | Mistakes are hidden | Moving the checks into Dafny | Fixed 2026-12-24 |
 
 Bugs 1 to 8, 11 to 14, 19 and 21 to 47 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were
 reproduced in the C#, and 14 and 31 to 46 on DynamoDB Local as well as in memory, apart from 43. Bug 44 could be
@@ -193,6 +195,8 @@ Bugs 128 to 132 are about what a reader sees while DynamoDB catches up, and in w
 128 and 129 need the scope cache, `ScopeCacheEnabled`, which is off by default. 128, 131 and 132 do not need DynamoDB, but 131 does need
 an index that lags. `Bug129ScopesNeverGoBackInTime` makes 2,000 random runs of concurrent calls in a scope, and
 `RandomGraphsAreReadCorrectly` compares queries with a list while the index lags.
+
+Bugs 147 and 148 were reproduced on every store before they were fixed.
 
 ## The fix for bugs 1, 2, 3, 4 and 7
 
@@ -1435,6 +1439,21 @@ meant to be given to `RemoveRdfTriplesAsync`, which deletes it.
 - Specification: `CallsEnd` in `StoreCalls.tla`. `Bug146.cfg` shows the bug.
 - Test: `Bug146ClearingGivesUpIfDynamoDBStaysBusy`. The responses are simulated.
 
+### 147. A cursor for the other direction is read from in the wrong direction
+
+`new ConnectionArguments(first: 2, before: cursor)` was accepted. It gave the two items after the cursor, not those before it. In the same way,
+`last` with `after` gave those before it.
+
+- Fixed by: refusing it with an `ArgumentException`, as for other arguments that do not go together. `CheckPage` in `GraphDecision.dfy` decides.
+- Test: `Bug147CursorForTheOtherDirectionIsRefused`.
+
+### 148. A negative number of items gives an empty page
+
+`ConnectionArguments.GetFirst(-1)` was accepted, and in memory gave no items and no error.
+
+- Fixed by: refusing it with an `ArgumentException`. Zero is still allowed.
+- Test: `Bug147CursorForTheOtherDirectionIsRefused` and `EveryCombinationOfPageArgumentsIsKeptOrRefused`.
+
 ## Stored data affected by these fixes
 
 - **Backups left behind (133):** those already in the images table remain. A row can be deleted if its transaction, which is the part of its
@@ -1488,6 +1507,10 @@ meant to be given to `RemoveRdfTriplesAsync`, which deletes it.
 - Saving a backup is a `TransactWriteItems` request instead of a `PutItem`, so it costs twice as much, plus the check of the transaction. There is
   one for each request in a transaction. Quick writes save none.
 - The constructor of `DefaultItemImageStore` also takes an `ITransactionStore`. Nothing changes for those who use `AddDynamoDBTransactionsWithDefaultStorage`.
+
+## Changes in behaviour from bugs 147 and 148
+
+- `ConnectionArguments` refuses `first` with `before`, `last` with `after`, and negative numbers.
 
 ## Known limits while DynamoDB catches up
 

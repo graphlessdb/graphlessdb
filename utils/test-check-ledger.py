@@ -69,6 +69,8 @@ def main():
             ("a file is renamed and weakened", rename, check, "is gone"),
             ("a test is removed", lambda: replace(test, r"\[TestMethod\]", ""), check, "tests fell"),
             ("a test is ignored", lambda: replace(test, r"\[TestMethod\]", "[TestMethod]\n        [Ignore]"), check, "tests fell"),
+            ("a tested file changes", lambda: (copy / "src" / tested).write_bytes((copy / "src" / tested).read_bytes() + b"\n"), check, "changed since faults"),
+            ("a fault is not noticed", lambda: replace("src/Verification/FAULTS.csv", r",0$", ",1"), check, "faults are not noticed"),
             ("a scenario is removed", lambda: (copy / scenario).unlink(), check, "scenarios fell"),
             ("the baseline is loosened", loosen, check, "was loosened"),
             ("the baseline is loosened by --tighten", lambda: (copy / scenario).unlink(), ["--tighten"], "scenarios fell"),

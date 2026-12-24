@@ -16,6 +16,10 @@ is in exactly one of these groups, and none is unclassified**:
 | **Tested** | Code that makes no requests, such as conversions between formats, keys and counters. Any real decision has moved to Dafny | A test of every case, named in the ledger. This is not proof |
 | **Trusted** | Wiring, data types, SDK calls, and the assumptions below | Listed by name, kept free of decisions, tested |
 
+Every file that is Tested also has faults put in it on purpose, on every branch, by `utils/run-faults.py`. The tests that the ledger names must notice
+each of them. `FAULTS.csv` has the totals, and which version of the file they are for. The few faults that change nothing are in
+`utils/faults/harmless.csv`, with the reason. `BASELINE.json` makes sure that none of this gets weaker.
+
 The target is for no branching logic to be in the trusted group. A build check
 enforces it, and that a tested file makes no requests and names a test that exists, using `LEDGER.csv`, which assigns each source file to a group. Files not
 yet dealt with are marked `Todo`, with the phase that will do so.
@@ -48,6 +52,13 @@ About 20,700 lines of code, without comments, blank lines and tests:
 
 Before Phase 0, one design was proved (locking of a single item), and no shipped C#
 was generated. `utils/check-ledger.py` prints the current totals.
+
+## Questions for the owner
+
+These need a change to stored data or the public API, so nothing was changed.
+
+1. **Deleted edges:** the `hadOut` row of a deleted edge has the ids of its two nodes the other way round from `out`, `in` and `hadIn`. Nothing in the
+   library reads these rows. Should new rows be written the right way round, although those already stored would differ?
 
 ## Goal 1: Dafny
 
@@ -157,8 +168,10 @@ and 14).
 - `KeyText.dfy` proves that ids and predicates read back as written, and `Numbers.dfy` that numbers sort in order as text.
 - What to write for a node, which rows change, and where a page starts and ends are proved code that ships.
 - **Assumed:** a caller has read the node it updates, ids are not used again, and random 62-bit stamps never repeat.
-- **Not done:** the C# around the decisions, and the text it writes, are tested, not proved. So is reading cursors back, which
-  is left to the JSON serializer. So the files stay `Todo` in the ledger.
+- **2026-12-24:** the 33 files that make no requests are `Tested`. How text, keys and numbers are written and compared, which partition a node is in,
+  which page arguments go together and which properties have rows are now proved code that ships (`TextDecision.dfy` and `GraphDecision.dfy`).
+- **Not proved:** the text that the C# writes, and reading cursors back, which is left to the JSON serializer. How .NET writes a number is assumed.
+- **Not done:** the three files that make requests are still `Todo`.
 
 - Prove: a write keeps nodes, edges, properties and version counters consistent; no
   edge is left without its nodes; and a stale version is always rejected.

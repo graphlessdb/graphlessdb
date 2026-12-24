@@ -11,6 +11,8 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using GraphlessDB.Storage;
+using GraphlessDB.Verified.GraphDecision;
+using GraphDecisions = GraphlessDB.Verified.GraphDecision.__default;
 
 namespace GraphlessDB.Domain.Graph
 {
@@ -184,13 +186,13 @@ namespace GraphlessDB.Domain.Graph
                 .ToImmutableList();
 
             // What was left out is on the next page, in the direction being read
-            var hasNextPage = page.First != null || source.PageInfo.HasNextPage;
-            var hasPreviousPage = page.First == null || source.PageInfo.HasPreviousPage;
+            var more = GraphDecisions.AddMore(
+                More.create(source.PageInfo.HasNextPage, source.PageInfo.HasPreviousPage), page.First != null, true);
             var startCursor = pagedEdges.Select(e => e.Cursor).FirstOrDefault() ?? string.Empty;
             var endCursor = pagedEdges.Select(e => e.Cursor).LastOrDefault() ?? string.Empty;
             return new Connection<TEdge, TNode>(
                 pagedEdges,
-                new PageInfo(hasNextPage, hasPreviousPage, startCursor, endCursor));
+                new PageInfo(more.dtor_next, more.dtor_previous, startCursor, endCursor));
         }
 
         public static Connection<TEdge, TNode> GetPagedConnection<TEdge, TNode>(this Connection<TEdge, TNode> source, ConnectionArguments? page)
@@ -209,7 +211,7 @@ namespace GraphlessDB.Domain.Graph
 
             var pagedEdges = source
                 .Edges
-                .Where(e => string.IsNullOrWhiteSpace(page.After) || string.CompareOrdinal(e.Cursor, page.After) >= 0)
+                .Where(e => string.CompareOrdinal(e.Cursor, page.After) >= 0)
                 .ToImmutableList();
 
             return new Connection<TEdge, TNode>(

@@ -7,7 +7,7 @@ with the item locking protocol behind DynamoDB transactions
 Run `utils/run-verification.sh`. It needs `z3` on the `PATH`; Dafny itself is
 restored as a local .NET tool.
 
-The ten files named `…Decision.dfy` are shipped code. The script generates
+The eleven files named `…Decision.dfy` are shipped code. The script generates
 `GraphlessDB.Verified/Generated/Decisions.g.cs` from them, which the library calls.
 The generated file is committed, so building needs neither Dafny nor `z3`. CI fails
 if it is out of date.
@@ -18,6 +18,8 @@ if it is out of date.
 | [`BUGS.md`](BUGS.md) | Every bug found by this process, and whether it has been fixed |
 | [`LEDGER.csv`](LEDGER.csv) | How each source file is verified, checked by `utils/check-ledger.py` |
 | `BASELINE.json` | The least there may be: the group of each file, and how many proofs, scenarios, recorded runs and tests. `utils/check-ledger.py --tighten` raises it, and nothing lowers it |
+| `FAULTS.csv` | How many deliberate faults were put in each file by `utils/run-faults.py`, and whether the tests noticed |
+| `TextDecision.dfy` | How text, keys and numbers are compared and written, and which partition a node is in. The shipped C# is generated from this |
 | `LockDecision.dfy` | What to write when releasing a lock. The shipped C# is generated from this |
 | `ReadDecision.dfy` | What a committed read returns. The shipped C# is generated from this |
 | `RequestDecision.dfy` | What a transaction holds an item for, and which requests it refuses. The shipped C# is generated from this |
@@ -64,6 +66,8 @@ After changing the algorithm in `Transactions.tla`, run it with `--translate`.
 
 Run `utils/run-traces.sh` to record 2,160 runs of the C# and check them against every specification except `Progress.tla` and `IndexedReads.tla`, which takes a few minutes. It also needs .NET. If it says that a run is not
 allowed, either the C# or the specification is wrong. Give it a directory to keep the recordings in, and look at the line it names.
+
+Run `utils/run-faults.py --group Tested --record` after changing a tested file or its tests. It puts faults on every branch, and lists any that no test notices.
 
 ## Results
 

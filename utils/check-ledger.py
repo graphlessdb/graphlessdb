@@ -14,6 +14,7 @@ raises it.
 """
 import collections
 import csv
+import hashlib
 import json
 import pathlib
 import re
@@ -22,10 +23,13 @@ import sys
 
 SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
 LEDGER = SRC / "Verification" / "LEDGER.csv"
+FAULTS = SRC / "Verification" / "FAULTS.csv"
 BASELINE = SRC / "Verification" / "BASELINE.json"
 
 # From weak to strong. Trusted is apart, as it is only for files with nothing to verify.
 STRENGTH = {"Todo": 0, "Tested": 1, "Modelled": 2, "Proved": 3}
+# The groups of which every file must have been tried with faults
+FAULTY = ("Tested",)
 GROUPS = ("Proved", "Modelled", "Tested", "Trusted", "Todo")
 FIELDS = ["file", "group", "phase", "test"]
 
@@ -151,6 +155,19 @@ def check_baseline(groups, named):
     return []
 
 
+def fault_errors(rows):
+    """Files whose tests have not been tried with faults since the file changed, or did not notice some."""
+    with FAULTS.open(newline="") as file:
+        tried = {row["file"]: row for row in csv.DictReader(file)}
+    for f, row in rows.items():
+        if row["group"] in FAULTY:
+            version = hashlib.sha256((SRC / f).read_bytes()).hexdigest()[:12]
+            if f not in tried or tried[f]["version"] != version:
+                yield f"{f}: changed since faults were tried. Use utils/run-faults.py --record {f}"
+            elif tried[f]["missed"] != "0":
+                yield f"{f}: {tried[f]['missed']} faults are not noticed"
+
+
 def phase(path):
     if "IsolatedGetItemService" in path or "DefaultItemImageStore" in path:
         return "1"
@@ -223,6 +240,7 @@ def main():
             errors.append(f"{f}: Todo files, and only those, need a phase")
 
     groups = {f: rows[f]["group"] for f in files if f in rows}
+    errors += fault_errors({f: r for f, r in rows.items() if f in files})
     if not errors or "--tighten" not in sys.argv:
         errors += check_baseline(groups, named)
 

@@ -9,6 +9,8 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using GraphlessDB.Verified.TextDecision;
+using TextDecisions = GraphlessDB.Verified.TextDecision.__default;
 
 namespace GraphlessDB.Domain.Graph.Services
 {
@@ -18,8 +20,6 @@ namespace GraphlessDB.Domain.Graph.Services
     /// </summary>
     internal static class SortableNumber
     {
-        private const int MidCharValue = ushort.MaxValue / 2;
-
         // Sorts after every inverted character, as -1.5 is less than -1
         private const char EndOfNegativeFraction = '~';
 
@@ -43,14 +43,14 @@ namespace GraphlessDB.Domain.Graph.Services
             var digits = allDigits.TrimStart('0');
             if (digits.Length == 0)
             {
-                return $"2{(char)MidCharValue}0";
+                return $"2{ToSize(false, 0)}0";
             }
 
             var exponent = (pointAt < 0 ? mantissa.Length : pointAt) - 1 - (allDigits.Length - digits.Length) + shift;
             var laidOut = LayOut(digits, exponent, kind);
             return isNegative
-                ? $"1{(char)(MidCharValue - exponent)}{Invert(laidOut)}{(kind == NumberKind.Integer ? string.Empty : EndOfNegativeFraction)}"
-                : $"3{(char)(MidCharValue + exponent)}{laidOut}";
+                ? $"1{ToSize(true, exponent)}{Invert(laidOut)}{(kind == NumberKind.Integer ? string.Empty : EndOfNegativeFraction)}"
+                : $"3{ToSize(false, exponent)}{laidOut}";
         }
 
         /// <summary>
@@ -58,35 +58,41 @@ namespace GraphlessDB.Domain.Graph.Services
         /// </summary>
         public static string Decode(string value, NumberKind kind)
         {
-            if (value[0] == '2')
-            {
-                return "0";
-            }
-
             var isNegative = value[0] == '1';
-            var exponent = isNegative ? MidCharValue - value[1] : value[1] - MidCharValue;
+            var exponent = (int)TextDecisions.ExponentOf(isNegative, value[1]);
             var text = isNegative ? Invert(value[2..].TrimEnd(EndOfNegativeFraction)) : value[2..];
             return string.Create(
                 CultureInfo.InvariantCulture,
-                $"{(isNegative ? "-" : string.Empty)}{text}{(IsScientific(exponent, kind) ? $"E{exponent}" : string.Empty)}");
+                $"{(isNegative ? "-" : string.Empty)}{text}{(TextDecisions.IsScientific(ToKind(kind), exponent) ? $"E{exponent}" : string.Empty)}");
         }
 
         // The layout depends only on the kind and the exponent, so that the digits line up. It is how .NET writes most
         // numbers, but without the exponent, which would sort after a point.
         private static string LayOut(string digits, int exponent, NumberKind kind)
         {
-            if (!IsScientific(exponent, kind) && exponent < 0)
+            var whole = (int)TextDecisions.DigitsBeforePoint(ToKind(kind), exponent);
+            if (whole == 0)
             {
                 return $"0.{new string('0', -exponent - 1)}{digits}";
             }
 
-            var whole = IsScientific(exponent, kind) ? 1 : exponent + 1;
             return digits.Length <= whole ? digits.PadRight(whole, '0') : $"{digits[..whole]}.{digits[whole..]}";
         }
 
-        private static bool IsScientific(int exponent, NumberKind kind)
+        private static char ToSize(bool isNegative, int exponent)
         {
-            return kind == NumberKind.FloatingPoint && (exponent is < -4 or >= 15);
+            return (char)(int)TextDecisions.SizeOf(isNegative, exponent);
+        }
+
+        private static _IKind ToKind(NumberKind kind)
+        {
+            return kind switch
+            {
+                NumberKind.Integer => Kind.create_Integer(),
+                NumberKind.Decimal => Kind.create_Decimal(),
+                NumberKind.FloatingPoint => Kind.create_FloatingPoint(),
+                _ => throw new NotSupportedException(),
+            };
         }
 
         private static string Invert(string value)

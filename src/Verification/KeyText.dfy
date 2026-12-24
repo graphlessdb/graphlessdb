@@ -4,7 +4,11 @@
 // A predicate is some parts with # between them. Only the value of a property may contain
 // a #. This is a model of HasType, HasProp, HasInEdge, HasInEdgeProp and the others in
 // GraphlessDB.Domain, and of GlobalId; GraphValuesTests compares them.
+include "TextDecision.dfy"
+
 module KeyText {
+  import opened TextDecision
+
   function Join(parts: seq<string>): string
     requires |parts| > 0
   {
@@ -216,17 +220,10 @@ module KeyText {
 
   // .NET strings are UTF-16, in which a character from U+10000 has two units. Those units
   // are less than U+E000, so comparing units puts such characters in the wrong place.
-  type Unit = x: int | 0 <= x < 0x10000
-
   function Units(c: int): seq<Unit>
     requires 0 <= c < 0xD800 || 0xE000 <= c < 0x110000
   {
-    if c < 0x10000 then [c] else [0xD800 + (c - 0x10000) / 0x400, 0xDC00 + (c - 0x10000) % 0x400]
-  }
-
-  // Utf8Text.Comparer compares units after this, which puts those pairs after the rest
-  function Rank(u: Unit): int {
-    if u < 0xD800 then u else if u < 0xE000 then u + 0x2000 else u - 0x800
+    if c < 0x10000 then [c as Unit] else [(0xD800 + (c - 0x10000) / 0x400) as Unit, (0xDC00 + (c - 0x10000) % 0x400) as Unit]
   }
 
   lemma RankIsInOrder(c: int, d: int)
@@ -239,4 +236,102 @@ module KeyText {
   lemma UnitsAloneAreNotInOrder()
     ensures Units(0xFF01)[0] > Units(0x1F600)[0]
   {}
+
+  // The first different character decides, or else the shorter text is first
+  predicate LessText(a: seq<int>, b: seq<int>) {
+    |b| > 0 && (|a| == 0 || a[0] < b[0] || (a[0] == b[0] && LessText(a[1..], b[1..])))
+  }
+
+  predicate IsCharacter(c: int) { 0 <= c < 0xD800 || 0xE000 <= c < 0x110000 }
+
+  function AllUnits(text: seq<int>): seq<Unit>
+    requires forall c <- text :: IsCharacter(c)
+  {
+    if |text| == 0 then [] else assert IsCharacter(text[0]) by { assert text[0] in text; } Units(text[0]) + AllUnits(text[1..])
+  }
+
+  function Same(a: seq<Unit>, b: seq<Unit>): (n: nat)
+    ensures n <= |a| && n <= |b| && a[..n] == b[..n] && (n < |a| && n < |b| ==> a[n] != b[n])
+  {
+    if |a| == 0 || |b| == 0 || a[0] != b[0] then 0 else 1 + Same(a[1..], b[1..])
+  }
+
+  function Compare(a: seq<Unit>, b: seq<Unit>): Small
+    requires |a| < 0x4000_0000 && |b| < 0x4000_0000
+  {
+    var n := Same(a, b);
+    CompareText(|a| as Small, |b| as Small, n as Small, if n < |a| then a[n] else 0, if n < |b| then b[n] else 0)
+  }
+
+  lemma SameAfter(p: seq<Unit>, a: seq<Unit>, b: seq<Unit>)
+    ensures Same(p + a, p + b) == |p| + Same(a, b)
+  {
+    if |p| == 0 { assert p + a == a && p + b == b; }
+    else {
+      assert (p + a)[1..] == p[1..] + a && (p + b)[1..] == p[1..] + b;
+      SameAfter(p[1..], a, b);
+    }
+  }
+
+  // What ships puts whole texts in the order of their characters
+  lemma CompareIsInOrder(a: seq<int>, b: seq<int>)
+    requires (forall c <- a :: IsCharacter(c)) && (forall c <- b :: IsCharacter(c))
+    requires |AllUnits(a)| < 0x4000_0000 && |AllUnits(b)| < 0x4000_0000
+    ensures LessText(a, b) <==> Compare(AllUnits(a), AllUnits(b)) < 0
+    ensures a == b <==> Compare(AllUnits(a), AllUnits(b)) == 0
+  {
+    if |a| > 0 && |b| > 0 {
+      assert a[0] in a && b[0] in b;
+      var x, y, s, t := Units(a[0]), Units(b[0]), AllUnits(a[1..]), AllUnits(b[1..]);
+      if a[0] == b[0] {
+        SameAfter(x, s, t);
+        CompareIsInOrder(a[1..], b[1..]);
+        assert a == [a[0]] + a[1..] && b == [b[0]] + b[1..];
+      } else {
+        if a[0] < b[0] { RankIsInOrder(a[0], b[0]); } else { RankIsInOrder(b[0], a[0]); }
+        if x[0] == y[0] {
+          assert x == [x[0]] + x[1..] && y == [y[0]] + y[1..];
+          assert x + s == [x[0]] + (x[1..] + s) && y + t == [y[0]] + (y[1..] + t);
+          SameAfter([x[0]], x[1..] + s, y[1..] + t);
+        }
+      }
+    }
+  }
+
+  // Cutting gives a part that is no longer than asked, and never keeps the first half of a character
+  lemma CutKeepsCharacters(text: seq<Unit>, limit: Small)
+    requires 0 < limit && |text| < 0x4000_0000
+    ensures
+      var splits := limit as int <= |text| && 0xD800 <= text[limit as int - 1] < 0xDC00;
+      var n := CutAt(|text| as Small, limit, splits);
+      && 0 <= n <= limit && n as int <= |text| && (n as int < |text| ==> n as int >= limit as int - 1)
+      && (n as int < |text| && n == limit ==> !(0xD800 <= text[n as int - 1] < 0xDC00))
+  {}
+
+  // --- Keys ---
+
+  // Keys with three parts, given the order of each part as a number
+  function CompareKeys(a: (int, int, int), b: (int, int, int)): Small {
+    CompareInTurn(Sign(a.0 - b.0), Sign(a.1 - b.1), Sign(a.2 - b.2))
+  }
+
+  function Sign(x: int): Small { if x < 0 then -1 else if x > 0 then 1 else 0 }
+
+  // An order, in which only equal keys are equal
+  lemma KeysAreInOrder(a: (int, int, int), b: (int, int, int), c: (int, int, int))
+    ensures CompareKeys(a, b) == 0 <==> a == b
+    ensures CompareKeys(a, b) == -CompareKeys(b, a)
+    ensures CompareKeys(a, b) < 0 && CompareKeys(b, c) < 0 ==> CompareKeys(a, c) < 0
+  {}
+
+  lemma WrittenPredicatesHaveTheirParts(p: Predicate)
+    requires IsValid(p) && |p.before| + |p.after| < 100 && |Split(Write(p))| < 0x4000_0000
+    ensures HasParts(|Split(Write(p))| as Small, (|p.before| + |p.after|) as Small, |p.value| == 1)
+  {
+    ReadsBack(p);
+    if |p.value| == 0 {
+      assert p.before + p.value + p.after == p.before + p.after;
+      SplitJoin(p.before + p.after);
+    }
+  }
 }

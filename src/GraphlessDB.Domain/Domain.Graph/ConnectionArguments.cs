@@ -8,6 +8,7 @@
 
 using System;
 using GraphlessDB.Storage;
+using GraphDecisions = GraphlessDB.Verified.GraphDecision.__default;
 
 namespace GraphlessDB.Domain.Graph
 {
@@ -23,19 +24,20 @@ namespace GraphlessDB.Domain.Graph
             int? last = default,
             string? before = default)
         {
-            if (first != null && last != null)
+            switch (GraphDecisions.CheckPage(first != null, last != null, after != null, before != null, first < 0 || last < 0))
             {
-                throw new ArgumentException("First and Last cannot both be specified together");
-            }
-
-            if (first == null && last == null)
-            {
-                throw new ArgumentException("First or Last must be specified");
-            }
-
-            if (after != null && before != null)
-            {
-                throw new ArgumentException("After and Before cannot both be specified together");
+                case { is_BothCounts: true }:
+                    throw new ArgumentException("First and Last cannot both be specified together");
+                case { is_NoCount: true }:
+                    throw new ArgumentException("First or Last must be specified");
+                case { is_BothCursors: true }:
+                    throw new ArgumentException("After and Before cannot both be specified together");
+                case { is_WrongCursor: true }:
+                    throw new ArgumentException("After can only be specified with First, and Before with Last");
+                case { is_NegativeCount: true }:
+                    throw new ArgumentException("First and Last cannot be negative");
+                default:
+                    break;
             }
 
             First = first;

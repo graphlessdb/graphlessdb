@@ -1,0 +1,14 @@
+file,kind,code,reason
+GraphlessDB.Core/Text/Utf8Text.cs,never,"value.AsSpan().IndexOfAnyInRange('\ud800', '\udfff') < 0",Only makes ordinary text faster. Converting it gives the same text
+GraphlessDB.Core/Text/Utf8Text.cs,operator,value.Length >= length,"A text that is just as long as the limit is not cut, whatever it ends with"
+GraphlessDB.Domain/Domain.Graph.Services/SortableNumber.cs,operator,exponentAt < 0,A number cannot start with an exponent
+GraphlessDB.Domain/Domain.Graph.Services/SortableNumber.cs,operator,pointAt < 0,.NET never writes a number that starts with a point
+GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Storage/AttributeValueConverter.cs,arm left out,_ => throw new NotSupportedException(),"Cannot be reached, as other names are refused with their values. Both ways throw"
+GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Storage/VerifiedTransactions.cs,arm left out,_ => throw new NotSupportedException(),Cannot be reached as every state is listed. Both ways throw
+GraphlessDB.Storage.InMemory/Storage.Services.InMemory/InMemoryRDFTripleStoreTable.cs,arm left out,_ => throw new NotSupportedException(),Cannot be reached as other effects and requests are refused before. Both ways throw
+GraphlessDB.Storage.InMemory/Storage.Services.InMemory/InMemoryRDFTripleStoreTable.cs,operator,"index.KeyComparer.Compare(key, lowerBound) < 0",The key that is the lower bound itself matches too
+GraphlessDB.Domain/Domain.Graph.Services/SortableNumber.cs,literal,0 in exponentAt < 0,A number cannot start with an exponent
+GraphlessDB.Domain/Domain.Graph.Services/SortableNumber.cs,literal,0 in pointAt < 0,.NET never writes a number that starts with a point
+GraphlessDB.Domain/Domain.Graph.Services/SortableNumber.cs,literal,false in false,The size of zero is the same with either sign
+GraphlessDB.Storage.InMemory/Storage.Services.InMemory/InMemoryRDFTripleStoreTable.cs,literal,"0 in index.KeyComparer.Compare(key, lowerBound) < 0",The key that is the lower bound itself matches too
+GraphlessDB.Domain/Domain.Graph/MutationId.cs,literal,"$""{_index}-{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(_clientMutationId)))}"" in $""{_index}-{C",What is added at the end is cut off

@@ -191,6 +191,7 @@ namespace GraphlessDB.Verification.Tests
             var values = Values().Select(ImmutableAttributeValue.Create).ToImmutableList();
             Assert.AreEqual(values.Count, values.Distinct().Count(), "Different values are different");
             Assert.ThrowsException<InvalidOperationException>(() => ImmutableAttributeValue.Create(new AttributeValue()).ToAttributeValue());
+            Assert.AreEqual("S:a", Show(ImmutableAttributeValue.Create(new AttributeValue { S = "a", NS = null, SS = null, BS = null }).ToAttributeValue()));
         }
 
         [TestMethod]
@@ -209,6 +210,24 @@ namespace GraphlessDB.Verification.Tests
             // As written by earlier versions
             Assert.AreEqual("B:YWI=", Show(JsonSerializer.Deserialize<AttributeValue>("""{"B":"ab"}""", options)!));
             Assert.AreEqual("BS:[YWI=]", Show(JsonSerializer.Deserialize<AttributeValue>("""{"BS":["ab"]}""", options)!));
+
+            Assert.IsFalse(JsonSerializer.Deserialize<AttributeValue>("""{"NULL":false}""", options)!.NULL);
+
+            // The serializer writes null itself, and always has all of the text to read
+            var converter = new AttributeValueConverter();
+            using var stream = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(stream))
+            {
+                converter.Write(writer, null!, options);
+            }
+
+            Assert.AreEqual("null", Encoding.UTF8.GetString(stream.ToArray()));
+            Assert.ThrowsException<JsonException>(() =>
+            {
+                var reader = new Utf8JsonReader("""{"S":"""u8, false, default);
+                reader.Read();
+                converter.Read(ref reader, typeof(AttributeValue), options);
+            });
 
             // Every kind of token where it does not belong
             foreach (var json in new[]

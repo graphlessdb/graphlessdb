@@ -239,6 +239,38 @@ namespace GraphlessDB.Tests
             }
         }
 
+        // It used to read on from the cursor, in the wrong direction
+        [TestMethod]
+        public async Task Bug147CursorForTheOtherDirectionIsRefused()
+        {
+            var services = CreateServices();
+            for (var i = 0; i < 5; i++)
+            {
+                await PutAsync(services, NewUser($"name{i}", $"id{i}"));
+            }
+
+            Task<string> ReadAsync(ConnectionArguments page) => RunAsync(
+                services, async g => Show((await g.GetConnectionByTypeAsync(new(nameof(User), page, true), Token)).Connection.Edges));
+            var cursor = (await RunAsync(services, g => g.GetConnectionByTypeAsync(new(nameof(User), ConnectionArguments.GetFirst(3), true), Token))).Connection.PageInfo.EndCursor;
+            Assert.AreEqual("name3,name4", await ReadAsync(new ConnectionArguments(first: 2, after: cursor)));
+            Assert.AreEqual("name1,name0", await ReadAsync(new ConnectionArguments(last: 2, before: cursor)));
+            Assert.AreEqual("name3,name4", await ReadAsync(new ConnectionArguments(first: int.MaxValue, after: cursor)));
+            Assert.AreEqual(string.Empty, await ReadAsync(ConnectionArguments.GetFirst(0)));
+            var wrong = new List<string>();
+            foreach (var page in new Func<ConnectionArguments>[] { () => new(first: 2, before: cursor), () => new(last: 2, after: cursor), () => new(first: -1), () => new(last: -2) })
+            {
+                try
+                {
+                    wrong.Add(await ReadAsync(page()));
+                }
+                catch (ArgumentException)
+                {
+                }
+            }
+
+            Assert.AreEqual(string.Empty, string.Join(" and ", wrong));
+        }
+
         [TestMethod]
         public async Task CursorOfAnEdgeHasItsNodeAsItsParent()
         {

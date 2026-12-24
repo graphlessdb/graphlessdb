@@ -111,6 +111,9 @@ namespace GraphlessDB.Storage.Tests
         [TestMethod]
         public void EveryPartOfAPredicateIsFound()
         {
+            // The first two parts can be empty too
+            Assert.AreEqual(("c", "d"), (Predicate.ParseTypeName("a##c#d"), Predicate.ParsePropName("a##c#d")));
+            Assert.AreEqual(("c", "d"), (Predicate.ParseTypeName("##c#d"), Predicate.ParsePropName("##c#d")));
             foreach (var type in new[] { "Type", "T", "" })
             {
                 foreach (var property in new[] { "Property", "P", "" })
@@ -249,6 +252,14 @@ namespace GraphlessDB.Storage.Tests
             Assert.ThrowsException<GraphlessDBOperationException>(() => valid.Write(Request(EveryWrite("t", written, AnyVersion)[..2])));
             Assert.ThrowsException<GraphlessDBResourceNotFoundException>(() => valid.Write(Request(EveryWrite("missing", written, AnyVersion)[0])));
             Assert.ThrowsException<ArgumentException>(() => valid.Write(Request(EveryWrite("t", written with { Subject = " " }, AnyVersion)[0])));
+
+            // The first conflict says why
+            var full = InMemoryRDFTripleStoreTable.Create("t", [other]);
+            var (add, remove) = (WriteRDFTriple.Create(new AddRDFTriple("t", other)), WriteRDFTriple.Create(new DeleteRDFTriple("t", written.AsKey(), AnyVersion)));
+            Assert.AreEqual("Item already exists", Assert.ThrowsException<GraphlessDBConcurrencyException>(() => full.Write(Request(add, remove))).Message);
+            Assert.AreEqual(
+                "Item does not exist, or does not have the version expected",
+                Assert.ThrowsException<GraphlessDBConcurrencyException>(() => full.Write(Request(remove, add))).Message);
 
             // In every index
             static void AssertItems(IEnumerable<RDFTriple> expected, InMemoryRDFTripleStoreTable table)

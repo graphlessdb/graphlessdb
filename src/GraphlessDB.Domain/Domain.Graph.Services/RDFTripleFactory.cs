@@ -10,10 +10,10 @@ using System;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
-using System.Reflection;
 using GraphlessDB.Domain.Graph;
 using GraphlessDB.Storage;
 using GraphlessDB.Text;
+using GraphDecisions = GraphlessDB.Verified.GraphDecision.__default;
 
 namespace GraphlessDB.Domain.Graph.Services
 {
@@ -243,7 +243,10 @@ namespace GraphlessDB.Domain.Graph.Services
             return edge
                 .GetType()
                 .GetProperties()
-                .Where(prop => StoreEdgeProp(edge.GetType(), prop) && prop.GetValue(edge) != null)
+                .Where(prop => GraphDecisions.HasRows(
+                    prop.Name is nameof(IEdge.DeletedAt) or nameof(IEdge.InId) or nameof(IEdge.OutId),
+                    queryablePropertyService.IsQueryableProperty(edge.GetType().Name, prop.Name),
+                    prop.GetValue(edge) != null))
                 .SelectMany(prop => new[] {
                     HasInEdgeProp(
                         edge,
@@ -256,40 +259,25 @@ namespace GraphlessDB.Domain.Graph.Services
                 .ToImmutableList();
         }
 
-        private bool StoreEdgeProp(Type type, PropertyInfo prop)
-        {
-            return prop.Name switch
-            {
-                nameof(IEdge.DeletedAt) or nameof(IEdge.InId) or nameof(IEdge.OutId) => false,
-                _ => queryablePropertyService.IsQueryableProperty(type.Name, prop.Name),
-            };
-        }
-
-        private bool StoreNodeProp(Type type, PropertyInfo prop)
-        {
-            // NOTE Currently if stored, these values will remain after deletion because
-            // the deleted object values for these does not match the data in the database
-            // and thus the update (delete) does not work correctly.  It makes sense that
-            // they are not stored anyway.
-            return prop.Name switch
-            {
-                nameof(INode.DeletedAt) or nameof(INode.Version) => false,
-                _ => queryablePropertyService.IsQueryableProperty(type.Name, prop.Name),
-            };
-        }
-
         public ImmutableList<RDFTriple> GetHadEdgeRDFTriples(IEdge edge)
         {
             return [HadInEdge(edge), HadOutEdge(edge)];
         }
 
+        // NOTE Currently if DeletedAt and Version were stored, the values would remain after deletion because
+        // the deleted object values for these does not match the data in the database
+        // and thus the update (delete) does not work correctly.  It makes sense that
+        // they are not stored anyway.
         [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2075:DynamicallyAccessedMembersAttribute")]
         public ImmutableList<RDFTriple> GetHasPropRDFTriples(INode node)
         {
             return node
                 .GetType()
                 .GetProperties()
-                .Where(prop => StoreNodeProp(node.GetType(), prop) && prop.GetValue(node) != null)
+                .Where(prop => GraphDecisions.HasRows(
+                    prop.Name is nameof(INode.DeletedAt) or nameof(INode.Version),
+                    queryablePropertyService.IsQueryableProperty(node.GetType().Name, prop.Name),
+                    prop.GetValue(node) != null))
                 .Select(prop => HasProp(
                         node,
                         prop.Name,
