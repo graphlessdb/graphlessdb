@@ -129,7 +129,19 @@ and 14).
   others by the tests that record. The six files are `Modelled`.
 - **Limits of those recordings:** one item, or one node, with up to 3 calls at once. Calls to the cache go on one at a time, so two threads are never
   inside it together. Queries by partition are made but not checked, as DynamoDB cannot read their index consistently.
-- The stores themselves and the integrity checker are described by no recorded model yet, so they stay `Todo` as well.
+- `StoreCallTraceTests` records the three stores, the integrity checker and the lookup of a table's keys, for the new `StoreCalls.tla` and
+  `KeySchemas.tla`. 480 runs for each seed are allowed. 39 deliberate faults in the C# were tried, and all are caught: 32 by TLC, and 7 by the
+  tests that record. These eight files are `Modelled` as well, including the last three of Phase 2.
+- Writing `StoreCalls.tla` found bugs 145 and 146, in the integrity checker. How many edges a node can have is now decided in `GraphDecision.dfy`.
+- **Limits of those recordings:**
+  - DynamoDB is imitated. DynamoDB Local is used only by the tests of the store, and not for the integrity checker.
+  - The in-memory and file stores make no requests, so a recording has only when each call begins and ends. TLC looks for a moment between them
+    at which it could have been done.
+  - A transaction is one request here, as `Transactions.tla` describes it. Changes to the version of a node's edges are left out.
+  - The integrity checker reads a page at a time, so it can report rows that are written while it reads. Only its requests are modelled, not
+    what it makes of the rows, which its unit tests cover. `ClearAllDataAsync` ends only once nothing else is writing.
+  - `RunHouseKeepingAsync`, the consumed capacity and errors other than being busy are tested, but not recorded.
+  - What is left of this phase is the in-memory table, the registration of its services, the consumed capacity and the keys.
 
 - Write one specification of `IRDFTripleStore`, and show that the in-memory, file,
   DynamoDB and cached stores all meet it. The cache's staleness is part of it.
@@ -255,7 +267,7 @@ eventually happens.
   - A batch read at an isolation level is refused by `AmazonDynamoDBWithTransactions`, on purpose. The recordings make them with the service that
     it would use, `IIsolatedGetItemService`, which the library offers on its own.
   - The code around the requests, such as events, checks of arguments, and methods that only pass a request on, is tested but not recorded.
-  - `Transactions.tla`, `ScopeCache.tla` and `Events.tla` are compared with recordings, but not `IndexedReads.tla` or `Progress.tla`.
+  - `IndexedReads.tla` and `Progress.tla` are not compared with recordings. The other specifications are.
 - **Assumed:** a process that is still running is not mistaken for one that has crashed, for progress only.
 
 - Total size 3. T1 and T2 come first, since they cover what the Dafny proof

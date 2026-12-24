@@ -5,7 +5,7 @@ include "StoreDecision.dfy"
 // rows for properties change, and where each query starts when reading a page.
 //
 // This is shipped code: utils/run-verification.sh generates C# from it, which
-// RDFTripleGraphQueryService calls. Graph.dfy and GraphPages.dfy prove what follows from it.
+// RDFTripleGraphQueryService and AmazonDynamoDBRDFTripleIntegrityChecker call. Graph.dfy and GraphPages.dfy prove what follows from it.
 module GraphDecision {
   import opened LockDecision
   import opened StoreDecision
@@ -50,6 +50,17 @@ module GraphDecision {
       else if isChecked then SetEdgesVersion(Condition(Some(version.node), edges), version.edges + 1)
       else if isUnprotected then CountEdge
       else Refused
+  }
+
+  // How many edges of one type a node can have at one end, which is EdgeCardinality in the C#
+  datatype Cardinality = ZeroOrOne | ZeroOrMany | One | OneOrMany
+
+  datatype EdgeCount = Allowed | TooMany | TooFew
+
+  function CheckEdgeCount(cardinality: Cardinality, count: nat): EdgeCount {
+    if count == 0 && (cardinality.One? || cardinality.OneOrMany?) then TooFew
+    else if count > 1 && (cardinality.One? || cardinality.ZeroOrOne?) then TooMany
+    else Allowed
   }
 
   // The node has changed since the caller read it

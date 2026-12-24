@@ -1,6 +1,6 @@
 #!/bin/bash
 # Records what the C# does while clients read and write the same items at once, and checks with TLC that Transactions.tla,
-# ScopeCache.tla and Events.tla allow all of it. If a run is not allowed, TLC says which line of which run it could not follow. To keep the recordings, give a
+# ScopeCache.tla, Events.tla, StoreCalls.tla and KeySchemas.tla allow all of it. If a run is not allowed, TLC says which line of which run it could not follow. To keep the recordings, give a
 # directory for them. To record different runs, set GRAPHLESSDB_TRACE_SEED.
 # Needs .NET, Java, and what utils/run-tla.sh downloads.
 set -euo pipefail
@@ -19,8 +19,8 @@ GRAPHLESSDB_TRACE_DIRECTORY="$TRACES" dotnet test "$ROOT/src/GraphlessDB.Storage
 
 check() {
   local name="$1" output="$WORK_DIR/$1.out"
-  # The library path is where the specification that the recordings extend is
-  if (cd "$TRACES" && java -Xmx3g -XX:+UseParallelGC "-DTLA-Library=$SPECS" -cp "$JAR" tlc2.TLC -workers 1 \
+  # Large sets need a large stack. The library path is where the specification that the recordings extend is
+  if (cd "$TRACES" && java -Xss8m -Xmx3g -XX:+UseParallelGC "-DTLA-Library=$SPECS" -cp "$JAR" tlc2.TLC -workers 1 \
       -noGenerateSpecTE -metadir "$WORK_DIR/$name.states" -config "$name.cfg" "$name") >"$output" 2>&1 \
       && grep -q '^Model checking completed. No error has been found' "$output"; then
     echo "ok   $name: $(grep -c '^<<\[by' "$TRACES/$name.tla") runs, $(grep -c 'by |->' "$TRACES/$name.tla") lines"

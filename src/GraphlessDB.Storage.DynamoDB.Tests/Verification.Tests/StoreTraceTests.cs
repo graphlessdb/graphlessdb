@@ -131,7 +131,7 @@ namespace GraphlessDB.Verification.Tests
 
             private readonly Random _random;
             private readonly ConcurrentMemoryCache _cache = new();
-            private readonly CachedRDFTripleStore _store;
+            private readonly RDFTripleStore _store;
             private readonly List<string>[] _lines = [[], [], []];
             private readonly List<TaskCompletionSource> _waiting = [];
             private readonly AsyncLocal<Call?> _call = new();
@@ -141,7 +141,7 @@ namespace GraphlessDB.Verification.Tests
             {
 #pragma warning disable CA5394 // Not used for security
                 _random = new Random(seed);
-                _store = new CachedRDFTripleStore(this, _cache);
+                _store = new RDFTripleStore(new CacheOptions(), new CachedRDFTripleStore(this, _cache), null!);
             }
 
             public List<string>[] Run()
@@ -366,6 +366,13 @@ namespace GraphlessDB.Verification.Tests
             Task IRDFTripleKeyValueStore.RunHouseKeepingAsync(CancellationToken cancellationToken)
             {
                 throw new NotSupportedException();
+            }
+
+            private sealed class CacheOptions : IOptionsSnapshot<RDFTripleStoreOptions>
+            {
+                public RDFTripleStoreOptions Value { get; } = new() { ScopeCacheEnabled = true };
+
+                public RDFTripleStoreOptions Get(string? name) => Value;
             }
 
             // Kind is of an item, a subject, everything, or a partition

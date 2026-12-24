@@ -150,6 +150,8 @@ the numbers stable, because tests refer to them.
 | 142 | [Half characters break some requests in memory](#142-half-characters-break-some-requests-in-memory) | Error or missing results, unlike DynamoDB | Reading the code, confirmed on DynamoDB Local | Fixed 2026-12-24 |
 | 143 | [An item cannot be read by the key it was written with](#143-an-item-cannot-be-read-by-the-key-it-was-written-with) | Missing item, or an old value from the cache | Testing the fix for bug 142 | Fixed 2026-12-24 |
 | 144 | [Keys are not sorted as the stores sort them](#144-keys-are-not-sorted-as-the-stores-sort-them) | Wrong order for anyone who sorts or compares keys | Reading the code | Fixed 2026-12-24 |
+| 145 | [The integrity checker relies on reads that can be out of date](#145-the-integrity-checker-relies-on-reads-that-can-be-out-of-date) | Rows left behind, or good rows reported as errors | Writing the specification | Fixed 2026-12-24 |
+| 146 | [Clearing a busy table never gives up or waits](#146-clearing-a-busy-table-never-gives-up-or-waits) | Endless loop, and more load on a busy table | Writing the specification | Fixed 2026-12-24 |
 
 Bugs 1 to 8, 11 to 14, 19 and 21 to 47 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were
 reproduced in the C#, and 14 and 31 to 46 on DynamoDB Local as well as in memory, apart from 43. Bug 44 could be
@@ -1412,6 +1414,26 @@ emoji, compared with those from U+E000. The stores themselves did not use this o
 
 - Fixed by: using the comparison that the in-memory store uses, on which `KeyText.dfy` has a proof.
 - Tests: `Bug144KeysAreSortedAsTheStoresSortThem`, for each kind of key.
+
+### 145. The integrity checker relies on reads that can be out of date
+
+`ClearAllDataAsync` stopped when a scan found nothing, but the scan was not consistent, so it could miss rows that were only just written and
+leave them. `CheckIntegrityAsync` scanned in the same way. It could miss a new node and report the edges to it as errors, and what it reports is
+meant to be given to `RemoveRdfTriplesAsync`, which deletes it.
+
+- Fixed by: reading consistently in both. They take twice as much read capacity.
+- Specification: `ClearedIsEmpty` in `StoreCalls.tla`. `Bug145.cfg` shows the bug.
+- Tests: `Bug145ClearingRemovesWhatWasOnlyJustWritten`, `Bug145AnEdgeToANodeThatWasOnlyJustWrittenIsNotAnError`. The lag is simulated.
+- **Limit:** the check reads a page at a time, so a node and its edge that are written while it runs can still be reported. Do not write to the
+  graph while checking it, or check again before removing anything.
+
+### 146. Clearing a busy table never gives up or waits
+
+`ClearAllDataAsync` ignored what DynamoDB left undone. It scanned again at once and found the same rows, without a pause and for ever.
+
+- Fixed by: deleting with the same retries as bug 140, which wait and then fail with `GraphlessDBThroughputExceededException`.
+- Specification: `CallsEnd` in `StoreCalls.tla`. `Bug146.cfg` shows the bug.
+- Test: `Bug146ClearingGivesUpIfDynamoDBStaysBusy`. The responses are simulated.
 
 ## Stored data affected by these fixes
 

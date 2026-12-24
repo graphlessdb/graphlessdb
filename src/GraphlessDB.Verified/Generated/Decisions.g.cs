@@ -376,6 +376,17 @@ module GraphDecision {
         Refused
   }
 
+  function CheckEdgeCount(cardinality: Cardinality, count: nat): EdgeCount
+    decreases cardinality, count
+  {
+    if count == 0 && (cardinality.One? || cardinality.OneOrMany?) then
+      TooFew
+    else if count > 1 && (cardinality.One? || cardinality.ZeroOrOne?) then
+      TooMany
+    else
+      Allowed
+  }
+
   predicate IsStale(version: Version, isChecked: bool, stored: Option<Version>)
     decreases version, isChecked, stored
   {
@@ -426,6 +437,10 @@ module GraphDecision {
   datatype NodeRead = NodeRead(stored: Option<Version>, hasOtherEdges: bool)
 
   datatype NodeWrite = NothingToWrite | Refused | OutOfDate | AddNode | ReplaceNode(condition: Condition) | RemoveNode(condition: Condition) | SetEdgesVersion(condition: Condition, edges: int) | CountEdge | CheckNode(condition: Condition)
+
+  datatype Cardinality = ZeroOrOne | ZeroOrMany | One | OneOrMany
+
+  datatype EdgeCount = Allowed | TooMany | TooFew
 
   datatype RowChange = KeepRow | AddRow | ReplaceRow | RemoveRow
 
@@ -3025,6 +3040,16 @@ namespace GraphlessDB.Verified.GraphDecision {
         }
       }
     }
+    public static GraphlessDB.Verified.GraphDecision._IEdgeCount CheckEdgeCount(GraphlessDB.Verified.GraphDecision._ICardinality cardinality, BigInteger count)
+    {
+      if (((count).Sign == 0) && (((cardinality).is_One) || ((cardinality).is_OneOrMany))) {
+        return GraphlessDB.Verified.GraphDecision.EdgeCount.create_TooFew();
+      } else if (((count) > (BigInteger.One)) && (((cardinality).is_One) || ((cardinality).is_ZeroOrOne))) {
+        return GraphlessDB.Verified.GraphDecision.EdgeCount.create_TooMany();
+      } else {
+        return GraphlessDB.Verified.GraphDecision.EdgeCount.create_Allowed();
+      }
+    }
     public static bool IsStale(GraphlessDB.Verified.StoreDecision._IVersion version, bool isChecked, GraphlessDB.Verified.LockDecision._IOption<GraphlessDB.Verified.StoreDecision._IVersion> stored)
     {
       return (((stored).is_None) || ((((stored).dtor_value).dtor_node) != (((version).dtor_node) - (BigInteger.One)))) || ((isChecked) && ((((stored).dtor_value).dtor_edges) != ((version).dtor_edges)));
@@ -3649,6 +3674,237 @@ namespace GraphlessDB.Verified.GraphDecision {
       s += "(";
       s += Dafny.Helpers.ToString(this._condition);
       s += ")";
+      return s;
+    }
+  }
+
+  public interface _ICardinality {
+    bool is_ZeroOrOne { get; }
+    bool is_ZeroOrMany { get; }
+    bool is_One { get; }
+    bool is_OneOrMany { get; }
+    _ICardinality DowncastClone();
+  }
+  public abstract class Cardinality : _ICardinality {
+    public Cardinality() {
+    }
+    private static readonly GraphlessDB.Verified.GraphDecision._ICardinality theDefault = create_ZeroOrOne();
+    public static GraphlessDB.Verified.GraphDecision._ICardinality Default() {
+      return theDefault;
+    }
+    private static readonly Dafny.TypeDescriptor<GraphlessDB.Verified.GraphDecision._ICardinality> _TYPE = new Dafny.TypeDescriptor<GraphlessDB.Verified.GraphDecision._ICardinality>(GraphlessDB.Verified.GraphDecision.Cardinality.Default());
+    public static Dafny.TypeDescriptor<GraphlessDB.Verified.GraphDecision._ICardinality> _TypeDescriptor() {
+      return _TYPE;
+    }
+    public static _ICardinality create_ZeroOrOne() {
+      return new Cardinality_ZeroOrOne();
+    }
+    public static _ICardinality create_ZeroOrMany() {
+      return new Cardinality_ZeroOrMany();
+    }
+    public static _ICardinality create_One() {
+      return new Cardinality_One();
+    }
+    public static _ICardinality create_OneOrMany() {
+      return new Cardinality_OneOrMany();
+    }
+    public bool is_ZeroOrOne { get { return this is Cardinality_ZeroOrOne; } }
+    public bool is_ZeroOrMany { get { return this is Cardinality_ZeroOrMany; } }
+    public bool is_One { get { return this is Cardinality_One; } }
+    public bool is_OneOrMany { get { return this is Cardinality_OneOrMany; } }
+    public static System.Collections.Generic.IEnumerable<_ICardinality> AllSingletonConstructors {
+      get {
+        yield return Cardinality.create_ZeroOrOne();
+        yield return Cardinality.create_ZeroOrMany();
+        yield return Cardinality.create_One();
+        yield return Cardinality.create_OneOrMany();
+      }
+    }
+    public abstract _ICardinality DowncastClone();
+  }
+  public class Cardinality_ZeroOrOne : Cardinality {
+    public Cardinality_ZeroOrOne() : base() {
+    }
+    public override _ICardinality DowncastClone() {
+      if (this is _ICardinality dt) { return dt; }
+      return new Cardinality_ZeroOrOne();
+    }
+    public override bool Equals(object other) {
+      var oth = other as GraphlessDB.Verified.GraphDecision.Cardinality_ZeroOrOne;
+      return oth != null;
+    }
+    public override int GetHashCode() {
+      ulong hash = 5381;
+      hash = ((hash << 5) + hash) + 0;
+      return (int) hash;
+    }
+    public override string ToString() {
+      string s = "GraphDecision.Cardinality.ZeroOrOne";
+      return s;
+    }
+  }
+  public class Cardinality_ZeroOrMany : Cardinality {
+    public Cardinality_ZeroOrMany() : base() {
+    }
+    public override _ICardinality DowncastClone() {
+      if (this is _ICardinality dt) { return dt; }
+      return new Cardinality_ZeroOrMany();
+    }
+    public override bool Equals(object other) {
+      var oth = other as GraphlessDB.Verified.GraphDecision.Cardinality_ZeroOrMany;
+      return oth != null;
+    }
+    public override int GetHashCode() {
+      ulong hash = 5381;
+      hash = ((hash << 5) + hash) + 1;
+      return (int) hash;
+    }
+    public override string ToString() {
+      string s = "GraphDecision.Cardinality.ZeroOrMany";
+      return s;
+    }
+  }
+  public class Cardinality_One : Cardinality {
+    public Cardinality_One() : base() {
+    }
+    public override _ICardinality DowncastClone() {
+      if (this is _ICardinality dt) { return dt; }
+      return new Cardinality_One();
+    }
+    public override bool Equals(object other) {
+      var oth = other as GraphlessDB.Verified.GraphDecision.Cardinality_One;
+      return oth != null;
+    }
+    public override int GetHashCode() {
+      ulong hash = 5381;
+      hash = ((hash << 5) + hash) + 2;
+      return (int) hash;
+    }
+    public override string ToString() {
+      string s = "GraphDecision.Cardinality.One";
+      return s;
+    }
+  }
+  public class Cardinality_OneOrMany : Cardinality {
+    public Cardinality_OneOrMany() : base() {
+    }
+    public override _ICardinality DowncastClone() {
+      if (this is _ICardinality dt) { return dt; }
+      return new Cardinality_OneOrMany();
+    }
+    public override bool Equals(object other) {
+      var oth = other as GraphlessDB.Verified.GraphDecision.Cardinality_OneOrMany;
+      return oth != null;
+    }
+    public override int GetHashCode() {
+      ulong hash = 5381;
+      hash = ((hash << 5) + hash) + 3;
+      return (int) hash;
+    }
+    public override string ToString() {
+      string s = "GraphDecision.Cardinality.OneOrMany";
+      return s;
+    }
+  }
+
+  public interface _IEdgeCount {
+    bool is_Allowed { get; }
+    bool is_TooMany { get; }
+    bool is_TooFew { get; }
+    _IEdgeCount DowncastClone();
+  }
+  public abstract class EdgeCount : _IEdgeCount {
+    public EdgeCount() {
+    }
+    private static readonly GraphlessDB.Verified.GraphDecision._IEdgeCount theDefault = create_Allowed();
+    public static GraphlessDB.Verified.GraphDecision._IEdgeCount Default() {
+      return theDefault;
+    }
+    private static readonly Dafny.TypeDescriptor<GraphlessDB.Verified.GraphDecision._IEdgeCount> _TYPE = new Dafny.TypeDescriptor<GraphlessDB.Verified.GraphDecision._IEdgeCount>(GraphlessDB.Verified.GraphDecision.EdgeCount.Default());
+    public static Dafny.TypeDescriptor<GraphlessDB.Verified.GraphDecision._IEdgeCount> _TypeDescriptor() {
+      return _TYPE;
+    }
+    public static _IEdgeCount create_Allowed() {
+      return new EdgeCount_Allowed();
+    }
+    public static _IEdgeCount create_TooMany() {
+      return new EdgeCount_TooMany();
+    }
+    public static _IEdgeCount create_TooFew() {
+      return new EdgeCount_TooFew();
+    }
+    public bool is_Allowed { get { return this is EdgeCount_Allowed; } }
+    public bool is_TooMany { get { return this is EdgeCount_TooMany; } }
+    public bool is_TooFew { get { return this is EdgeCount_TooFew; } }
+    public static System.Collections.Generic.IEnumerable<_IEdgeCount> AllSingletonConstructors {
+      get {
+        yield return EdgeCount.create_Allowed();
+        yield return EdgeCount.create_TooMany();
+        yield return EdgeCount.create_TooFew();
+      }
+    }
+    public abstract _IEdgeCount DowncastClone();
+  }
+  public class EdgeCount_Allowed : EdgeCount {
+    public EdgeCount_Allowed() : base() {
+    }
+    public override _IEdgeCount DowncastClone() {
+      if (this is _IEdgeCount dt) { return dt; }
+      return new EdgeCount_Allowed();
+    }
+    public override bool Equals(object other) {
+      var oth = other as GraphlessDB.Verified.GraphDecision.EdgeCount_Allowed;
+      return oth != null;
+    }
+    public override int GetHashCode() {
+      ulong hash = 5381;
+      hash = ((hash << 5) + hash) + 0;
+      return (int) hash;
+    }
+    public override string ToString() {
+      string s = "GraphDecision.EdgeCount.Allowed";
+      return s;
+    }
+  }
+  public class EdgeCount_TooMany : EdgeCount {
+    public EdgeCount_TooMany() : base() {
+    }
+    public override _IEdgeCount DowncastClone() {
+      if (this is _IEdgeCount dt) { return dt; }
+      return new EdgeCount_TooMany();
+    }
+    public override bool Equals(object other) {
+      var oth = other as GraphlessDB.Verified.GraphDecision.EdgeCount_TooMany;
+      return oth != null;
+    }
+    public override int GetHashCode() {
+      ulong hash = 5381;
+      hash = ((hash << 5) + hash) + 1;
+      return (int) hash;
+    }
+    public override string ToString() {
+      string s = "GraphDecision.EdgeCount.TooMany";
+      return s;
+    }
+  }
+  public class EdgeCount_TooFew : EdgeCount {
+    public EdgeCount_TooFew() : base() {
+    }
+    public override _IEdgeCount DowncastClone() {
+      if (this is _IEdgeCount dt) { return dt; }
+      return new EdgeCount_TooFew();
+    }
+    public override bool Equals(object other) {
+      var oth = other as GraphlessDB.Verified.GraphDecision.EdgeCount_TooFew;
+      return oth != null;
+    }
+    public override int GetHashCode() {
+      ulong hash = 5381;
+      hash = ((hash << 5) + hash) + 2;
+      return (int) hash;
+    }
+    public override string ToString() {
+      string s = "GraphDecision.EdgeCount.TooFew";
       return s;
     }
   }

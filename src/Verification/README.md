@@ -28,7 +28,7 @@ if it is out of date.
 | `StoreDecision.dfy` | What a write does to an item, what is on a page, when to ask DynamoDB for more, and how long to wait if it is busy. The shipped C# is generated from this |
 | `StoreContract.dfy` | What every store promises: writes are all or nothing, and paging returns each item once. Also that retries end |
 | `Cache.dfy` | Proof that a scope with the cache never goes back in time, even if DynamoDB lags, and why each safeguard is needed |
-| `GraphDecision.dfy` | What to write for a node, which property rows change, and where a page starts. The shipped C# is generated from this |
+| `GraphDecision.dfy` | What to write for a node, which property rows change, where a page starts, and how many edges a node can have. The shipped C# is generated from this |
 | `Graph.dfy` | Any number of concurrent puts, with the theorem that the graph stays consistent |
 | `GraphPages.dfy` | Proof that pages made from several queries give each result once, in order |
 | `KeyText.dfy` | Proof that ids and predicates read back as written, and of how text is sorted |
@@ -44,10 +44,13 @@ if it is out of date.
 | `tla/Transactions.tla` | What clients, housekeeping and DynamoDB can do to each other, one request at a time, and what each caller is told or reads |
 | `tla/TraceTransactions.tla` | Whether recorded runs of the C# are ones that `Transactions.tla` allows |
 | `tla/TraceScopeCache.tla`, `tla/TraceEvents.tla` | The same for the cache and `ScopeCache.tla`, and for the event processors and `Events.tla` |
+| `tla/TraceStoreCalls.tla`, `tla/TraceKeySchemas.tla` | The same for the stores and the integrity checker, and for the lookup of keys |
 | `tla/Progress.tla` | Whether large writes to the same items can block each other for ever |
 | `tla/ScopeCache.tla` | What a scope sees through the cache when DynamoDB lags |
 | `tla/IndexedReads.tla` | What a query finds when the index is out of date |
 | `tla/Events.tla` | Whether the in-memory and file stores handle events in order, without losing any |
+| `tla/StoreCalls.tla` | The requests that a store makes for a page, a batch or a write, and to clear the table, while DynamoDB is busy or lags |
+| `tla/KeySchemas.tla` | Whether the keys of a table are asked for only once, by calls at the same time |
 | `tla/*.cfg` | The scenarios that TLC checks, and what to expect of each |
 | `Reads.dfy` | Proof that it is the committed value at the instant of the read |
 | `LockRelease.dfy` | Properties of that decision, and the logic it replaced |
@@ -58,7 +61,7 @@ if it is out of date.
 Run `utils/run-tla.sh` to check the TLA+ specifications, which takes several minutes. It needs Java, and downloads TLC the first time.
 After changing the algorithm in `Transactions.tla`, run it with `--translate`.
 
-Run `utils/run-traces.sh` to record 1,680 runs of the C# and check them against `Transactions.tla`, `ScopeCache.tla` and `Events.tla`, which takes a minute or two. It also needs .NET. If it says that a run is not
+Run `utils/run-traces.sh` to record 2,160 runs of the C# and check them against every specification except `Progress.tla` and `IndexedReads.tla`, which takes a few minutes. It also needs .NET. If it says that a run is not
 allowed, either the C# or the specification is wrong. Give it a directory to keep the recordings in, and look at the line it names.
 
 ## Results
@@ -106,7 +109,7 @@ in `Protocol.dfy` was transcribed by hand, and is supported only by the replayed
 detail on each. Neither covers uncommitted reads. They prove that a lone process can finish a decided
 transaction, but not that contending processes always make progress. The TLA+ specifications cover that, for a few clients.
 
-They are models too, transcribed by hand. `Transactions.tla`, `ScopeCache.tla` and `Events.tla` are compared with recorded runs of the C#, which shows that they allow what
+They are models too, transcribed by hand. All except `Progress.tla` and `IndexedReads.tla` are compared with recorded runs of the C#, which shows that they allow what
 the C# did in those runs, not in every run. They ran on an in-memory imitation of DynamoDB, and nothing has run on AWS. TLC searches every interleaving of a small number of clients, so it finds faults but does
 not prove that there are none with more.
 

@@ -18,6 +18,7 @@ using GraphlessDB.Domain.Graph;
 using GraphlessDB.Domain.Graph.Services;
 using GraphlessDB.DynamoDB;
 using GraphlessDB.DynamoDB.Transactions.Storage;
+using GraphlessDB.Verified.GraphDecision;
 
 namespace GraphlessDB.Storage.Services.DynamoDB
 {
@@ -73,7 +74,8 @@ namespace GraphlessDB.Storage.Services.DynamoDB
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                var scanRequest = new ScanRequest { TableName = options.TableName, Limit = 25 };
+                // A scan that is not consistent can find nothing when there is something
+                var scanRequest = new ScanRequest { TableName = options.TableName, Limit = 25, ConsistentRead = true };
                 var scanResponse = await client.ScanAsync(scanRequest, cancellationToken);
                 if (scanResponse.Items.Count == 0)
                 {
@@ -91,12 +93,16 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                             }
                         }));
 
-                await client.BatchWriteItemAsync(new BatchWriteItemRequest
-                {
-                    RequestItems = new Dictionary<string, List<WriteRequest>>{
-                        { scanRequest.TableName, writeRequests.ToList()}
-                    }
-                }, cancellationToken);
+                await client.BatchWriteItemAsync(
+                    new BatchWriteItemRequest
+                    {
+                        RequestItems = new Dictionary<string, List<WriteRequest>>
+                        {
+                            { scanRequest.TableName, writeRequests.ToList() }
+                        }
+                    },
+                    BatchWriteItemOptions.Default,
+                    cancellationToken);
             }
         }
 
@@ -130,101 +136,42 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                     [new InvalidOperationException($"NodeType '{nodeType}' is not valid")]);
             }
 
-            var nodeInEdgeTypes = graphSchema.Edges.Where(e => e.NodeInType == nodeType).ToImmutableList();
-            var nodeInEdgeTypeErrors = nodeInEdgeTypes
-                .SelectMany(nodeInEdgeType =>
-                {
-                    var edgeRdfTriples = nodeRdfTriples
-                        .Where(t => HasInEdge.IsPredicate(t.Predicate))
-                        .Select(t => HasInEdge.Parse(t.Predicate))
-                        .Where(t => t.EdgeTypeName == nodeInEdgeType.Name)
-                        .ToImmutableList();
-
-                    var edgeCount = edgeRdfTriples.Count;
-                    switch (nodeInEdgeType.NodeInCardinality)
-                    {
-                        case EdgeCardinality.ZeroOrOne:
-                            if (edgeCount > 1)
-                            {
-                                return [(new InvalidOperationException($"Too many '{nodeInEdgeType.Name}' edges"))];
-                            }
-
-                            return [];
-                        case EdgeCardinality.ZeroOrMany:
-                            return [];
-                        case EdgeCardinality.One:
-                            if (edgeCount > 1)
-                            {
-                                return [(new InvalidOperationException($"Too many '{nodeInEdgeType.Name}' edges"))];
-                            }
-
-                            if (edgeCount < 1)
-                            {
-                                return [(new InvalidOperationException($"Too few '{nodeInEdgeType.Name}' edges"))];
-                            }
-
-                            return [];
-                        case EdgeCardinality.OneOrMany:
-                            if (edgeCount < 1)
-                            {
-                                return [(new InvalidOperationException($"Too few '{nodeInEdgeType.Name}' edges"))];
-                            }
-
-                            return ImmutableList<Exception>.Empty;
-                        default:
-                            throw new NotSupportedException();
-                    }
-                })
+            var inEdges = nodeRdfTriples
+                .Where(t => HasInEdge.IsPredicate(t.Predicate))
+                .Select(t => HasInEdge.Parse(t.Predicate).EdgeTypeName)
                 .ToImmutableList();
 
-            var nodeOutEdgeTypes = graphSchema.Edges.Where(e => e.NodeOutType == nodeType).ToImmutableList();
-            var nodeOutEdgeTypeErrors = nodeOutEdgeTypes
-                .SelectMany(nodeOutEdgeType =>
-                {
-                    var edgeRdfTriples = nodeRdfTriples
-                        .Where(t => HasOutEdge.IsPredicate(t.Predicate))
-                        .Select(t => HasOutEdge.Parse(t.Predicate))
-                        .Where(t => t.EdgeTypeName == nodeOutEdgeType.Name)
-                        .ToImmutableList();
-
-                    var edgeCount = edgeRdfTriples.Count;
-                    switch (nodeOutEdgeType.NodeOutCardinality)
-                    {
-                        case EdgeCardinality.ZeroOrOne:
-                            if (edgeCount > 1)
-                            {
-                                return [(new InvalidOperationException($"Too many '{nodeOutEdgeType.Name}' edges"))];
-                            }
-
-                            return [];
-                        case EdgeCardinality.ZeroOrMany:
-                            return [];
-                        case EdgeCardinality.One:
-                            if (edgeCount > 1)
-                            {
-                                return [(new InvalidOperationException($"Too many '{nodeOutEdgeType.Name}' edges"))];
-                            }
-
-                            if (edgeCount < 1)
-                            {
-                                return [(new InvalidOperationException($"Too few '{nodeOutEdgeType.Name}' edges"))];
-                            }
-
-                            return [];
-                        case EdgeCardinality.OneOrMany:
-                            if (edgeCount < 1)
-                            {
-                                return [(new InvalidOperationException($"Too few '{nodeOutEdgeType.Name}' edges"))];
-                            }
-
-                            return ImmutableList<Exception>.Empty;
-                        default:
-                            throw new NotSupportedException();
-                    }
-                })
+            var outEdges = nodeRdfTriples
+                .Where(t => HasOutEdge.IsPredicate(t.Predicate))
+                .Select(t => HasOutEdge.Parse(t.Predicate).EdgeTypeName)
                 .ToImmutableList();
 
-            return new NodeIntegrity(nodeType, nodeSubject, nodeInEdgeTypeErrors.AddRange(nodeOutEdgeTypeErrors));
+            return new NodeIntegrity(
+                nodeType,
+                nodeSubject,
+                [
+                    .. graphSchema.Edges.Where(e => e.NodeInType == nodeType).SelectMany(e => GetEdgeErrors(e.Name, e.NodeInCardinality, inEdges)),
+                    .. graphSchema.Edges.Where(e => e.NodeOutType == nodeType).SelectMany(e => GetEdgeErrors(e.Name, e.NodeOutCardinality, outEdges)),
+                ]);
+        }
+
+        private static ImmutableList<Exception> GetEdgeErrors(string edgeType, EdgeCardinality cardinality, ImmutableList<string> edgeTypes)
+        {
+            var allowed = cardinality switch
+            {
+                EdgeCardinality.ZeroOrOne => Cardinality.create_ZeroOrOne(),
+                EdgeCardinality.ZeroOrMany => Cardinality.create_ZeroOrMany(),
+                EdgeCardinality.One => Cardinality.create_One(),
+                EdgeCardinality.OneOrMany => Cardinality.create_OneOrMany(),
+                _ => throw new NotSupportedException(),
+            };
+
+            return Verified.GraphDecision.__default.CheckEdgeCount(allowed, edgeTypes.Count(t => t == edgeType)) switch
+            {
+                { is_TooMany: true } => [new InvalidOperationException($"Too many '{edgeType}' edges")],
+                { is_TooFew: true } => [new InvalidOperationException($"Too few '{edgeType}' edges")],
+                _ => [],
+            };
         }
 
         private static bool IsEdgeButNoLiveTarget(RDFTriple value, ImmutableHashSet<string> subjects)
@@ -293,6 +240,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                         ItemAttributeName.TRANSIENT.Value,
                 ],
                     Limit = 1000,
+                    ConsistentRead = true,
                     ExclusiveStartKey = exclusiveStartKey,
                 };
 
