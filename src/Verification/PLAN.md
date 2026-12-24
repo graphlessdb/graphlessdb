@@ -176,7 +176,18 @@ and 14).
 - **2026-12-24:** the 33 files that make no requests are `Tested`. How text, keys and numbers are written and compared, which partition a node is in,
   which page arguments go together and which properties have rows are now proved code that ships (`TextDecision.dfy` and `GraphDecision.dfy`).
 - **Not proved:** the text that the C# writes, and reading cursors back, which is left to the JSON serializer. How .NET writes a number is assumed.
-- **Not done:** the three files that make requests are still `Todo`.
+- **2026-12-24, requests:** `GraphCallTraceTests` records the graph for the new `GraphCalls.tla`: puts of several nodes and edges, pages of every kind of
+  query of nodes and edges, reads and clears, with up to 3 calls at once and an index that lags. 80 runs for each seed are allowed. The three files that make requests are `Modelled`.
+  - Writing the specification found bugs 149 and 150. Before the first was fixed, it rejected all of the 80 recorded runs that it was tried on.
+  - Which kind of put it is, what to do about a missing stamp, which rows are still those of a node, and when all rows of an edge have been read are now proved code that ships.
+  - 337 faults in the C# were tried. All are caught but 4 that change nothing. `EveryRequestTests` checks exactly which requests each call makes.
+  - TLC rejects recordings of all of 8 versions of the C# that make the wrong requests, or make them in the wrong order, such as reading an edge's rows before its stamp.
+- **Limits of those recordings:**
+  - The store is an imitation that answers each request at once, and can answer reads that are not consistent, and all queries of an index, with old rows. How a store
+    divides requests, and is busy, is in `StoreCalls.tla`.
+  - TLC checks the design itself for 2 callers, with 2 nodes and 1 edge. That rows are asked for 1,000 at a time is only in the recordings.
+  - How rows are made from nodes and edges, the text of cursors, and which exception is thrown if a put has several mistakes, are tested, but not in the specification.
+- Nothing in this phase is left as `Todo`.
 
 - Prove: a write keeps nodes, edges, properties and version counters consistent; no
   edge is left without its nodes; and a stale version is always rejected.

@@ -154,6 +154,8 @@ the numbers stable, because tests refer to them.
 | 146 | [Clearing a busy table never gives up or waits](#146-clearing-a-busy-table-never-gives-up-or-waits) | Endless loop, and more load on a busy table | Writing the specification | Fixed 2026-12-24 |
 | 147 | [A cursor for the other direction is read from in the wrong direction](#147-a-cursor-for-the-other-direction-is-read-from-in-the-wrong-direction) | Wrong page | Moving the checks into Dafny | Fixed 2026-12-24 |
 | 148 | [A negative number of items gives an empty page](#148-a-negative-number-of-items-gives-an-empty-page) | Mistakes are hidden | Moving the checks into Dafny | Fixed 2026-12-24 |
+| 149 | [Changing an edge that is not there can damage a new one](#149-changing-an-edge-that-is-not-there-can-damage-a-new-one) | Wrong query results | Writing the specification | Fixed 2026-12-24 |
+| 150 | [A node is found by a value that it does not have](#150-a-node-is-found-by-a-value-that-it-does-not-have) | Wrong query result | Writing the specification | Fixed 2026-12-24 |
 
 Bugs 1 to 8, 11 to 14, 19 and 21 to 47 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were
 reproduced in the C#, and 14 and 31 to 46 on DynamoDB Local as well as in memory, apart from 43. Bug 44 could be
@@ -196,7 +198,8 @@ Bugs 128 to 132 are about what a reader sees while DynamoDB catches up, and in w
 an index that lags. `Bug129ScopesNeverGoBackInTime` makes 2,000 random runs of concurrent calls in a scope, and
 `RandomGraphsAreReadCorrectly` compares queries with a list while the index lags.
 
-Bugs 147 and 148 were reproduced on every store before they were fixed.
+Bugs 147 to 150 were reproduced on every store before they were fixed. For 149 and 150 the tests make another change between two
+requests of the same call.
 
 ## The fix for bugs 1, 2, 3, 4 and 7
 
@@ -1454,6 +1457,26 @@ meant to be given to `RemoveRdfTriplesAsync`, which deletes it.
 - Fixed by: refusing it with an `ArgumentException`. Zero is still allowed.
 - Test: `Bug147CursorForTheOtherDirectionIsRefused` and `EveryCombinationOfPageArgumentsIsKeptOrRefused`.
 
+### 149. Changing an edge that is not there can damage a new one
+
+To update or delete an edge, `PutAsync` first reads the stamps of its rows. If the edge was not there, it had no stamp to check, and wrote without
+one. The write should then fail, as the edge is not there. But if another caller created the edge in between, it succeeded, and the
+rows for the new edge's properties stayed as well. The edge was then found by values that it no longer had, or after it was deleted.
+
+- Fixed by: failing with `GraphlessDBConcurrencyException` as soon as the edge is found to be missing. `EdgeCondition` in `GraphDecision.dfy` decides.
+- Specification: `EdgeRowsMatch` in `GraphCalls.tla`. `Bug149.cfg` shows the bug. `Graph.dfy` had assumed that the edge is there.
+- Test: `Bug149EdgeThatWasNotThereIsNotChanged`.
+
+### 150. A node is found by a value that it does not have
+
+A query by a property's value reads the index, then the node, and then the row itself if the node does not seem to have it. If the node had another value when it was
+read, and got the old one back before the row was read, the query returned the node with the other value.
+
+- Fixed by: reading the node again after its row. It is returned only if it is still the same version, or now has the value. This is one more
+  read, and only for rows that the node does not seem to have but that are in the table.
+- Specification: `NodesAreRight` in `GraphCalls.tla`. `Bug150.cfg` shows the bug.
+- Test: `Bug150NodeIsNotFoundByAValueThatItDoesNotHave`.
+
 ## Stored data affected by these fixes
 
 - **Backups left behind (133):** those already in the images table remain. A row can be deleted if its transaction, which is the part of its
@@ -1461,6 +1484,7 @@ meant to be given to `RemoveRdfTriplesAsync`, which deletes it.
 - **Numbers (82):** negative `float`, `double` and `decimal` values are stored differently, and so are `float` and
   `double` values below 0.0001 or from 1E+15. Until rewritten, those already stored can be out of order or not found.
   Updating a node or edge rewrites its rows. No other number changes: 20,000 random values of each kind were compared with the old code.
+- **Edges (149):** rows left behind by this bug stay until the edge is next updated or deleted.
 - **Edges (85):** an edge written by an earlier version has no stamp, so its first update is not protected.
 - **Rows left behind (75):** updating or deleting the node or edge removes them. Those of nodes already deleted remain.
 

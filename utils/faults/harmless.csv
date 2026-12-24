@@ -23,3 +23,6 @@ GraphlessDB.Analyzers/Analyzers/GraphlessDBSchemaIncrementalSourceGenerator.cs,l
 GraphlessDB.Analyzers/Analyzers/GraphlessDBSchemaIncrementalSourceGenerator.cs,left out,"GeneratorLogging.LogMessage(ex.ToString(), LoggingLevel.Error);",Nothing is logged unless a developer changes the code to set a path
 GraphlessDB.Analyzers/Analyzers/GraphlessDBSchemaIncrementalSourceGenerator.cs,always,"attribute.AttributeClass?.Name == ""GraphlessDBSchemaAttribute""",The compiler gives only those with this name
 GraphlessDB.Analyzers/Analyzers/GraphSchemaParser.cs,literal,1 in line.Length - kind.Length - 1,Two would also cut off the space before the {
+GraphlessDB.Domain/Domain.Graph.Services/RDFTripleGraphQueryService.cs,arm left out,_ => throw new NotSupportedException(),Cannot be reached as every kind is listed. Both ways throw
+GraphlessDB.Domain/Domain.Graph.Services/RowPages.cs,operator,"Utf8Text.Comparer.Compare(cursorKey, query.KeyPrefix) < 0","A cursor that is the same as the beginning also begins with it, and then its order is not used"
+GraphlessDB.Domain/Domain.Graph.Services/RowPages.cs,literal,"0 in Utf8Text.Comparer.Compare(cursorKey, query.KeyPrefix) < 0","A cursor that is the same as the beginning also begins with it, and then its order is not used"

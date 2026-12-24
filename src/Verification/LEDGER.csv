@@ -49,7 +49,7 @@ GraphlessDB.Domain/Domain.Graph.Services/GraphCursorSerializationService.cs,Test
 GraphlessDB.Domain/Domain.Graph.Services/GraphEntitySerializationService.cs,Tested,,GraphlessDB.Domain.Tests/Domain.Graph.Tests/EveryCaseTests.cs#EveryEntityIsWrittenAndReadBackByTheRightContext
 GraphlessDB.Domain/Domain.Graph.Services/GraphEntityTypeNativeService.cs,Trusted,,
 GraphlessDB.Domain/Domain.Graph.Services/GraphPartitionService.cs,Tested,,GraphlessDB.Domain.Tests/Domain.Graph.Tests/EveryCaseTests.cs#EveryIdStaysInItsPartition
-GraphlessDB.Domain/Domain.Graph.Services/GraphQueryServiceExtensions.cs,Todo,4,
+GraphlessDB.Domain/Domain.Graph.Services/GraphQueryServiceExtensions.cs,Modelled,,
 GraphlessDB.Domain/Domain.Graph.Services/GraphSerializationService.cs,Tested,,GraphlessDB.Domain.Tests/Domain.Graph.Tests/EveryCaseTests.cs#EveryTypeOfValueIsWritten
 GraphlessDB.Domain/Domain.Graph.Services/IGraphCursorSerializationService.cs,Trusted,,
 GraphlessDB.Domain/Domain.Graph.Services/IGraphEntitySerializationService.cs,Trusted,,
@@ -65,10 +65,10 @@ GraphlessDB.Domain/Domain.Graph.Services/IRDFTripleFactory.cs,Trusted,,
 GraphlessDB.Domain/Domain.Graph.Services/Log.cs,Trusted,,
 GraphlessDB.Domain/Domain.Graph.Services/NumberKind.cs,Trusted,,
 GraphlessDB.Domain/Domain.Graph.Services/RDFTripleFactory.cs,Tested,,GraphlessDB.Domain.Tests/Domain.Graph.Tests/EveryCaseTests.cs#EveryRowOfAnEntityIsMadeAndReadBack
-GraphlessDB.Domain/Domain.Graph.Services/RDFTripleGraphQueryService.cs,Todo,4,
+GraphlessDB.Domain/Domain.Graph.Services/RDFTripleGraphQueryService.cs,Modelled,,
 GraphlessDB.Domain/Domain.Graph.Services/Row.cs,Trusted,,
 GraphlessDB.Domain/Domain.Graph.Services/RowPage.cs,Trusted,,
-GraphlessDB.Domain/Domain.Graph.Services/RowPages.cs,Todo,4,
+GraphlessDB.Domain/Domain.Graph.Services/RowPages.cs,Modelled,,
 GraphlessDB.Domain/Domain.Graph.Services/RowQuery.cs,Trusted,,
 GraphlessDB.Domain/Domain.Graph.Services/SortableDecimalString.cs,Tested,,GraphlessDB.Domain.Tests/Domain.Graph.Tests/EveryCaseTests.cs#EveryLayoutOfANumberIsWrittenAndReadBack+GraphlessDB.Domain.Tests/Domain.Graph.Tests/GraphValuesTests.cs#RandomNumbersSortInOrder
 GraphlessDB.Domain/Domain.Graph.Services/SortableDoubleString.cs,Tested,,GraphlessDB.Domain.Tests/Domain.Graph.Tests/EveryCaseTests.cs#EveryLayoutOfANumberIsWrittenAndReadBack+GraphlessDB.Domain.Tests/Domain.Graph.Tests/GraphValuesTests.cs#RandomNumbersSortInOrder

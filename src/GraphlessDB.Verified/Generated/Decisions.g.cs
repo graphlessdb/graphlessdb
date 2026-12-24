@@ -376,6 +376,51 @@ module GraphDecision {
         Refused
   }
 
+  function NodePutOf(version: int, isDeleted: bool): NodePut
+    decreases version, isDeleted
+  {
+    if version == 0 then
+      CreateNode
+    else if isDeleted then
+      DeleteNode
+    else
+      UpdateNode
+  }
+
+  function EdgePutOf(isDeleted: bool, isAsCreated: bool): EdgePut
+    decreases isDeleted, isAsCreated
+  {
+    if isDeleted then
+      EdgeIsRemoved
+    else if isAsCreated then
+      EdgeIsNew
+    else
+      EdgeIsChanged
+  }
+
+  function EdgeCondition(read: StampRead): Option<Condition>
+    decreases read
+  {
+    match read
+    case EdgeIsMissing() =>
+      None
+    case Unstamped() =>
+      Some(Condition(None, None))
+    case Stamped(version) =>
+      Some(Condition(Some(version.node), Some(version.edges)))
+  }
+
+  function NextRowsRead(inHasMore: bool, outHasMore: bool, anyUnknown: bool): NextRead
+    decreases inHasMore, outHasMore, anyUnknown
+  {
+    if inHasMore && outHasMore then
+      ReadBoth
+    else if (inHasMore || outHasMore) && anyUnknown then
+      ReadOthers
+    else
+      AllRead
+  }
+
   function CheckEdgeCount(cardinality: Cardinality, count: nat): EdgeCount
     decreases cardinality, count
   {
@@ -449,6 +494,19 @@ module GraphDecision {
     More(known.next || (isMore && forward), known.previous || (isMore && !forward))
   }
 
+  predicate ScansForward(takesLast: bool, isDescending: bool)
+    decreases takesLast, isDescending
+  {
+    takesLast == isDescending
+  }
+
+  predicate IsRowOfNode(isNodeThere: bool, hasRow: bool, isStored: bool, isSameVersion: bool)
+    decreases isNodeThere, hasRow, isStored, isSameVersion
+  {
+    isNodeThere &&
+    (hasRow || (isStored && isSameVersion))
+  }
+
   predicate HasRows(isReserved: bool, isQueryable: bool, hasValue: bool)
     decreases isReserved, isQueryable, hasValue
   {
@@ -468,6 +526,12 @@ module GraphDecision {
   datatype NodeRead = NodeRead(stored: Option<Version>, hasOtherEdges: bool)
 
   datatype NodeWrite = NothingToWrite | Refused | OutOfDate | AddNode | ReplaceNode(condition: Condition) | RemoveNode(condition: Condition) | SetEdgesVersion(condition: Condition, edges: int) | CountEdge | CheckNode(condition: Condition)
+
+  datatype EdgePut = EdgeIsNew | EdgeIsChanged | EdgeIsRemoved
+
+  datatype StampRead = EdgeIsMissing | Unstamped | Stamped(version: Version)
+
+  datatype NextRead = ReadBoth | ReadOthers | AllRead
 
   datatype Cardinality = ZeroOrOne | ZeroOrMany | One | OneOrMany
 
@@ -3188,6 +3252,53 @@ namespace GraphlessDB.Verified.GraphDecision {
         }
       }
     }
+    public static GraphlessDB.Verified.GraphDecision._INodePut NodePutOf(BigInteger version, bool isDeleted)
+    {
+      if ((version).Sign == 0) {
+        return GraphlessDB.Verified.GraphDecision.NodePut.create_CreateNode();
+      } else if (isDeleted) {
+        return GraphlessDB.Verified.GraphDecision.NodePut.create_DeleteNode();
+      } else {
+        return GraphlessDB.Verified.GraphDecision.NodePut.create_UpdateNode();
+      }
+    }
+    public static GraphlessDB.Verified.GraphDecision._IEdgePut EdgePutOf(bool isDeleted, bool isAsCreated)
+    {
+      if (isDeleted) {
+        return GraphlessDB.Verified.GraphDecision.EdgePut.create_EdgeIsRemoved();
+      } else if (isAsCreated) {
+        return GraphlessDB.Verified.GraphDecision.EdgePut.create_EdgeIsNew();
+      } else {
+        return GraphlessDB.Verified.GraphDecision.EdgePut.create_EdgeIsChanged();
+      }
+    }
+    public static GraphlessDB.Verified.LockDecision._IOption<GraphlessDB.Verified.StoreDecision._ICondition> EdgeCondition(GraphlessDB.Verified.GraphDecision._IStampRead read) {
+      GraphlessDB.Verified.GraphDecision._IStampRead _source0 = read;
+      {
+        if (_source0.is_EdgeIsMissing) {
+          return GraphlessDB.Verified.LockDecision.Option<GraphlessDB.Verified.StoreDecision._ICondition>.create_None();
+        }
+      }
+      {
+        if (_source0.is_Unstamped) {
+          return GraphlessDB.Verified.LockDecision.Option<GraphlessDB.Verified.StoreDecision._ICondition>.create_Some(GraphlessDB.Verified.StoreDecision.Condition.create(GraphlessDB.Verified.LockDecision.Option<BigInteger>.create_None(), GraphlessDB.Verified.LockDecision.Option<BigInteger>.create_None()));
+        }
+      }
+      {
+        GraphlessDB.Verified.StoreDecision._IVersion _0_version = _source0.dtor_version;
+        return GraphlessDB.Verified.LockDecision.Option<GraphlessDB.Verified.StoreDecision._ICondition>.create_Some(GraphlessDB.Verified.StoreDecision.Condition.create(GraphlessDB.Verified.LockDecision.Option<BigInteger>.create_Some((_0_version).dtor_node), GraphlessDB.Verified.LockDecision.Option<BigInteger>.create_Some((_0_version).dtor_edges)));
+      }
+    }
+    public static GraphlessDB.Verified.GraphDecision._INextRead NextRowsRead(bool inHasMore, bool outHasMore, bool anyUnknown)
+    {
+      if ((inHasMore) && (outHasMore)) {
+        return GraphlessDB.Verified.GraphDecision.NextRead.create_ReadBoth();
+      } else if (((inHasMore) || (outHasMore)) && (anyUnknown)) {
+        return GraphlessDB.Verified.GraphDecision.NextRead.create_ReadOthers();
+      } else {
+        return GraphlessDB.Verified.GraphDecision.NextRead.create_AllRead();
+      }
+    }
     public static GraphlessDB.Verified.GraphDecision._IEdgeCount CheckEdgeCount(GraphlessDB.Verified.GraphDecision._ICardinality cardinality, BigInteger count)
     {
       if (((count).Sign == 0) && (((cardinality).is_One) || ((cardinality).is_OneOrMany))) {
@@ -3251,6 +3362,14 @@ namespace GraphlessDB.Verified.GraphDecision {
     public static GraphlessDB.Verified.GraphDecision._IMore AddMore(GraphlessDB.Verified.GraphDecision._IMore known, bool forward, bool isMore)
     {
       return GraphlessDB.Verified.GraphDecision.More.create(((known).dtor_next) || ((isMore) && (forward)), ((known).dtor_previous) || ((isMore) && (!(forward))));
+    }
+    public static bool ScansForward(bool takesLast, bool isDescending)
+    {
+      return (takesLast) == (isDescending);
+    }
+    public static bool IsRowOfNode(bool isNodeThere, bool hasRow, bool isStored, bool isSameVersion)
+    {
+      return (isNodeThere) && ((hasRow) || ((isStored) && (isSameVersion)));
     }
     public static bool HasRows(bool isReserved, bool isQueryable, bool hasValue)
     {
@@ -3846,6 +3965,318 @@ namespace GraphlessDB.Verified.GraphDecision {
       s += "(";
       s += Dafny.Helpers.ToString(this._condition);
       s += ")";
+      return s;
+    }
+  }
+
+  public interface _IEdgePut {
+    bool is_EdgeIsNew { get; }
+    bool is_EdgeIsChanged { get; }
+    bool is_EdgeIsRemoved { get; }
+    _IEdgePut DowncastClone();
+  }
+  public abstract class EdgePut : _IEdgePut {
+    public EdgePut() {
+    }
+    private static readonly GraphlessDB.Verified.GraphDecision._IEdgePut theDefault = create_EdgeIsNew();
+    public static GraphlessDB.Verified.GraphDecision._IEdgePut Default() {
+      return theDefault;
+    }
+    private static readonly Dafny.TypeDescriptor<GraphlessDB.Verified.GraphDecision._IEdgePut> _TYPE = new Dafny.TypeDescriptor<GraphlessDB.Verified.GraphDecision._IEdgePut>(GraphlessDB.Verified.GraphDecision.EdgePut.Default());
+    public static Dafny.TypeDescriptor<GraphlessDB.Verified.GraphDecision._IEdgePut> _TypeDescriptor() {
+      return _TYPE;
+    }
+    public static _IEdgePut create_EdgeIsNew() {
+      return new EdgePut_EdgeIsNew();
+    }
+    public static _IEdgePut create_EdgeIsChanged() {
+      return new EdgePut_EdgeIsChanged();
+    }
+    public static _IEdgePut create_EdgeIsRemoved() {
+      return new EdgePut_EdgeIsRemoved();
+    }
+    public bool is_EdgeIsNew { get { return this is EdgePut_EdgeIsNew; } }
+    public bool is_EdgeIsChanged { get { return this is EdgePut_EdgeIsChanged; } }
+    public bool is_EdgeIsRemoved { get { return this is EdgePut_EdgeIsRemoved; } }
+    public static System.Collections.Generic.IEnumerable<_IEdgePut> AllSingletonConstructors {
+      get {
+        yield return EdgePut.create_EdgeIsNew();
+        yield return EdgePut.create_EdgeIsChanged();
+        yield return EdgePut.create_EdgeIsRemoved();
+      }
+    }
+    public abstract _IEdgePut DowncastClone();
+  }
+  public class EdgePut_EdgeIsNew : EdgePut {
+    public EdgePut_EdgeIsNew() : base() {
+    }
+    public override _IEdgePut DowncastClone() {
+      if (this is _IEdgePut dt) { return dt; }
+      return new EdgePut_EdgeIsNew();
+    }
+    public override bool Equals(object other) {
+      var oth = other as GraphlessDB.Verified.GraphDecision.EdgePut_EdgeIsNew;
+      return oth != null;
+    }
+    public override int GetHashCode() {
+      ulong hash = 5381;
+      hash = ((hash << 5) + hash) + 0;
+      return (int) hash;
+    }
+    public override string ToString() {
+      string s = "GraphDecision.EdgePut.EdgeIsNew";
+      return s;
+    }
+  }
+  public class EdgePut_EdgeIsChanged : EdgePut {
+    public EdgePut_EdgeIsChanged() : base() {
+    }
+    public override _IEdgePut DowncastClone() {
+      if (this is _IEdgePut dt) { return dt; }
+      return new EdgePut_EdgeIsChanged();
+    }
+    public override bool Equals(object other) {
+      var oth = other as GraphlessDB.Verified.GraphDecision.EdgePut_EdgeIsChanged;
+      return oth != null;
+    }
+    public override int GetHashCode() {
+      ulong hash = 5381;
+      hash = ((hash << 5) + hash) + 1;
+      return (int) hash;
+    }
+    public override string ToString() {
+      string s = "GraphDecision.EdgePut.EdgeIsChanged";
+      return s;
+    }
+  }
+  public class EdgePut_EdgeIsRemoved : EdgePut {
+    public EdgePut_EdgeIsRemoved() : base() {
+    }
+    public override _IEdgePut DowncastClone() {
+      if (this is _IEdgePut dt) { return dt; }
+      return new EdgePut_EdgeIsRemoved();
+    }
+    public override bool Equals(object other) {
+      var oth = other as GraphlessDB.Verified.GraphDecision.EdgePut_EdgeIsRemoved;
+      return oth != null;
+    }
+    public override int GetHashCode() {
+      ulong hash = 5381;
+      hash = ((hash << 5) + hash) + 2;
+      return (int) hash;
+    }
+    public override string ToString() {
+      string s = "GraphDecision.EdgePut.EdgeIsRemoved";
+      return s;
+    }
+  }
+
+  public interface _IStampRead {
+    bool is_EdgeIsMissing { get; }
+    bool is_Unstamped { get; }
+    bool is_Stamped { get; }
+    GraphlessDB.Verified.StoreDecision._IVersion dtor_version { get; }
+    _IStampRead DowncastClone();
+  }
+  public abstract class StampRead : _IStampRead {
+    public StampRead() {
+    }
+    private static readonly GraphlessDB.Verified.GraphDecision._IStampRead theDefault = create_EdgeIsMissing();
+    public static GraphlessDB.Verified.GraphDecision._IStampRead Default() {
+      return theDefault;
+    }
+    private static readonly Dafny.TypeDescriptor<GraphlessDB.Verified.GraphDecision._IStampRead> _TYPE = new Dafny.TypeDescriptor<GraphlessDB.Verified.GraphDecision._IStampRead>(GraphlessDB.Verified.GraphDecision.StampRead.Default());
+    public static Dafny.TypeDescriptor<GraphlessDB.Verified.GraphDecision._IStampRead> _TypeDescriptor() {
+      return _TYPE;
+    }
+    public static _IStampRead create_EdgeIsMissing() {
+      return new StampRead_EdgeIsMissing();
+    }
+    public static _IStampRead create_Unstamped() {
+      return new StampRead_Unstamped();
+    }
+    public static _IStampRead create_Stamped(GraphlessDB.Verified.StoreDecision._IVersion version) {
+      return new StampRead_Stamped(version);
+    }
+    public bool is_EdgeIsMissing { get { return this is StampRead_EdgeIsMissing; } }
+    public bool is_Unstamped { get { return this is StampRead_Unstamped; } }
+    public bool is_Stamped { get { return this is StampRead_Stamped; } }
+    public GraphlessDB.Verified.StoreDecision._IVersion dtor_version {
+      get {
+        var d = this;
+        return ((StampRead_Stamped)d)._version;
+      }
+    }
+    public abstract _IStampRead DowncastClone();
+  }
+  public class StampRead_EdgeIsMissing : StampRead {
+    public StampRead_EdgeIsMissing() : base() {
+    }
+    public override _IStampRead DowncastClone() {
+      if (this is _IStampRead dt) { return dt; }
+      return new StampRead_EdgeIsMissing();
+    }
+    public override bool Equals(object other) {
+      var oth = other as GraphlessDB.Verified.GraphDecision.StampRead_EdgeIsMissing;
+      return oth != null;
+    }
+    public override int GetHashCode() {
+      ulong hash = 5381;
+      hash = ((hash << 5) + hash) + 0;
+      return (int) hash;
+    }
+    public override string ToString() {
+      string s = "GraphDecision.StampRead.EdgeIsMissing";
+      return s;
+    }
+  }
+  public class StampRead_Unstamped : StampRead {
+    public StampRead_Unstamped() : base() {
+    }
+    public override _IStampRead DowncastClone() {
+      if (this is _IStampRead dt) { return dt; }
+      return new StampRead_Unstamped();
+    }
+    public override bool Equals(object other) {
+      var oth = other as GraphlessDB.Verified.GraphDecision.StampRead_Unstamped;
+      return oth != null;
+    }
+    public override int GetHashCode() {
+      ulong hash = 5381;
+      hash = ((hash << 5) + hash) + 1;
+      return (int) hash;
+    }
+    public override string ToString() {
+      string s = "GraphDecision.StampRead.Unstamped";
+      return s;
+    }
+  }
+  public class StampRead_Stamped : StampRead {
+    public readonly GraphlessDB.Verified.StoreDecision._IVersion _version;
+    public StampRead_Stamped(GraphlessDB.Verified.StoreDecision._IVersion version) : base() {
+      this._version = version;
+    }
+    public override _IStampRead DowncastClone() {
+      if (this is _IStampRead dt) { return dt; }
+      return new StampRead_Stamped(_version);
+    }
+    public override bool Equals(object other) {
+      var oth = other as GraphlessDB.Verified.GraphDecision.StampRead_Stamped;
+      return oth != null && object.Equals(this._version, oth._version);
+    }
+    public override int GetHashCode() {
+      ulong hash = 5381;
+      hash = ((hash << 5) + hash) + 2;
+      hash = ((hash << 5) + hash) + ((ulong)Dafny.Helpers.GetHashCode(this._version));
+      return (int) hash;
+    }
+    public override string ToString() {
+      string s = "GraphDecision.StampRead.Stamped";
+      s += "(";
+      s += Dafny.Helpers.ToString(this._version);
+      s += ")";
+      return s;
+    }
+  }
+
+  public interface _INextRead {
+    bool is_ReadBoth { get; }
+    bool is_ReadOthers { get; }
+    bool is_AllRead { get; }
+    _INextRead DowncastClone();
+  }
+  public abstract class NextRead : _INextRead {
+    public NextRead() {
+    }
+    private static readonly GraphlessDB.Verified.GraphDecision._INextRead theDefault = create_ReadBoth();
+    public static GraphlessDB.Verified.GraphDecision._INextRead Default() {
+      return theDefault;
+    }
+    private static readonly Dafny.TypeDescriptor<GraphlessDB.Verified.GraphDecision._INextRead> _TYPE = new Dafny.TypeDescriptor<GraphlessDB.Verified.GraphDecision._INextRead>(GraphlessDB.Verified.GraphDecision.NextRead.Default());
+    public static Dafny.TypeDescriptor<GraphlessDB.Verified.GraphDecision._INextRead> _TypeDescriptor() {
+      return _TYPE;
+    }
+    public static _INextRead create_ReadBoth() {
+      return new NextRead_ReadBoth();
+    }
+    public static _INextRead create_ReadOthers() {
+      return new NextRead_ReadOthers();
+    }
+    public static _INextRead create_AllRead() {
+      return new NextRead_AllRead();
+    }
+    public bool is_ReadBoth { get { return this is NextRead_ReadBoth; } }
+    public bool is_ReadOthers { get { return this is NextRead_ReadOthers; } }
+    public bool is_AllRead { get { return this is NextRead_AllRead; } }
+    public static System.Collections.Generic.IEnumerable<_INextRead> AllSingletonConstructors {
+      get {
+        yield return NextRead.create_ReadBoth();
+        yield return NextRead.create_ReadOthers();
+        yield return NextRead.create_AllRead();
+      }
+    }
+    public abstract _INextRead DowncastClone();
+  }
+  public class NextRead_ReadBoth : NextRead {
+    public NextRead_ReadBoth() : base() {
+    }
+    public override _INextRead DowncastClone() {
+      if (this is _INextRead dt) { return dt; }
+      return new NextRead_ReadBoth();
+    }
+    public override bool Equals(object other) {
+      var oth = other as GraphlessDB.Verified.GraphDecision.NextRead_ReadBoth;
+      return oth != null;
+    }
+    public override int GetHashCode() {
+      ulong hash = 5381;
+      hash = ((hash << 5) + hash) + 0;
+      return (int) hash;
+    }
+    public override string ToString() {
+      string s = "GraphDecision.NextRead.ReadBoth";
+      return s;
+    }
+  }
+  public class NextRead_ReadOthers : NextRead {
+    public NextRead_ReadOthers() : base() {
+    }
+    public override _INextRead DowncastClone() {
+      if (this is _INextRead dt) { return dt; }
+      return new NextRead_ReadOthers();
+    }
+    public override bool Equals(object other) {
+      var oth = other as GraphlessDB.Verified.GraphDecision.NextRead_ReadOthers;
+      return oth != null;
+    }
+    public override int GetHashCode() {
+      ulong hash = 5381;
+      hash = ((hash << 5) + hash) + 1;
+      return (int) hash;
+    }
+    public override string ToString() {
+      string s = "GraphDecision.NextRead.ReadOthers";
+      return s;
+    }
+  }
+  public class NextRead_AllRead : NextRead {
+    public NextRead_AllRead() : base() {
+    }
+    public override _INextRead DowncastClone() {
+      if (this is _INextRead dt) { return dt; }
+      return new NextRead_AllRead();
+    }
+    public override bool Equals(object other) {
+      var oth = other as GraphlessDB.Verified.GraphDecision.NextRead_AllRead;
+      return oth != null;
+    }
+    public override int GetHashCode() {
+      ulong hash = 5381;
+      hash = ((hash << 5) + hash) + 2;
+      return (int) hash;
+    }
+    public override string ToString() {
+      string s = "GraphDecision.NextRead.AllRead";
       return s;
     }
   }

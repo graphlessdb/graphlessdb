@@ -1,7 +1,7 @@
 #!/bin/bash
 # Records what the C# does while clients read and write the same items at once, and checks with TLC that Transactions.tla,
-# ScopeCache.tla, Events.tla, StoreCalls.tla and KeySchemas.tla allow all of it. If a run is not allowed, TLC says which line of which run it could not follow. To keep the recordings, give a
-# directory for them. To record different runs, set GRAPHLESSDB_TRACE_SEED.
+# ScopeCache.tla, Events.tla, StoreCalls.tla, KeySchemas.tla and GraphCalls.tla allow all of it. If a run is not allowed, TLC says which
+# line of which run it could not follow. To keep the recordings, give a directory for them. To record different runs, set GRAPHLESSDB_TRACE_SEED.
 # Needs .NET, Java, and what utils/run-tla.sh downloads.
 set -euo pipefail
 

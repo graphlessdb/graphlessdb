@@ -53,6 +53,8 @@ if it is out of date.
 | `tla/IndexedReads.tla` | What a query finds when the index is out of date |
 | `tla/Events.tla` | Whether the in-memory and file stores handle events in order, without losing any |
 | `tla/StoreCalls.tla` | The requests that a store makes for a page, a batch or a write, and to clear the table, while DynamoDB is busy or lags |
+| `tla/GraphCalls.tla` | The requests that the graph makes for a put, a page of nodes or edges, a read or a clear, while others change the same nodes and edges |
+| `tla/TraceGraphCalls.tla` | Whether recorded runs of the C# are ones that `GraphCalls.tla` allows |
 | `tla/KeySchemas.tla` | Whether the keys of a table are asked for only once, by calls at the same time |
 | `tla/*.cfg` | The scenarios that TLC checks, and what to expect of each |
 | `Reads.dfy` | Proof that it is the committed value at the instant of the read |
@@ -64,7 +66,7 @@ if it is out of date.
 Run `utils/run-tla.sh` to check the TLA+ specifications, which takes several minutes. It needs Java, and downloads TLC the first time.
 After changing the algorithm in `Transactions.tla`, run it with `--translate`.
 
-Run `utils/run-traces.sh` to record 2,160 runs of the C# and check them against every specification except `Progress.tla` and `IndexedReads.tla`, which takes a few minutes. It also needs .NET. If it says that a run is not
+Run `utils/run-traces.sh` to record 2,240 runs of the C# and check them against every specification except `Progress.tla` and `IndexedReads.tla`, which takes a few minutes. It also needs .NET. If it says that a run is not
 allowed, either the C# or the specification is wrong. Give it a directory to keep the recordings in, and look at the line it names.
 
 Run `utils/run-faults.py --group Tested --record` after changing a tested file or its tests. It puts faults on every branch, and lists any that no test notices.

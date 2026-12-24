@@ -43,11 +43,6 @@ namespace GraphlessDB.Domain.Graph.Services
                 new TryGetVersionedNodesRequest(request.Keys, request.ConsistentRead),
                 cancellationToken);
 
-            if (response.Nodes.Any(node => node == null))
-            {
-                throw new NodesNotFoundException();
-            }
-
             return new GetVersionedNodesResponse(response
                 .Nodes
                 .Select(n => new RelayEdge<INode>(

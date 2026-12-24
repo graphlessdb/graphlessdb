@@ -22,8 +22,11 @@ GraphlessDB.Core/Text/Utf8Text.cs,6d4134fd8afa,16,2,0
 GraphlessDB.Domain/Domain.Graph.Services/GraphCursorSerializationService.cs,f09f5cb06e86,0,0,0
 GraphlessDB.Domain/Domain.Graph.Services/GraphEntitySerializationService.cs,475cb6665b4c,2,0,0
 GraphlessDB.Domain/Domain.Graph.Services/GraphPartitionService.cs,f2edb270fcbe,16,0,0
+GraphlessDB.Domain/Domain.Graph.Services/GraphQueryServiceExtensions.cs,dd3d07153993,6,0,0
 GraphlessDB.Domain/Domain.Graph.Services/GraphSerializationService.cs,c569f5ae0687,9,0,0
 GraphlessDB.Domain/Domain.Graph.Services/RDFTripleFactory.cs,a5db142ba907,28,0,0
+GraphlessDB.Domain/Domain.Graph.Services/RDFTripleGraphQueryService.cs,6a6a27ff5af8,296,2,0
+GraphlessDB.Domain/Domain.Graph.Services/RowPages.cs,8060e81ed844,31,2,0
 GraphlessDB.Domain/Domain.Graph.Services/SortableDecimalString.cs,92ff93638878,0,0,0
 GraphlessDB.Domain/Domain.Graph.Services/SortableDoubleString.cs,0d8f6c85b2e7,0,0,0
 GraphlessDB.Domain/Domain.Graph.Services/SortableInt16String.cs,67f2afb6ec11,0,0,0

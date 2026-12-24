@@ -57,7 +57,7 @@ namespace GraphlessDB.Verification.Tests
             FileBased,
         }
 
-        private static int FirstSeed => Environment.GetEnvironmentVariable("GRAPHLESSDB_TRACE_SEED") is { Length: > 0 } text
+        internal static int FirstSeed => Environment.GetEnvironmentVariable("GRAPHLESSDB_TRACE_SEED") is { Length: > 0 } text
             ? int.Parse(text, CultureInfo.InvariantCulture)
             : 0;
 
@@ -110,7 +110,7 @@ namespace GraphlessDB.Verification.Tests
             return string.Join(", ", values.Select(v => $"\"{v}\""));
         }
 
-        private static void AssertCovers(List<List<string>> runs, params string[] kinds)
+        internal static void AssertCovers(List<List<string>> runs, params string[] kinds)
         {
             foreach (var kind in kinds)
             {
@@ -118,7 +118,7 @@ namespace GraphlessDB.Verification.Tests
             }
         }
 
-        private static async Task WriteAsync(string name, string specification, List<List<string>> runs, string config, string definitions = "")
+        internal static async Task WriteAsync(string name, string specification, List<List<string>> runs, string config, string definitions = "")
         {
             if (Environment.GetEnvironmentVariable("GRAPHLESSDB_TRACE_DIRECTORY") is not { Length: > 0 } directory)
             {

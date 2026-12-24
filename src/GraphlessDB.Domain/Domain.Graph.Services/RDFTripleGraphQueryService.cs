@@ -328,7 +328,7 @@ namespace GraphlessDB.Domain.Graph.Services
             }
 
             // An earlier version of the library could store a value differently, and then the row is still in the table
-            var unknown = rows.Where(row => nodesById[row.Subject] != null && !HasRow(row)).Select(row => row.AsKey()).Distinct().ToImmutableList();
+            var unknown = rows.Where(row => nodesById[row.Subject] != null && !HasRow(row)).Select(row => row.AsKey()).ToImmutableList();
             var stored = unknown.IsEmpty
                 ? []
                 : (await rdfTripleStore.GetRDFTriplesAsync(
@@ -338,7 +338,18 @@ namespace GraphlessDB.Domain.Graph.Services
                     .Select(row => row.AsKey())
                     .ToImmutableHashSet();
 
-            return rows.Select(row => HasRow(row) || stored.Contains(row.AsKey()) ? nodesById[row.Subject] : null).ToImmutableList();
+            // The node may have changed before the row was read. If it is still the same, it has the row.
+            var nodesBefore = nodesById;
+            nodesById = nodesById.SetItems(await GetNodesByIdAsync(stored.Select(key => key.Subject), true));
+            return rows
+                .Select(row => GraphDecisions.IsRowOfNode(
+                    nodesById[row.Subject] != null,
+                    HasRow(row),
+                    stored.Contains(row.AsKey()),
+                    nodesById[row.Subject]?.Version.NodeVersion == nodesBefore[row.Subject]?.Version.NodeVersion)
+                    ? nodesById[row.Subject]
+                    : null)
+                .ToImmutableList();
 
             bool HasRow(RDFTriple row)
             {
@@ -604,8 +615,8 @@ namespace GraphlessDB.Domain.Graph.Services
                 .Concat(checks.Keys)
                 .Concat(edges.Keys.SelectMany(key => new[] { key.InId, key.OutId }))
                 .Distinct()
-                // Those that need nothing to be read are first, so that an invalid request fails at once
-                .OrderBy(id => nodes.TryGetValue(id, out var node) && GetOperation(node) != PutOperation.Create)
+                // Those that need nothing to be read are first, so if several cannot be written, the error is for one of them
+                .OrderBy(id => nodes.TryGetValue(id, out var node) && !GetNodePut(node).is_CreateNode)
                 .Select(id => GetNodeWritesAsync(
                     id,
                     nodes.GetValueOrDefault(id),
@@ -636,26 +647,19 @@ namespace GraphlessDB.Domain.Graph.Services
         {
             var options = graphSettingsService.GetGraphSettings();
             var key = new RDFTripleKey(id, new HasType(options.GraphName, GlobalId.Parse(id).TypeName, id).ToString());
-            PutOperation? operation = node == null ? null : GetOperation(node);
+            var operation = GetNodePut(node);
             var version = (node ?? check)?.Version ?? VersionDetail.New;
             var touching = edges.Values.Where(edge => edge.InId == id || edge.OutId == id).ToImmutableList();
-            var read = operation == PutOperation.Delete && !isUnprotected
+            var read = operation.is_DeleteNode && !isUnprotected
                 ? await ReadBeforeDeleteAsync(key, version, check != null, edges, touching.Count, cancellationToken)
-                : NodeRead.create(Option<_IVersion>.create_None(), true);
+                : NodeRead.Default();
 
             var write = GraphDecisions.DecideNode(
-                operation switch
-                {
-                    null => NodePut.create_NotPut(),
-                    PutOperation.Create => NodePut.create_CreateNode(),
-                    PutOperation.Update => NodePut.create_UpdateNode(),
-                    PutOperation.Delete => NodePut.create_DeleteNode(),
-                    _ => throw new NotSupportedException(),
-                },
+                operation,
                 ToVersion(version),
                 touching.IsEmpty
                     ? EdgePuts.create_NoEdgePuts()
-                    : touching.All(edge => GetOperation(edge) == PutOperation.Delete) ? EdgePuts.create_OnlyRemoves() : EdgePuts.create_SomeAdded(),
+                    : touching.All(edge => GetEdgePut(edge).is_EdgeIsRemoved) ? EdgePuts.create_OnlyRemoves() : EdgePuts.create_SomeAdded(),
                 check != null,
                 isUnprotected,
                 read);
@@ -667,8 +671,8 @@ namespace GraphlessDB.Domain.Graph.Services
                 case { is_Refused: true }:
                     throw new GraphlessDBOperationException(operation switch
                     {
-                        null => "Specify WithoutNodeEdgeChecks or all nodes which have edge updates must be supplied in either PutEntities or CheckNodes",
-                        PutOperation.Create => "Checking node and edges on a new entity is not supported",
+                        { is_NotPut: true } => "Specify WithoutNodeEdgeChecks or all nodes which have edge updates must be supplied in either PutEntities or CheckNodes",
+                        { is_CreateNode: true } => "Checking node and edges on a new entity is not supported",
                         _ => "A node cannot be deleted while it has edges, unless they are deleted in the same request",
                     });
                 case { is_OutOfDate: true }:
@@ -685,10 +689,10 @@ namespace GraphlessDB.Domain.Graph.Services
             }
 
             // The rows are read after the version is known, or by the caller having read the version being replaced
-            var stored = operation == PutOperation.Create
+            var stored = operation.is_CreateNode
                 ? []
                 : await GetPropRdfTriplesAsync(id, cancellationToken);
-            var wanted = operation == PutOperation.Delete
+            var wanted = operation.is_DeleteNode
                 ? []
                 : rdfTripleFactory.GetHasPropRDFTriples(node!);
             var item = rdfTripleFactory.GetHasTypeRDFTriple(node!);
@@ -761,14 +765,14 @@ namespace GraphlessDB.Domain.Graph.Services
         private async Task<ImmutableList<WriteRDFTriple>> GetEdgeWritesAsync(IEdge edge, CancellationToken cancellationToken)
         {
             var options = graphSettingsService.GetGraphSettings();
-            var operation = GetOperation(edge);
+            var operation = GetEdgePut(edge);
             var stamp = NewStamp();
             var items = rdfTripleFactory
                 .GetHasEdgeRDFTriples(edge)
                 .Select(item => item with { VersionDetail = stamp })
                 .ToImmutableList();
-            var wanted = operation == PutOperation.Delete ? [] : rdfTripleFactory.GetHasEdgePropRDFTriples(edge);
-            if (operation == PutOperation.Create)
+            var wanted = operation.is_EdgeIsRemoved ? [] : rdfTripleFactory.GetHasEdgePropRDFTriples(edge);
+            if (operation.is_EdgeIsNew)
             {
                 return
                 [
@@ -777,21 +781,23 @@ namespace GraphlessDB.Domain.Graph.Services
                 ];
             }
 
-            // Edges written by an earlier version of the library have no stamp until they are next written
             var response = await rdfTripleStore.GetRDFTriplesAsync(
                 new GetRDFTriplesRequest(options.TableName, items.Select(item => item.AsKey()).ToImmutableList(), true),
                 cancellationToken);
             var conditions = response
                 .Items
-                .Select(item => item?.VersionDetail is { } value
-                    ? new VersionDetailCondition(value.NodeVersion, value.AllEdgesVersion)
-                    : VersionDetailCondition.None)
+                .Select(item => GraphDecisions.EdgeCondition(item == null
+                    ? StampRead.create_EdgeIsMissing()
+                    : item.VersionDetail == null ? StampRead.create_Unstamped() : StampRead.create_Stamped(ToVersion(item.VersionDetail))))
+                .Select(condition => condition.is_Some
+                    ? ToCondition(condition.dtor_value)
+                    : throw new GraphlessDBConcurrencyException("The edge to be changed is not there"))
                 .ToImmutableList();
             var stored = await GetEdgePropRdfTriplesAsync(edge.ToEdgeKey(), cancellationToken);
-            var history = operation == PutOperation.Delete ? rdfTripleFactory.GetHadEdgeRDFTriples(edge) : [];
+            var history = operation.is_EdgeIsRemoved ? rdfTripleFactory.GetHadEdgeRDFTriples(edge) : [];
             return
             [
-                .. items.Select((item, i) => operation == PutOperation.Delete
+                .. items.Select((item, i) => operation.is_EdgeIsRemoved
                     ? WriteRDFTriple.Create(new DeleteRDFTriple(options.TableName, item.AsKey(), conditions[i]))
                     : WriteRDFTriple.Create(new UpdateRDFTriple(options.TableName, item, conditions[i]))),
                 .. GetRowChanges(options.TableName, stored, wanted),
@@ -883,7 +889,7 @@ namespace GraphlessDB.Domain.Graph.Services
             var rows = ImmutableList<RDFTriple>.Empty;
             QueryRDFTriplesResponse? inPage = null;
             QueryRDFTriplesResponse? outPage = null;
-            do
+            while (true)
             {
                 var inTask = ReadRowsAsync(key.InId, inPrefix, inPage, cancellationToken);
                 var outTask = ReadRowsAsync(key.OutId, outPrefix, outPage, cancellationToken);
@@ -891,29 +897,26 @@ namespace GraphlessDB.Domain.Graph.Services
                 rows = rows
                     .AddRange(inPage.Items.Where(row => ToEdgeKey(HasInEdgeProp.Parse(row.Predicate)).Equals(key)))
                     .AddRange(outPage.Items.Where(row => ToEdgeKey(HasOutEdgeProp.Parse(row.Predicate)).Equals(key)));
-            }
-            while (inPage.HasNextPage && outPage.HasNextPage);
 
-            if (!inPage.HasNextPage && !outPage.HasNextPage)
-            {
-                return rows;
+                // The rows not yet read, which the other node must have
+                var known = rows.Select(row => row.AsKey()).ToImmutableHashSet();
+                var others = rows
+                    .Select(row => HasInEdgeProp.IsPredicate(row.Predicate)
+                        ? new RDFTripleKey(key.OutId, $"{outPrefix}{row.Predicate[inPrefix.Length..]}")
+                        : new RDFTripleKey(key.InId, $"{inPrefix}{row.Predicate[outPrefix.Length..]}"))
+                    .Where(other => !known.Contains(other))
+                    .ToImmutableList();
+                switch (GraphDecisions.NextRowsRead(inPage.HasNextPage, outPage.HasNextPage, !others.IsEmpty))
+                {
+                    case { is_ReadBoth: true }:
+                        break;
+                    case { is_ReadOthers: true }:
+                        var response = await rdfTripleStore.GetRDFTriplesAsync(new GetRDFTriplesRequest(options.TableName, others, true), cancellationToken);
+                        return rows.AddRange(response.Items.OfType<RDFTriple>());
+                    default:
+                        return rows;
+                }
             }
-
-            // The rows not yet read, as the other node must have them
-            var known = rows.Select(row => row.AsKey()).ToImmutableHashSet();
-            var others = rows
-                .Select(row => row.Subject == key.InId && HasInEdgeProp.IsPredicate(row.Predicate)
-                    ? new RDFTripleKey(key.OutId, $"{outPrefix}{row.Predicate[inPrefix.Length..]}")
-                    : new RDFTripleKey(key.InId, $"{inPrefix}{row.Predicate[outPrefix.Length..]}"))
-                .Where(other => !known.Contains(other))
-                .ToImmutableList();
-            if (others.IsEmpty)
-            {
-                return rows;
-            }
-
-            var response = await rdfTripleStore.GetRDFTriplesAsync(new GetRDFTriplesRequest(options.TableName, others, true), cancellationToken);
-            return rows.AddRange(response.Items.OfType<RDFTriple>());
         }
 
         private static EdgeKey ToEdgeKey(IPredicate predicate)
@@ -928,34 +931,14 @@ namespace GraphlessDB.Domain.Graph.Services
             };
         }
 
-        private static PutOperation GetOperation(INode node)
+        private static _INodePut GetNodePut(INode? node)
         {
-            if (node.Version.NodeVersion == 0)
-            {
-                return PutOperation.Create;
-            }
-
-            if (node.DeletedAt != DateTime.MinValue)
-            {
-                return PutOperation.Delete;
-            }
-
-            return PutOperation.Update;
+            return node == null ? NodePut.create_NotPut() : GraphDecisions.NodePutOf(node.Version.NodeVersion, node.DeletedAt != DateTime.MinValue);
         }
 
-        private static PutOperation GetOperation(IEdge edge)
+        private static _IEdgePut GetEdgePut(IEdge edge)
         {
-            if (edge.DeletedAt != DateTime.MinValue)
-            {
-                return PutOperation.Delete;
-            }
-
-            if (edge.CreatedAt == edge.UpdatedAt)
-            {
-                return PutOperation.Create;
-            }
-
-            return PutOperation.Update;
+            return GraphDecisions.EdgePutOf(edge.DeletedAt != DateTime.MinValue, edge.CreatedAt == edge.UpdatedAt);
         }
 
         private static int GetLimit(ConnectionArguments? connectionArguments)
@@ -970,22 +953,16 @@ namespace GraphlessDB.Domain.Graph.Services
 
         private static bool GetScanIndexForward(ConnectionArguments? connectionArguments, bool orderDesc = false)
         {
-            var scanForward = connectionArguments == null || connectionArguments.First != null;
-            if (orderDesc)
-            {
-                scanForward = !scanForward;
-            }
-
-            return scanForward;
+            return GraphDecisions.ScansForward(connectionArguments?.Last != null, orderDesc);
         }
 
         // The cursors of the rows that were read, even if a node has since been deleted
         private static PageInfo ToPageInfo(RowPage page, ConnectionArguments? connectionArguments, IEnumerable<string> cursors)
         {
-            var usedLast = connectionArguments?.Last.HasValue ?? false;
+            var more = GraphDecisions.AddMore(More.create(false, false), connectionArguments?.Last == null, page.HasNextPage);
             return new PageInfo(
-                !usedLast && page.HasNextPage,
-                usedLast && page.HasNextPage,
+                more.dtor_next,
+                more.dtor_previous,
                 cursors.FirstOrDefault() ?? string.Empty,
                 cursors.LastOrDefault() ?? string.Empty);
         }

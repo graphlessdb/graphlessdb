@@ -52,6 +52,38 @@ module GraphDecision {
       else Refused
   }
 
+  // What a put does, which only the entity itself says. A new node has no version yet, and a new edge has not been updated.
+  function NodePutOf(version: int, isDeleted: bool): NodePut {
+    if version == 0 then CreateNode else if isDeleted then DeleteNode else UpdateNode
+  }
+
+  datatype EdgePut = EdgeIsNew | EdgeIsChanged | EdgeIsRemoved
+
+  function EdgePutOf(isDeleted: bool, isAsCreated: bool): EdgePut {
+    if isDeleted then EdgeIsRemoved else if isAsCreated then EdgeIsNew else EdgeIsChanged
+  }
+
+  // An edge that is updated or deleted must be there when its stamp is read, even if it is there by the time that it is
+  // written. Rows from an earlier version of the library have no stamp, and then only have to be there.
+  datatype StampRead = EdgeIsMissing | Unstamped | Stamped(version: Version)
+
+  function EdgeCondition(read: StampRead): Option<Condition> {
+    match read
+    case EdgeIsMissing => None
+    case Unstamped => Some(Condition(None, None))
+    case Stamped(version) => Some(Condition(Some(version.node), Some(version.edges)))
+  }
+
+  // The rows for an edge's properties are among those of both of its nodes, which are read a page at a time until all of
+  // those for one have been. The other node has the same ones, so any not yet found there are known.
+  datatype NextRead = ReadBoth | ReadOthers | AllRead
+
+  function NextRowsRead(inHasMore: bool, outHasMore: bool, anyUnknown: bool): NextRead {
+    if inHasMore && outHasMore then ReadBoth
+    else if (inHasMore || outHasMore) && anyUnknown then ReadOthers
+    else AllRead
+  }
+
   // How many edges of one type a node can have at one end, which is EdgeCardinality in the C#
   datatype Cardinality = ZeroOrOne | ZeroOrMany | One | OneOrMany
 
@@ -112,6 +144,17 @@ module GraphDecision {
   // More was found in the direction being read, on top of what was known
   function AddMore(known: More, forward: bool, isMore: bool): More {
     More(known.next || (isMore && forward), known.previous || (isMore && !forward))
+  }
+
+  // The last items are read backwards, and so are those in descending order, unless both
+  predicate ScansForward(takesLast: bool, isDescending: bool) { takesLast == isDescending }
+
+  // --- Rows of an index, which can be out of date ---
+
+  // Whether a node is returned for a row. The node either has it, or the row was in the table between two reads of the
+  // node that found the same version. A node's rows only change with its version.
+  predicate IsRowOfNode(isNodeThere: bool, hasRow: bool, isStored: bool, isSameVersion: bool) {
+    isNodeThere && (hasRow || (isStored && isSameVersion))
   }
 
   // --- Properties ---

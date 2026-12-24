@@ -1,11 +1,11 @@
 {
  "counts": {
-  "invariants": 61,
+  "invariants": 70,
   "proofs": 580,
-  "runsPerSeed": 2160,
-  "scenarios": 54,
-  "testCases": 262,
-  "tests": 3054,
+  "runsPerSeed": 2240,
+  "scenarios": 61,
+  "testCases": 264,
+  "tests": 3075,
   "theorems": 242
  },
  "files": {
@@ -59,7 +59,7 @@
   "GraphlessDB.Domain/Domain.Graph.Services/GraphEntitySerializationService.cs": "Tested",
   "GraphlessDB.Domain/Domain.Graph.Services/GraphEntityTypeNativeService.cs": "Trusted",
   "GraphlessDB.Domain/Domain.Graph.Services/GraphPartitionService.cs": "Tested",
-  "GraphlessDB.Domain/Domain.Graph.Services/GraphQueryServiceExtensions.cs": "Todo",
+  "GraphlessDB.Domain/Domain.Graph.Services/GraphQueryServiceExtensions.cs": "Modelled",
   "GraphlessDB.Domain/Domain.Graph.Services/GraphSerializationService.cs": "Tested",
   "GraphlessDB.Domain/Domain.Graph.Services/IGraphCursorSerializationService.cs": "Trusted",
   "GraphlessDB.Domain/Domain.Graph.Services/IGraphEntitySerializationService.cs": "Trusted",
@@ -75,10 +75,10 @@
   "GraphlessDB.Domain/Domain.Graph.Services/Log.cs": "Trusted",
   "GraphlessDB.Domain/Domain.Graph.Services/NumberKind.cs": "Trusted",
   "GraphlessDB.Domain/Domain.Graph.Services/RDFTripleFactory.cs": "Tested",
-  "GraphlessDB.Domain/Domain.Graph.Services/RDFTripleGraphQueryService.cs": "Todo",
+  "GraphlessDB.Domain/Domain.Graph.Services/RDFTripleGraphQueryService.cs": "Modelled",
   "GraphlessDB.Domain/Domain.Graph.Services/Row.cs": "Trusted",
   "GraphlessDB.Domain/Domain.Graph.Services/RowPage.cs": "Trusted",
-  "GraphlessDB.Domain/Domain.Graph.Services/RowPages.cs": "Todo",
+  "GraphlessDB.Domain/Domain.Graph.Services/RowPages.cs": "Modelled",
   "GraphlessDB.Domain/Domain.Graph.Services/RowQuery.cs": "Trusted",
   "GraphlessDB.Domain/Domain.Graph.Services/SortableDecimalString.cs": "Tested",
   "GraphlessDB.Domain/Domain.Graph.Services/SortableDoubleString.cs": "Tested",
