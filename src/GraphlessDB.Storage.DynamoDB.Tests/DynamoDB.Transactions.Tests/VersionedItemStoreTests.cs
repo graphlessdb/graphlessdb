@@ -1603,6 +1603,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 {
                     Item = new Dictionary<string, AttributeValue>
                     {
+                        { ItemAttributeName.TXID.Value, AttributeValueFactory.CreateS(transaction.Id) },
                         { "Id", AttributeValueFactory.CreateS("TestId") },
                         { "Name", AttributeValueFactory.CreateS("TestName") }
                     }
@@ -2575,6 +2576,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             {
                                 Item = new Dictionary<string, AttributeValue>
                                 {
+                                    { ItemAttributeName.TXID.Value, AttributeValueFactory.CreateS(transaction.Id) },
                                     { "Field1", AttributeValueFactory.CreateS("Value1") }
                                 }
                             }

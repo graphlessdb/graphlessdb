@@ -20,6 +20,7 @@ using Amazon.Runtime;
 using GraphlessDB.DynamoDB.Transactions.Internal;
 using GraphlessDB.Linq;
 using Microsoft.Extensions.Options;
+using Decision = GraphlessDB.Verified.TransactionDecision;
 
 namespace GraphlessDB.DynamoDB.Transactions.Storage
 {
@@ -50,7 +51,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             var updateDate = DateTime.UtcNow;
 
             // Each write also checks that the transaction is active, so holds one fewer lock than the maximum
-            var batchSize = Math.Max(1, options.Value.TransactWriteItemCountMaxValue - 1);
+            var batchSize = (int)Decision.__default.LockBatchSize(options.Value.TransactWriteItemCountMaxValue);
             var itemTransactionStatesByKey = ImmutableDictionary<ItemKey, ItemTransactionState>.Empty;
             foreach (var batch in itemRequestDetails.Chunk(batchSize))
             {
@@ -129,13 +130,35 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 return;
             }
 
+            throw await GetRefusalAsync(transaction, "Failed to acquire item locks", ex, cancellationToken);
+        }
+
+        // Why a write was refused, when it was not because of the caller's condition
+        private async Task<Exception> GetRefusalAsync(Transaction transaction, string otherwise, Exception? ex, CancellationToken cancellationToken)
+        {
             var latest = await transactionStore.GetAsync(transaction.GetId(), true, cancellationToken);
-            throw latest.State switch
+            return Decision.__default.MarkOf(latest.State.ToVerified()) switch
             {
-                TransactionState.Committing or TransactionState.Committed => new TransactionCommittedException(transaction.Id, "Transaction is already committed", ex),
-                TransactionState.RollingBack or TransactionState.RolledBack => new TransactionRolledBackException(transaction.Id, "Transaction is already rolled back", ex),
-                _ => new TransactionException(transaction.Id, "Failed to acquire item locks", ex),
+                Decision.Mark_Commit => new TransactionCommittedException(transaction.Id, "Transaction is already committed", ex),
+                Decision.Mark_Rollback => new TransactionRolledBackException(transaction.Id, "Transaction is already rolled back", ex),
+                _ => new TransactionException(transaction.Id, otherwise, ex),
             };
+        }
+
+        // The item that a failed condition was checked on, as the caller knows it, if it was asked for. If it was the lock that
+        // had gone, which every such condition also checks, then it says so instead.
+        private async Task<Dictionary<string, AttributeValue>> GetFailedItemAsync(
+            Transaction transaction,
+            ItemTransactionState state,
+            Dictionary<string, AttributeValue>? item,
+            bool returnsItem,
+            Exception ex,
+            CancellationToken cancellationToken)
+        {
+            var (found, foundState) = GetItemRecordAndTransactionState(item ?? []);
+            return Decision.__default.HasLock(foundState.TransactionId == transaction.Id, foundState.IsApplied, state.IsApplied)
+                ? returnsItem ? found : []
+                : throw await GetRefusalAsync(transaction, "Failed to apply the request", ex, cancellationToken);
         }
 
         private static ImmutableList<Tuple<ItemTransactionState, bool>> GetCorrectedItemTransactionStates(ImmutableList<Tuple<ItemTransactionState, bool>> itemTransactionStatesWithExists, ImmutableDictionary<ItemKey, ItemResponseAndTransactionState<ItemRecord>> failedItemsByKey)
@@ -145,13 +168,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 {
                     if (failedItemsByKey.TryGetValue(itemTransactionStateWithExists.Item1.Key, out var failedItem))
                     {
-                        var exists = !failedItem.ItemResponse.AttributeValues.IsEmpty || failedItem.TransactionStateValue.IsTransient;
+                        var found = Decision.__default.Correct(
+                            failedItem.ItemResponse.AttributeValues.IsEmpty,
+                            failedItem.TransactionStateValue.IsTransient,
+                            failedItem.TransactionStateValue.IsApplied);
                         var itemTransactionState = itemTransactionStateWithExists.Item1 with
                         {
-                            IsApplied = failedItem.TransactionStateValue.IsApplied,
-                            IsTransient = !exists || failedItem.TransactionStateValue.IsTransient,
+                            IsApplied = found.dtor_applied,
+                            IsTransient = found.dtor_transient,
                         };
-                        return new Tuple<ItemTransactionState, bool>(itemTransactionState, exists);
+                        return new Tuple<ItemTransactionState, bool>(itemTransactionState, found.dtor_present);
                     }
 
                     return itemTransactionStateWithExists;
@@ -255,11 +281,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                     return;
                 }
                 catch (TransactionCanceledException ex) when (
-                    attempt < MaxReleaseAttempts && ex.CancellationReasons.Any(r => r.Code == ConditionalCheckFailed))
+                    Decision.__default.TryAgain(attempt, MaxReleaseAttempts) && ex.CancellationReasons.Any(r => r.Code == ConditionalCheckFailed))
                 {
                     // Another process driving this transaction changed an item after we read it, so read it again
                 }
-                catch (TransactionCanceledException ex) when (attempt < MaxReleaseAttempts && BusyItems.IsCause(ex))
+                catch (TransactionCanceledException ex) when (Decision.__default.TryAgain(attempt, MaxReleaseAttempts) && BusyItems.IsCause(ex))
                 {
                     await BusyItems.DelayAsync(attempt, cancellationToken);
                 }
@@ -405,10 +431,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         {
             var itemRequestDetails = await requestService.GetItemRequestDetailsAsync(request, cancellationToken);
 
-            var itemKeysToFetch = itemRequestDetails
-                .Where(itemRequestDetail => IsMutatingRequest(itemRequestDetail.RequestAction))
-                .Select(itemRequestDetail => itemRequestDetail.Key)
+            var indexesToFetch = Enumerable
+                .Range(0, itemRequestDetails.Count)
+                .Where(i => Decision.__default.Writes(ToVerifiedAction(itemRequestDetails[i].RequestAction)))
                 .ToImmutableList();
+            var itemKeysToFetch = indexesToFetch.Select(i => itemRequestDetails[i].Key).ToImmutableList();
 
             if (itemKeysToFetch.IsEmpty)
             {
@@ -429,7 +456,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                     .ToList()
             };
 
-            var getItemsResponse = await amazonDynamoDB.TransactGetItemsWhenFreeAsync(getItemsRequest, cancellationToken);
+            TransactGetItemsResponse getItemsResponse;
+            try
+            {
+                getItemsResponse = await amazonDynamoDB.TransactGetItemsWhenFreeAsync(getItemsRequest, cancellationToken);
+            }
+            catch (TransactionCanceledException ex)
+            {
+                ex.CancellationReasons = ex.CancellationReasons.InRequestOrder(indexesToFetch, itemRequestDetails.Count);
+                throw;
+            }
 
             var itemsAndTransactionStates = getItemsResponse
                 .Responses
@@ -447,34 +483,17 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
 
             // If the lock has gone then so has the need for a backup, and the item may hold another transaction's value
             return itemsAndTransactionStates
-                .Where(v => v.TransactionState.TransactionId == id.Id)
-                .Where(v => !(v.TransactionState.IsApplied || v.TransactionState.IsTransient))
+                .Where(v => Decision.__default.NeedsBackup(
+                    v.TransactionState.TransactionId == id.Id, v.TransactionState.IsTransient, v.TransactionState.IsApplied))
                 .Select(v => new ItemRecord(v.ItemKey, v.Item.ToImmutableDictionary(k => k.Key, v => ImmutableAttributeValue.Create(v.Value))))
                 .ToImmutableList();
         }
 
-        private static bool IsMutatingRequest(RequestAction action)
-        {
-            return action switch
-            {
-                RequestAction.Put => true,
-                RequestAction.Update => true,
-                RequestAction.Delete => true,
-                _ => false,
-            };
-        }
-
         private static bool GuessExists(ItemRequestDetail value)
         {
-            return value.RequestAction switch
-            {
-                RequestAction.ConditionCheck => true,
-                RequestAction.Delete => true,
-                RequestAction.Get => true,
-                RequestAction.Put => value.ConditionExpression?.Contains("attribute_exists") ?? false, // NOTE: A Put could update an entry so guess based on condition expression
-                RequestAction.Update => true,
-                _ => throw new NotSupportedException("Request action type is not supported"),
-            };
+            return Decision.__default.GuessExists(
+                ToVerifiedAction(value.RequestAction),
+                value.ConditionExpression?.Contains("attribute_exists") ?? false);
         }
 
         public ItemResponseAndTransactionState<ItemRecord> GetItemRecordAndTransactionState(
@@ -483,7 +502,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         {
             var transactionState = GetItemTransactionState(item);
 
-            var itemRecord = transactionState.IsTransient && !transactionState.IsApplied
+            var itemRecord = Decision.__default.IsPlaceholder(transactionState.IsTransient, transactionState.IsApplied)
                 ? new ItemRecord(itemKey, ImmutableDictionary<string, ImmutableAttributeValue>.Empty)
                 : new ItemRecord(itemKey, item
                     .Where(kv => !ItemAttributeName.Values.Contains(new ItemAttributeName(kv.Key)))
@@ -499,7 +518,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         {
             var transactionState = GetItemTransactionState(item);
 
-            var itemRecord = transactionState.IsTransient && !transactionState.IsApplied
+            var itemRecord = Decision.__default.IsPlaceholder(transactionState.IsTransient, transactionState.IsApplied)
                 ? []
                 : item
                     .Where(kv => !ItemAttributeName.Values.Contains(new ItemAttributeName(kv.Key)))
@@ -574,7 +593,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             var itemKey = itemKeys.Single();
             var itemTransactionState = request.ItemTransactionStatesByKey[itemKey];
             Dictionary<string, AttributeValue>? updated = null;
-            if (!itemTransactionState.IsApplied)
+            if (GetApplication(itemTransactionState, RequestAction.Update, updateItemRequest.ConditionExpression).is_Send)
             {
                 var expression = LockedExpression.Create(
                     itemTransactionState,
@@ -584,20 +603,34 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                     updateItemRequest.ExpressionAttributeValues,
                     updateItemRequest.UpdateExpression);
 
-                var response = await amazonDynamoDB.UpdateItemAsync(new UpdateItemRequest
+                try
                 {
-                    TableName = updateItemRequest.TableName,
-                    Key = Copy(updateItemRequest.Key),
-                    UpdateExpression = expression.AddApplied(updateItemRequest.UpdateExpression),
-                    ConditionExpression = expression.Condition,
-                    ExpressionAttributeNames = expression.Names,
-                    ExpressionAttributeValues = expression.Values,
-                    ReturnValues = updateItemRequest.ReturnValues,
-                    ReturnConsumedCapacity = updateItemRequest.ReturnConsumedCapacity,
-                    ReturnItemCollectionMetrics = updateItemRequest.ReturnItemCollectionMetrics,
-                    ReturnValuesOnConditionCheckFailure = updateItemRequest.ReturnValuesOnConditionCheckFailure,
-                }, cancellationToken);
-                updated = response.Attributes;
+                    var response = await amazonDynamoDB.UpdateItemAsync(new UpdateItemRequest
+                    {
+                        TableName = updateItemRequest.TableName,
+                        Key = Copy(updateItemRequest.Key),
+                        UpdateExpression = expression.AddApplied(updateItemRequest.UpdateExpression),
+                        ConditionExpression = expression.Condition,
+                        ExpressionAttributeNames = expression.Names,
+                        ExpressionAttributeValues = expression.Values,
+                        ReturnValues = updateItemRequest.ReturnValues,
+                        ReturnConsumedCapacity = updateItemRequest.ReturnConsumedCapacity,
+                        ReturnItemCollectionMetrics = updateItemRequest.ReturnItemCollectionMetrics,
+                        ReturnValuesOnConditionCheckFailure = ReturnValuesOnConditionCheckFailure.ALL_OLD,
+                    }, cancellationToken);
+                    updated = response.Attributes;
+                }
+                catch (ConditionalCheckFailedException ex)
+                {
+                    ex.Item = await GetFailedItemAsync(
+                        request.Transaction,
+                        itemTransactionState,
+                        ex.Item,
+                        updateItemRequest.ReturnValuesOnConditionCheckFailure == ReturnValuesOnConditionCheckFailure.ALL_OLD,
+                        ex,
+                        cancellationToken);
+                    throw;
+                }
             }
 
             if (updateItemRequest.ReturnValues == ReturnValue.ALL_OLD)
@@ -607,8 +640,12 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
 
             if (updateItemRequest.ReturnValues == ReturnValue.ALL_NEW)
             {
-                updated ??= await GetLockedItemAsync(itemKey, cancellationToken);
-                return new UpdateItemResponse { Attributes = GetItemRecordAndTransactionState(updated).Item1 };
+                return new UpdateItemResponse
+                {
+                    Attributes = updated == null
+                        ? await GetLockedItemAsync(request.Transaction, itemKey, cancellationToken)
+                        : GetItemRecordAndTransactionState(updated).Item1
+                };
             }
 
             return new UpdateItemResponse { Attributes = [] };
@@ -622,7 +659,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 : request.ItemsToBackupByKey[itemKey].AttributeValues.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue());
         }
 
-        private async Task<Dictionary<string, AttributeValue>> GetLockedItemAsync(ItemKey itemKey, CancellationToken cancellationToken)
+        private async Task<Dictionary<string, AttributeValue>> GetLockedItemAsync(
+            Transaction transaction, ItemKey itemKey, CancellationToken cancellationToken)
         {
             var response = await amazonDynamoDB.GetItemAsync(new GetItemRequest
             {
@@ -630,7 +668,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 Key = itemKey.Key.Items.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()),
                 ConsistentRead = true,
             }, cancellationToken);
-            return response.Item ?? [];
+            return await GetReadItemAsync(transaction, response.Item, cancellationToken);
         }
 
         private async Task<TransactGetItemsResponse> ApplyRequestAsync(
@@ -646,11 +684,23 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             var items = new Queue<Dictionary<string, AttributeValue>>();
             if (missing.Contains(false))
             {
-                var response = await amazonDynamoDB.TransactGetItemsWhenFreeAsync(new TransactGetItemsRequest
+                try
                 {
-                    TransactItems = transactGetItemsRequest.TransactItems.Where((_, i) => !missing[i]).ToList()
-                }, cancellationToken);
-                items = new(response.Responses.Select(r => GetItemRecordAndTransactionState(r.Item).Item1));
+                    var response = await amazonDynamoDB.TransactGetItemsWhenFreeAsync(new TransactGetItemsRequest
+                    {
+                        TransactItems = transactGetItemsRequest.TransactItems.Where((_, i) => !missing[i]).Select(WithTransactionAttributes).ToList()
+                    }, cancellationToken);
+                    foreach (var itemResponse in response.Responses)
+                    {
+                        items.Enqueue(await GetReadItemAsync(request.Transaction, itemResponse.Item, cancellationToken));
+                    }
+                }
+                catch (TransactionCanceledException ex)
+                {
+                    ex.CancellationReasons = ex.CancellationReasons.InRequestOrder(
+                        [.. Enumerable.Range(0, missing.Count).Where(i => !missing[i])], missing.Count);
+                    throw;
+                }
             }
 
             return new TransactGetItemsResponse
@@ -661,11 +711,37 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             };
         }
 
+        private static TransactGetItem WithTransactionAttributes(TransactGetItem item)
+        {
+            var projection = new ItemProjection(item.Get.ProjectionExpression, item.Get.ExpressionAttributeNames);
+            return new TransactGetItem
+            {
+                Get = new Get
+                {
+                    TableName = item.Get.TableName,
+                    Key = item.Get.Key,
+                    ProjectionExpression = projection.RequestExpression,
+                    ExpressionAttributeNames = projection.RequestNames,
+                }
+            };
+        }
+
+        // Without the lock it could be the value of another transaction, which may never commit
+        private async Task<Dictionary<string, AttributeValue>> GetReadItemAsync(
+            Transaction transaction, Dictionary<string, AttributeValue>? item, CancellationToken cancellationToken)
+        {
+            var (found, state) = GetItemRecordAndTransactionState(item ?? []);
+            return Decision.__default.HasLock(state.TransactionId == transaction.Id, state.IsApplied, state.IsApplied)
+                ? found
+                : throw await GetRefusalAsync(transaction, "Failed to read the item", null, cancellationToken);
+        }
+
         // Whether the item does not exist as far as this transaction is concerned, although it has a row
         private static bool IsMissing(ApplyRequestRequest request, ItemKey itemKey)
         {
             var state = request.ItemTransactionStatesByKey[itemKey];
-            return state.LockItemRequestAction.RequestAction == RequestAction.Delete || (state.IsTransient && !state.IsApplied);
+            return Decision.__default.IsMissing(
+                ToVerifiedAction(state.LockItemRequestAction.RequestAction), state.IsTransient, state.IsApplied);
         }
 
         private async Task<TransactWriteItemsResponse> ApplyRequestAsync(
@@ -686,28 +762,45 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 throw new InvalidOperationException("All items should be locked");
             }
 
-            var applyRequest = new TransactWriteItemsRequest
-            {
-                TransactItems = transactWriteItemsRequest
-                    .TransactItems
-                    .Select((item, i) => ToApplyTransactWriteItem(
-                        request.Transaction.GetId(), request.ItemTransactionStatesByKey[itemRequestDetails[i].Key], item))
-                    .WhereNotNull()
-                    .ToList()
-            };
+            var states = itemRequestDetails.Select(d => request.ItemTransactionStatesByKey[d.Key]).ToImmutableList();
+            var writes = transactWriteItemsRequest
+                .TransactItems
+                .Select((item, i) => (Index: i, Write: ToApplyTransactWriteItem(request.Transaction.GetId(), states[i], item)))
+                .Where(w => w.Write != null)
+                .ToImmutableList();
 
-            if (applyRequest.TransactItems.Count == 0)
+            if (writes.IsEmpty)
             {
                 // There may not be any requests to actually process if they were deletes
                 return new TransactWriteItemsResponse();
             }
 
-            return await amazonDynamoDB.TransactWriteItemsAsync(applyRequest, cancellationToken);
+            try
+            {
+                return await amazonDynamoDB.TransactWriteItemsAsync(
+                    new TransactWriteItemsRequest { TransactItems = [.. writes.Select(w => w.Write)] }, cancellationToken);
+            }
+            catch (TransactionCanceledException ex)
+            {
+                foreach (var (index, reason) in writes.Select(w => w.Index).Zip(ex.CancellationReasons ?? []).Where(r => r.Second.Code == ConditionalCheckFailed))
+                {
+                    reason.Item = await GetFailedItemAsync(
+                        request.Transaction,
+                        states[index],
+                        reason.Item,
+                        transactWriteItemsRequest.TransactItems[index].ReturnsFailedItem(),
+                        ex,
+                        cancellationToken);
+                }
+
+                ex.CancellationReasons = ex.CancellationReasons.InRequestOrder([.. writes.Select(w => w.Index)], states.Count);
+                throw;
+            }
         }
 
         private static TransactWriteItem? ToApplyTransactWriteItem(TransactionId id, ItemTransactionState state, TransactWriteItem item)
         {
-            if (state.IsApplied)
+            if (GetApplication(state, RequestService.GetRequestAction(item), RequestService.GetConditionExpression(item)).is_CheckApplied)
             {
                 var applied = LockedExpression.AlreadyApplied(id);
                 return new TransactWriteItem
@@ -719,6 +812,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                         ConditionExpression = applied.Condition,
                         ExpressionAttributeNames = applied.Names,
                         ExpressionAttributeValues = applied.Values,
+                        ReturnValuesOnConditionCheckFailure = ReturnValuesOnConditionCheckFailure.ALL_OLD,
                     }
                 };
             }
@@ -730,8 +824,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                     state,
                     item.Delete.ConditionExpression,
                     item.Delete.ExpressionAttributeNames,
-                    item.Delete.ExpressionAttributeValues,
-                    item.Delete.ReturnValuesOnConditionCheckFailure);
+                    item.Delete.ExpressionAttributeValues);
             }
 
             if (item.ConditionCheck != null)
@@ -742,7 +835,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                     item.ConditionCheck.ConditionExpression,
                     item.ConditionCheck.ExpressionAttributeNames,
                     item.ConditionCheck.ExpressionAttributeValues);
-                return ToConditionCheck(state.Key, expression, item.ConditionCheck.ReturnValuesOnConditionCheckFailure);
+                return ToConditionCheck(state.Key, expression);
             }
 
             if (item.Put != null)
@@ -762,7 +855,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                         ConditionExpression = expression.Condition,
                         ExpressionAttributeNames = expression.Names,
                         ExpressionAttributeValues = expression.Values,
-                        ReturnValuesOnConditionCheckFailure = item.Put.ReturnValuesOnConditionCheckFailure,
+                        ReturnValuesOnConditionCheckFailure = ReturnValuesOnConditionCheckFailure.ALL_OLD,
                     }
                 };
             }
@@ -786,12 +879,17 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                         ConditionExpression = expression.Condition,
                         ExpressionAttributeNames = expression.Names,
                         ExpressionAttributeValues = expression.Values,
-                        ReturnValuesOnConditionCheckFailure = item.Update.ReturnValuesOnConditionCheckFailure,
+                        ReturnValuesOnConditionCheckFailure = ReturnValuesOnConditionCheckFailure.ALL_OLD,
                     }
                 };
             }
 
             throw new NotSupportedException();
+        }
+
+        private static Decision._IApplication GetApplication(ItemTransactionState state, RequestAction action, string? conditionExpression)
+        {
+            return Decision.__default.Apply(ToVerifiedAction(action), state.IsApplied, !string.IsNullOrWhiteSpace(conditionExpression));
         }
 
         // Items are deleted when the lock is released, so until then there is only the condition to check
@@ -800,21 +898,18 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             ItemTransactionState state,
             string? conditionExpression,
             Dictionary<string, string>? names,
-            Dictionary<string, AttributeValue>? values,
-            ReturnValuesOnConditionCheckFailure? returnValuesOnConditionCheckFailure)
+            Dictionary<string, AttributeValue>? values)
         {
-            return string.IsNullOrWhiteSpace(conditionExpression)
+            return GetApplication(state, RequestAction.Delete, conditionExpression).is_Omit
                 ? null
                 : ToConditionCheck(
                     state.Key,
-                    LockedExpression.Create(state, id, conditionExpression, names, values),
-                    returnValuesOnConditionCheckFailure);
+                    LockedExpression.Create(state, id, conditionExpression, names, values));
         }
 
         private static TransactWriteItem ToConditionCheck(
             ItemKey itemKey,
-            LockedExpression expression,
-            ReturnValuesOnConditionCheckFailure? returnValuesOnConditionCheckFailure)
+            LockedExpression expression)
         {
             return new TransactWriteItem
             {
@@ -825,7 +920,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                     ConditionExpression = expression.Condition,
                     ExpressionAttributeNames = expression.Names,
                     ExpressionAttributeValues = expression.Values,
-                    ReturnValuesOnConditionCheckFailure = returnValuesOnConditionCheckFailure,
+                    ReturnValuesOnConditionCheckFailure = ReturnValuesOnConditionCheckFailure.ALL_OLD,
                 }
             };
         }
@@ -860,7 +955,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             var itemKeys = await requestService.GetItemKeysAsync(putItemRequest, cancellationToken);
             var itemKey = itemKeys.Single();
             var itemTransactionState = request.ItemTransactionStatesByKey[itemKey];
-            if (!itemTransactionState.IsApplied)
+            if (GetApplication(itemTransactionState, RequestAction.Put, putItemRequest.ConditionExpression).is_Send)
             {
                 var expression = LockedExpression.Create(
                     itemTransactionState,
@@ -869,17 +964,31 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                     putItemRequest.ExpressionAttributeNames,
                     putItemRequest.ExpressionAttributeValues);
 
-                await amazonDynamoDB.PutItemAsync(new PutItemRequest
+                try
                 {
-                    TableName = putItemRequest.TableName,
-                    Item = GetAppliedItem(request.Transaction.GetId(), itemTransactionState, putItemRequest.Item),
-                    ConditionExpression = expression.Condition,
-                    ExpressionAttributeNames = expression.Names,
-                    ExpressionAttributeValues = expression.Values,
-                    ReturnConsumedCapacity = putItemRequest.ReturnConsumedCapacity,
-                    ReturnItemCollectionMetrics = putItemRequest.ReturnItemCollectionMetrics,
-                    ReturnValuesOnConditionCheckFailure = putItemRequest.ReturnValuesOnConditionCheckFailure,
-                }, cancellationToken);
+                    await amazonDynamoDB.PutItemAsync(new PutItemRequest
+                    {
+                        TableName = putItemRequest.TableName,
+                        Item = GetAppliedItem(request.Transaction.GetId(), itemTransactionState, putItemRequest.Item),
+                        ConditionExpression = expression.Condition,
+                        ExpressionAttributeNames = expression.Names,
+                        ExpressionAttributeValues = expression.Values,
+                        ReturnConsumedCapacity = putItemRequest.ReturnConsumedCapacity,
+                        ReturnItemCollectionMetrics = putItemRequest.ReturnItemCollectionMetrics,
+                        ReturnValuesOnConditionCheckFailure = ReturnValuesOnConditionCheckFailure.ALL_OLD,
+                    }, cancellationToken);
+                }
+                catch (ConditionalCheckFailedException ex)
+                {
+                    ex.Item = await GetFailedItemAsync(
+                        request.Transaction,
+                        itemTransactionState,
+                        ex.Item,
+                        putItemRequest.ReturnValuesOnConditionCheckFailure == ReturnValuesOnConditionCheckFailure.ALL_OLD,
+                        ex,
+                        cancellationToken);
+                    throw;
+                }
             }
 
             return new PutItemResponse
@@ -899,8 +1008,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 request.ItemTransactionStatesByKey[itemKey],
                 deleteItemRequest.ConditionExpression,
                 deleteItemRequest.ExpressionAttributeNames,
-                deleteItemRequest.ExpressionAttributeValues,
-                deleteItemRequest.ReturnValuesOnConditionCheckFailure);
+                deleteItemRequest.ExpressionAttributeValues);
 
             if (check != null)
             {
@@ -911,7 +1019,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 catch (TransactionCanceledException ex) when (ex.CancellationReasons?.FirstOrDefault()?.Code == ConditionalCheckFailed)
                 {
                     // As if the item had been deleted now
-                    throw new ConditionalCheckFailedException("The conditional request failed", ex) { Item = ex.CancellationReasons[0].Item };
+                    throw new ConditionalCheckFailedException("The conditional request failed", ex)
+                    {
+                        Item = await GetFailedItemAsync(
+                            request.Transaction,
+                            request.ItemTransactionStatesByKey[itemKey],
+                            ex.CancellationReasons[0].Item,
+                            deleteItemRequest.ReturnValuesOnConditionCheckFailure == ReturnValuesOnConditionCheckFailure.ALL_OLD,
+                            ex,
+                            cancellationToken)
+                    };
                 }
             }
 
@@ -932,17 +1049,19 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 return new GetItemResponse { Item = [] };
             }
 
-            // Otherwise it could return the item as it was before it was locked
+            var projection = new ItemProjection(getItemRequest.ProjectionExpression, getItemRequest.ExpressionAttributeNames);
             var response = await amazonDynamoDB.GetItemAsync(new GetItemRequest
             {
                 TableName = getItemRequest.TableName,
                 Key = getItemRequest.Key,
-                ProjectionExpression = getItemRequest.ProjectionExpression,
-                ExpressionAttributeNames = getItemRequest.ExpressionAttributeNames,
+                ProjectionExpression = projection.RequestExpression,
+                ExpressionAttributeNames = projection.RequestNames,
                 ReturnConsumedCapacity = getItemRequest.ReturnConsumedCapacity,
+
+                // Otherwise it could return the item as it was before it was locked
                 ConsistentRead = true,
             }, cancellationToken);
-            return new GetItemResponse { Item = GetItemRecordAndTransactionState(response.Item ?? []).Item1 };
+            return new GetItemResponse { Item = await GetReadItemAsync(request.Transaction, response.Item, cancellationToken) };
         }
 
         // Key attributes may have names that cannot be used in expressions, such as reserved words

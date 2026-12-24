@@ -13,6 +13,7 @@ using System.Globalization;
 using System.Linq;
 using Amazon.DynamoDBv2.Model;
 using GraphlessDB.DynamoDB.Transactions.Storage;
+using Projection = GraphlessDB.Verified.ProjectionDecision;
 
 namespace GraphlessDB.DynamoDB.Transactions.Internal
 {
@@ -26,21 +27,20 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
         private readonly string? _expression;
         private readonly Dictionary<string, string> _names;
         private readonly ImmutableList<string> _addedKeys;
-        private readonly Node _root = new();
+        private readonly Dafny.ISequence<Dafny.ISequence<Projection._IStep>> _paths;
 
         public ItemProjection(string? expression, Dictionary<string, string>? names, IEnumerable<string>? keyNames = null)
         {
             _expression = string.IsNullOrWhiteSpace(expression) ? null : expression;
             _names = names ?? [];
-            foreach (var path in _expression?.Split(',') ?? [])
-            {
-                Add(path);
-            }
+            _paths = Dafny.Sequence<Dafny.ISequence<Projection._IStep>>.FromElements([.. (_expression?.Split(',') ?? []).Select(ToPath)]);
 
             // DynamoDB rejects an expression which has the same attribute twice
             _addedKeys = _expression == null || keyNames == null
                 ? []
-                : keyNames.Where(k => !_root.Attributes.ContainsKey(k)).ToImmutableList();
+                : [.. Projection.__default
+                    .Unselected(_paths, Dafny.Sequence<Dafny.ISequence<Dafny.Rune>>.FromElements([.. keyNames.Select(ToDafny)]))
+                    .Select(k => k.ToVerbatimString(false))];
         }
 
         /// <summary>
@@ -76,79 +76,58 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
         /// </summary>
         public Dictionary<string, AttributeValue> Apply(Dictionary<string, AttributeValue> item)
         {
-            return _expression == null ? item : Apply(item, _root.Attributes);
+            return _expression == null
+                ? item
+                : Projection.__default
+                    .SelectAttributes(ToValue(new AttributeValue { M = item, IsMSet = true }), _paths)
+                    .ItemEnumerable
+                    .ToDictionary(a => a.Car.ToVerbatimString(false), a => FromValue(a.Cdr));
         }
 
-        private static Dictionary<string, AttributeValue> Apply(
-            Dictionary<string, AttributeValue> attributes, Dictionary<string, Node> nodes)
+        private static Projection._IValue<AttributeValue> ToValue(AttributeValue value)
         {
-            var result = new Dictionary<string, AttributeValue>();
-            foreach (var (name, node) in nodes)
+            return value switch
             {
-                if (attributes.TryGetValue(name, out var value) && Apply(value, node) is { } projected)
+                { IsMSet: true } => Projection.Value<AttributeValue>.create_Attributes(
+                    Dafny.Map<Dafny.ISequence<Dafny.Rune>, Projection._IValue<AttributeValue>>.FromCollection(
+                        [.. value.M.Select(a => new Dafny.Pair<Dafny.ISequence<Dafny.Rune>, Projection._IValue<AttributeValue>>(ToDafny(a.Key), ToValue(a.Value)))])),
+                { IsLSet: true } => Projection.Value<AttributeValue>.create_Elements(
+                    Dafny.Sequence<Projection._IValue<AttributeValue>>.FromElements([.. value.L.Select(ToValue)])),
+                _ => Projection.Value<AttributeValue>.create_Leaf(value),
+            };
+        }
+
+        private static AttributeValue FromValue(Projection._IValue<AttributeValue> value)
+        {
+            return value switch
+            {
+                Projection.Value_Attributes<AttributeValue> => new AttributeValue
                 {
-                    result.Add(name, projected);
-                }
-            }
-
-            return result;
+                    M = value.dtor_attributes.ItemEnumerable.ToDictionary(a => a.Car.ToVerbatimString(false), a => FromValue(a.Cdr)),
+                    IsMSet = true,
+                },
+                Projection.Value_Elements<AttributeValue> => new AttributeValue { L = [.. value.dtor_elements.Select(FromValue)], IsLSet = true },
+                _ => value.dtor_leaf,
+            };
         }
 
-        private static AttributeValue? Apply(AttributeValue value, Node node)
+        // Converts a path such as Name.#other[2]
+        private Dafny.ISequence<Projection._IStep> ToPath(string path)
         {
-            if (node.Attributes.Count > 0)
-            {
-                var map = Apply(value.M ?? [], node.Attributes);
-                return map.Count > 0 ? new AttributeValue { M = map } : null;
-            }
-
-            if (node.Elements.Count > 0)
-            {
-                var elements = value.L ?? [];
-                var list = node
-                    .Elements
-                    .Where(e => e.Key < elements.Count)
-                    .Select(e => Apply(elements[e.Key], e.Value))
-                    .OfType<AttributeValue>()
-                    .ToList();
-                return list.Count > 0 ? new AttributeValue { L = list } : null;
-            }
-
-            return value;
-        }
-
-        // Adds a path such as Name.#other[2]
-        private void Add(string path)
-        {
-            var node = _root;
-            foreach (var part in path.Split('.'))
+            var steps = path.Split('.').SelectMany(part =>
             {
                 var indexes = part.Split('[', StringSplitOptions.TrimEntries);
-                var name = _names.GetValueOrDefault(indexes[0], indexes[0]);
-                node = GetOrAdd(node.Attributes, name);
-                foreach (var index in indexes.Skip(1))
-                {
-                    node = GetOrAdd(node.Elements, int.Parse(index.TrimEnd(']', ' '), CultureInfo.InvariantCulture));
-                }
-            }
+                return indexes
+                    .Skip(1)
+                    .Select(index => Projection.Step.create_Index(int.Parse(index.TrimEnd(']', ' '), CultureInfo.InvariantCulture)))
+                    .Prepend(Projection.Step.create_Name(ToDafny(_names.GetValueOrDefault(indexes[0], indexes[0]))));
+            });
+            return Dafny.Sequence<Projection._IStep>.FromElements([.. steps]);
         }
 
-        private static Node GetOrAdd<TKey>(IDictionary<TKey, Node> nodes, TKey key)
+        private static Dafny.ISequence<Dafny.Rune> ToDafny(string value)
         {
-            if (!nodes.TryGetValue(key, out var node))
-            {
-                node = new Node();
-                nodes.Add(key, node);
-            }
-
-            return node;
-        }
-
-        private sealed class Node
-        {
-            public Dictionary<string, Node> Attributes { get; } = [];
-
-            public SortedDictionary<int, Node> Elements { get; } = [];
+            return Dafny.Sequence<Dafny.Rune>.UnicodeFromString(value);
         }
     }
 }

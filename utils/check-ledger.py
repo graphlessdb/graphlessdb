@@ -2,8 +2,9 @@
 """Checks src/Verification/LEDGER.csv, which says how each source file is verified.
 
 Fails if a file is missing from it or no longer exists, if a trusted file contains
-logic, or if a proved file is not generated. Prints the totals. With --add, adds
-missing files, as Trusted if they contain no logic and otherwise as Todo.
+logic, if a proved file is not generated, or if a tested file makes requests or does
+not name a test that exists. Prints the totals. With --add, adds missing files, as
+Trusted if they contain no logic and otherwise as Todo.
 """
 import collections
 import csv
@@ -14,13 +15,17 @@ import sys
 
 SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
 LEDGER = SRC / "Verification" / "LEDGER.csv"
-GROUPS = ("Proved", "Modelled", "Trusted", "Todo")
+GROUPS = ("Proved", "Modelled", "Tested", "Trusted", "Todo")
+FIELDS = ["file", "group", "phase", "test"]
 
 # Anything that decides or computes. Deliberately broad: a false alarm costs a look.
 LOGIC = re.compile(
     r"\b(if|while|for|foreach|switch|catch|await|is|when)\b|\?\?|&&|\|\||[=!<>]= |"
     r" [-+*/%<>] | \? .*:|\.(Where|First\w*|Single\w*|Last\w*|OrderBy\w*|ThenBy\w*|Any|All|"
     r"Skip\w*|Take\w*|GroupBy|Aggregate|SelectMany|Contains\w*|StartsWith|Substring|Split)\(")
+
+# Tested files only convert between formats, so must not wait for anything
+REQUEST = re.compile(r"\b(async|await|Task)\b")
 
 # The phase of PLAN.md that will verify each project
 PHASES = {
@@ -43,6 +48,25 @@ def code(path):
 
 def has_logic(lines):
     return any(LOGIC.search(line) for line in lines)
+
+
+def test_error(path, test, lines):
+    """What is wrong with a tested file, whose test is given as path#Class.Method, with + between several."""
+    if any(REQUEST.search(line) for line in lines):
+        return "tested, but makes requests"
+    if not test:
+        return "tested, but names no test"
+    for name in test.split("+"):
+        file, _, method = name.partition("#")
+        source = SRC / file
+        if ".Tests/" not in file or not source.is_file():
+            return f"no such test file '{file}'"
+        text = "\n".join(code(file))
+        if not re.search(rf"\[TestMethod\](\s*\[[^\n]*\])*\s*public (async Task|void) {re.escape(method)}\(", text) or not method:
+            return f"no test '{method}' in {file}"
+        if re.search(rf"\[Ignore[^\n]*\](\s*\[[^\n]*\])*\s*public (async Task|void) {re.escape(method)}\(", text):
+            return f"test '{method}' is ignored"
+    return None
 
 
 def phase(path):
@@ -70,9 +94,9 @@ def main():
             if f not in rows:
                 generated = f.startswith("GraphlessDB.Verified/Generated/")
                 group = "Proved" if generated else "Todo" if has_logic(code(f)) else "Trusted"
-                rows[f] = {"file": f, "group": group, "phase": phase(f) if group == "Todo" else ""}
+                rows[f] = {"file": f, "group": group, "phase": phase(f) if group == "Todo" else "", "test": ""}
         with LEDGER.open("w", newline="") as file:
-            writer = csv.DictWriter(file, ["file", "group", "phase"], lineterminator="\n")
+            writer = csv.DictWriter(file, FIELDS, lineterminator="\n")
             writer.writeheader()
             writer.writerows(rows[f] for f in sorted(rows))
 
@@ -94,6 +118,12 @@ def main():
             errors.append(f"{f}: unknown group '{group}'")
         if group == "Trusted" and has_logic(lines):
             errors.append(f"{f}: trusted, but contains logic")
+        if group == "Tested":
+            error = test_error(f, rows[f]["test"], lines)
+            if error:
+                errors.append(f"{f}: {error}")
+        elif rows[f]["test"]:
+            errors.append(f"{f}: only tested files name a test")
         if (group == "Proved") != f.startswith("GraphlessDB.Verified/Generated/"):
             errors.append(f"{f}: only generated files are proved")
         if (group == "Todo") != bool(rows[f]["phase"]):

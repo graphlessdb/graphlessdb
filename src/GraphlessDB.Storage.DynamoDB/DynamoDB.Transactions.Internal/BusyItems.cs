@@ -46,7 +46,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 {
                     return await client.TransactGetItemsAsync(request, cancellationToken);
                 }
-                catch (TransactionCanceledException ex) when (attempt < MaxAttempts && IsCause(ex))
+                catch (TransactionCanceledException ex) when (Verified.TransactionDecision.__default.TryAgain(attempt, MaxAttempts) && IsCause(ex))
                 {
                     await DelayAsync(attempt, cancellationToken);
                 }

@@ -219,7 +219,7 @@ namespace GraphlessDB.Verification.Tests
             var update = SetV("a", "new");
             update.ConditionExpression = Condition;
             update.ExpressionAttributeValues.Add(":old", new("old"));
-            await Assert.ThrowsExceptionAsync<ConditionalCheckFailedException>(() => put
+            await Assert.ThrowsExceptionAsync<TransactionRolledBackException>(() => put
                 ? client.Db.PutItemAsync(id, new PutItemRequest
                 {
                     TableName = Items,
@@ -611,6 +611,156 @@ namespace GraphlessDB.Verification.Tests
             var backup = await GetRawAsync(TablePrefix + "images", new() { [ImageAttributeName.ImageId.Value] = new($"{id.Id}_2") });
             Assert.AreEqual(0, backup.Count, "Nothing would ever delete the backup");
             Assert.AreEqual("old", await ReadVAsync("a"));
+        }
+
+        /// <summary>
+        /// As DynamoDB does, there is a reason for each item in the order they were given, and the item as the caller knows it if asked for.
+        /// </summary>
+        [TestMethod]
+        [DataRow("quick", "a", true)]
+        [DataRow("quick", "a", false)]
+        [DataRow("quick", "c", true)]
+        [DataRow("own", "a", true)]
+        [DataRow("own", "a", false)]
+        [DataRow("own", "c", true)]
+        [DataRow("large", "a", true)]
+        [DataRow("large", "a", false)]
+        [DataRow("large", "c", true)]
+        public async Task Bug134FailedConditionsAreReportedAsDynamoDBDoes(string way, string id, bool returnsItem)
+        {
+            using var client = CreateClient();
+            var before = await ReadAsync(id);
+            var returns = returnsItem ? ReturnValuesOnConditionCheckFailure.ALL_OLD : ReturnValuesOnConditionCheckFailure.NONE;
+            const string Condition = "extra = :x";
+            var x = new Dictionary<string, AttributeValue> { [":x"] = new("something else") };
+            foreach (var item in new TransactWriteItem[]
+            {
+                new() { ConditionCheck = new() { TableName = Items, Key = Key(id), ConditionExpression = Condition, ExpressionAttributeValues = x, ReturnValuesOnConditionCheckFailure = returns } },
+                new() { Delete = new() { TableName = Items, Key = Key(id), ConditionExpression = Condition, ExpressionAttributeValues = x, ReturnValuesOnConditionCheckFailure = returns } },
+                new() { Put = new() { TableName = Items, Item = Key(id), ConditionExpression = Condition, ExpressionAttributeValues = x, ReturnValuesOnConditionCheckFailure = returns } },
+                new() { Update = new() { TableName = Items, Key = Key(id), UpdateExpression = "SET v = :x", ConditionExpression = Condition, ExpressionAttributeValues = x, ReturnValuesOnConditionCheckFailure = returns } },
+            })
+            {
+                // What is done to the first item is left until later, so it is not in the request that fails
+                var request = Write(new TransactWriteItem { Delete = new() { TableName = Items, Key = Key("b") } }, item);
+                if (way == "large")
+                {
+                    request.TransactItems.AddRange(LargeWrite(Update("d", "new")).TransactItems);
+                }
+
+                async Task WriteAsync()
+                {
+                    if (way != "own")
+                    {
+                        await client.Db.TransactWriteItemsAsync(request, Token);
+                        return;
+                    }
+
+                    var transaction = await client.Db.BeginTransactionAsync(Token);
+                    try
+                    {
+                        await client.Db.TransactWriteItemsAsync(transaction, request, Token);
+                    }
+                    finally
+                    {
+                        await client.Db.RollbackTransactionAsync(transaction, Token);
+                    }
+                }
+
+                var exception = await Assert.ThrowsExceptionAsync<TransactionCanceledException>(WriteAsync);
+
+                Assert.AreEqual(
+                    string.Join(",", request.TransactItems.Select(i => i == item ? "ConditionalCheckFailed" : "None")),
+                    string.Join(",", exception.CancellationReasons.Select(r => r.Code)));
+                Assert.AreEqual(returnsItem ? Show(before) : string.Empty, Show(exception.CancellationReasons[1].Item ?? []));
+                Assert.AreEqual(Show(before), Show(await ReadAsync(id)));
+            }
+        }
+
+        [TestMethod]
+        [DataRow("a", true)]
+        [DataRow("a", false)]
+        [DataRow("c", true)]
+        public async Task Bug135FailedConditionOfOneItemReturnsItAsTheCallerKnowsIt(string id, bool returnsItem)
+        {
+            using var client = CreateClient();
+            var before = await ReadAsync(id);
+            var returns = returnsItem ? ReturnValuesOnConditionCheckFailure.ALL_OLD : ReturnValuesOnConditionCheckFailure.NONE;
+            const string Condition = "extra = :x";
+            var x = new Dictionary<string, AttributeValue> { [":x"] = new("something else") };
+            foreach (var write in new Func<TransactionId, Task>[]
+            {
+                t => client.Db.DeleteItemAsync(t, new() { TableName = Items, Key = Key(id), ConditionExpression = Condition, ExpressionAttributeValues = x, ReturnValuesOnConditionCheckFailure = returns }, Token),
+                t => client.Db.PutItemAsync(t, new() { TableName = Items, Item = Key(id), ConditionExpression = Condition, ExpressionAttributeValues = x, ReturnValuesOnConditionCheckFailure = returns }, Token),
+                t => client.Db.UpdateItemAsync(t, new() { TableName = Items, Key = Key(id), UpdateExpression = "SET v = :x", ConditionExpression = Condition, ExpressionAttributeValues = x, ReturnValuesOnConditionCheckFailure = returns }, Token),
+            })
+            {
+                var transaction = await client.Db.BeginTransactionAsync(Token);
+                var exception = await Assert.ThrowsExceptionAsync<ConditionalCheckFailedException>(() => write(transaction));
+                Assert.AreEqual(returnsItem ? Show(before) : string.Empty, Show(exception.Item ?? []));
+                await client.Db.RollbackTransactionAsync(transaction, Token);
+                Assert.AreEqual(Show(before), Show(await ReadAsync(id)));
+            }
+        }
+
+        /// <summary>The value belongs to another transaction, which may never commit.</summary>
+        [TestMethod]
+        [DataRow("one", "")]
+        [DataRow("one", "v")]
+        [DataRow("many", "")]
+        [DataRow("many", "v")]
+        public async Task Bug138ReadInATransactionThatLostItsLockIsRefused(string way, string projection)
+        {
+            using var client = CreateClient();
+            using var other = CreateClient();
+            var id = await client.Db.BeginTransactionAsync(Token);
+            TransactionId? next = null;
+            client.Events.OnApplyRequestAsync = async (_, _, _) =>
+            {
+                await other.Db.RollbackTransactionAsync(id, Token);
+                next = await other.Db.BeginTransactionAsync(Token);
+                await other.Db.UpdateItemAsync(next, SetV("a", "never committed"), Token);
+            };
+
+            var projected = projection.Length > 0 ? projection : null;
+            Func<Task> read = way == "one"
+                ? () => client.Db.GetItemAsync(id, new GetItemRequest { TableName = Items, Key = Key("a"), ProjectionExpression = projected }, Token)
+                : () => client.Db.TransactGetItemsAsync(
+                    id, new() { TransactItems = [new() { Get = new() { TableName = Items, Key = Key("a"), ProjectionExpression = projected } }] }, Token);
+            await Assert.ThrowsExceptionAsync<TransactionRolledBackException>(read);
+
+            await other.Db.RollbackTransactionAsync(next!, Token);
+            Assert.AreEqual("old", await ReadVAsync("a"));
+        }
+
+        /// <summary>The lock is left by a transaction whose record is gone. The caller gave no condition, so none can have failed.</summary>
+        [TestMethod]
+        [DataRow("one")]
+        [DataRow("many")]
+        public async Task Bug139LeftoverLockReleasedByAnotherProcessIsNotAFailure(string way)
+        {
+            using var client = CreateClient();
+            using var other = CreateClient();
+            var gone = await other.Db.BeginTransactionAsync(Token);
+            await other.Db.GetItemAsync(gone, new GetItemRequest { TableName = Items, Key = Key("a") }, Token);
+            await DynamoDB.DeleteItemAsync(
+                new DeleteItemRequest { TableName = TablePrefix + "transactions", Key = new() { [TransactionAttributeName.TXID.Value] = new(gone.Id) } }, Token);
+
+            client.Events.OnReleaseLockFromOtherTransactionAsync = async (_, _, _) =>
+                await PutRawAsync(Items, new(Key("a")) { ["v"] = new("released") });
+            if (way == "one")
+            {
+                var id = await client.Db.BeginTransactionAsync(Token);
+                await client.Db.UpdateItemAsync(id, SetV("a", "new"), Token);
+                await client.Db.CommitTransactionAsync(id, Token);
+            }
+            else
+            {
+                await client.Db.TransactWriteItemsAsync(
+                    new() { TransactItems = [new() { Put = new() { TableName = Items, Item = new(Key("a")) { ["v"] = new("new") } } }] }, Token);
+            }
+
+            Assert.AreEqual("new", await ReadVAsync("a"));
         }
 
         private async Task<Dictionary<string, AttributeValue>> ReadRawAsync(string id)

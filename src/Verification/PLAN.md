@@ -13,10 +13,11 @@ is in exactly one of these groups, and none is unclassified**:
 | --- | --- | --- |
 | **Proved** | Logic written in Dafny, with the C# generated from it | Machine-checked proof of the code that ships |
 | **Modelled** | The order of I/O calls, proved on a model | Proof of the design, plus recorded runs of the C# checked against the model |
+| **Tested** | Conversions between formats, such as JSON and the types of the AWS SDK. No requests, and any decision has moved to Dafny | A test of every case, named in the ledger. This is not proof |
 | **Trusted** | Wiring, data types, SDK calls, and the assumptions below | Listed by name, kept free of decisions, tested |
 
 The target is for no branching logic to be in the trusted group. A build check
-enforces it, using `LEDGER.csv`, which assigns each source file to a group. Files not
+enforces it, and that a tested file makes no requests and names a test that exists, using `LEDGER.csv`, which assigns each source file to a group. Files not
 yet dealt with are marked `Todo`, with the phase that will do so.
 
 What stays assumed, however far we go: Dafny, its C# compiler and Z3, the .NET
@@ -94,9 +95,8 @@ and 14).
 - `Transactions.dfy` proves that transactions are all or nothing, for any number of them, of items
   and of processes, with crashes, quick transactions and housekeeping.
 - What an item is held for, and how conditions and updates are rewritten, are proved code that ships.
-- **Not done:** proving that stored records read back as they were written, which is only tested, and
-  recording runs of the C# to check them against the model. Random runs are checked for the right
-  outcome instead. So the files stay `Todo` in the ledger.
+- **Not proved:** that stored records read back as they were written. It is tested, in both directions, so those files are `Tested`.
+- Recorded runs of the C# were first compared with the model in T4 below. The files that make the requests are `Modelled` since then.
 
 - Prove: all or nothing across any number of items and requests, including quick
   transactions, batching, conflicts between transactions, and housekeeping.
@@ -191,7 +191,7 @@ eventually happens.
 | T3 | Graph over DynamoDB: indexes that lag, the cache, stream events | What can a reader see, and when? |
 | T4 | Checks on the real system | Do recorded C# runs match the specification? |
 
-**Status, 2026-12-24:** all four are done, and the 12 bugs found are fixed (122 to 133 in `BUGS.md`).
+**Status, 2026-12-24:** all four are done, and the 18 bugs found are fixed (122 to 139 in `BUGS.md`).
 
 - **T1:** `Transactions.tla` follows the C# one DynamoDB request at a time, with crashes, housekeeping, busy items and lost responses.
   It agrees with Phase 2 that transactions are all or nothing. It adds that callers are told what really happened.
@@ -206,17 +206,43 @@ eventually happens.
   - Handling DynamoDB Streams is left out, because the library has no code for it.
 - **T4:** `TraceTests` records the C# as clients write to the same items at once, with crashes, housekeeping, busy items and lost
   responses. TLC checks that `Transactions.tla` allows every request, and what each caller was told.
-  - 1,440 runs were checked, with about 70,000 requests. `utils/run-traces.sh` checks 240 in CI.
+  - 1,440 runs were checked, with about 70,000 requests.
   - Of the first 240 it rejected 117. The C# was right each time, and the specification too simple: the C# reads
     items in several requests, remembers its own transaction, and tries again when items are busy. The specification now does too, and still passes.
   - It then rejected 1 of the 1,440, because of bug 133: a backup could be left behind for ever.
   - It rejects wrong runs: 238 of 240 recordings with one thing changed, where the other two were still possible, and all the deliberate faults
     in the C# that were tried, including bug 133.
+- **T4, reads, creates and deletes:** the specification and the recordings now also have puts, deletes, condition checks, items that do not
+  exist, reads in a transaction, and committed reads by clients that take no locks. A read must give the values as they were at one instant,
+  which for a read in a transaction is when it commits.
+  - `utils/run-traces.sh` now checks 480 runs in CI. 2,880 runs, with about 145,000 lines, were checked and all are allowed.
+  - It rejected one of the first 480. The C# was right: an item can be created or deleted between the two attempts to lock it, and the
+    specification did not have that.
+  - It rejects 239 of 240 recordings with one thing changed, where the other was still possible. It also rejects deliberate faults in how the C#
+    reads and releases items. Three faults had no effect on these runs: a second check covers one, one needs a write and a read of the
+    same item in one transaction, and the last only affects conditions and returned values, where other tests catch it.
+- **T4, the rest of the requests:** conditions that fail, with what the caller is told and the items it asked for; the old and new values that a
+  write returns; batch reads, including keys that DynamoDB leaves out; uncommitted reads; transactions that read and write in several requests;
+  and one that another process carries on with. No file under `DynamoDB.Transactions*` is `Todo` any more.
+  - `utils/run-traces.sh` checks 1,280 runs of 16 kinds in CI. 6,400 runs from 5 seeds were checked, and all are allowed.
+  - This found bugs 134 to 139. Before it, a request that changed nothing was allowed at any point in a run. Now it has to be one that is
+    made at that point. That showed four places where the specification did not do what the C# does when another process changes the transaction
+    that it is working on. The C# was right each time, and the specification now does the same.
+  - It rejects all of 412 recordings with one thing changed.
+  - 13 deliberate faults in the C# were tried, 5 of them bugs put back. The recordings reject 12. The other, saving a backup again for a request that has
+    been done, is caught by the tests of bug 41.
 - **Limits of T1 and T2:** TLC checks 1 to 3 clients, 1 or 2 items and 1 housekeeper. Each client makes one call, by one process. The largest
   scenario has 5 million states. With busy items as well it was run once and passed, but not since T4 made the specification more detailed.
-  Items that do not exist, and reads, are left to the Dafny proofs.
-- **Limits of T4:** it covers large and quick writes to items that exist, against the in-memory DynamoDB that the tests use, and not AWS. Requests
-  are made one at a time, in random orders. Only `Transactions.tla` is compared with recordings, not the other specifications.
+- **Limits of T4:**
+  - It runs against the in-memory DynamoDB that the tests use, and not AWS. Requests are made one at a time, in random orders, for 3 items and up
+    to 3 clients.
+  - Reads that ask for `ConsistentRead = false` are not modelled. They can give older values.
+  - Several requests that the C# makes for one step are checked to be made at the right point, but not how many there are.
+  - A client that tries again too often gives up in the C#. The specification has no limit.
+  - A batch read at an isolation level is refused by `AmazonDynamoDBWithTransactions`, on purpose. The recordings make them with the service that
+    it would use, `IIsolatedGetItemService`, which the library offers on its own.
+  - The code around the requests, such as events, checks of arguments, and methods that only pass a request on, is tested but not recorded.
+  - Only `Transactions.tla` is compared with recordings, not the other specifications.
 - **Assumed:** a process that is still running is not mistaken for one that has crashed, for progress only.
 
 - Total size 3. T1 and T2 come first, since they cover what the Dafny proof
