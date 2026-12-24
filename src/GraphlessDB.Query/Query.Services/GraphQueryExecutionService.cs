@@ -18,6 +18,7 @@ using GraphlessDB.Collections;
 using GraphlessDB.Domain.Graph;
 using GraphlessDB.Domain.Graph.Services;
 using GraphlessDB.Storage;
+using GraphlessDB.Verified.QueryDecision;
 using Microsoft.Extensions.Logging;
 using QueryDecisions = GraphlessDB.Verified.QueryDecision.__default;
 
@@ -28,8 +29,10 @@ namespace GraphlessDB.Query.Services
         IGraphNodeFilterService nodeFilterService,
         IGraphEdgeFilterService edgeFilterService,
         IGraphCursorSerializationService cursorSerializer,
-        ILogger<GraphQueryExecutionService> logger) : IGraphQueryExecutionService
+        ILogger<GraphQueryExecutionService> logger,
+        TimeProvider? timeProvider = null) : IGraphQueryExecutionService
     {
+        private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
         private readonly Random _rnd = new();
 
         public async Task<GraphExecutionContext> GetAsync(
@@ -106,26 +109,24 @@ namespace GraphlessDB.Query.Services
             where T : class
         {
             var items = ImmutableList<RelayEdge<T>>.Empty;
-            var enumerator = batches.GetAsyncEnumerator();
-            await using (enumerator.ConfigureAwait(false))
+            await using var enumerator = batches.GetAsyncEnumerator();
+            _IPageStep step;
+            do
             {
-                var step = QueryDecisions.NextPageStep(0, size, false, false);
-                while (step.is_ReadOn)
-                {
-                    var isEnded = !await enumerator.MoveNextAsync();
-                    items = isEnded ? items : items.AddRange(enumerator.Current.Items);
-                    step = QueryDecisions.NextPageStep(items.Count, size, !isEnded && enumerator.Current.IsMoreKnown, isEnded);
-                }
-
-                items = items.Take(size).ToImmutableList();
-                return new Connection<RelayEdge<T>, T>(
-                    items,
-                    new PageInfo(
-                        forward && step.dtor_hasMore,
-                        !forward && step.dtor_hasMore,
-                        items.TryGetStartCursor() ?? string.Empty,
-                        items.TryGetEndCursor() ?? string.Empty));
+                var isEnded = !await enumerator.MoveNextAsync();
+                items = isEnded ? items : items.AddRange(enumerator.Current.Items);
+                step = QueryDecisions.NextPageStep(items.Count, size, !isEnded && enumerator.Current.IsMoreKnown, isEnded);
             }
+            while (step.is_ReadOn);
+
+            items = items.Take(size).ToImmutableList();
+            return new Connection<RelayEdge<T>, T>(
+                items,
+                new PageInfo(
+                    forward && step.dtor_hasMore,
+                    !forward && step.dtor_hasMore,
+                    items.TryGetStartCursor() ?? string.Empty,
+                    items.TryGetEndCursor() ?? string.Empty));
         }
 
         private static async Task<RelayEdge<T>?> TryReadOneAsync<T>(IAsyncEnumerable<QueryBatch<T>> batches)
@@ -166,17 +167,28 @@ namespace GraphlessDB.Query.Services
             Func<Task<T>> operation,
             CancellationToken cancellationToken)
         {
-            var stopwatch = Stopwatch.StartNew();
+            var started = _time.GetTimestamp();
             var maxRetryDuration = TimeSpan.FromMinutes(1d);
 
             // NOTE: Increased this value to account for dynamo stream events where only parts of the data have been updated
             var retryInterval = TimeSpan.FromSeconds(0.2d);
             Exception? lastException = null;
-            while (!cancellationToken.IsCancellationRequested)
+            while (true)
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                var elapsed = Debugger.IsAttached ? TimeSpan.Zero : _time.GetElapsedTime(started);
+                var step = QueryDecisions.NextMutationStep(
+                    cancellationToken.IsCancellationRequested, lastException != null, elapsed.Ticks, maxRetryDuration.Ticks);
+                if (step.is_ThrowLastError)
+                {
+                    throw lastException!;
+                }
 
-                if (stopwatch.Elapsed > maxRetryDuration && !Debugger.IsAttached)
+                if (step.is_ThrowMutationFailed)
+                {
+                    throw new GraphlessDBOperationException("Graph mutation failed");
+                }
+
+                if (step.is_ThrowTimeout)
                 {
                     throw new TimeoutException("Exceeded maximum allowed time to execute graph mutation operation");
                 }
@@ -190,7 +202,7 @@ namespace GraphlessDB.Query.Services
                     logger.ProvisionedThroughputExceededExceptionCaughtWillRetry(retryInterval.TotalSeconds);
                     // Wait and retry
                     lastException = ex;
-                    await Task.Delay(retryInterval, cancellationToken);
+                    await Task.Delay(retryInterval, _time, cancellationToken);
                     retryInterval *= _rnd.NextDouble() + 0.75d;
                 }
                 catch (GraphlessDBConcurrencyException ex)
@@ -198,7 +210,7 @@ namespace GraphlessDB.Query.Services
                     logger.GraphConcurrencyExceptionCaughtWillRetry(retryInterval.TotalSeconds);
                     // Wait and retry
                     lastException = ex;
-                    await Task.Delay(retryInterval, cancellationToken);
+                    await Task.Delay(retryInterval, _time, cancellationToken);
                     retryInterval *= _rnd.NextDouble() + 0.75d;
                 }
                 catch (HttpRequestException ex)
@@ -206,7 +218,7 @@ namespace GraphlessDB.Query.Services
                     logger.HttpRequestExceptionCaughtWillRetry(retryInterval.TotalSeconds);
                     // Wait and retry
                     lastException = ex;
-                    await Task.Delay(retryInterval, cancellationToken);
+                    await Task.Delay(retryInterval, _time, cancellationToken);
                     retryInterval *= _rnd.NextDouble() + 0.75d;
                 }
                 // NOTE This can occur when you search for nodes which have not been fully commited as a transaction
@@ -220,13 +232,6 @@ namespace GraphlessDB.Query.Services
                 //     retryInterval *= 1.5d;
                 // }
             }
-
-            if (lastException != null)
-            {
-                throw lastException;
-            }
-
-            throw new GraphlessDBOperationException("Graph mutation failed");
         }
     }
 }

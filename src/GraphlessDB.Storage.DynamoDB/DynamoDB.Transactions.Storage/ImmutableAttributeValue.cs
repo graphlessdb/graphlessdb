@@ -35,7 +35,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 value.S,
                 value.N,
                 value.B?.ToArray().ToImmutableList().ToImmutableListSequence(),
-                value.IsMSet ? value.M.OrderBy(v => v.Key).Select(v => new RecordTuple<string, ImmutableAttributeValue>(v.Key, Create(v.Value))).ToImmutableList().ToImmutableListSequence() : null,
+                value.IsMSet ? value.M.OrderBy(v => v.Key, StringComparer.Ordinal).Select(v => new RecordTuple<string, ImmutableAttributeValue>(v.Key, Create(v.Value))).ToImmutableList().ToImmutableListSequence() : null,
                 value.NS != null && value.NS.Count > 0 ? value.NS.ToImmutableList().ToImmutableListSequence() : null,
                 value.SS != null && value.SS.Count > 0 ? value.SS?.ToImmutableList().ToImmutableListSequence() : null,
                 value.BS != null && value.BS.Count > 0 ? value.BS?.Select(b => b.ToArray().ToImmutableList().ToImmutableListSequence()).ToImmutableList().ToImmutableListSequence() : null,

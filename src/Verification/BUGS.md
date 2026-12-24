@@ -156,6 +156,8 @@ the numbers stable, because tests refer to them.
 | 148 | [A negative number of items gives an empty page](#148-a-negative-number-of-items-gives-an-empty-page) | Mistakes are hidden | Moving the checks into Dafny | Fixed 2026-12-24 |
 | 149 | [Changing an edge that is not there can damage a new one](#149-changing-an-edge-that-is-not-there-can-damage-a-new-one) | Wrong query results | Writing the specification | Fixed 2026-12-24 |
 | 150 | [A node is found by a value that it does not have](#150-a-node-is-found-by-a-value-that-it-does-not-have) | Wrong query result | Writing the specification | Fixed 2026-12-24 |
+| 151 | [Equal maps can be unequal](#151-equal-maps-can-be-unequal) | Values that are the same compare as different | Reading the code | Fixed 2026-12-24 |
+| 152 | [Generated code depends on the computer's language](#152-generated-code-depends-on-the-computers-language) | Builds that are not the same everywhere | Reading the code | Fixed 2026-12-24 |
 
 Bugs 1 to 8, 11 to 14, 19 and 21 to 47 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were
 reproduced in the C#, and 14 and 31 to 46 on DynamoDB Local as well as in memory, apart from 43. Bug 44 could be
@@ -200,6 +202,8 @@ an index that lags. `Bug129ScopesNeverGoBackInTime` makes 2,000 random runs of c
 
 Bugs 147 to 150 were reproduced on every store before they were fixed. For 149 and 150 the tests make another change between two
 requests of the same call.
+
+Bugs 151 and 152 are in code that does not depend on the store. Their tests are in `ConversionTests` and `GeneratedCodeTests`, and failed before the fix.
 
 ## The fix for bugs 1, 2, 3, 4 and 7
 
@@ -1476,6 +1480,23 @@ read, and got the old one back before the row was read, the query returned the n
   read, and only for rows that the node does not seem to have but that are in the table.
 - Specification: `NodesAreRight` in `GraphCalls.tla`. `Bug150.cfg` shows the bug.
 - Test: `Bug150NodeIsNotFoundByAValueThatItDoesNotHave`.
+
+### 151. Equal maps can be unequal
+
+`ImmutableAttributeValue` sorts the names in a map, so that two maps with the same content are equal. It sorted them as the computer's language does,
+which can treat different names as the same, such as those that differ by a soft hyphen. Those stayed in the order they came in, so equal maps
+could be unequal. No case was found where this changes what the library returns.
+
+- Fixed by: sorting by the characters. Stored backups have the new order, but are read in any order.
+- Test: `Bug151EqualMapsAreEqualInAnyOrder`.
+
+### 152. Generated code depends on the computer's language
+
+The generator lists the types of a graph sorted by name, as the computer's language sorts them. The same schema could then give different code on two
+computers, for example if one is set to Danish, which sorts "Aa" last. The code did the same.
+
+- Fixed by: sorting by the characters.
+- Test: `Bug152TheCodeIsTheSameInEveryLanguage`.
 
 ## Stored data affected by these fixes
 

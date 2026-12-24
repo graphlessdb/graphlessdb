@@ -163,7 +163,7 @@ namespace GraphlessDB.Analyzers
             generatedString.AppendLine("    {");
             generatedString.AppendLine($"        public static void Add{graph.Name}EntityTypeMappings(this global::GraphlessDB.Domain.Graph.GraphEntityTypeNativeServiceOptions source)");
             generatedString.AppendLine("        {");
-            foreach (var entity in graph.Entities.Items.OrderBy(v => v.Name))
+            foreach (var entity in graph.Entities.Items.OrderBy(v => v.Name, StringComparer.Ordinal))
             {
                 generatedString.AppendLine($"            source.TypeMappings.Add(nameof(global::{graph.Namespace}.{entity.GetClassName()}), typeof(global::{graph.Namespace}.{entity.GetClassName()}));");
             }

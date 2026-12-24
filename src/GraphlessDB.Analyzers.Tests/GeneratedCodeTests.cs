@@ -8,6 +8,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -159,6 +160,29 @@ namespace GraphlessDB.Analyzers.Tests
             }
 
             Assert.IsTrue(actual == expected, $"The generated code has changed. If it should have, replace GeneratedCode.txt with {path}");
+        }
+
+        [TestMethod]
+        [DoNotParallelize]
+        public void Bug152TheCodeIsTheSameInEveryLanguage()
+        {
+            const string Two = "node Aa {\nCreatedAt: DateTime\n}\nnode Az {\nCreatedAt: DateTime\n}";
+            string GenerateIn(string language)
+            {
+                var before = CultureInfo.CurrentCulture;
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(language);
+                try
+                {
+                    return string.Join("\n", Generate(Source("namespace App {", Graph("Graph", Two), "}")).Compilation.SyntaxTrees.Select(t => t.ToString()));
+                }
+                finally
+                {
+                    CultureInfo.CurrentCulture = before;
+                }
+            }
+
+            // Danish sorts "Aa" last
+            Assert.AreEqual(GenerateIn("en-GB"), GenerateIn("da-DK"));
         }
 
         [TestMethod]

@@ -16,8 +16,8 @@ is in exactly one of these groups, and none is unclassified**:
 | **Tested** | Code that makes no requests, such as conversions between formats, keys and counters. Any real decision has moved to Dafny | A test of every case, named in the ledger. This is not proof |
 | **Trusted** | Wiring, data types, SDK calls, and the assumptions below | Listed by name, kept free of decisions, tested |
 
-Every file that is Tested also has faults put in it on purpose, on every branch, by `utils/run-faults.py`. The tests that the ledger names must notice
-each of them. `FAULTS.csv` has the totals, and which version of the file they are for. The few faults that change nothing are in
+Every file that is not Trusted also has faults put in it on purpose, on every branch, by `utils/run-faults.py`. Tests must notice each of them: for
+a Tested file, those that the ledger names. `FAULTS.csv` has the totals, and which version of the file they are for. The few faults that change nothing are in
 `utils/faults/harmless.csv`, with the reason. `BASELINE.json` makes sure that none of this gets weaker.
 
 The target is for no branching logic to be in the trusted group. A build check
@@ -64,6 +64,8 @@ These need a change to stored data or the public API, so nothing was changed.
 3. **Making connections from lists:** `ConnectionExtensions.FromCursor*` and `ToCursor*` say that there is no other page even when there is, and
    `GetPagedConnection` includes the item that it should start after. Nothing in the library uses them, and existing tests expect it. Change or remove them?
 4. **Sorting edge keys:** `EdgeKey.CompareTo(null)` is -1, so that null sorts last. .NET expects null first. An existing test expects -1. Change it?
+5. **Cancelled mutations:** `MutateAsync` with a token that is already cancelled throws `GraphlessDBOperationException`, where .NET code would expect
+   `OperationCanceledException`. An existing test expects it. If it is cancelled after an error, it throws that error. Change it?
 
 ## Goal 1: Dafny
 
@@ -208,7 +210,11 @@ and 14).
 - **Assumed:** the graph does not change between pages.
 - **2026-12-24:** the 12 files that make no requests are `Tested`: how queries are built, changed and looked up, and the filters.
 - **Not proved:** in those files, only what comparisons mean is proved. The rest is tested for every kind of query, result and filter.
-- **Not done:** the 17 files that make requests are still `Todo`.
+- **2026-12-24:** the 17 files that make requests are `Modelled`. `tla/QueryCalls.tla` describes which requests a query of any shape makes, and in what
+  order, while others change the graph. TLC checks that an item that was there all along is given, that none is given twice, and that a page says rightly
+  whether there is more. The first request is only made when the query needs it. 80 recorded runs for each seed go through every one of these files.
+- **Limits of that:** TLC checks one query at a time, on a graph of 6 nodes and edges, with 2 changes. The specification says which requests are made for a
+  filter, but not what the filter means, which `Queries.dfy` and the tests cover.
 
 - Define what each query means on a plain in-memory graph, then prove that each
   executor and filter returns the same result.
@@ -218,7 +224,7 @@ and 14).
 ### Phase 6: The rest (size 1)
 
 **Status, 2026-12-24:** the helpers are proved and the generator's output is checked. The 13 bugs found are fixed (109 to 121 in
-`BUGS.md`). The ledger is not closed.
+`BUGS.md`), and so are 151 and 152. The ledger is closed: no file is `Todo`, and none that is `Trusted` has logic.
 
 - `Trees.dfy` proves that adding nodes, edges and whole trees leaves a tree with one root, that an edge is refused only if it has to
   be, that walks and searches are exact and end, that giving nodes new keys changes nothing else, and that batches lose nothing.
@@ -228,12 +234,36 @@ and 14).
   no change to it goes unseen, and every kind of invalid schema has a test.
 - **Not proved:** how a schema is read, what code is generated from it, and when lists, dictionaries and graphs are equal. The generator runs inside the
   compiler and does not use the proved code.
-- **Not done:** `Retry` and `GraphDBExtensions` make requests, and are still `Todo`.
+- **2026-12-24:** `Retry` and `GraphDBExtensions` are `Modelled`. `tla/Retries.tla` says which errors are tried again, how long it waits, and when it gives
+  up. When a mutation gives up is proved code that ships, `NextMutationStep`.
 
 - Prove the collection and tree helpers in `GraphlessDB.Core`.
 - `GraphlessDB.Analyzers` generates code at build time. Proving a Roslyn generator is
   not practical, so check its output for each entity type instead.
 - Close the ledger: nothing unclassified, no branching logic in the trusted group.
+
+## Why files stay Tested or Trusted
+
+**2026-12-24:** every `Tested` file was read again, to see whether it could be `Proved` or `Modelled`. A `Proved` file is generated from Dafny and a
+`Modelled` file makes requests, so a file that is written by hand and makes no requests can only move if all of it can be written in Dafny. None could
+be, for these reasons. The review found bugs 151 and 152.
+
+| Files | Why they stay Tested |
+| --- | --- |
+| `Utf8Text`, `GraphPartitionService`, `RDFTripleFactory`, `SortableNumber`, `ConnectionArguments`, `ConnectionExtensions`, `EdgeKey`, `HasBlob`, `HasInEdge`, `HasInEdgeProp`, `HasOutEdge`, `HasOutEdgeProp`, `HasProp`, `HasType`, `DateTimeFilterExtensions`, `StringFilterExtensions`, `ItemProjection`, `LockedExpression`, `VerifiedTransactions`, `InMemoryRDFTripleStoreTable`, `RDFTripleKey`, `RDFTripleKeyWithPartition`, `ImmutableTreeExtensions`, `EnumerableExtensions` | Their decisions already are proved code that they call. What is left converts .NET values for it, and builds the result |
+| `HadInEdge`, `HadOutEdge`, `GlobalId`, `MutationId`, `VersionedNodeKey`, `Predicate`, `CursorExtensions`, `EntityExtensions`, `NodeExtensions`, `RelayEdgeExtensions`, `ConnectionArgumentsExtensions` | They put together, split or copy keys and values, and refuse those that are missing or empty. What may be in a key is proved in `TextDecision` |
+| `SortableDecimalString`, `SortableDoubleString`, `SortableInt16String`, `SortableInt32String`, `SortableInt64String`, `SortableSingleString`, `GraphSerializationService`, `GraphEntitySerializationService`, `GraphCursorSerializationService` | They depend on how .NET writes numbers, dates and JSON, which Dafny cannot see. How numbers sort is proved, and `SortableNumber` calls it |
+| `RequestRecord`, `RequestRecordSerializer`, `AttributeValueConverter`, `ImmutableAttributeValue`, `AmazonDynamoDBRequestExtensions`, `BatchWriteItemRequestExtensions`, `CancellationReasonExtensions`, `AttributeValueFactory`, `AmazonDynamoDBRDFTripleItemService`, `WellFormedExtensions`, `WriteRDFTriplesRequestExtensions` | They copy each field between the types of the AWS SDK and the library's own, or check that text is valid and not missing. A proof would need a copy of the SDK's types, and could not check that the copy is right |
+| `Transaction`, `TransactionAssertionException` | One check that an id is not empty, and the text of an error |
+| `FluentGraphQuery`, `GraphQueryExtensions`, `GraphQueryItemExtensions`, `GraphResultExtensions`, `GraphExecutionContextExtensions`, `NodeConnectionResultExtensions`, `PageInfoExtensions`, `QueryStart` | They build queries, or find a part of a query or of its result by its .NET type. What a query means is proved in `Queries.dfy` |
+| `EnumFilter`, `EnumFilterExtensions`, `IdFilterExtensions`, `ValueFilterItemExtensions` | They look for equal values, or find a property by its name with reflection. Comparisons that sort are proved |
+| `ImmutableDictionarySequence`, `ImmutableListExtensions`, `ImmutableListSequence`, `ImmutableListSequenceExtensions`, `ImmutableEdgeList`, `ImmutableNodeList`, `ImmutableGraphExtensions`, `ImmutableStructuralEqualityComparer` | Lists and dictionaries that are equal if what they hold is, which is up to the `Equals` of any .NET type |
+| `GeneratorLogging`, `GraphSchemaExtensions`, `GraphSchemaParser`, `GraphlessDBSchemaIncrementalSourceGenerator`, and the copies of the collections in `GraphlessDB.Analyzers` | They run inside the compiler, which cannot load the proved code. The whole of what they generate is compared with a file |
+| `FileBasedRDFTripleStoreConsumedCapacity`, `InMemoryRDFTripleStoreConsumedCapacity`, `ServiceCollectionExtensions` (3 files) | Counters that are added up, and which services are registered |
+
+Every `Trusted` file was read again too. Three had logic, `EnumFilter`, `PageInfoExtensions` and the `ServiceCollectionExtensions` of the file store. They are
+`Tested` now, and `check-ledger.py` finds logic like theirs. The other 310 have none: they are data types, interfaces, exceptions, calls that
+are only passed on, and the registration of services.
 
 ## Goal 2: TLA+
 

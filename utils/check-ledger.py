@@ -36,7 +36,7 @@ FIELDS = ["file", "group", "phase", "test"]
 # Anything that decides or computes. Deliberately broad: a false alarm costs a look.
 LOGIC = re.compile(
     r"\b(if|while|for|foreach|switch|catch|await|is|when)\b|\?\?|&&|\|\||[=!<>]= |"
-    r" [-+*/%<>] | \? .*:|\.(Where|First\w*|Single\w*|Last\w*|OrderBy\w*|ThenBy\w*|Any|All|"
+    r" [-+*/%<>] | \? .*:|^\s*\? |\?[.\[]|(?<!\w)!(?=[\w(])|\.(Where|First\w*|Single\w*|Last\w*|OrderBy\w*|ThenBy\w*|Any|All|"
     r"Skip\w*|Take\w*|GroupBy|Aggregate|SelectMany|Contains\w*|StartsWith|Substring|Split)\(")
 
 # Tested files make no requests, so must not wait for anything

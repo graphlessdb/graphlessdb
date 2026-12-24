@@ -37,7 +37,7 @@ internal static class Adder
                 """);
         }
 
-        for (var attempt = 1; attempt < 40; attempt++)
+        for (var attempt = 1; attempt < 300; attempt++)
         {
             var writers = new Dictionary<string, Rewriter>();
             var next = 0;
@@ -79,6 +79,7 @@ internal static class Adder
             }
         }
 
+        Console.WriteLine("Too many faults do not compile");
         return 1;
     }
 

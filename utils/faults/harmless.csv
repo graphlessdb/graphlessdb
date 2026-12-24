@@ -26,3 +26,9 @@ GraphlessDB.Analyzers/Analyzers/GraphSchemaParser.cs,literal,1 in line.Length - 
 GraphlessDB.Domain/Domain.Graph.Services/RDFTripleGraphQueryService.cs,arm left out,_ => throw new NotSupportedException(),Cannot be reached as every kind is listed. Both ways throw
 GraphlessDB.Domain/Domain.Graph.Services/RowPages.cs,operator,"Utf8Text.Comparer.Compare(cursorKey, query.KeyPrefix) < 0","A cursor that is the same as the beginning also begins with it, and then its order is not used"
 GraphlessDB.Domain/Domain.Graph.Services/RowPages.cs,literal,"0 in Utf8Text.Comparer.Compare(cursorKey, query.KeyPrefix) < 0","A cursor that is the same as the beginning also begins with it, and then its order is not used"
+GraphlessDB.Query/Query.Services/GraphQueryExecutionService.cs,literal,true in return true;,Only there because the other method has to return something. Nothing uses it
+GraphlessDB.Query/Query.Services/GraphQueryExecutionService.cs,never,Debugger.IsAttached,Only true for a developer who is debugging
+GraphlessDB.Query/Query.Services/QuerySources.cs,left out,await side.DisposeAsync();,What is left out holds nothing that has to be freed. It is called because every enumerator should be
+GraphlessDB.Query/Query.Services/QuerySources.cs,always,nodeFilterService.IsPostFilteringRequired(filter),Every node matches when there is no filter. Not asking only saves work
+GraphlessDB.Query/Query/FluentNodeConnectionQuery.cs,call,other.Query.Nodes.ByKey.Keys .Where(Query.Nodes.ByKey.ContainsKey),Giving every part a new key does no harm. Keys only have to differ
+GraphlessDB.Query/Query.Services/GraphNodeFilterService.cs,call,filter .ValueFilterItems .Where(v => v.Name == order.PropertyName && TryGetPropertyOperator(v.Value) != null) .FirstOrDefault(),"There is never more than one, as the names are those of the properties of one class"

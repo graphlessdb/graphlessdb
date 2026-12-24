@@ -16,5 +16,5 @@ namespace GraphlessDB.Query.Services
     /// </summary>
     /// <param name="Items">The items.</param>
     /// <param name="IsMoreKnown">There is certain to be another item after these.</param>
-    internal sealed record QueryBatch<T>(ImmutableList<RelayEdge<T>> Items, bool IsMoreKnown);
+    internal sealed record QueryBatch<T>(ImmutableList<RelayEdge<T>> Items, bool IsMoreKnown = false);
 }

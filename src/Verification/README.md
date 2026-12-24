@@ -36,7 +36,7 @@ if it is out of date.
 | `GraphPages.dfy` | Proof that pages made from several queries give each result once, in order |
 | `KeyText.dfy` | Proof that ids and predicates read back as written, and of how text is sorted |
 | `Numbers.dfy` | Proof that numbers stored as text sort in order |
-| `QueryDecision.dfy` | When a page is full, where to go on from a cursor, and what a filter's comparisons mean. The shipped C# is generated from this |
+| `QueryDecision.dfy` | When a page is full, where to go on from a cursor, what a filter's comparisons mean, and when a mutation gives up. The shipped C# is generated from this |
 | `Queries.dfy` | What each kind of query means, with the theorem that its pages have exactly those items |
 | `TransactionDecision.dfy` | What to do with a transaction in each state, and with an item given its lock. The shipped C# is generated from this |
 | `TransactionDecisions.dfy` | Proof that outcomes are kept, clearing up is safe, and a transaction sees its own writes |
@@ -55,6 +55,9 @@ if it is out of date.
 | `tla/StoreCalls.tla` | The requests that a store makes for a page, a batch or a write, and to clear the table, while DynamoDB is busy or lags |
 | `tla/GraphCalls.tla` | The requests that the graph makes for a put, a page of nodes or edges, a read or a clear, while others change the same nodes and edges |
 | `tla/TraceGraphCalls.tla` | Whether recorded runs of the C# are ones that `GraphCalls.tla` allows |
+| `tla/QueryCalls.tla` | The requests that a query of any shape makes, while others change the graph, and what its pages then have |
+| `tla/Retries.tla` | Which errors are tried again, how long it waits first, and when it gives up |
+| `tla/TraceQueryCalls.tla`, `tla/TraceRetries.tla` | Whether recorded runs of the C# are ones that those two allow |
 | `tla/KeySchemas.tla` | Whether the keys of a table are asked for only once, by calls at the same time |
 | `tla/*.cfg` | The scenarios that TLC checks, and what to expect of each |
 | `Reads.dfy` | Proof that it is the committed value at the instant of the read |
@@ -66,7 +69,7 @@ if it is out of date.
 Run `utils/run-tla.sh` to check the TLA+ specifications, which takes several minutes. It needs Java, and downloads TLC the first time.
 After changing the algorithm in `Transactions.tla`, run it with `--translate`.
 
-Run `utils/run-traces.sh` to record 2,240 runs of the C# and check them against every specification except `Progress.tla` and `IndexedReads.tla`, which takes a few minutes. It also needs .NET. If it says that a run is not
+Run `utils/run-traces.sh` to record 2,400 runs of the C# and check them against every specification except `Progress.tla` and `IndexedReads.tla`, which takes a few minutes. It also needs .NET. If it says that a run is not
 allowed, either the C# or the specification is wrong. Give it a directory to keep the recordings in, and look at the line it names.
 
 Run `utils/run-faults.py --group Tested --record` after changing a tested file or its tests. It puts faults on every branch, and lists any that no test notices.
@@ -133,4 +136,5 @@ catches up" in `BUGS.md` says what can be missed. To test code against a store t
 write to an edge has a different random stamp. `KeyText.dfy` and `Numbers.dfy` are models of the C#, which is
 compared with them on random values.
 
-`Queries.dfy` is a model of the C# engine, apart from the decisions. It assumes that the graph does not change between pages.
+`Queries.dfy` is a model of the C# engine, apart from the decisions. It assumes that the graph does not change between pages. `QueryCalls.tla` covers what happens if it does,
+for small graphs.

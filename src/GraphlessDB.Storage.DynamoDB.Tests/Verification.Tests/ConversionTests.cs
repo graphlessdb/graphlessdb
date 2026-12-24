@@ -188,10 +188,28 @@ namespace GraphlessDB.Verification.Tests
                 Assert.AreEqual(copy, ImmutableAttributeValue.Create(copy.ToAttributeValue()), "Equal values are equal");
             }
 
+            // A set of one, which Values() only has of some kinds
+            foreach (var one in new[] { new AttributeValue { NS = ["1"] }, new AttributeValue { SS = ["a"] }, new AttributeValue { BS = [new MemoryStream([1])] } })
+            {
+                Assert.AreEqual(Show(one), Show(ImmutableAttributeValue.Create(one).ToAttributeValue()));
+            }
+
             var values = Values().Select(ImmutableAttributeValue.Create).ToImmutableList();
             Assert.AreEqual(values.Count, values.Distinct().Count(), "Different values are different");
             Assert.ThrowsException<InvalidOperationException>(() => ImmutableAttributeValue.Create(new AttributeValue()).ToAttributeValue());
             Assert.AreEqual("S:a", Show(ImmutableAttributeValue.Create(new AttributeValue { S = "a", NS = null, SS = null, BS = null }).ToAttributeValue()));
+        }
+
+        [TestMethod]
+        public void Bug151EqualMapsAreEqualInAnyOrder()
+        {
+            // The second name has a soft hyphen, which most languages ignore when they sort
+            var names = new[] { "ab", "a\u00adb" };
+            var maps = new[] { names, names.Reverse() }
+                .Select(order => ImmutableAttributeValue.Create(new AttributeValue { M = order.ToDictionary(n => n, n => new AttributeValue(n)), IsMSet = true }))
+                .ToImmutableList();
+            Assert.AreEqual(maps[0], maps[1]);
+            Assert.AreEqual(maps[0].GetHashCode(), maps[1].GetHashCode());
         }
 
         [TestMethod]
