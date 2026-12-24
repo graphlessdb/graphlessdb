@@ -646,7 +646,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             var itemsToBackup = await versionedItemStore.GetItemsToBackupAsync(transaction.GetId(), request, cancellationToken);
             var itemsToBackupByKey = itemsToBackup.ToImmutableDictionary(k => k.Key);
             var requestVersion = new TransactionVersion(transaction.Id, requestId);
-            await itemImageStore.AddItemImagesAsync(requestVersion, itemsToBackup, cancellationToken);
+            try
+            {
+                await itemImageStore.AddItemImagesAsync(requestVersion, itemsToBackup, cancellationToken);
+            }
+            catch (TransactionCanceledException ex)
+            {
+                // The reasons are not about the caller's items
+                throw new TransactionConflictedException(transaction.Id, [], "Unable to back up the items", ex);
+            }
+
             if (itemTransactionStatesByKey.Values.Any(s => s.IsApplied))
             {
                 // The request has been applied before, so its items were backed up then
@@ -682,9 +691,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                     applyRequestRequest,
                     cancellationToken);
             }
-            catch (Exception ex) when (ex is TransactionNotFoundException or TransactionCommittedException or TransactionRolledBackException)
+            catch (Exception ex) when (ex is TransactionNotFoundException or TransactionRolledBackException)
             {
-                // Revert the changes we just made
+                // Revert the changes we just made. If another process has committed them instead, they are for it to finish,
+                // because a lock may be all there is to say that an item is to be deleted.
                 var itemKeys = itemTransactionStatesByKey.Select(v => v.Key).ToImmutableList();
                 var rollbackImages = await itemImageStore.GetItemImagesAsync(requestVersion, cancellationToken);
                 var rollbackImagesByKey = rollbackImages.ToImmutableDictionary(k => k.Key);
@@ -846,7 +856,17 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                         TransactItems = batch.Select(index => request.TransactItems[index]).ToList()
                     };
 
-                    var response = await TransactGetItemsAsync(transaction, batchTransactGetItemsRequest, cancellationToken);
+                    TransactGetItemsResponse response;
+                    try
+                    {
+                        response = await TransactGetItemsAsync(transaction, batchTransactGetItemsRequest, cancellationToken);
+                    }
+                    catch (TransactionCanceledException ex)
+                    {
+                        ex.CancellationReasons = ex.CancellationReasons.InRequestOrder(batch, responses.Length);
+                        throw;
+                    }
+
                     foreach (var (index, itemResponse) in batch.Zip(response.Responses))
                     {
                         responses[index] = itemResponse;
@@ -879,7 +899,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 var requestWithNoTransactionCondition = WithNoExistingTransactionCondition(request);
                 try
                 {
-                    return await InternalTransactWriteItemsAsync(transactionId, requestWithNoTransactionCondition, cancellationToken);
+                    return await InternalTransactWriteItemsAsync(transactionId, request, requestWithNoTransactionCondition, cancellationToken);
                 }
                 catch (TransactionConflictedException ex)
                 {
@@ -887,25 +907,29 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 }
 
                 // Re attempt after lock release
-                return await InternalTransactWriteItemsAsync(transactionId, requestWithNoTransactionCondition, cancellationToken);
+                return await InternalTransactWriteItemsAsync(transactionId, request, requestWithNoTransactionCondition, cancellationToken);
             }
 
             var transaction = await BeginTransactionAsync(cancellationToken);
             try
             {
                 var lockOrder = await LockOrder.GetAsync(requestService, request, cancellationToken);
-                var transactionBatches = lockOrder
-                    .Select(index => request.TransactItems[index])
-                    .ToListBatches(options.Value.TransactWriteItemCountMaxValue);
-
-                foreach (var transactionBatch in transactionBatches)
+                foreach (var batch in lockOrder.ToListBatches(options.Value.TransactWriteItemCountMaxValue))
                 {
                     var batchTransactWriteItemsRequest = new TransactWriteItemsRequest
                     {
-                        TransactItems = transactionBatch
+                        TransactItems = batch.Select(index => request.TransactItems[index]).ToList()
                     };
 
-                    await TransactWriteItemsAsync(transaction, batchTransactWriteItemsRequest, cancellationToken);
+                    try
+                    {
+                        await TransactWriteItemsAsync(transaction, batchTransactWriteItemsRequest, cancellationToken);
+                    }
+                    catch (TransactionCanceledException ex)
+                    {
+                        ex.CancellationReasons = ex.CancellationReasons.InRequestOrder(batch, request.TransactItems.Count);
+                        throw;
+                    }
                 }
 
                 await CommitTransactionAsync(transaction, cancellationToken);
@@ -937,6 +961,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
 
         private async Task<TransactWriteItemsResponse> InternalTransactWriteItemsAsync(
             TransactionId id,
+            TransactWriteItemsRequest requested,
             TransactWriteItemsRequest request,
             CancellationToken cancellationToken)
         {
@@ -952,6 +977,12 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 if (conflictedException != null)
                 {
                     throw conflictedException;
+                }
+
+                // They were all asked for, to find out if any were locked
+                foreach (var (item, reason) in requested.TransactItems.Zip(ex.CancellationReasons).Where(r => !r.First.ReturnsFailedItem()))
+                {
+                    reason.Item = [];
                 }
 
                 throw;

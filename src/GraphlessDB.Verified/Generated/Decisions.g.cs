@@ -723,6 +723,13 @@ module TransactionDecision {
       Send
   }
 
+  predicate HasLock(ours: bool, applied: bool, wasApplied: bool)
+    decreases ours, applied, wasApplied
+  {
+    ours &&
+    applied == wasApplied
+  }
+
   predicate TryAgain(attempt: nat, limit: nat)
     decreases attempt, limit
   {
@@ -4658,6 +4665,10 @@ namespace GraphlessDB.Verified.TransactionDecision {
       } else {
         return GraphlessDB.Verified.TransactionDecision.Application.create_Send();
       }
+    }
+    public static bool HasLock(bool ours, bool applied, bool wasApplied)
+    {
+      return (ours) && ((applied) == (wasApplied));
     }
     public static bool TryAgain(BigInteger attempt, BigInteger limit)
     {

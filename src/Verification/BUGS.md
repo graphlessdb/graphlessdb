@@ -139,6 +139,10 @@ the numbers stable, because tests refer to them.
 | 131 | [Queries by property trust an old index](#131-queries-by-property-trust-an-old-index) | Nodes that do not match, or found twice | TLC | Fixed 2026-12-24 |
 | 132 | [Events are handled out of order](#132-events-are-handled-out-of-order) | Handlers see changes in the wrong order | Modelling for TLA+ | Fixed 2026-12-24 |
 | 133 | [Backups are left behind for ever](#133-backups-are-left-behind-for-ever) | Old values of items kept, storage never freed | Comparing recorded runs with TLA+ | Fixed 2026-12-24 |
+| 134 | [Reasons are for the wrong items](#134-reasons-are-for-the-wrong-items) | Wrong item reported, and logged by the store | Reading the code to extend the TLA+ model | Fixed 2026-12-24 |
+| 135 | [Failed conditions return our own attributes](#135-failed-conditions-return-our-own-attributes) | Internal data shown, missing items look as if they exist | Reading the code to extend the TLA+ model | Fixed 2026-12-24 |
+| 136 | [A lost lock is reported as a failed condition](#136-a-lost-lock-is-reported-as-a-failed-condition) | Wrong error, although the condition was true | Reading the code to extend the TLA+ model | Fixed 2026-12-24 |
+| 137 | [Committed delete is undone](#137-committed-delete-is-undone) | Lost write | Reading the code to extend the TLA+ model | Fixed 2026-12-24 |
 
 Bugs 1 to 8, 11 to 14, 19 and 21 to 47 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were
 reproduced in the C#, and 14 and 31 to 46 on DynamoDB Local as well as in memory, apart from 43. Bug 44 could be
@@ -1296,6 +1300,42 @@ client did not have to crash. This happened in 13 of 1,440 recorded runs, which 
 - Tests: `Bug133BackupIsNotSavedOnceTheTransactionIsFinished`, in memory and on DynamoDB Local, `Bug133ImagesAreOnlyAddedToAnActiveTransaction`,
   and `TraceTests` with `utils/run-traces.sh`.
 
+### 134. Reasons are for the wrong items
+
+When DynamoDB cancels a write it gives a reason for each item, by position. A write in a transaction is sent in another order, in several
+requests, and without deletes that have no condition. The reasons were passed on as they came, so they were for the wrong items, and there
+were too few of them. `AmazonDynamoDBRDFTripleStore` logs the items that caused a failure by position, so it logged the wrong ones.
+
+- Fixed by: `CancellationReasonExtensions.InRequestOrder`, which gives one reason for each of the caller's items. If a backup cannot be saved because
+  the images table is busy, the caller gets a `TransactionConflictedException`, as when an item is busy, since the reasons are not about its items.
+- Tests: `Bug134FailedConditionsAreReportedAsDynamoDBDoes`, in memory and on DynamoDB Local.
+
+### 135. Failed conditions return our own attributes
+
+A write can ask for the item back if its condition fails. In a transaction it came with our lock on it, such as `_TxId`, and an item that
+does not exist came back as if it did, with only its key. A quick write returned the item without being asked.
+
+- Fixed by: `VersionedItemStore.GetFailedItemAsync`, and `AmazonDynamoDBWithTransactions.InternalTransactWriteItemsAsync` for quick writes.
+- Tests: `Bug135FailedConditionOfOneItemReturnsItAsTheCallerKnowsIt` and `Bug134FailedConditionsAreReportedAsDynamoDBDoes`, in memory and on DynamoDB Local.
+
+### 136. A lost lock is reported as a failed condition
+
+A write in a transaction also checks that the item is still locked. If another process had just rolled the transaction back, the caller was
+told that its own condition failed, even if it was true or there was none.
+
+- Fixed by: always asking for the item that failed, and going by whether it is still locked (`HasLock` in `TransactionDecision.dfy`). If not, the
+  caller is told that the transaction was rolled back or committed.
+- Tests: `Bug136LosingTheLockIsNotReportedAsAFailedCondition`, and `Bug37ConditionWithOrDoesNotBypassTheLock` on DynamoDB Local.
+
+### 137. Committed delete is undone
+
+If a client finds that its transaction has finished, it unlocks the items it has just locked. It did so even if another process had committed
+the transaction. An item is only deleted when it is unlocked, so if the other process had not yet got that far, the item was unlocked and
+never deleted. The caller had been told that the transaction committed.
+
+- Fixed by: only unlocking them if the transaction was rolled back. Whoever committed it, or housekeeping, finishes it.
+- Tests: `Bug137DeleteIsNotLostWhenAnotherProcessCommitsMeanwhile`.
+
 ## Stored data affected by these fixes
 
 - **Backups left behind (133):** those already in the images table remain. A row can be deleted if its transaction, which is the part of its
@@ -1419,6 +1459,9 @@ with mocks. `GraphContractTests` covers what they were for on real stores: 7,200
 file store and DynamoDB Local. Five other tests that required the old behaviour were changed.
 
 Fixing bugs 109 and 111 meant changing two unit tests that required the old behaviour.
+
+Fixing bugs 136 and 137 meant changing two tests that required the old behaviour. One expected a true condition to be reported as failed, and
+the other expected the locks of a committed transaction to be rolled back.
 
 The mock request service in `AmazonDynamoDBWithTransactionsTests` said that every request had no items, so two tests stopped testing
 anything with the fix for bug 124. It now returns one for each item.

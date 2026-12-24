@@ -107,6 +107,10 @@ module TransactionDecision {
     else Send
   }
 
+  // Whether an item is still as it was when it was locked, going by the row that a refused write found. If so it was
+  // refused because of the caller's condition, and otherwise because the lock had gone or another process had applied it.
+  predicate HasLock(ours: bool, applied: bool, wasApplied: bool) { ours && applied == wasApplied }
+
   // Attempts are numbered from 1
   predicate TryAgain(attempt: nat, limit: nat) { attempt < limit }
 

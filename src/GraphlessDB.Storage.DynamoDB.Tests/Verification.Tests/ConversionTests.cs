@@ -193,6 +193,36 @@ namespace GraphlessDB.Verification.Tests
             Assert.AreEqual(("a", "message"), (exception.Id, exception.Message));
         }
 
+        /// <summary>Every way to send some of three items, in any order.</summary>
+        [TestMethod]
+        public void EveryCancellationReasonIsPutInRequestOrder()
+        {
+            var sent = new List<int[]> { Array.Empty<int>() };
+            for (var length = 0; length < 3; length++)
+            {
+                sent.AddRange([.. sent.Where(s => s.Length == length).SelectMany(s => Enumerable.Range(0, 3).Except(s).Select(i => s.Append(i).ToArray()))]);
+            }
+
+            Assert.AreEqual(16, sent.Count);
+            foreach (var indexes in sent)
+            {
+                var reasons = indexes.Select(i => new CancellationReason { Code = $"{i}" }).ToList();
+                Assert.AreEqual(
+                    string.Join(",", Enumerable.Range(0, 3).Select(i => indexes.Contains(i) ? $"{i}" : "None")),
+                    string.Join(",", reasons.InRequestOrder(indexes, 3).Select(r => r.Code)));
+            }
+
+            Assert.AreEqual("None", ((List<CancellationReason>?)null).InRequestOrder([0], 1).Single().Code);
+            foreach (var returns in new[] { null, ReturnValuesOnConditionCheckFailure.NONE, ReturnValuesOnConditionCheckFailure.ALL_OLD })
+            {
+                var isAskedFor = returns == ReturnValuesOnConditionCheckFailure.ALL_OLD;
+                Assert.AreEqual(isAskedFor, new TransactWriteItem { Put = new() { ReturnValuesOnConditionCheckFailure = returns } }.ReturnsFailedItem());
+                Assert.AreEqual(isAskedFor, new TransactWriteItem { Update = new() { ReturnValuesOnConditionCheckFailure = returns } }.ReturnsFailedItem());
+                Assert.AreEqual(isAskedFor, new TransactWriteItem { Delete = new() { ReturnValuesOnConditionCheckFailure = returns } }.ReturnsFailedItem());
+                Assert.AreEqual(isAskedFor, new TransactWriteItem { ConditionCheck = new() { ReturnValuesOnConditionCheckFailure = returns } }.ReturnsFailedItem());
+            }
+        }
+
         /// <summary>
         /// DynamoDB rejects a request that uses a name or value it does not define, or defines one that it does not use.
         /// </summary>

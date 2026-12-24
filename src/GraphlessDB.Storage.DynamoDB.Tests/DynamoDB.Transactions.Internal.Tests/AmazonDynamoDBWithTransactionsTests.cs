@@ -6219,7 +6219,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         }
 
         [TestMethod]
-        public async Task ProcessRequestAsyncWithTransactionCommittedExceptionDuringApplyReleasesLocksAndThrows()
+        public async Task ProcessRequestAsyncWithTransactionCommittedExceptionDuringApplyLeavesLocksAndThrows()
         {
             var transaction = Transaction.CreateNew() with { State = TransactionState.Active, Version = 1 };
             var releaseLocksAsyncCalled = false;
@@ -6273,8 +6273,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 await service.PutItemAsync(transaction.GetId(), request, CancellationToken.None);
             });
 
-            Assert.IsTrue(releaseLocksAsyncCalled);
-            Assert.IsTrue(getItemImagesCalled);
+            Assert.IsFalse(releaseLocksAsyncCalled, "Whoever committed the transaction finishes it");
+            Assert.IsFalse(getItemImagesCalled);
         }
 
         [TestMethod]

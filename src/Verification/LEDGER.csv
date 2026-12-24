@@ -297,6 +297,7 @@ GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/UnCommittedIsolatedG
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/UnCommittedIsolationLevelServiceType.cs,Trusted,,
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Storage/ApplyRequestRequest.cs,Trusted,,
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Storage/AttributeValueConverter.cs,Tested,,GraphlessDB.Storage.DynamoDB.Tests/Verification.Tests/ConversionTests.cs#EveryAttributeValueSurvivesBeingStoredAsJson
+GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Storage/CancellationReasonExtensions.cs,Tested,,GraphlessDB.Storage.DynamoDB.Tests/Verification.Tests/ConversionTests.cs#EveryCancellationReasonIsPutInRequestOrder
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Storage/DefaultItemImageStore.cs,Todo,1,
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Storage/GetLockedItemsResponse.cs,Trusted,,
 GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Storage/IItemImageStore.cs,Trusted,,

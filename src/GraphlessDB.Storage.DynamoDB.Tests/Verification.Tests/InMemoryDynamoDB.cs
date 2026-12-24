@@ -310,13 +310,17 @@ namespace GraphlessDB.Verification.Tests
 
         private PutItemResponse Put(PutItemRequest r)
         {
-            var result = WriteOne(PutWrite(r.TableName, r.Item, r.ConditionExpression, r.ExpressionAttributeNames, r.ExpressionAttributeValues));
+            var result = WriteOne(PutWrite(r.TableName, r.Item, r.ConditionExpression, r.ExpressionAttributeNames, r.ExpressionAttributeValues)
+                with
+            { ReturnsFailedRow = IsAllOld(r.ReturnValuesOnConditionCheckFailure) });
             return new PutItemResponse { Attributes = Returned(r.ReturnValues, result) };
         }
 
         private UpdateItemResponse Update(UpdateItemRequest r)
         {
-            var result = WriteOne(UpdateWrite(r.TableName, r.Key, r.UpdateExpression, r.ConditionExpression, r.ExpressionAttributeNames, r.ExpressionAttributeValues));
+            var result = WriteOne(UpdateWrite(r.TableName, r.Key, r.UpdateExpression, r.ConditionExpression, r.ExpressionAttributeNames, r.ExpressionAttributeValues)
+                with
+            { ReturnsFailedRow = IsAllOld(r.ReturnValuesOnConditionCheckFailure) });
             return new UpdateItemResponse { Attributes = Returned(r.ReturnValues, result) };
         }
 
@@ -328,7 +332,8 @@ namespace GraphlessDB.Verification.Tests
                 r.Key,
                 row => (r.Expected ?? []).All(e => AreEqual(row.GetValueOrDefault(e.Key), e.Value.Value))
                     && Condition(row, r.ConditionExpression, r.ExpressionAttributeNames, r.ExpressionAttributeValues),
-                _ => null));
+                _ => null,
+                IsAllOld(r.ReturnValuesOnConditionCheckFailure)));
             return new DeleteItemResponse { Attributes = Returned(r.ReturnValues, result) };
         }
 
@@ -527,7 +532,10 @@ namespace GraphlessDB.Verification.Tests
             return result.Error switch
             {
                 null => result,
-                InMemoryTables.ConditionalCheckFailed => throw new ConditionalCheckFailedException("The conditional request failed"),
+                InMemoryTables.ConditionalCheckFailed => throw new ConditionalCheckFailedException("The conditional request failed")
+                {
+                    Item = write.ReturnsFailedRow ? result.Old : []
+                },
                 _ => throw ValidationException(result.Error),
             };
         }
