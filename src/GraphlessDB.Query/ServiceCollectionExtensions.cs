@@ -6,7 +6,6 @@
  *
  */
 
-using GraphlessDB.Query;
 using GraphlessDB.Query.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -24,37 +23,6 @@ namespace GraphlessDB
                 .AddScoped<IGraphNodeFilterDataLayerService, EmptyGraphNodeFilterDataLayerService>()
                 .AddScoped<IGraphNodeFilterService, GraphNodeFilterService>()
                 .AddScoped<IGraphEdgeFilterService, GraphEdgeFilterService>()
-                .AddScoped<IFromEdgeQueryExecutor, FromEdgeQueryExecutor>()
-                .AddScoped<IFromEdgeConnectionQueryExecutor, FromEdgeConnectionQueryExecutor>()
-                .AddScoped<IToEdgeConnectionQueryExecutor, ToEdgeConnectionQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<NodeByIdQuery>, NodeByIdQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<NodeByNodeQuery>, NodeByNodeQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<NodeOrDefaultByIdQuery>, NodeOrDefaultByIdQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<NodeVersionByIdQuery>, NodeVersionByIdQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<EdgeByIdQuery>, EdgeByIdQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<EdgeOrDefaultByIdQuery>, EdgeOrDefaultByIdQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<NodeConnectionQuery>, NodeConnectionQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<InToEdgeConnectionQuery>, InToEdgeConnectionQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<InToAllEdgeConnectionQuery>, InToAllEdgeConnectionQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<OutToEdgeConnectionQuery>, OutToEdgeConnectionQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<OutToAllEdgeConnectionQuery>, OutToAllEdgeConnectionQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<InFromEdgeConnectionQuery>, InFromEdgeConnectionQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<InFromEdgeQuery>, InFromEdgeQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<OutFromEdgeConnectionQuery>, OutFromEdgeConnectionQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<OutFromEdgeQuery>, OutFromEdgeQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<InAndOutToEdgeConnectionQuery>, InAndOutToEdgeConnectionQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<InAndOutFromEdgeConnectionQuery>, InAndOutFromEdgeConnectionQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<SingleNodeQuery>, SingleNodeQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<SingleOrDefaultNodeQuery>, SingleOrDefaultNodeQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<FirstNodeQuery>, FirstNodeQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<FirstOrDefaultNodeQuery>, FirstOrDefaultNodeQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<SingleEdgeQuery>, SingleEdgeQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<SingleOrDefaultEdgeQuery>, SingleOrDefaultEdgeQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<FirstEdgeQuery>, FirstEdgeQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<FirstOrDefaultEdgeQuery>, FirstOrDefaultEdgeQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<ZipNodeConnectionQuery>, ZipNodeConnectionQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<WhereNodeConnectionQuery>, WhereNodeConnectionQueryExecutor>()
-                .AddScoped<IGraphQueryNodeExecutionService<WhereEdgeConnectionQuery>, WhereEdgeConnectionQueryExecutor>()
                 ;
         }
 

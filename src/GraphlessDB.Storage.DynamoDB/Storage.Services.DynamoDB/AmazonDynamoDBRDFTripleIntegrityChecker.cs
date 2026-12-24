@@ -17,6 +17,7 @@ using Amazon.DynamoDBv2.Model;
 using GraphlessDB.Domain.Graph;
 using GraphlessDB.Domain.Graph.Services;
 using GraphlessDB.DynamoDB;
+using GraphlessDB.DynamoDB.Transactions.Storage;
 
 namespace GraphlessDB.Storage.Services.DynamoDB
 {
@@ -289,6 +290,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                         nameof(RDFTriple.IndexedObject),
                         nameof(RDFTriple.Object),
                         nameof(RDFTriple.Partition),
+                        ItemAttributeName.TRANSIENT.Value,
                 ],
                     Limit = 1000,
                     ExclusiveStartKey = exclusiveStartKey,
@@ -307,6 +309,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
 
                 var newRdfTriples = response
                     .Items
+                    .Where(item => !item.ContainsKey(ItemAttributeName.TRANSIENT.Value)) // A lock on an item that does not exist
                     .Select(dataModelMapper.ToRDFTriple);
 
                 rdfTriples = rdfTriples.AddRange(newRdfTriples);

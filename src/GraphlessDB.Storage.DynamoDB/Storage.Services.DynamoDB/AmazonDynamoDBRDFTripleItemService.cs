@@ -38,7 +38,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                 { nameof(RDFTriple.Subject), AttributeValueFactory.CreateS(value.Subject) },
                 { nameof(RDFTriple.Predicate), AttributeValueFactory.CreateS(value.Predicate) },
                 { nameof(RDFTriple.IndexedObject), AttributeValueFactory.CreateS(value.IndexedObject) },
-                { nameof(RDFTriple.Object), AttributeValueFactory.CreateS(value.Object) },
+                { nameof(RDFTriple.Object), new AttributeValue { S = value.Object } }, // Which can be empty
                 { nameof(RDFTriple.Partition), AttributeValueFactory.CreateS(value.Partition) },
             };
 

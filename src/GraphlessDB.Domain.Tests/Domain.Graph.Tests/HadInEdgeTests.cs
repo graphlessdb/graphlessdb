@@ -275,7 +275,7 @@ namespace GraphlessDB.Domain.Graph.Tests
             var deletedAt = new DateTime(2024, 1, 2, 0, 0, 0, DateTimeKind.Utc);
             var predicate = new HadInEdge("graph1", "nodeType", "edgeType", "in1", "out1", createdAt, deletedAt);
             var result = predicate.ToString();
-            Assert.AreEqual("graph1#hadIn#nodeType#edgeType#in1#out1#2024-01-01 00:00:00Z#2024-01-02 00:00:00Z", result);
+            Assert.AreEqual("graph1#hadIn#nodeType#edgeType#in1#out1#2024-01-01 00:00:00.0000000Z#2024-01-02 00:00:00.0000000Z", result);
         }
 
         [TestMethod]
@@ -285,7 +285,7 @@ namespace GraphlessDB.Domain.Graph.Tests
             var deletedAt = new DateTime(2024, 1, 2, 0, 0, 0, DateTimeKind.Utc);
             var predicate = new HadInEdge("graph1", "nodeType", "edgeType", "in_1", "out_1", createdAt, deletedAt);
             var result = predicate.ToString();
-            Assert.AreEqual("graph1#hadIn#nodeType#edgeType#in_1#out_1#2024-01-01 00:00:00Z#2024-01-02 00:00:00Z", result);
+            Assert.AreEqual("graph1#hadIn#nodeType#edgeType#in_1#out_1#2024-01-01 00:00:00.0000000Z#2024-01-02 00:00:00.0000000Z", result);
         }
 
         [TestMethod]
@@ -295,7 +295,7 @@ namespace GraphlessDB.Domain.Graph.Tests
             var deletedAt = new DateTime(2024, 12, 25, 23, 59, 59, DateTimeKind.Utc);
             var predicate = new HadInEdge("graph1", "nodeType", "edgeType", "in1", "out1", createdAt, deletedAt);
             var result = predicate.ToString();
-            Assert.AreEqual("graph1#hadIn#nodeType#edgeType#in1#out1#2024-06-15 10:30:45Z#2024-12-25 23:59:59Z", result);
+            Assert.AreEqual("graph1#hadIn#nodeType#edgeType#in1#out1#2024-06-15 10:30:45.0000000Z#2024-12-25 23:59:59.0000000Z", result);
         }
 
         #endregion

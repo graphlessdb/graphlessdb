@@ -8,6 +8,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Amazon.DynamoDBv2;
@@ -161,7 +162,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             }
 
             public ItemResponseAndTransactionState<ItemRecord> GetItemRecordAndTransactionState(ItemKey itemKey, Dictionary<string, AttributeValue> item) => throw new NotImplementedException();
-            public Task<System.Collections.Immutable.ImmutableList<ItemRecord>> GetItemsToBackupAsync(AmazonDynamoDBRequest request, CancellationToken cancellationToken) => throw new NotImplementedException();
+            public Task<System.Collections.Immutable.ImmutableList<ItemRecord>> GetItemsToBackupAsync(TransactionId id, AmazonDynamoDBRequest request, CancellationToken cancellationToken) => throw new NotImplementedException();
             public Task<System.Collections.Immutable.ImmutableDictionary<ItemKey, ItemTransactionState>> AcquireLocksAsync(Transaction transaction, AmazonDynamoDBRequest request, CancellationToken cancellationToken) => throw new NotImplementedException();
             public Task<Amazon.Runtime.AmazonWebServiceResponse> ApplyRequestAsync(ApplyRequestRequest request, CancellationToken cancellationToken) => throw new NotImplementedException();
             public Task ReleaseLocksAsync(Transaction transaction, bool rollback, System.Collections.Immutable.ImmutableDictionary<ItemKey, ItemRecord> rollbackImagesByKey, CancellationToken cancellationToken) => throw new NotImplementedException();
@@ -545,6 +546,33 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             Assert.IsNotNull(response.UnprocessedKeys);
             Assert.AreEqual(1, response.UnprocessedKeys.Count);
             Assert.IsTrue(response.UnprocessedKeys.ContainsKey(TableName));
+        }
+
+        [TestMethod]
+        public async Task BatchGetItemAsyncReturnsUnprocessedKeysAsRequested()
+        {
+            // DynamoDB returns the unprocessed part of the request it was sent
+            var client = new MockAmazonDynamoDB(
+                batchGetItemAsync: (request, ct) => Task.FromResult(new BatchGetItemResponse
+                {
+                    Responses = new Dictionary<string, List<Dictionary<string, AttributeValue>>> { { TableName, [] } },
+                    UnprocessedKeys = request.RequestItems,
+                }));
+            var service = new UnCommittedIsolatedGetItemService(client, new MockVersionedItemStore());
+            var keysAndAttributes = new KeysAndAttributes
+            {
+                Keys = [CreateKey("test-id-1")],
+                ProjectionExpression = "#v",
+                ExpressionAttributeNames = new Dictionary<string, string> { { "#v", "Value" } },
+            };
+            var request = new BatchGetItemRequest { RequestItems = new() { { TableName, keysAndAttributes } } };
+
+            var response = await service.BatchGetItemAsync(request, CancellationToken.None);
+
+            var unprocessed = response.UnprocessedKeys[TableName];
+            Assert.AreEqual("#v", unprocessed.ProjectionExpression);
+            Assert.AreEqual("#v", string.Join(",", unprocessed.ExpressionAttributeNames.Keys));
+            Assert.AreEqual("test-id-1", unprocessed.Keys.Single()["Id"].S);
         }
 
         [TestMethod]

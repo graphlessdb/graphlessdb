@@ -14,7 +14,13 @@
   <ItemGroup>
     <ProjectReference Include="..\GraphlessDB.Tests\GraphlessDB.Tests.csproj" />
     <ProjectReference Include="..\GraphlessDB.Storage.DynamoDB\GraphlessDB.Storage.DynamoDB.csproj" />
+    <ProjectReference Include="..\GraphlessDB.Storage.FileBased\GraphlessDB.Storage.FileBased.csproj" />
+    <ProjectReference Include="..\GraphlessDB.Storage.InMemory\GraphlessDB.Storage.InMemory.csproj" />
     <ProjectReference Include="..\GraphlessDB\GraphlessDB.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\Verification\ReleaseDecisions.csv" Link="ReleaseDecisions.csv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

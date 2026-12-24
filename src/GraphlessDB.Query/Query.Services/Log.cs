@@ -25,7 +25,7 @@ namespace GraphlessDB.Query.Services
         [LoggerMessage(EventId = 5, Level = LogLevel.Warning, Message = "HttpRequestException caught, will retry. RetryIntervalSeconds={RetryIntervalSeconds}")]
         internal static partial void HttpRequestExceptionCaughtWillRetry(this ILogger logger, double retryIntervalSeconds);
 
-        [LoggerMessage(EventId = 6, Level = LogLevel.Warning, Message = "Graph query service failure will be retried.")]
+        [LoggerMessage(EventId = 6, Level = LogLevel.Warning, Message = "Graph query failed.")]
         internal static partial void GraphQueryServiceError(this ILogger logger, Exception exception);
     }
 }

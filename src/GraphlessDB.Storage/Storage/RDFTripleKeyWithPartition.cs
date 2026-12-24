@@ -15,8 +15,20 @@ namespace GraphlessDB.Storage
     {
         public int CompareTo(RDFTripleKeyWithPartition? other)
         {
-            return ((string?)Subject, (string?)Predicate, (string?)Partition)
-                .CompareTo((other?.Subject, other?.Predicate, other?.Partition));
+            // By byte value, as the stores sort them
+            var subject = string.CompareOrdinal(Subject, other?.Subject);
+            if (subject != 0)
+            {
+                return subject;
+            }
+
+            var predicate = string.CompareOrdinal(Predicate, other?.Predicate);
+            if (predicate != 0)
+            {
+                return predicate;
+            }
+
+            return string.CompareOrdinal(Partition, other?.Partition);
         }
 
         public static bool operator <(RDFTripleKeyWithPartition left, RDFTripleKeyWithPartition right)

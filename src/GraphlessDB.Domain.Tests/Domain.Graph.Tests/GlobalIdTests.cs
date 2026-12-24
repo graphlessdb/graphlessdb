@@ -144,11 +144,10 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        [ExpectedException(typeof(ArgumentException))]
-        public void ParseThrowsWhenMultipleDelimiters()
+        public void ParseAllowsAnIdWithADelimiter()
         {
-            var value = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("User#123#extra")); // Too many # delimiters
-            GlobalId.Parse(value);
+            var value = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("User#123#extra"));
+            Assert.AreEqual("123#extra", GlobalId.Parse(value).Id);
         }
 
         [TestMethod]

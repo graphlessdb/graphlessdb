@@ -69,12 +69,12 @@ namespace GraphlessDB.Query
                     typeof(TEdgeNew).Name,
                     typeof(TNode).Name,
                     typeof(TNodeOutNew).Name,
-                    options?.Filter,
-                    options?.Order,
+                    options.Filter,
+                    options.Order,
                     ConnectionArguments.Default,
-                    25,
+                    options.PageSize,
                     false,
-                    options?.Tag))),
+                    options.Tag))),
                 key);
         }
 
@@ -96,12 +96,12 @@ namespace GraphlessDB.Query
                     typeof(TEdgeNew).Name,
                     typeof(TNode).Name,
                     typeof(TNodeOutNew).Name,
-                    options?.Filter,
-                    options?.Order,
+                    options.Filter,
+                    options.Order,
                     ConnectionArguments.Default,
-                    25,
+                    options.PageSize,
                     false,
-                    options?.Tag))),
+                    options.Tag))),
                 key);
         }
 
@@ -123,12 +123,12 @@ namespace GraphlessDB.Query
                     typeof(TEdgeNew).Name,
                     typeof(TNodeInNew).Name,
                     typeof(TNode).Name,
-                    options?.Filter,
-                    options?.Order,
+                    options.Filter,
+                    options.Order,
                     ConnectionArguments.Default,
-                    25,
+                    options.PageSize,
                     false,
-                    options?.Tag))),
+                    options.Tag))),
                 key);
         }
 
@@ -150,12 +150,12 @@ namespace GraphlessDB.Query
                     typeof(TEdgeNew).Name,
                     typeof(TNodeInNew).Name,
                     typeof(TNode).Name,
-                    options?.Filter,
-                    options?.Order,
+                    options.Filter,
+                    options.Order,
                     ConnectionArguments.Default,
-                    25,
+                    options.PageSize,
                     false,
-                    options?.Tag))),
+                    options.Tag))),
                 key);
         }
 
@@ -173,12 +173,12 @@ namespace GraphlessDB.Query
                 GraphQueryService,
                 Query.AddParentNode(Key, key, new GraphQueryNode(new InToAllEdgeConnectionQuery(
                     typeof(TNode).Name,
-                    options?.Filter,
-                    options?.Order,
+                    options.Filter,
+                    options.Order,
                     ConnectionArguments.Default,
-                    25,
+                    options.PageSize,
                     false,
-                    options?.Tag))),
+                    options.Tag))),
                 key);
         }
 
@@ -196,12 +196,12 @@ namespace GraphlessDB.Query
                 GraphQueryService,
                 Query.AddParentNode(Key, key, new GraphQueryNode(new OutToAllEdgeConnectionQuery(
                     typeof(TNode).Name,
-                    options?.Filter,
-                    options?.Order,
+                    options.Filter,
+                    options.Order,
                     ConnectionArguments.Default,
-                    25,
+                    options.PageSize,
                     false,
-                    options?.Tag))),
+                    options.Tag))),
                 key);
         }
 

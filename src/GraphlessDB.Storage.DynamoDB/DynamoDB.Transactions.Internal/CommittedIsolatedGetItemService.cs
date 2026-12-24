@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -9,6 +9,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,6 +19,10 @@ using GraphlessDB.DynamoDB.Transactions.Storage;
 
 namespace GraphlessDB.DynamoDB.Transactions.Internal
 {
+    /// <summary>
+    /// Reads the value each item had, at the instant it was read, as of the last transaction to commit. Src/Verification
+    /// proves that the decision this makes for each item is right, and Reads.dfy says what it depends on.
+    /// </summary>
     public class CommittedIsolatedGetItemService(
         IAmazonDynamoDB client,
         ITransactionStore transactionStore,
@@ -25,451 +30,306 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
         IItemImageStore itemImageStore,
         IRequestService requestService) : IIsolatedGetItemService<CommittedIsolationLevelServiceType>
     {
-        // #pragma warning disable CS0649
-        //         private static readonly bool s_reRouteRequestsToBatchGet;
-        //         private static readonly bool s_reRouteRequestsToTransactGet;
-        // #pragma warning restore CS0649
+        // Reading again is only needed when a transaction finishes during the read, so running out means that something is
+        // wrong, such as a lock left behind by a transaction which has been removed.
+        private const int MaxAttempts = 10;
 
         public async Task<GetItemResponse> GetItemAsync(
             GetItemRequest request,
             CancellationToken cancellationToken)
         {
-            // if (s_reRouteRequestsToBatchGet)
-            // {
-            //     return await GetItemUsingBatchGetItemAsync(request, cancellationToken);
-            // }
-
-            // if (s_reRouteRequestsToTransactGet)
-            // {
-            //     return await GetItemUsingTransactGetItemAsync(request, cancellationToken);
-            // }
-
-            var getItemRequest = new GetItemRequest
+            var projection = new ItemProjection(request.ProjectionExpression, request.ExpressionAttributeNames);
+            var itemKey = ItemKey.Create(request.TableName, request.Key.ToImmutableDictionary());
+            var committed = new Dictionary<string, Holder>();
+            for (var attempt = 1; ; attempt++)
             {
-                TableName = request.TableName,
-                Key = request.Key,
-                ConsistentRead = request.ConsistentRead
-            };
+                var response = await client.GetItemAsync(
+                    new GetItemRequest
+                    {
+                        TableName = request.TableName,
+                        Key = request.Key,
+                        ConsistentRead = attempt > 1 ? true : request.ConsistentRead,
+                        ProjectionExpression = projection.RequestExpression,
+                        ExpressionAttributeNames = projection.RequestNames,
+                    },
+                    cancellationToken);
 
-            if (!string.IsNullOrWhiteSpace(request.ProjectionExpression))
-            {
-                getItemRequest.ProjectionExpression = string.Join(", ", ItemAttributeName.Values.Select(v => $"#{v.Value}").Concat([request.ProjectionExpression]));
-                getItemRequest.ExpressionAttributeNames = request
-                       .ExpressionAttributeNames
-                       .Concat(ItemAttributeName.Values.Select(k => new KeyValuePair<string, string>($"#{k.Value}", k.Value)))
-                       .ToDictionary(k => k.Key, v => v.Value);
+                var result = (await ResolveAsync([new ItemRead(itemKey, response.Item ?? [], projection)], committed, cancellationToken)).Single();
+                if (result.Item != null)
+                {
+                    return new GetItemResponse
+                    {
+                        Item = result.Item,
+                        IsItemSet = result.Item.Count > 0,
+                    };
+                }
+
+                ThrowIfLastAttempt(attempt, result);
             }
-
-            var getItemResponse = await client.GetItemAsync(getItemRequest, cancellationToken);
-            return await GetItemResponseAsync(request.TableName, request.Key, getItemResponse.Item, cancellationToken);
         }
 
         public async Task<BatchGetItemResponse> BatchGetItemAsync(BatchGetItemRequest request, CancellationToken cancellationToken)
         {
-            var batchGetItemRequest = new BatchGetItemRequest
+            var projections = request.RequestItems.ToDictionary(
+                k => k.Key,
+                v => new ItemProjection(v.Value.ProjectionExpression, v.Value.ExpressionAttributeNames, v.Value.Keys.SelectMany(k => k.Keys).Distinct()));
+
+            var responses = new Dictionary<string, List<Dictionary<string, AttributeValue>>>();
+            var unprocessedKeys = new Dictionary<string, KeysAndAttributes>();
+            var committed = new Dictionary<string, Holder>();
+            var keysToRead = request.RequestItems.ToDictionary(k => k.Key, v => v.Value.Keys);
+            for (var attempt = 1; ; attempt++)
             {
-                RequestItems = request.RequestItems.ToDictionary(k => k.Key, v => GetKeysAndAttributesWithAddedProjection(v.Value)),
-                ReturnConsumedCapacity = request.ReturnConsumedCapacity,
-            };
-
-            var batchGetResponse = await client.BatchGetItemAsync(batchGetItemRequest, cancellationToken);
-
-            var itemRequestKeys = batchGetItemRequest
-                .RequestItems
-                .SelectMany(r => r.Value.Keys.Select(rr => new
-                {
-                    TableName = r.Key,
-                    Key = rr
-                }))
-                .ToImmutableList();
-
-            var itemRecordsAndTransactionStates = batchGetResponse
-                .Responses
-                .SelectMany(r => r.Value.Select(rr => new
-                {
-                    TableName = r.Key,
-                    Item = rr
-                }))
-                .Select((tableNameAndItem, i) =>
-                {
-                    var key = itemRequestKeys[i].Key;
-                    var (item, transactionState) = versionedItemStore.GetItemRecordAndTransactionState(tableNameAndItem.Item);
-                    return new
+                var response = await client.BatchGetItemAsync(
+                    new BatchGetItemRequest
                     {
-                        tableNameAndItem.TableName,
-                        Key = key,
-                        Item = item,
-                        TransactionState = transactionState
+                        RequestItems = keysToRead.ToDictionary(
+                            k => k.Key,
+                            v => new KeysAndAttributes
+                            {
+                                ConsistentRead = attempt > 1 ? true : request.RequestItems[v.Key].ConsistentRead,
+                                Keys = v.Value,
+                                ProjectionExpression = projections[v.Key].RequestExpression,
+                                ExpressionAttributeNames = projections[v.Key].RequestNames,
+                            }),
+                        ReturnConsumedCapacity = request.ReturnConsumedCapacity,
+                    },
+                    cancellationToken);
+
+                foreach (var (tableName, unprocessed) in response.UnprocessedKeys ?? [])
+                {
+                    // These are for the caller to request again, so must not include what was added to the request
+                    var original = request.RequestItems[tableName];
+                    unprocessedKeys.TryAdd(tableName, new KeysAndAttributes
+                    {
+                        ConsistentRead = original.ConsistentRead,
+                        Keys = [],
+                        ProjectionExpression = original.ProjectionExpression,
+                        ExpressionAttributeNames = original.ExpressionAttributeNames,
+                    });
+                    unprocessedKeys[tableName].Keys.AddRange(unprocessed.Keys);
+                }
+
+                // DynamoDB returns the items in any order, and leaves out those that do not exist
+                var reads = response
+                    .Responses
+                    .SelectMany(r => r.Value.Select(item => new ItemRead(GetKey(r.Key, keysToRead[r.Key], item), item, projections[r.Key])))
+                    .ToImmutableList();
+                var results = await ResolveAsync(reads, committed, cancellationToken);
+
+                foreach (var tableName in response.Responses.Keys)
+                {
+                    responses.TryAdd(tableName, []);
+                }
+
+                foreach (var result in results.Where(r => r.Item?.Count > 0))
+                {
+                    responses[result.Key.TableName].Add(result.Item!);
+                }
+
+                var unresolved = results.Where(r => r.Item == null).ToImmutableList();
+                if (unresolved.IsEmpty)
+                {
+                    return new BatchGetItemResponse
+                    {
+                        Responses = responses,
+                        UnprocessedKeys = unprocessedKeys
                     };
-                })
-                .ToImmutableList();
+                }
 
-            var conflictingTransactions = await Task.WhenAll(itemRecordsAndTransactionStates
-                .Where(t => t.TransactionState.TransactionId != null)
-                .Select(t => transactionStore.GetAsync(new TransactionId(t.TransactionState.TransactionId ?? "Not possible"), true, cancellationToken)));
-
-            var conflictingTransactionsById = conflictingTransactions.ToImmutableDictionary(k => k.Id);
-
-            var conflictingItemRequestActions = await Task.WhenAll(conflictingTransactions
-                .Select(t => requestService.GetItemRequestActionsAsync(t, cancellationToken)));
-
-            var conflictingItemRequestActionsByTransactionId = conflictingItemRequestActions
-                .Select((item, i) => new { item, i })
-                .ToImmutableDictionary(k => conflictingTransactions[k.i].Id, v => v.item);
-
-            var itemImages = await Task.WhenAll(itemRecordsAndTransactionStates
-                .Where(t =>
-                {
-                    return IsItemImageRequired(t.TransactionState, conflictingTransactionsById);
-                })
-                .Select(async t =>
-                {
-                    var transactionId = t.TransactionState.TransactionId ?? "Not possible";
-                    var itemRequestActions = conflictingItemRequestActionsByTransactionId[transactionId];
-                    var itemKey = ItemKey.Create(t.TableName, t.Key.ToImmutableDictionary());
-                    var lockingRequest = itemRequestActions.Where(r => r.Key == itemKey).First();
-                    var transactionVersion = new TransactionVersion(transactionId, lockingRequest.RequestId);
-                    var itemImages = await itemImageStore.GetItemImagesAsync(transactionVersion, cancellationToken);
-                    return new KeyValuePair<TransactionVersion, ImmutableList<ItemRecord>>(transactionVersion, itemImages);
-                }));
-
-            var itemImagesByTransactionVersion = itemImages.ToImmutableDictionary(k => k.Key, v => v.Value);
-
-            var responses = itemRecordsAndTransactionStates
-                .Select(v => new
-                {
-                    v.TableName,
-                    Response = GetItemResponse(
-                        v.TableName,
-                        v.Key,
-                        v.Item,
-                        v.TransactionState,
-                        conflictingTransactionsById,
-                        conflictingItemRequestActionsByTransactionId,
-                        itemImagesByTransactionVersion)
-                })
-                .GroupBy(v => v.TableName)
-                .ToDictionary(k => k.Key, v => v.Select(vv => vv.Response).ToList());
-
-            return new BatchGetItemResponse
-            {
-                Responses = responses,
-                UnprocessedKeys = batchGetResponse.UnprocessedKeys
-            };
+                ThrowIfLastAttempt(attempt, unresolved[0]);
+                keysToRead = unresolved
+                    .GroupBy(r => r.Key.TableName)
+                    .ToDictionary(k => k.Key, v => v.Select(r => r.Key.Key.Items.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue())).ToList());
+            }
         }
 
         public async Task<TransactGetItemsResponse> TransactGetItemsAsync(TransactGetItemsRequest request, CancellationToken cancellationToken)
         {
-            var transactGetItemsRequest = new TransactGetItemsRequest
-            {
-                TransactItems = request.TransactItems.Select(GetTransactItemWithAddedProjection).ToList(),
-                ReturnConsumedCapacity = request.ReturnConsumedCapacity,
-            };
-
-            var transactGetItemsResponse = await client.TransactGetItemsAsync(transactGetItemsRequest, cancellationToken);
-
-            var itemRequestKeys = transactGetItemsRequest
+            var gets = request
                 .TransactItems
-                .Select(r => new { r.Get.TableName, r.Get.Key })
+                .Select(i => new
+                {
+                    Key = ItemKey.Create(i.Get.TableName, i.Get.Key.ToImmutableDictionary()),
+                    Projection = new ItemProjection(i.Get.ProjectionExpression, i.Get.ExpressionAttributeNames),
+                    i.Get,
+                })
                 .ToImmutableList();
 
-            var itemRecordsAndTransactionStates = transactGetItemsResponse
-                .Responses
-                .Select((response, i) =>
+            var committed = new Dictionary<string, Holder>();
+            for (var attempt = 1; ; attempt++)
+            {
+                var response = await client.TransactGetItemsWhenFreeAsync(
+                    new TransactGetItemsRequest
+                    {
+                        TransactItems = gets
+                            .Select(g => new TransactGetItem
+                            {
+                                Get = new Get
+                                {
+                                    TableName = g.Get.TableName,
+                                    Key = g.Get.Key,
+                                    ProjectionExpression = g.Projection.RequestExpression,
+                                    ExpressionAttributeNames = g.Projection.RequestNames,
+                                }
+                            })
+                            .ToList(),
+                        ReturnConsumedCapacity = request.ReturnConsumedCapacity,
+                    },
+                    cancellationToken);
+
+                var reads = response
+                    .Responses
+                    .Select((r, i) => new ItemRead(gets[i].Key, r.Item ?? [], gets[i].Projection))
+                    .ToImmutableList();
+                var results = await ResolveAsync(reads, committed, cancellationToken);
+
+                // The items must all be as of the same instant, so if any has to be read again then they all do
+                var unresolved = results.FirstOrDefault(r => r.Item == null);
+                if (unresolved == null)
                 {
-                    var itemRequestKey = itemRequestKeys[i];
-                    var (item, transactionState) = versionedItemStore.GetItemRecordAndTransactionState(response.Item);
+                    return new TransactGetItemsResponse
+                    {
+                        Responses = results.Select(r => new ItemResponse { Item = r.Item }).ToList(),
+                    };
+                }
+
+                ThrowIfLastAttempt(attempt, unresolved);
+            }
+        }
+
+        private static void ThrowIfLastAttempt(int attempt, ReadResult unresolved)
+        {
+            if (attempt == MaxAttempts)
+            {
+                throw new TransactionException(
+                    unresolved.TransactionId ?? string.Empty, "Ran out of attempts to get a committed image of the item");
+            }
+        }
+
+        private static ItemKey GetKey(
+            string tableName, List<Dictionary<string, AttributeValue>> keys, Dictionary<string, AttributeValue> item)
+        {
+            return ItemKey.Create(tableName, keys[0].Keys.Where(item.ContainsKey).ToImmutableDictionary(k => k, k => item[k]));
+        }
+
+        // Finds the committed value of each item, which is empty if it does not exist, or null if it has to be read again.
+        // Transactions found to have committed are added to those given, for use the next time.
+        private async Task<ImmutableList<ReadResult>> ResolveAsync(
+            ImmutableList<ItemRead> reads, Dictionary<string, Holder> committed, CancellationToken cancellationToken)
+        {
+            var items = reads
+                .Select(read =>
+                {
+                    var (item, state) = versionedItemStore.GetItemRecordAndTransactionState(read.Item);
+                    return new { Read = read, Item = item, State = state };
+                })
+                .ToImmutableList();
+
+            var lookedUp = (await Task.WhenAll(items
+                .Select(i => i.State.TransactionId)
+                .OfType<string>()
+                .Distinct()
+                .Where(id => !committed.ContainsKey(id))
+                .Select(async id => new { Id = id, Holder = await TryGetHolderAsync(id, cancellationToken) })))
+                .ToImmutableDictionary(k => k.Id, v => v.Holder);
+
+            var decisions = items
+                .Select(i =>
+                {
+                    var id = i.State.TransactionId;
+                    var known = id != null && committed.ContainsKey(id);
+                    var holder = id == null ? null : known ? committed[id] : lookedUp[id];
+                    var request = holder?.Requests.FirstOrDefault(r => r.Key == i.Read.Key);
                     return new
                     {
-                        itemRequestKey.TableName,
-                        itemRequestKey.Key,
-                        Item = item,
-                        TransactionState = transactionState
+                        i.Read,
+                        i.Item,
+                        TransactionId = id,
+                        ImageVersion = id == null || request == null ? null : new TransactionVersion(id, request.RequestId),
+                        Decision = Verified.ReadDecision.__default.CommittedRead(
+                            id != null,
+                            i.State.IsApplied,
+                            i.State.IsTransient,
+                            ToVerifiedHolder(known, holder),
+                            VersionedItemStore.ToVerifiedAction(request?.RequestAction ?? RequestAction.Get)),
                     };
                 })
                 .ToImmutableList();
 
-            var conflictingTransactions = await Task.WhenAll(itemRecordsAndTransactionStates
-                .Where(t => t.TransactionState.TransactionId != null)
-                .Select(t => transactionStore.GetAsync(new TransactionId(t.TransactionState.TransactionId ?? "Not possible"), true, cancellationToken)));
-
-            var conflictingTransactionsById = conflictingTransactions.ToImmutableDictionary(k => k.Id);
-
-            var conflictingItemRequestActions = await Task.WhenAll(conflictingTransactions
-                .Select(t => requestService.GetItemRequestActionsAsync(t, cancellationToken)));
-
-            var conflictingItemRequestActionsByTransactionId = conflictingItemRequestActions
-                .Select((item, i) => new { item, i })
-                .ToImmutableDictionary(k => conflictingTransactions[k.i].Id, v => v.item);
-
-            var itemImages = await Task.WhenAll(itemRecordsAndTransactionStates
-                .Where(t =>
-                {
-                    return IsItemImageRequired(t.TransactionState, conflictingTransactionsById);
-                })
-                .Select(async t =>
-                {
-                    var transactionId = t.TransactionState.TransactionId ?? "Not possible";
-                    var itemRequestActions = conflictingItemRequestActionsByTransactionId[transactionId];
-                    var itemKey = ItemKey.Create(t.TableName, t.Key.ToImmutableDictionary());
-                    var lockingRequest = itemRequestActions.Where(r => r.Key == itemKey).First();
-                    var transactionVersion = new TransactionVersion(transactionId, lockingRequest.RequestId);
-                    var itemImages = await itemImageStore.GetItemImagesAsync(transactionVersion, cancellationToken);
-                    return new KeyValuePair<TransactionVersion, ImmutableList<ItemRecord>>(transactionVersion, itemImages);
-                }));
-
-            var itemImagesByTransactionVersion = itemImages.ToImmutableDictionary(k => k.Key, v => v.Value);
-
-            var responses = itemRecordsAndTransactionStates
-                .Select(v => new ItemResponse
-                {
-                    Item = GetItemResponse(
-                        v.TableName,
-                        v.Key,
-                        v.Item,
-                        v.TransactionState,
-                        conflictingTransactionsById,
-                        conflictingItemRequestActionsByTransactionId,
-                        itemImagesByTransactionVersion)
-                })
-                .ToList();
-
-            return new TransactGetItemsResponse
+            foreach (var (id, holder) in lookedUp)
             {
-                Responses = responses,
+                if (holder?.HasCommitted == true)
+                {
+                    committed.Add(id, holder);
+                }
+            }
+
+            var images = (await Task.WhenAll(decisions
+                .Where(d => d.Decision.is_TheImage)
+                .Select(d => d.ImageVersion)
+                .OfType<TransactionVersion>()
+                .Distinct()
+                .Select(async version => new { Version = version, Images = await itemImageStore.GetItemImagesAsync(version, cancellationToken) })))
+                .ToImmutableDictionary(k => k.Version, v => v.Images);
+
+            return decisions
+                .Select(d => new ReadResult(
+                    d.Read.Key,
+                    d.TransactionId,
+                    d.Decision switch
+                    {
+                        Verified.ReadDecision.Read_TheItem => d.Read.Projection.RemoveAdded(d.Item),
+                        Verified.ReadDecision.Read_Nothing => [],
+                        Verified.ReadDecision.Read_TheImage => d.ImageVersion == null
+                            ? null
+                            : GetImage(images[d.ImageVersion], d.Read),
+                        Verified.ReadDecision.Read_ReadAgain => null,
+                        _ => throw new UnreachableException(),
+                    }))
+                .ToImmutableList();
+        }
+
+        private static Dictionary<string, AttributeValue>? GetImage(ImmutableList<ItemRecord> images, ItemRead read)
+        {
+            var image = images.FirstOrDefault(v => v.Key == read.Key);
+            return image == null
+                ? null
+                : read.Projection.Apply(image.AttributeValues.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()));
+        }
+
+        private static Verified.ReadDecision._IHolder ToVerifiedHolder(bool known, Holder? holder)
+        {
+            return holder switch
+            {
+                null => Verified.ReadDecision.Holder.create_Missing(),
+                { HasCommitted: false } => Verified.ReadDecision.Holder.create_Uncommitted(),
+                _ when known => Verified.ReadDecision.Holder.create_CommittedBeforeRead(),
+                _ => Verified.ReadDecision.Holder.create_CommittedSinceRead(),
             };
         }
 
-        // private async Task<GetItemResponse> GetItemUsingBatchGetItemAsync(GetItemRequest request, CancellationToken cancellationToken)
-        // {
-        //     var batchGetResponse = await BatchGetItemAsync(new BatchGetItemRequest
-        //     {
-        //         RequestItems = new Dictionary<string, KeysAndAttributes> {
-        //                 { request.TableName, new KeysAndAttributes {
-        //                     ConsistentRead = request.ConsistentRead,
-        //                     Keys = [request.Key],
-        //                     ProjectionExpression = request.ProjectionExpression,
-        //                     ExpressionAttributeNames = request.ExpressionAttributeNames }
-        //                 }
-        //             }
-        //     }, cancellationToken);
-
-        //     var batchGetItemResponse = new GetItemResponse
-        //     {
-        //         Item = batchGetResponse.Responses.Single().Value.Single()
-        //     };
-
-        //     return await GetItemResponseAsync(request.TableName, request.Key, batchGetItemResponse.Item, cancellationToken);
-        // }
-
-        // private async Task<GetItemResponse> GetItemUsingTransactGetItemAsync(GetItemRequest request, CancellationToken cancellationToken)
-        // {
-        //     var batchGetResponse = await TransactGetItemsAsync(new TransactGetItemsRequest
-        //     {
-        //         TransactItems = [
-        //             new() {
-        //                 Get = new Get {
-        //                     TableName = request.TableName,
-        //                     Key = request.Key,
-        //                     ProjectionExpression = request.ProjectionExpression,
-        //                     ExpressionAttributeNames = request.ExpressionAttributeNames,
-        //                 }
-        //             }
-        //         ]
-        //     }, cancellationToken);
-
-        //     var batchGetItemResponse = new GetItemResponse
-        //     {
-        //         Item = batchGetResponse.Responses.Single().Item
-        //     };
-
-        //     return await GetItemResponseAsync(request.TableName, request.Key, batchGetItemResponse.Item, cancellationToken);
-        // }
-
-        private static TransactGetItem GetTransactItemWithAddedProjection(TransactGetItem value)
+        private async Task<Holder?> TryGetHolderAsync(string id, CancellationToken cancellationToken)
         {
-            var newValue = new TransactGetItem
+            try
             {
-                Get = new Get
-                {
-                    TableName = value.Get.TableName,
-                    Key = value.Get.Key,
-                }
-            };
-
-            if (!string.IsNullOrWhiteSpace(value.Get.ProjectionExpression))
-            {
-                newValue.Get.ProjectionExpression = string.Join(", ", ItemAttributeName.Values.Select(v => $"#{v.Value}").Concat([value.Get.ProjectionExpression]));
-                newValue.Get.ExpressionAttributeNames = value
-                    .Get
-                    .ExpressionAttributeNames
-                    .Concat(ItemAttributeName.Values.Select(k => new KeyValuePair<string, string>($"#{k.Value}", k.Value)))
-                    .ToDictionary(k => k.Key, v => v.Value);
+                var transaction = await transactionStore.GetAsync(new TransactionId(id), true, cancellationToken);
+                return new Holder(
+                    transaction.State is TransactionState.Committing or TransactionState.Committed,
+                    await requestService.GetItemRequestActionsAsync(transaction, cancellationToken));
             }
-
-            return newValue;
+            catch (TransactionNotFoundException)
+            {
+                return null;
+            }
         }
 
-        private static KeysAndAttributes GetKeysAndAttributesWithAddedProjection(KeysAndAttributes value)
-        {
-            var newValue = new KeysAndAttributes
-            {
-                ConsistentRead = value.ConsistentRead,
-                Keys = value.Keys
-            };
+        // An item as DynamoDB returned it
+        private sealed record ItemRead(ItemKey Key, Dictionary<string, AttributeValue> Item, ItemProjection Projection);
 
-            if (!string.IsNullOrWhiteSpace(value.ProjectionExpression))
-            {
-                newValue.ProjectionExpression = string.Join(", ", ItemAttributeName.Values.Select(v => $"#{v.Value}").Concat([value.ProjectionExpression]));
-                newValue.ExpressionAttributeNames = value
-                       .ExpressionAttributeNames
-                       .Concat(ItemAttributeName.Values.Select(k => new KeyValuePair<string, string>($"#{k.Value}", k.Value)))
-                       .ToDictionary(k => k.Key, v => v.Value);
-            }
+        private sealed record ReadResult(ItemKey Key, string? TransactionId, Dictionary<string, AttributeValue>? Item);
 
-            return newValue;
-        }
-
-        private static bool IsItemImageRequired(
-            TransactionStateValue transactionState,
-            ImmutableDictionary<string, Transaction> conflictingTransactionsById)
-        {
-            if (string.IsNullOrWhiteSpace(transactionState.TransactionId))
-            {
-                return false;
-            }
-
-            var lockingTx = conflictingTransactionsById[transactionState.TransactionId ?? "Not possible"];
-            if (lockingTx.State is TransactionState.Committing or TransactionState.Committed)
-            {
-                return false;
-            }
-
-            if (transactionState.IsTransient)
-            {
-                return false;
-            }
-
-            return true;
-        }
-
-        private async Task<GetItemResponse> GetItemResponseAsync(
-            string tableName,
-            Dictionary<string, AttributeValue> key,
-            Dictionary<string, AttributeValue> item,
-            CancellationToken cancellationToken)
-        {
-            var (itemRecord, transactionState) = versionedItemStore
-                .GetItemRecordAndTransactionState(item);
-
-            var conflictingTransactionsById = transactionState.TransactionId != null
-                ? ImmutableDictionary<string, Transaction>
-                    .Empty
-                    .Add(transactionState.TransactionId, await transactionStore.GetAsync(new TransactionId(transactionState.TransactionId ?? "Not possible"), true, cancellationToken))
-                : ImmutableDictionary<string, Transaction>.Empty;
-
-            var conflictingItemRequestActionsByTransactionId = transactionState.TransactionId != null
-                ? ImmutableDictionary<string, ImmutableList<LockedItemRequestAction>>
-                    .Empty
-                    .Add(transactionState.TransactionId, await requestService.GetItemRequestActionsAsync(conflictingTransactionsById.First().Value, cancellationToken))
-                : ImmutableDictionary<string, ImmutableList<LockedItemRequestAction>>.Empty;
-
-            var itemImagesByTransactionVersion = ImmutableDictionary<TransactionVersion, ImmutableList<ItemRecord>>.Empty;
-            if (IsItemImageRequired(transactionState, conflictingTransactionsById))
-            {
-                var transactionId = transactionState.TransactionId ?? "Not possible";
-                var itemRequestActions = conflictingItemRequestActionsByTransactionId[transactionId];
-                var itemKey = ItemKey.Create(tableName, key.ToImmutableDictionary());
-                var lockingRequest = itemRequestActions.Where(r => r.Key == itemKey).First();
-                var transactionVersion = new TransactionVersion(transactionId, lockingRequest.RequestId);
-                var itemImages = await itemImageStore.GetItemImagesAsync(transactionVersion, cancellationToken);
-                itemImagesByTransactionVersion = itemImagesByTransactionVersion.Add(transactionVersion, itemImages);
-            }
-
-            var itemResponse = GetItemResponse(
-                tableName,
-                key,
-                itemRecord,
-                transactionState,
-                conflictingTransactionsById,
-                conflictingItemRequestActionsByTransactionId,
-                itemImagesByTransactionVersion);
-
-            return new GetItemResponse
-            {
-                Item = itemResponse,
-                IsItemSet = itemResponse.Count > 0,
-            };
-        }
-
-        private Dictionary<string, AttributeValue> GetItemResponse(
-            string tableName,
-            Dictionary<string, AttributeValue> key,
-            Dictionary<string, AttributeValue> item,
-            TransactionStateValue transactionState,
-            ImmutableDictionary<string, Transaction> conflictingTransactionsById,
-            ImmutableDictionary<string, ImmutableList<LockedItemRequestAction>> conflictingItemRequestActionsByTransactionId,
-            ImmutableDictionary<TransactionVersion, ImmutableList<ItemRecord>> itemImagesByTransactionVersion)
-        {
-            if (transactionState.TransactionId != null)
-            {
-                var lockingTx = conflictingTransactionsById[transactionState.TransactionId];
-                if (lockingTx.State is TransactionState.Committing or TransactionState.Committed)
-                {
-                    var lockedItem = GetResponse(item, transactionState, lockingTx.State);
-                    return lockedItem;
-                }
-
-                if (transactionState.IsTransient)
-                {
-                    return [];
-                }
-
-                var itemRequestActions = conflictingItemRequestActionsByTransactionId[transactionState.TransactionId];
-                var itemKey = ItemKey.Create(tableName, key.ToImmutableDictionary());
-                var lockingRequest = itemRequestActions.Where(r => r.Key == itemKey).First();
-                if (lockingRequest.RequestAction == RequestAction.Delete)
-                {
-                    var (itemRecord, _) = versionedItemStore.GetItemRecordAndTransactionState(item);
-                    return itemRecord;
-                }
-
-                var transactionVersion = new TransactionVersion(lockingTx.Id, lockingRequest.RequestId);
-                var itemImages = itemImagesByTransactionVersion[transactionVersion];
-                var itemImage = itemImages.Where(v => v.Key == itemKey).FirstOrDefault() ?? throw new TransactionException(lockingTx.Id, "Ran out of attempts to get a committed image of the item");
-
-                return itemImage
-                    .AttributeValues
-                    .ToDictionary(k => k.Key, v => v.Value.ToAttributeValue());
-            }
-
-            return GetResponse(item, transactionState, null);
-        }
-
-        private static Dictionary<string, AttributeValue> GetResponse(
-            Dictionary<string, AttributeValue> item, TransactionStateValue itemTransactionState, TransactionState? transactionsState)
-        {
-            if (itemTransactionState.IsTransient)
-            {
-                return [];
-            }
-
-            if (!itemTransactionState.IsApplied)
-            {
-                return item;
-            }
-
-            if (itemTransactionState.TransactionId == null)
-            {
-                return item;
-            }
-
-            if (transactionsState.HasValue && (transactionsState == TransactionState.Committing || transactionsState == TransactionState.Committed))
-            {
-                return item;
-            }
-
-            throw new TransactionException(itemTransactionState.TransactionId, "Item has been modified in an uncommitted transaction.");
-        }
+        // A transaction holding a lock
+        private sealed record Holder(bool HasCommitted, ImmutableList<LockedItemRequestAction> Requests);
     }
 }

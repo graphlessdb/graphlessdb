@@ -27,7 +27,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             Dictionary<string, AttributeValue> item);
 
         Task<ImmutableList<ItemRecord>> GetItemsToBackupAsync(
-            AmazonDynamoDBRequest request, CancellationToken cancellationToken);
+            TransactionId id, AmazonDynamoDBRequest request, CancellationToken cancellationToken);
 
         Task<ImmutableDictionary<ItemKey, ItemTransactionState>> AcquireLocksAsync(
             Transaction transaction,

@@ -31,27 +31,47 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         private readonly GraphlessDB.Threading.Lock _locker = new();
         private ImmutableDictionary<TransactionId, Transaction> _transactionsById = ImmutableDictionary<TransactionId, Transaction>.Empty;
 
-        public async Task<ImmutableList<Transaction>> ListAsync(int limit, CancellationToken cancellationToken)
+        public async Task<ImmutableList<Transaction>> ListAsync(int limit, Func<Transaction, bool> predicate, CancellationToken cancellationToken)
         {
             var request = new ScanRequest
             {
                 TableName = options.Value.TransactionTableName,
-                AttributesToGet = [TransactionAttributeName.TXID.Value],
                 ConsistentRead = true,
                 Limit = limit,
             };
 
-            var response = await client.ScanAsync(request, cancellationToken);
-            return response
-                .Items
-                .Select(GetTransaction)
-                .ToImmutableList();
+            var transactions = ImmutableList<Transaction>.Empty;
+            do
+            {
+                var response = await client.ScanAsync(request, cancellationToken);
+                transactions = transactions.AddRange(response.Items.Select(GetTransaction).Where(predicate));
+                request.ExclusiveStartKey = response.LastEvaluatedKey;
+            }
+            while (transactions.Count < limit && request.ExclusiveStartKey?.Count > 0);
+
+            return transactions.Take(limit).ToImmutableList();
         }
 
         public Dictionary<string, AttributeValue> GetKey(TransactionId id)
         {
             return new Dictionary<string, AttributeValue> {
                 { TransactionAttributeName.TXID.Value, AttributeValueFactory.CreateS(id.Id) }
+            };
+        }
+
+        public ConditionCheck GetActiveCheck(TransactionId id)
+        {
+            return new ConditionCheck
+            {
+                TableName = options.Value.TransactionTableName,
+                Key = GetKey(id),
+                ConditionExpression = $"#{TransactionAttributeName.STATE.Value} = :{TransactionAttributeName.STATE.Value}_expected",
+                ExpressionAttributeNames = new Dictionary<string, string> {
+                    { $"#{TransactionAttributeName.STATE.Value}", TransactionAttributeName.STATE.Value },
+                },
+                ExpressionAttributeValues = new Dictionary<string, AttributeValue> {
+                    { $":{TransactionAttributeName.STATE.Value}_expected", AttributeValueFactory.CreateS(StatePending) },
+                },
             };
         }
 
@@ -144,6 +164,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
 
         public async Task<Transaction> UpdateAsync(Transaction transaction, CancellationToken cancellationToken)
         {
+            transaction = transaction with { LastUpdateDateTime = DateTime.UtcNow };
             try
             {
                 var updateItemRequest = new UpdateItemRequest
@@ -389,6 +410,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             return attributeValue
                 .BS
                 .Select(b => requestSerializerService.Deserialize(b.ToArray()))
+                .OrderBy(r => r.Id) // A set has no order
                 .ToImmutableList();
         }
 

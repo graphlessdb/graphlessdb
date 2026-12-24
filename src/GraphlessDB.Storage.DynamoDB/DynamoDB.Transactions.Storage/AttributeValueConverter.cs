@@ -20,6 +20,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
 {
     public sealed class AttributeValueConverter : JsonConverter<AttributeValue>
     {
+        // Binary values used to be written to B and BS as if they were UTF-8 text, which failed unless they were. They
+        // are still read from there, as a transaction may have been started by an earlier version.
+        private const string Base64B = "B64";
+        private const string Base64BS = "BS64";
+
         [UnconditionalSuppressMessage("RequiresUnreferencedCodeAttribute", "IL2026", Justification = "Only using primitive types.")]
         public override AttributeValue? Read(
             ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
@@ -53,6 +58,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                         propertyValue = propertyName switch
                         {
                             nameof(AttributeValue.BS) => ((JsonConverter<List<string>>)options.GetConverter(typeof(List<string>))).Read(ref reader, typeof(List<string>), options)?.Select(v => new MemoryStream(Encoding.UTF8.GetBytes(v))).ToList(),
+                            Base64BS => ((JsonConverter<List<string>>)options.GetConverter(typeof(List<string>))).Read(ref reader, typeof(List<string>), options)?.Select(v => new MemoryStream(Convert.FromBase64String(v))).ToList(),
                             nameof(AttributeValue.NS) => ((JsonConverter<List<string>>)options.GetConverter(typeof(List<string>))).Read(ref reader, typeof(List<string>), options),
                             nameof(AttributeValue.SS) => ((JsonConverter<List<string>>)options.GetConverter(typeof(List<string>))).Read(ref reader, typeof(List<string>), options),
                             nameof(AttributeValue.L) => ((JsonConverter<List<AttributeValue>>)options.GetConverter(typeof(List<AttributeValue>))).Read(ref reader, typeof(List<AttributeValue>), options),
@@ -70,16 +76,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
 
                         return propertyName switch
                         {
-                            nameof(AttributeValue.S) => AttributeValueFactory.CreateS((string)propertyValue),
-                            nameof(AttributeValue.N) => AttributeValueFactory.CreateN((string)propertyValue),
-                            nameof(AttributeValue.BOOL) => AttributeValueFactory.CreateBOOL((bool)propertyValue),
-                            nameof(AttributeValue.B) => AttributeValueFactory.CreateB((MemoryStream)propertyValue),
-                            nameof(AttributeValue.BS) => AttributeValueFactory.CreateBS((List<MemoryStream>)propertyValue),
-                            nameof(AttributeValue.NS) => AttributeValueFactory.CreateNS((List<string>)propertyValue),
-                            nameof(AttributeValue.SS) => AttributeValueFactory.CreateSS((List<string>)propertyValue),
-                            nameof(AttributeValue.L) => AttributeValueFactory.CreateL((List<AttributeValue>)propertyValue),
-                            nameof(AttributeValue.M) => AttributeValueFactory.CreateM((Dictionary<string, AttributeValue>)propertyValue),
-                            nameof(AttributeValue.NULL) => AttributeValueFactory.CreateNULL((bool)propertyValue),
+                            nameof(AttributeValue.S) => new AttributeValue { S = (string)propertyValue },
+                            nameof(AttributeValue.N) => new AttributeValue { N = (string)propertyValue },
+                            nameof(AttributeValue.BOOL) => new AttributeValue { BOOL = (bool)propertyValue },
+                            nameof(AttributeValue.B) or Base64B => new AttributeValue { B = (MemoryStream)propertyValue },
+                            nameof(AttributeValue.BS) or Base64BS => new AttributeValue { BS = (List<MemoryStream>)propertyValue },
+                            nameof(AttributeValue.NS) => new AttributeValue { NS = (List<string>)propertyValue },
+                            nameof(AttributeValue.SS) => new AttributeValue { SS = (List<string>)propertyValue },
+                            nameof(AttributeValue.L) => new AttributeValue { L = (List<AttributeValue>)propertyValue, IsLSet = true },
+                            nameof(AttributeValue.M) => new AttributeValue { M = (Dictionary<string, AttributeValue>)propertyValue, IsMSet = true },
+                            nameof(AttributeValue.NULL) => new AttributeValue { NULL = (bool)propertyValue },
                             _ => throw new NotSupportedException(),
                         };
                     case JsonTokenType.String:
@@ -88,6 +94,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                             nameof(AttributeValue.S) => reader.GetString(),
                             nameof(AttributeValue.N) => reader.GetString(),
                             nameof(AttributeValue.B) => new MemoryStream(Encoding.UTF8.GetBytes(reader.GetString() ?? string.Empty)),
+                            Base64B => new MemoryStream(reader.GetBytesFromBase64()),
                             _ => throw new JsonException()
                         };
                         break;
@@ -151,7 +158,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             if (value.B != null)
             {
                 writer.WriteStartObject();
-                writer.WriteString(nameof(value.B), value.B.ToArray());
+                writer.WriteBase64String(Base64B, value.B.ToArray());
                 writer.WriteEndObject();
                 return;
             }
@@ -159,10 +166,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             if (value.BS.Count > 0)
             {
                 writer.WriteStartObject();
-                writer.WriteStartArray(nameof(value.BS));
+                writer.WriteStartArray(Base64BS);
                 foreach (var b in value.BS)
                 {
-                    writer.WriteStringValue(b.ToArray());
+                    writer.WriteBase64StringValue(b.ToArray());
                 }
                 writer.WriteEndArray();
                 writer.WriteEndObject();

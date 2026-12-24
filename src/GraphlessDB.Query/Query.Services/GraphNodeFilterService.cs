@@ -57,50 +57,20 @@ namespace GraphlessDB.Query.Services
             bool consistentRead,
             CancellationToken cancellationToken)
         {
-            // TODO
             var filterOld = AsEntityFilter(filter);
 
             var isValueMatch = filterOld
                 .ValueFilterItems
-                .All(filterItem => IsFilterMatch(node, filterItem));
+                .All(filterItem => filterItem.IsMatch(node));
 
             if (!isValueMatch)
             {
                 return false;
             }
 
-            var edgeMatches = await Task.WhenAll(filterOld.EdgeFilterItems.Select(async f =>
-            {
-                if (f.NodeInFilter != null)
-                {
-                    var isMatch = await IsNodeInFilterMatchAsync(node, f, consistentRead, cancellationToken);
-                    if (!isMatch)
-                    {
-                        return false;
-                    }
-                }
-
-                if (f.NodeOutFilter != null)
-                {
-                    var isMatch = await IsNodeOutFilterMatchAsync(node, f, consistentRead, cancellationToken);
-                    if (!isMatch)
-                    {
-                        return false;
-                    }
-                }
-
-                // TODO
-                // if (f.ValueFilterItems.Any())
-                // {
-                //     var isMatch = await IsNodeValueFilterMatchAsync(node, f, consistentRead, cancellationToken);
-                //     if (!isMatch)
-                //     {
-                //         return false;
-                //     }
-                // }
-
-                return true;
-            }));
+            var edgeMatches = await Task.WhenAll(filterOld
+                .EdgeFilterItems
+                .Select(edgeFilter => IsEdgeFilterMatchAsync(node, edgeFilter, consistentRead, cancellationToken)));
 
             if (edgeMatches.Any(m => !m))
             {
@@ -299,105 +269,69 @@ namespace GraphlessDB.Query.Services
             return true;
         }
 
-        private async Task<bool> AllAreFilterMatchAsync(
-            Connection<RelayEdge<INode>, INode> connection,
+        private async Task<bool> IsEdgeFilterMatchAsync(
+            INode node,
+            EdgeFilter filter,
+            bool consistentRead,
+            CancellationToken cancellationToken)
+        {
+            if (!filter.ValueFilterItems.IsEmpty)
+            {
+                // The filter does not say which of the node's edges it means
+                throw new NotSupportedException("Filtering nodes by the properties of their edges is not supported");
+            }
+
+            if (filter.NodeInFilter != null && !await AreAllMatchesAsync(
+                node, filter.NodeOutTypeName, filter.EdgeTypeName, graphDataQueryService.GetOutToEdgeConnectionAsync, e => e.InId, filter.NodeInFilter, consistentRead, cancellationToken))
+            {
+                return false;
+            }
+
+            return filter.NodeOutFilter == null || await AreAllMatchesAsync(
+                node, filter.NodeInTypeName, filter.EdgeTypeName, graphDataQueryService.GetInToEdgeConnectionAsync, e => e.OutId, filter.NodeOutFilter, consistentRead, cancellationToken);
+        }
+
+        // Is there a node at the other end of the edges, and do all of them match?
+        private async Task<bool> AreAllMatchesAsync(
+            INode node,
+            string nodeTypeName,
+            string edgeTypeName,
+            Func<ToEdgeQueryRequest, CancellationToken, Task<ToEdgeQueryResponse>> getEdgesAsync,
+            Func<EdgeKey, string> getOtherId,
             INodeFilter filter,
             bool consistentRead,
             CancellationToken cancellationToken)
         {
-            if (connection.Edges.IsEmpty)
+            var nodes = new RelayEdge<INode>(GetNodeByIdCursor(node), node).AsConnection();
+            var page = ConnectionArguments.Default;
+            var isAnyFound = false;
+            while (true)
             {
-                throw new ArgumentException("Expected non empty connection", nameof(connection));
+                cancellationToken.ThrowIfCancellationRequested();
+                var edges = (await getEdgesAsync(
+                    new ToEdgeQueryRequest(nodeTypeName, edgeTypeName, nodes, null, null, page, consistentRead), cancellationToken)).Connection;
+
+                // A node may be missing, as when following the edges
+                var others = (await graphDataQueryService.TryGetNodesAsync(
+                        new TryGetNodesRequest(edges.Edges.Select(e => getOtherId(e.Node)).ToImmutableList(), consistentRead), cancellationToken))
+                    .Nodes
+                    .WhereNotNull()
+                    .ToImmutableList();
+
+                var matches = await Task.WhenAll(others.Select(other => IsFilterMatchAsync(other.Node, filter, consistentRead, cancellationToken)));
+                if (matches.Contains(false))
+                {
+                    return false;
+                }
+
+                isAnyFound |= !others.IsEmpty;
+                if (!edges.PageInfo.HasNextPage)
+                {
+                    return isAnyFound;
+                }
+
+                page = page.WithCursor(edges.PageInfo.EndCursor);
             }
-
-            // Filter using edges nexts
-            var responses = await Task.WhenAll(connection
-                .Edges
-                .Select(edge => IsFilterMatchAsync(edge.Node, filter, consistentRead, cancellationToken)));
-
-            return responses.All(r => r);
-        }
-
-        private async Task<bool> IsNodeInFilterMatchAsync(
-            INode node,
-            EdgeFilter edgeFilterItem,
-            bool consistentRead,
-            CancellationToken cancellationToken)
-        {
-            if (edgeFilterItem.NodeInFilter == null)
-            {
-                throw new ArgumentException("Expected NodeOutFilter to not be null", nameof(edgeFilterItem));
-            }
-
-            var toEdgeRequest = new ToEdgeQueryRequest(
-                 edgeFilterItem.NodeOutTypeName,
-                 edgeFilterItem.EdgeTypeName,
-                 new Connection<RelayEdge<INode>, INode>([new RelayEdge<INode>(GetNodeByIdCursor(node), node)], new PageInfo(false, false, node.Id, node.Id)),
-                 null,
-                 null,
-                 ConnectionArguments.Default,
-                 consistentRead);
-
-            var toEdgeResponse = await graphDataQueryService.GetOutToEdgeConnectionAsync(toEdgeRequest, cancellationToken);
-
-            var getNodesRequest = new GetNodesRequest(
-                toEdgeResponse.Connection.Edges.Select(e => e.Node.InId).ToImmutableList(),
-                consistentRead);
-
-            var getNodesResponse = await graphDataQueryService.GetNodesAsync(getNodesRequest, cancellationToken);
-
-            var connection = new Connection<RelayEdge<INode>, INode>(
-                getNodesResponse.Nodes,
-                new PageInfo(false, false, getNodesResponse.Nodes.TryGetStartCursor() ?? string.Empty, getNodesResponse.Nodes.TryGetEndCursor() ?? string.Empty));
-
-            if (connection.Edges.IsEmpty)
-            {
-                // No edges were found so nothing can match the filter
-                return false;
-            }
-
-            return await AllAreFilterMatchAsync(connection, edgeFilterItem.NodeInFilter, consistentRead, cancellationToken);
-        }
-
-        private async Task<bool> IsNodeOutFilterMatchAsync(
-            INode node,
-            EdgeFilter edgeFilterItem,
-            bool consistentRead,
-            CancellationToken cancellationToken)
-        {
-            if (edgeFilterItem.NodeOutFilter == null)
-            {
-                throw new ArgumentException("Expected NodeOutFilter to not be null", nameof(edgeFilterItem));
-            }
-
-            var toEdgeRequest = new ToEdgeQueryRequest(
-                edgeFilterItem.NodeInTypeName,
-                edgeFilterItem.EdgeTypeName,
-                new Connection<RelayEdge<INode>, INode>([new RelayEdge<INode>(GetNodeByIdCursor(node), node)], new PageInfo(false, false, node.Id, node.Id)),
-                null,
-                null,
-                ConnectionArguments.Default,
-                consistentRead);
-
-            var toEdgeResponse = await graphDataQueryService.GetInToEdgeConnectionAsync(toEdgeRequest, cancellationToken);
-
-            var getNodesRequest = new GetNodesRequest(
-                toEdgeResponse.Connection.Edges.Select(e => e.Node.OutId).ToImmutableList(),
-                consistentRead);
-
-            var getNodesResponse = await graphDataQueryService.GetNodesAsync(getNodesRequest, cancellationToken);
-
-            var connection = new Connection<RelayEdge<INode>, INode>(
-                getNodesResponse.Nodes,
-                new PageInfo(false, false, getNodesResponse.Nodes.TryGetStartCursor() ?? string.Empty, getNodesResponse.Nodes.TryGetEndCursor() ?? string.Empty));
-
-            if (connection.Edges.IsEmpty)
-            {
-                // No edges were found so nothing can match the filter
-                return false;
-            }
-
-            return await AllAreFilterMatchAsync(connection, edgeFilterItem.NodeOutFilter, consistentRead, cancellationToken);
         }
 
         private string GetNodeByIdCursor(INode node)
@@ -405,39 +339,6 @@ namespace GraphlessDB.Query.Services
             // TODO Check partition logic here
             var cursor = Cursor.Create(CursorNode.Empty with { HasType = new HasTypeCursor(node.Id, "0", []) });
             return cursorSerializer.Serialize(cursor);
-        }
-
-        [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2075:DynamicallyAccessedMembersAttribute")]
-        private static bool IsFilterMatch<TNode>(TNode node, ValueFilterItem filterItem)
-            where TNode : class
-        {
-            var property = node.GetType().GetProperty(filterItem.Name)
-                ?? throw new GraphlessDBOperationException($"Expected property '{filterItem.Name}' was missing");
-
-            var propertyValue = property.GetValue(node);
-            return filterItem.Value switch
-            {
-                IdFilter idFilter => propertyValue switch
-                {
-                    string stringValue => idFilter.IsMatch(stringValue),
-                    null => false, // TODO This isnt very nice as we cant match on null
-                    _ => throw new NotSupportedException(),
-                },
-                StringFilter stringFilter => propertyValue switch
-                {
-                    string stringValue => stringFilter.IsMatch(stringValue),
-                    null => false, // TODO This isnt very nice as we cant match on null
-                    _ => throw new NotSupportedException(),
-                },
-                DateTimeFilter dateTimeFilter => propertyValue switch
-                {
-                    DateTime dateTimeValue => dateTimeFilter.IsMatch(dateTimeValue),
-                    null => false,
-                    _ => throw new NotSupportedException(),
-                },
-                EnumFilter enumFilter => enumFilter.IsMatch(propertyValue),
-                _ => throw new NotSupportedException(),
-            };
         }
 
         // private static Connection<RelayEdge<INode>, INode> AsConnection(INode node)

@@ -20,6 +20,7 @@
     <ProjectReference Include="..\GraphlessDB.Storage\GraphlessDB.Storage.csproj" />
     <ProjectReference Include="..\GraphlessDB.Domain\GraphlessDB.Domain.csproj" />
     <ProjectReference Include="..\GraphlessDB\GraphlessDB.csproj" />
+    <ProjectReference Include="..\GraphlessDB.Verified\GraphlessDB.Verified.csproj" />
   </ItemGroup>
 
   <ItemGroup>

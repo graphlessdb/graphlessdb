@@ -14,8 +14,14 @@ namespace GraphlessDB.Storage
     {
         public int CompareTo(RDFTripleKey? other)
         {
-            return ((string?)Subject, (string?)Predicate)
-                .CompareTo((other?.Subject, other?.Predicate));
+            // By byte value, as the stores sort them
+            var subject = string.CompareOrdinal(Subject, other?.Subject);
+            if (subject != 0)
+            {
+                return subject;
+            }
+
+            return string.CompareOrdinal(Predicate, other?.Predicate);
         }
 
         public static bool operator <(RDFTripleKey left, RDFTripleKey right)

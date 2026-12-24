@@ -20,7 +20,8 @@ namespace GraphlessDB.Collections.Immutable
         {
             unchecked
             {
-                return Items.Aggregate(0, (agg, curr) => (agg * 397) ^ curr.Key.GetHashCode() * 397 ^ curr.Value?.GetHashCode() ?? 0);
+                // Equal dictionaries can have their items in a different order
+                return Items.Aggregate(0, (agg, curr) => agg + ((curr.Key.GetHashCode() * 397) ^ (curr.Value?.GetHashCode() ?? 0)));
             }
         }
 
@@ -28,7 +29,8 @@ namespace GraphlessDB.Collections.Immutable
         {
             if (obj is ImmutableDictionarySequence<TKey, TValue> second)
             {
-                return Items.SequenceEqual(second.Items);
+                return Items.Count == second.Items.Count &&
+                    Items.All(kv => second.Items.TryGetValue(kv.Key, out var value) && Equals(kv.Value, value));
             }
 
             return false;

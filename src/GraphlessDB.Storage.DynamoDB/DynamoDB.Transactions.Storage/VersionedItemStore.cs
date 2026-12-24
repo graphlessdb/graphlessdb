@@ -9,8 +9,8 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Diagnostics;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -28,9 +28,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         IRequestService requestService,
         ITransactionServiceEvents transactionServiceEvents,
         ITransactionStore transactionStore,
-        IAmazonDynamoDBKeyService amazonDynamoDBKeyService,
         IAmazonDynamoDB amazonDynamoDB) : IVersionedItemStore
     {
+        private const string ConditionalCheckFailed = "ConditionalCheckFailed";
+        private const int MaxReleaseAttempts = BusyItems.MaxAttempts;
+
         public async Task<ImmutableDictionary<ItemKey, ItemTransactionState>> AcquireLocksAsync(
             Transaction transaction,
             AmazonDynamoDBRequest request,
@@ -45,9 +47,27 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             var lockItemRequestActions = await requestService.GetItemRequestActionsAsync(transaction, cancellationToken);
             var lockItemRequestActionsByKey = lockItemRequestActions.ToImmutableDictionary(k => k.Key);
             var itemRequestDetails = await requestService.GetItemRequestDetailsAsync(request, cancellationToken);
-            var itemKeys = itemRequestDetails.Select(v => v.Key).ToImmutableList();
             var updateDate = DateTime.UtcNow;
 
+            // Each write also checks that the transaction is active, so holds one fewer lock than the maximum
+            var batchSize = Math.Max(1, options.Value.TransactWriteItemCountMaxValue - 1);
+            var itemTransactionStatesByKey = ImmutableDictionary<ItemKey, ItemTransactionState>.Empty;
+            foreach (var batch in itemRequestDetails.Chunk(batchSize))
+            {
+                itemTransactionStatesByKey = itemTransactionStatesByKey.AddRange(await AcquireLocksAsync(
+                    transaction, [.. batch], lockItemRequestActionsByKey, updateDate, cancellationToken));
+            }
+
+            return itemTransactionStatesByKey;
+        }
+
+        private async Task<ImmutableDictionary<ItemKey, ItemTransactionState>> AcquireLocksAsync(
+            Transaction transaction,
+            ImmutableList<ItemRequestDetail> itemRequestDetails,
+            ImmutableDictionary<ItemKey, LockedItemRequestAction> lockItemRequestActionsByKey,
+            DateTime updateDate,
+            CancellationToken cancellationToken)
+        {
             var itemTransactionStatesWithExists = itemRequestDetails
                     .Select(itemRequestDetail =>
                     {
@@ -67,12 +87,13 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
 
             try
             {
-                var acquireLocksRequest = GetAcquireLocksRequest(itemTransactionStatesWithExists);
+                var acquireLocksRequest = GetAcquireLocksRequest(transaction, itemTransactionStatesWithExists);
                 await amazonDynamoDB.TransactWriteItemsAsync(acquireLocksRequest, cancellationToken);
                 return itemTransactionStatesWithExists.ToImmutableDictionary(k => k.Item1.Key, v => v.Item1);
             }
             catch (TransactionCanceledException ex)
             {
+                await ThrowIfNotActiveAsync(transaction, itemRequestDetails.Count, ex, cancellationToken);
                 var (conflictedItems, failedItemsByKey) = GetConflictedItems(transaction, itemRequestDetails, ex);
                 if (!conflictedItems.IsEmpty)
                 {
@@ -82,22 +103,39 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 try
                 {
                     var itemTransactionStatesWithExistsAndCorrectedValues = GetCorrectedItemTransactionStates(itemTransactionStatesWithExists, failedItemsByKey);
-                    var acquireLocksRequestAttemptTwo = GetAcquireLocksRequest(itemTransactionStatesWithExistsAndCorrectedValues);
+                    var acquireLocksRequestAttemptTwo = GetAcquireLocksRequest(transaction, itemTransactionStatesWithExistsAndCorrectedValues);
                     await amazonDynamoDB.TransactWriteItemsAsync(acquireLocksRequestAttemptTwo, cancellationToken);
                     return itemTransactionStatesWithExistsAndCorrectedValues.ToImmutableDictionary(k => k.Item1.Key, v => v.Item1);
                 }
                 catch (TransactionCanceledException ex2)
                 {
-                    var (conflictedItems2, failedItemsByKey2) = GetConflictedItems(transaction, itemRequestDetails, ex2);
-                    if (!conflictedItems.IsEmpty)
-                    {
-                        throw new TransactionConflictedException(transaction.Id, conflictedItems2);
-                    }
-
+                    await ThrowIfNotActiveAsync(transaction, itemRequestDetails.Count, ex2, cancellationToken);
+                    var (conflictedItems2, _) = GetConflictedItems(transaction, itemRequestDetails, ex2);
                     throw new TransactionConflictedException(
                         transaction.Id, conflictedItems2, "Unable to acquire item lock for item", ex2);
                 }
             }
+        }
+
+        // The check that the transaction is active follows the item locks in the request
+        private async Task ThrowIfNotActiveAsync(
+            Transaction transaction,
+            int activeCheckIndex,
+            TransactionCanceledException ex,
+            CancellationToken cancellationToken)
+        {
+            if (ex.CancellationReasons.ElementAtOrDefault(activeCheckIndex)?.Code != ConditionalCheckFailed)
+            {
+                return;
+            }
+
+            var latest = await transactionStore.GetAsync(transaction.GetId(), true, cancellationToken);
+            throw latest.State switch
+            {
+                TransactionState.Committing or TransactionState.Committed => new TransactionCommittedException(transaction.Id, "Transaction is already committed", ex),
+                TransactionState.RollingBack or TransactionState.RolledBack => new TransactionRolledBackException(transaction.Id, "Transaction is already rolled back", ex),
+                _ => new TransactionException(transaction.Id, "Failed to acquire item locks", ex),
+            };
         }
 
         private static ImmutableList<Tuple<ItemTransactionState, bool>> GetCorrectedItemTransactionStates(ImmutableList<Tuple<ItemTransactionState, bool>> itemTransactionStatesWithExists, ImmutableDictionary<ItemKey, ItemResponseAndTransactionState<ItemRecord>> failedItemsByKey)
@@ -128,9 +166,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         {
             var failedItems = ex
                 .CancellationReasons
+                .Take(itemRequestDetails.Count)
                 .Select((c, i) =>
                 {
-                    if (c.Code == "ConditionalCheckFailed")
+                    if (c.Code == ConditionalCheckFailed)
                     {
                         var itemKey = itemRequestDetails[i].Key;
                         return GetItemRecordAndTransactionState(itemKey, c.Item);
@@ -156,7 +195,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 conflictedItems, failedItemsByKey);
         }
 
-        private static TransactWriteItemsRequest GetAcquireLocksRequest(ImmutableList<Tuple<ItemTransactionState, bool>> itemTransactionStatesWithExists)
+        private TransactWriteItemsRequest GetAcquireLocksRequest(Transaction transaction, ImmutableList<Tuple<ItemTransactionState, bool>> itemTransactionStatesWithExists)
         {
             return new TransactWriteItemsRequest
             {
@@ -169,6 +208,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                             itemTransactionStateWithExists.Item1,
                             itemTransactionStateWithExists.Item2);
                     })
+                    .Append(new TransactWriteItem { ConditionCheck = transactionStore.GetActiveCheck(transaction.GetId()) })
                     .ToList()
             };
         }
@@ -187,7 +227,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             {
                 PutItemRequest putItemRequest => await ApplyRequestAsync(request, putItemRequest, cancellationToken),
                 UpdateItemRequest updateItemRequest => await ApplyRequestAsync(request, updateItemRequest, cancellationToken),
-                DeleteItemRequest deleteItemRequest => ApplyRequest(request, deleteItemRequest),
+                DeleteItemRequest deleteItemRequest => await ApplyRequestAsync(request, deleteItemRequest, cancellationToken),
                 GetItemRequest getItemRequest => await ApplyRequestAsync(request, getItemRequest, cancellationToken),
                 TransactGetItemsRequest transactGetItemsRequest => await ApplyRequestAsync(request, transactGetItemsRequest, cancellationToken),
                 TransactWriteItemsRequest transactWriteItemsRequest => await ApplyRequestAsync(request, transactWriteItemsRequest, cancellationToken),
@@ -207,6 +247,31 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 await onReleaseLockAsync(transaction.GetId(), rollback, cancellationToken);
             }
 
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    await TryReleaseLocksAsync(transaction, rollback, rollbackImagesByKey, cancellationToken);
+                    return;
+                }
+                catch (TransactionCanceledException ex) when (
+                    attempt < MaxReleaseAttempts && ex.CancellationReasons.Any(r => r.Code == ConditionalCheckFailed))
+                {
+                    // Another process driving this transaction changed an item after we read it, so read it again
+                }
+                catch (TransactionCanceledException ex) when (attempt < MaxReleaseAttempts && BusyItems.IsCause(ex))
+                {
+                    await BusyItems.DelayAsync(attempt, cancellationToken);
+                }
+            }
+        }
+
+        private async Task TryReleaseLocksAsync(
+            Transaction transaction,
+            bool rollback,
+            ImmutableDictionary<ItemKey, ItemRecord> rollbackImagesByKey,
+            CancellationToken cancellationToken)
+        {
             var itemTransactionStates = await GetItemTransactionStatesAsync(transaction, cancellationToken);
 
             var releaseLocksRequest = new TransactWriteItemsRequest
@@ -241,7 +306,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         {
             var responses = await Task.WhenAll(
                 ToBatchedRequests(request, options.Value.TransactGetItemCountMaxValue)
-                .Select(r => amazonDynamoDB.TransactGetItemsAsync(r, cancellationToken)));
+                .Select(r => amazonDynamoDB.TransactGetItemsWhenFreeAsync(r, cancellationToken)));
 
             return new TransactGetItemsResponse
             {
@@ -334,6 +399,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         }
 
         public async Task<ImmutableList<ItemRecord>> GetItemsToBackupAsync(
+            TransactionId id,
             AmazonDynamoDBRequest request,
             CancellationToken cancellationToken)
         {
@@ -363,7 +429,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                     .ToList()
             };
 
-            var getItemsResponse = await amazonDynamoDB.TransactGetItemsAsync(getItemsRequest, cancellationToken);
+            var getItemsResponse = await amazonDynamoDB.TransactGetItemsWhenFreeAsync(getItemsRequest, cancellationToken);
 
             var itemsAndTransactionStates = getItemsResponse
                 .Responses
@@ -379,7 +445,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 })
                 .ToImmutableList();
 
+            // If the lock has gone then so has the need for a backup, and the item may hold another transaction's value
             return itemsAndTransactionStates
+                .Where(v => v.TransactionState.TransactionId == id.Id)
                 .Where(v => !(v.TransactionState.IsApplied || v.TransactionState.IsTransient))
                 .Select(v => new ItemRecord(v.ItemKey, v.Item.ToImmutableDictionary(k => k.Key, v => ImmutableAttributeValue.Create(v.Value))))
                 .ToImmutableList();
@@ -442,43 +510,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 transactionState);
         }
 
-        private static Dictionary<string, AttributeValue> GetItemResponse(
-            Dictionary<string, AttributeValue> item,
-            ItemTransactionState transactionState,
-            string? projectionExpression,
-            Dictionary<string, string>? expressionAttributeNames)
-        {
-            if (transactionState.LockItemRequestAction.RequestAction == RequestAction.Delete)
-            {
-                // If the item we're getting is deleted in this transaction
-                return [];
-            }
-
-            if (transactionState.LockItemRequestAction.RequestAction == RequestAction.Get && transactionState.IsTransient)
-            {
-                // If the item has only a read lock and is transient
-                return [];
-            }
-
-            var projectedAttributeNames = projectionExpression
-                ?.Split(",")
-                .Select(v => v.Trim())
-                .Select(v =>
-                {
-                    if (expressionAttributeNames != null && expressionAttributeNames.TryGetValue(v, out var exprName) && exprName != null)
-                    {
-                        return exprName;
-                    }
-
-                    return v;
-                })
-                .ToImmutableHashSet();
-
-            return item
-                .Where(kv => projectedAttributeNames == null || projectedAttributeNames.Contains(kv.Key))
-                .ToDictionary(k => k.Key, v => v.Value);
-        }
-
         private static TransactionStateValue GetItemTransactionState(Dictionary<string, AttributeValue> item)
         {
             item.TryGetValue(ItemAttributeName.TXID.Value, out var transactionId);
@@ -509,8 +540,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                             TableName = itemRequestAction.Key.TableName,
                             Key = itemRequestAction.Key.Key.Items.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()),
                             // Fetch the Key attributes and the transaction attributes.  The key attributes are required to tell if a 'delete' operation has been fully committed
-                            ProjectionExpression = string.Join(", ", itemRequestAction.Key.Key.Items.Select(i => i.Key).Concat(ItemAttributeName.Values.Select(v => $"#{v.Value}"))),
-                            ExpressionAttributeNames = ItemAttributeName.Values.ToDictionary(k => $"#{k.Value}", v => v.Value)
+                            ProjectionExpression = string.Join(", ", GetKeyPlaceholders(itemRequestAction.Key).Concat(ItemAttributeName.Values.Select(v => $"#{v.Value}"))),
+                            ExpressionAttributeNames = WithKeyNames(itemRequestAction.Key, ItemAttributeName.Values.ToDictionary(k => $"#{k.Value}", v => v.Value))
                         }
                     })
                     .ToList()
@@ -542,106 +573,64 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             var itemKeys = await requestService.GetItemKeysAsync(updateItemRequest, cancellationToken);
             var itemKey = itemKeys.Single();
             var itemTransactionState = request.ItemTransactionStatesByKey[itemKey];
-            if (itemTransactionState.IsApplied)
+            Dictionary<string, AttributeValue>? updated = null;
+            if (!itemTransactionState.IsApplied)
             {
-                if (updateItemRequest.ReturnValues == null || updateItemRequest.ReturnValues == ReturnValue.NONE)
+                var expression = LockedExpression.Create(
+                    itemTransactionState,
+                    request.Transaction.GetId(),
+                    updateItemRequest.ConditionExpression,
+                    updateItemRequest.ExpressionAttributeNames,
+                    updateItemRequest.ExpressionAttributeValues,
+                    updateItemRequest.UpdateExpression);
+
+                var response = await amazonDynamoDB.UpdateItemAsync(new UpdateItemRequest
                 {
-                    return new UpdateItemResponse
-                    {
-                        Attributes = []
-                    };
-                }
-
-                if (updateItemRequest.ReturnValues == ReturnValue.ALL_OLD && itemTransactionState.IsTransient)
-                {
-                    // No old values for transient item
-                    return new UpdateItemResponse
-                    {
-                        Attributes = []
-                    };
-                }
-
-                if (updateItemRequest.ReturnValues == ReturnValue.ALL_OLD)
-                {
-                    throw new NotSupportedException("ReturnValue.ALL_OLD is not supported");
-                }
-
-                if (updateItemRequest.ReturnValues == ReturnValue.ALL_NEW)
-                {
-                    var itemRecord = request.ItemsToBackupByKey[itemKey];
-                    return new UpdateItemResponse
-                    {
-                        Attributes = itemRecord
-                             .AttributeValues
-                             .ToDictionary(k => k.Key, v => v.Value.ToAttributeValue())
-                    };
-                }
-
-                throw new NotSupportedException();
-            }
-
-            updateItemRequest.ConditionExpression = string.Join(" AND ", new[] {
-                $"#{ItemAttributeName.TXID.Value} = :{ItemAttributeName.TXID.Value}_expected",
-                $"attribute_not_exists(#{ItemAttributeName.APPLIED.Value})",
-                updateItemRequest.ConditionExpression
-                }.Where(s => !string.IsNullOrWhiteSpace(s)));
-
-            updateItemRequest.UpdateExpression = AddSetStatement(
-                updateItemRequest.UpdateExpression,
-                $"#{ItemAttributeName.APPLIED.Value} = :{ItemAttributeName.APPLIED.Value}");
-
-            updateItemRequest.ExpressionAttributeNames.Add($"#{ItemAttributeName.TXID.Value}", ItemAttributeName.TXID.Value);
-            updateItemRequest.ExpressionAttributeNames.Add($"#{ItemAttributeName.APPLIED.Value}", ItemAttributeName.APPLIED.Value);
-
-            updateItemRequest.ExpressionAttributeValues.Add($":{ItemAttributeName.TXID.Value}_expected", AttributeValueFactory.CreateS(request.Transaction.Id));
-            updateItemRequest.ExpressionAttributeValues.Add($":{ItemAttributeName.APPLIED.Value}", AttributeValueFactory.CreateS(TransactionConstants.BooleanTrueAttrVal));
-
-            var updateItemResponse = await amazonDynamoDB.UpdateItemAsync(updateItemRequest, cancellationToken);
-            if (updateItemRequest.ReturnValues == null || updateItemRequest.ReturnValues == ReturnValue.NONE)
-            {
-                return new UpdateItemResponse
-                {
-                    Attributes = []
-                };
-            }
-
-            if (updateItemRequest.ReturnValues == ReturnValue.ALL_OLD && itemTransactionState.IsTransient)
-            {
-                // No old values for transient item
-                return new UpdateItemResponse
-                {
-                    Attributes = []
-                };
+                    TableName = updateItemRequest.TableName,
+                    Key = Copy(updateItemRequest.Key),
+                    UpdateExpression = expression.AddApplied(updateItemRequest.UpdateExpression),
+                    ConditionExpression = expression.Condition,
+                    ExpressionAttributeNames = expression.Names,
+                    ExpressionAttributeValues = expression.Values,
+                    ReturnValues = updateItemRequest.ReturnValues,
+                    ReturnConsumedCapacity = updateItemRequest.ReturnConsumedCapacity,
+                    ReturnItemCollectionMetrics = updateItemRequest.ReturnItemCollectionMetrics,
+                    ReturnValuesOnConditionCheckFailure = updateItemRequest.ReturnValuesOnConditionCheckFailure,
+                }, cancellationToken);
+                updated = response.Attributes;
             }
 
             if (updateItemRequest.ReturnValues == ReturnValue.ALL_OLD)
             {
-                var itemRecord = request.ItemsToBackupByKey[itemKey];
-                return new UpdateItemResponse
-                {
-                    Attributes = itemRecord
-                       .AttributeValues
-                       .ToDictionary(k => k.Key, v => v.Value.ToAttributeValue())
-                };
+                return new UpdateItemResponse { Attributes = GetOldAttributes(request, itemKey) };
             }
 
             if (updateItemRequest.ReturnValues == ReturnValue.ALL_NEW)
             {
-                var (responseItem, transactionState) = GetItemRecordAndTransactionState(updateItemResponse.Attributes);
-
-                var itemResponse = GetItemResponse(
-                    responseItem,
-                    itemTransactionState,
-                    null,
-                    updateItemRequest.ExpressionAttributeNames);
-
-                return new UpdateItemResponse
-                {
-                    Attributes = itemResponse
-                };
+                updated ??= await GetLockedItemAsync(itemKey, cancellationToken);
+                return new UpdateItemResponse { Attributes = GetItemRecordAndTransactionState(updated).Item1 };
             }
 
-            throw new NotSupportedException();
+            return new UpdateItemResponse { Attributes = [] };
+        }
+
+        // The item as it was before the transaction, which is backed up unless it did not exist
+        private static Dictionary<string, AttributeValue> GetOldAttributes(ApplyRequestRequest request, ItemKey itemKey)
+        {
+            return request.ItemTransactionStatesByKey[itemKey].IsTransient
+                ? []
+                : request.ItemsToBackupByKey[itemKey].AttributeValues.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue());
+        }
+
+        private async Task<Dictionary<string, AttributeValue>> GetLockedItemAsync(ItemKey itemKey, CancellationToken cancellationToken)
+        {
+            var response = await amazonDynamoDB.GetItemAsync(new GetItemRequest
+            {
+                TableName = itemKey.TableName,
+                Key = itemKey.Key.Items.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()),
+                ConsistentRead = true,
+            }, cancellationToken);
+            return response.Item ?? [];
         }
 
         private async Task<TransactGetItemsResponse> ApplyRequestAsync(
@@ -649,142 +638,34 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             TransactGetItemsRequest transactGetItemsRequest,
             CancellationToken cancellationToken)
         {
-            var isGetRequireds = transactGetItemsRequest
+            var missing = transactGetItemsRequest
                 .TransactItems
-                .Select(transactGetItem =>
-                {
-                    var itemKey = ItemKey.Create(transactGetItem.Get.TableName, transactGetItem.Get.Key.ToImmutableDictionary());
-                    return new
-                    {
-                        ItemKey = itemKey,
-                        IsGetRequired = IsGetRequired(itemKey, request),
-                        TransactGetItem = transactGetItem
-                    };
-                })
+                .Select(i => IsMissing(request, ItemKey.Create(i.Get.TableName, i.Get.Key.ToImmutableDictionary())))
                 .ToImmutableList();
 
-            var mustGets = isGetRequireds
-                .Where(v => v.IsGetRequired)
-                .ToImmutableList();
-
-            var responses = ImmutableList<ItemResponse>.Empty;
-            if (!mustGets.IsEmpty)
+            var items = new Queue<Dictionary<string, AttributeValue>>();
+            if (missing.Contains(false))
             {
-                var transactGetItemsRequestReal = new TransactGetItemsRequest
+                var response = await amazonDynamoDB.TransactGetItemsWhenFreeAsync(new TransactGetItemsRequest
                 {
-                    TransactItems = mustGets
-                        .Select(v => v.TransactGetItem)
-                        .ToList()
-                };
-
-                var responseReal = await amazonDynamoDB.TransactGetItemsAsync(
-                    transactGetItemsRequestReal, cancellationToken);
-
-                responses = [.. responseReal.Responses];
+                    TransactItems = transactGetItemsRequest.TransactItems.Where((_, i) => !missing[i]).ToList()
+                }, cancellationToken);
+                items = new(response.Responses.Select(r => GetItemRecordAndTransactionState(r.Item).Item1));
             }
-
-            var itemsByKey = mustGets
-                .Select((v, i) =>
-                {
-                    var response = responses[i];
-                    var (itemRecord, _) = GetItemRecordAndTransactionState(response.Item);
-                    return new
-                    {
-                        v.ItemKey,
-                        ItemRecord = itemRecord,
-                    };
-                })
-                .ToImmutableDictionary(k => k.ItemKey, v => v.ItemRecord);
 
             return new TransactGetItemsResponse
             {
-                Responses = isGetRequireds
-                    .Select(v => GetItemResponse(v.ItemKey, request, v.TransactGetItem, itemsByKey))
+                Responses = missing
+                    .Select(isMissing => new ItemResponse { Item = isMissing ? [] : items.Dequeue() })
                     .ToList()
             };
         }
 
-        private static bool IsGetRequired(
-            ItemKey itemKey,
-            ApplyRequestRequest request)
+        // Whether the item does not exist as far as this transaction is concerned, although it has a row
+        private static bool IsMissing(ApplyRequestRequest request, ItemKey itemKey)
         {
-            var itemTransactionState = request.ItemTransactionStatesByKey[itemKey];
-            if (itemTransactionState.LockItemRequestAction.RequestAction == RequestAction.Delete)
-            {
-                return false;
-            }
-
-            if (itemTransactionState.LockItemRequestAction.RequestAction == RequestAction.Get && itemTransactionState.IsTransient)
-            {
-                return false;
-            }
-
-            if (request.ItemsToBackupByKey.ContainsKey(itemKey))
-            {
-                return false;
-            }
-
-            return true;
-        }
-
-        private static ItemResponse GetItemResponse(
-            ItemKey itemKey,
-            ApplyRequestRequest request,
-            TransactGetItem transactGetItem,
-            ImmutableDictionary<ItemKey, Dictionary<string, AttributeValue>> itemsByKey)
-        {
-            var itemTransactionState = request.ItemTransactionStatesByKey[itemKey];
-            if (itemTransactionState.LockItemRequestAction.RequestAction == RequestAction.Delete)
-            {
-                // If the item we're getting is deleted in this transaction
-                return new ItemResponse
-                {
-                    Item = []
-                };
-            }
-
-            if (itemTransactionState.LockItemRequestAction.RequestAction == RequestAction.Get && itemTransactionState.IsTransient)
-            {
-                // If the item has only a read lock and is transient
-                return new ItemResponse
-                {
-                    Item = []
-                };
-            }
-
-            if (request.ItemsToBackupByKey.TryGetValue(itemKey, out var item))
-            {
-                var projectedAttributeNames = transactGetItem
-                    .Get
-                    .ProjectionExpression
-                    ?.Split(",")
-                    .Select(v => v.Trim())
-                    .Select(v =>
-                    {
-                        if (transactGetItem.Get.ExpressionAttributeNames.TryGetValue(v, out var exprName))
-                        {
-                            return exprName;
-                        }
-
-                        return v;
-                    })
-                    .ToImmutableHashSet();
-
-                return new ItemResponse
-                {
-                    Item = item
-                        .AttributeValues
-                        .Where(kv =>
-                            !ItemAttributeName.Values.Contains(new ItemAttributeName(kv.Key)) &&
-                            (projectedAttributeNames == null || projectedAttributeNames.Contains(kv.Key)))
-                        .ToDictionary(k => k.Key, v => v.Value.ToAttributeValue())
-                };
-            }
-
-            return new ItemResponse
-            {
-                Item = itemsByKey[itemKey]
-            };
+            var state = request.ItemTransactionStatesByKey[itemKey];
+            return state.LockItemRequestAction.RequestAction == RequestAction.Delete || (state.IsTransient && !state.IsApplied);
         }
 
         private async Task<TransactWriteItemsResponse> ApplyRequestAsync(
@@ -805,270 +686,13 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 throw new InvalidOperationException("All items should be locked");
             }
 
-            var itemRequestDetailsByKey = itemRequestDetails.ToImmutableDictionary(k => k.Key);
-
-            var updatedTransactWriteItems = await Task.WhenAll(transactWriteItemsRequest
-                .TransactItems
-                .Select(async transactWriteItem =>
-                {
-                    if (transactWriteItem.Delete != null)
-                    {
-                        return null;
-                    }
-
-                    if (transactWriteItem.ConditionCheck != null)
-                    {
-                        if (IsSupportedConditionExpression(transactWriteItem.ConditionCheck, "attribute_not_exists"))
-                        {
-                            return new TransactWriteItem
-                            {
-                                ConditionCheck = new ConditionCheck
-                                {
-                                    TableName = transactWriteItem
-                                        .ConditionCheck
-                                        .TableName,
-                                    Key = transactWriteItem
-                                        .ConditionCheck
-                                        .Key
-                                        .ToDictionary(k => k.Key, v => Clone(v.Value)),
-                                    ConditionExpression = Combine(
-                                        $"#{ItemAttributeName.TXID.Value} = :{ItemAttributeName.TXID.Value}",
-                                        $"attribute_not_exists(#{ItemAttributeName.APPLIED.Value})",
-                                        $"attribute_exists(#{ItemAttributeName.TRANSIENT.Value})"),
-                                    ExpressionAttributeNames = transactWriteItem
-                                        .ConditionCheck
-                                        .ExpressionAttributeNames
-                                        .Concat([
-                                            new KeyValuePair<string, string>($"#{ItemAttributeName.TXID.Value}", ItemAttributeName.TXID.Value),
-                                            new KeyValuePair<string, string>($"#{ItemAttributeName.APPLIED.Value}", ItemAttributeName.APPLIED.Value),
-                                            new KeyValuePair<string, string>($"#{ItemAttributeName.TRANSIENT.Value}", ItemAttributeName.TRANSIENT.Value),
-                                         ])
-                                        .ToDictionary(k => k.Key, v => v.Value),
-                                    ExpressionAttributeValues = transactWriteItem
-                                        .ConditionCheck
-                                        .ExpressionAttributeValues
-                                        .Select(kv => new KeyValuePair<string, AttributeValue>(kv.Key, Clone(kv.Value)))
-                                        .Concat([
-                                            new KeyValuePair<string, AttributeValue>($":{ItemAttributeName.TXID.Value}", AttributeValueFactory.CreateS(request.Transaction.Id))
-                                         ])
-                                        .ToDictionary(k => k.Key, v => v.Value),
-                                    ReturnValuesOnConditionCheckFailure = transactWriteItem.ConditionCheck.ReturnValuesOnConditionCheckFailure,
-                                }
-                            };
-                        }
-
-                        if (IsSupportedConditionExpression(transactWriteItem.ConditionCheck, "attribute_exists"))
-                        {
-                            return new TransactWriteItem
-                            {
-                                ConditionCheck = new ConditionCheck
-                                {
-                                    TableName = transactWriteItem
-                                        .ConditionCheck
-                                        .TableName,
-                                    Key = transactWriteItem
-                                        .ConditionCheck
-                                        .Key
-                                        .ToDictionary(k => k.Key, v => Clone(v.Value)),
-                                    ConditionExpression = Combine(
-                                        $"#{ItemAttributeName.TXID.Value} = :{ItemAttributeName.TXID.Value}",
-                                        $"attribute_not_exists(#{ItemAttributeName.APPLIED.Value})",
-                                        $"attribute_not_exists(#{ItemAttributeName.TRANSIENT.Value})"),
-                                    ExpressionAttributeNames = transactWriteItem
-                                        .ConditionCheck
-                                        .ExpressionAttributeNames
-                                        .Concat([
-                                            new KeyValuePair<string, string>($"#{ItemAttributeName.TXID.Value}", ItemAttributeName.TXID.Value),
-                                            new KeyValuePair<string, string>($"#{ItemAttributeName.APPLIED.Value}", ItemAttributeName.APPLIED.Value),
-                                            new KeyValuePair<string, string>($"#{ItemAttributeName.TRANSIENT.Value}", ItemAttributeName.TRANSIENT.Value),
-                                         ])
-                                        .ToDictionary(k => k.Key, v => v.Value),
-                                    ExpressionAttributeValues = transactWriteItem
-                                        .ConditionCheck
-                                        .ExpressionAttributeValues
-                                        .Select(kv => new KeyValuePair<string, AttributeValue>(kv.Key, Clone(kv.Value)))
-                                        .Concat([
-                                            new KeyValuePair<string, AttributeValue>($":{ItemAttributeName.TXID.Value}", AttributeValueFactory.CreateS(request.Transaction.Id))
-                                         ])
-                                        .ToDictionary(k => k.Key, v => v.Value),
-                                    ReturnValuesOnConditionCheckFailure = transactWriteItem.ConditionCheck.ReturnValuesOnConditionCheckFailure,
-                                }
-                            };
-                        }
-
-                        throw new NotSupportedException("ConditionExpression format not supported");
-                    }
-
-                    if (transactWriteItem.Put != null)
-                    {
-                        var itemKeyAttributes = await amazonDynamoDBKeyService.CreateKeyMapAsync(
-                            transactWriteItem.Put.TableName,
-                            transactWriteItem.Put.Item.ToImmutableDictionary(),
-                            cancellationToken);
-
-                        var itemKey = ItemKey.Create(
-                            transactWriteItem.Put.TableName,
-                            itemKeyAttributes);
-
-                        var itemTransactionState = request.ItemTransactionStatesByKey[itemKey];
-
-                        var itemRequestDetail = itemRequestDetailsByKey[itemKey];
-
-                        if (itemTransactionState.IsApplied)
-                        {
-                            return new TransactWriteItem
-                            {
-                                ConditionCheck = new ConditionCheck
-                                {
-                                    TableName = itemKey
-                                        .TableName,
-                                    Key = itemKey
-                                        .Key
-                                        .Items
-                                        .ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()),
-                                    ConditionExpression = $"#{ItemAttributeName.TXID.Value}_expected = :{ItemAttributeName.TXID.Value} AND attribute_exists(#{ItemAttributeName.APPLIED.Value}_expected)",
-                                    ExpressionAttributeNames = new Dictionary<string, string> {
-                                        {$"#{ItemAttributeName.TXID.Value}_expected", ItemAttributeName.TXID.Value},
-                                        {$"#{ItemAttributeName.APPLIED.Value}_expected", ItemAttributeName.APPLIED.Value}
-                                    },
-                                    ExpressionAttributeValues = new Dictionary<string, AttributeValue> {
-                                        {$":{ItemAttributeName.TXID.Value}", AttributeValueFactory.CreateS(request.Transaction.Id)},
-                                    }
-                                }
-                            };
-                        }
-
-                        var putItem = transactWriteItem
-                            .Put
-                            .Item
-                            .Select(k => new KeyValuePair<string, AttributeValue>(k.Key, Clone(k.Value)))
-                            .Concat([
-                                new KeyValuePair<string, AttributeValue>(ItemAttributeName.TXID.Value, AttributeValueFactory.CreateS(request.Transaction.Id)),
-                                new KeyValuePair<string, AttributeValue>(ItemAttributeName.APPLIED.Value, AttributeValueFactory.CreateS(TransactionConstants.BooleanTrueAttrVal)),
-                                new KeyValuePair<string, AttributeValue>(ItemAttributeName.DATE.Value, AttributeValueFactory.CreateN(DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture))),
-                            ])
-                            .ToDictionary(k => k.Key, v => v.Value);
-
-                        if (itemTransactionState.IsTransient)
-                        {
-                            putItem.Add(ItemAttributeName.TRANSIENT.Value, AttributeValueFactory.CreateS(TransactionConstants.BooleanTrueAttrVal));
-                        }
-
-                        return new TransactWriteItem
-                        {
-                            Put = new Put
-                            {
-                                TableName = transactWriteItem
-                                    .Put
-                                    .TableName,
-                                Item = putItem,
-                                ConditionExpression = CombinePreLockCondition(
-                                    $"#{ItemAttributeName.TXID.Value} = :{ItemAttributeName.TXID.Value} AND attribute_not_exists(#{ItemAttributeName.APPLIED.Value})",
-                                    itemRequestDetail,
-                                    itemTransactionState),
-                                ExpressionAttributeNames = transactWriteItem
-                                    .Put
-                                    .ExpressionAttributeNames
-                                    .Concat([
-                                        new KeyValuePair<string, string>($"#{ItemAttributeName.TXID.Value}", ItemAttributeName.TXID.Value),
-                                        new KeyValuePair<string, string>($"#{ItemAttributeName.APPLIED.Value}", ItemAttributeName.APPLIED.Value),
-                                    ])
-                                    .ToDictionary(k => k.Key, v => v.Value),
-                                ExpressionAttributeValues = transactWriteItem
-                                        .Put
-                                        .ExpressionAttributeValues
-                                        .Select(kv => new KeyValuePair<string, AttributeValue>(kv.Key, Clone(kv.Value)))
-                                        .Concat([
-                                            new KeyValuePair<string, AttributeValue>($":{ItemAttributeName.TXID.Value}", AttributeValueFactory.CreateS(request.Transaction.Id))
-                                         ])
-                                        .ToDictionary(k => k.Key, v => v.Value),
-                                ReturnValuesOnConditionCheckFailure = transactWriteItem.Put.ReturnValuesOnConditionCheckFailure,
-                            }
-                        };
-                    }
-
-                    if (transactWriteItem.Update != null)
-                    {
-                        var itemKey = ItemKey.Create(
-                            transactWriteItem.Update.TableName,
-                            transactWriteItem.Update.Key.ToImmutableDictionary());
-
-                        var itemTransactionState = request.ItemTransactionStatesByKey[itemKey];
-                        if (itemTransactionState.IsApplied)
-                        {
-                            return new TransactWriteItem
-                            {
-                                ConditionCheck = new ConditionCheck
-                                {
-                                    TableName = itemKey
-                                        .TableName,
-                                    Key = itemKey
-                                        .Key
-                                        .Items
-                                        .ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()),
-                                    ConditionExpression = $"#{ItemAttributeName.TXID.Value}_expected = :{ItemAttributeName.TXID.Value} AND attribute_exists(#{ItemAttributeName.APPLIED.Value}_expected)",
-                                    ExpressionAttributeNames = new Dictionary<string, string> {
-                                        {$"#{ItemAttributeName.TXID.Value}_expected", ItemAttributeName.TXID.Value},
-                                        {$"#{ItemAttributeName.APPLIED.Value}_expected", ItemAttributeName.APPLIED.Value}
-                                    },
-                                    ExpressionAttributeValues = new Dictionary<string, AttributeValue> {
-                                        {$":{ItemAttributeName.TXID.Value}", AttributeValueFactory.CreateS(request.Transaction.Id)},
-                                    }
-                                }
-                            };
-                        }
-
-                        return new TransactWriteItem
-                        {
-                            Update = new Update
-                            {
-                                TableName = transactWriteItem
-                                    .Update
-                                    .TableName,
-                                Key = itemKey
-                                    .Key
-                                    .Items
-                                    .ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()),
-                                ConditionExpression = string.Join(" AND ",
-                                    new[] {
-                                        $"#{ItemAttributeName.TXID.Value} = :{ItemAttributeName.TXID.Value}_expected",
-                                        $"attribute_not_exists(#{ItemAttributeName.APPLIED.Value})",
-                                        transactWriteItem.Update.ConditionExpression
-                                    }.Where(s => !string.IsNullOrWhiteSpace(s))),
-                                UpdateExpression = AddSetStatement(
-                                    transactWriteItem.Update.UpdateExpression,
-                                    $"#{ItemAttributeName.APPLIED.Value} = :{ItemAttributeName.APPLIED.Value}"),
-                                ExpressionAttributeNames = transactWriteItem
-                                    .Update
-                                    .ExpressionAttributeNames
-                                    .Concat([
-                                        new KeyValuePair<string, string>($"#{ItemAttributeName.TXID.Value}", ItemAttributeName.TXID.Value),
-                                        new KeyValuePair<string, string>($"#{ItemAttributeName.APPLIED.Value}", ItemAttributeName.APPLIED.Value),
-                                    ])
-                                    .ToDictionary(k => k.Key, v => v.Value),
-                                ExpressionAttributeValues = transactWriteItem
-                                        .Update
-                                        .ExpressionAttributeValues
-                                        .Select(kv => new KeyValuePair<string, AttributeValue>(kv.Key, Clone(kv.Value)))
-                                        .Concat([
-                                            new KeyValuePair<string, AttributeValue>($":{ItemAttributeName.TXID.Value}_expected", AttributeValueFactory.CreateS(request.Transaction.Id)),
-                                            new KeyValuePair<string, AttributeValue>($":{ItemAttributeName.APPLIED.Value}", AttributeValueFactory.CreateS(TransactionConstants.BooleanTrueAttrVal))
-                                         ])
-                                        .ToDictionary(k => k.Key, v => v.Value),
-                                ReturnValuesOnConditionCheckFailure = transactWriteItem
-                                        .Update
-                                        .ReturnValuesOnConditionCheckFailure,
-                            }
-                        };
-                    }
-
-                    throw new NotSupportedException();
-                }));
-
             var applyRequest = new TransactWriteItemsRequest
             {
-                TransactItems = updatedTransactWriteItems
-                    .Where(v => v != null)
+                TransactItems = transactWriteItemsRequest
+                    .TransactItems
+                    .Select((item, i) => ToApplyTransactWriteItem(
+                        request.Transaction.GetId(), request.ItemTransactionStatesByKey[itemRequestDetails[i].Key], item))
+                    .WhereNotNull()
                     .ToList()
             };
 
@@ -1081,116 +705,151 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             return await amazonDynamoDB.TransactWriteItemsAsync(applyRequest, cancellationToken);
         }
 
-        private static bool IsSupportedConditionExpression(ConditionCheck conditionCheck, string conditionExpressionFunction)
+        private static TransactWriteItem? ToApplyTransactWriteItem(TransactionId id, ItemTransactionState state, TransactWriteItem item)
         {
-            return conditionCheck.Key.Keys.Any(key => conditionCheck.ConditionExpression == $"{conditionExpressionFunction}({key})");
-        }
-
-        private static string CombinePreLockCondition(
-            string conditionExpression,
-            ItemRequestDetail itemRequestDetail,
-            ItemTransactionState itemTransactionState)
-        {
-            if (string.IsNullOrWhiteSpace(itemRequestDetail.ConditionExpression))
+            if (state.IsApplied)
             {
-                return conditionExpression;
-            }
-
-            // TODO TODO TODO DODGY ??? This is stopping updates ???
-            // if (itemRequestDetail.ConditionExpression.Contains(" AND ") || itemRequestDetail.ConditionExpression.Contains(" OR "))
-            // {
-            //     throw new NotSupportedException("Condition expressions with AND or OR are not supported");
-            // }
-
-            if (itemRequestDetail.Key.Key.Items.Where(item => itemRequestDetail.ConditionExpression.Contains($"attribute_not_exists({item.Key})")).Any())
-            {
-                // Check the locked item is transient
-                if (!itemTransactionState.IsTransient)
+                var applied = LockedExpression.AlreadyApplied(id);
+                return new TransactWriteItem
                 {
-                    throw new InvalidOperationException("The request condition is not satisfied");
-                }
-
-                // Remove the original condition expression
-                return conditionExpression;
+                    ConditionCheck = new ConditionCheck
+                    {
+                        TableName = state.Key.TableName,
+                        Key = state.Key.Key.Items.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()),
+                        ConditionExpression = applied.Condition,
+                        ExpressionAttributeNames = applied.Names,
+                        ExpressionAttributeValues = applied.Values,
+                    }
+                };
             }
 
-            return $"({conditionExpression}) AND ({itemRequestDetail.ConditionExpression})";
-        }
-
-        private static AttributeValue Clone(AttributeValue value)
-        {
-            if (value.S != null)
+            if (item.Delete != null)
             {
-                return AttributeValueFactory.CreateS(value.S);
+                return ToApplyDelete(
+                    id,
+                    state,
+                    item.Delete.ConditionExpression,
+                    item.Delete.ExpressionAttributeNames,
+                    item.Delete.ExpressionAttributeValues,
+                    item.Delete.ReturnValuesOnConditionCheckFailure);
             }
 
-            if (value.N != null)
+            if (item.ConditionCheck != null)
             {
-                return AttributeValueFactory.CreateN(value.N);
+                var expression = LockedExpression.Create(
+                    state,
+                    id,
+                    item.ConditionCheck.ConditionExpression,
+                    item.ConditionCheck.ExpressionAttributeNames,
+                    item.ConditionCheck.ExpressionAttributeValues);
+                return ToConditionCheck(state.Key, expression, item.ConditionCheck.ReturnValuesOnConditionCheckFailure);
             }
 
-            if (value.IsBOOLSet)
+            if (item.Put != null)
             {
-                return AttributeValueFactory.CreateBOOL(value.BOOL);
+                var expression = LockedExpression.Create(
+                    state,
+                    id,
+                    item.Put.ConditionExpression,
+                    item.Put.ExpressionAttributeNames,
+                    item.Put.ExpressionAttributeValues);
+                return new TransactWriteItem
+                {
+                    Put = new Put
+                    {
+                        TableName = item.Put.TableName,
+                        Item = GetAppliedItem(id, state, item.Put.Item),
+                        ConditionExpression = expression.Condition,
+                        ExpressionAttributeNames = expression.Names,
+                        ExpressionAttributeValues = expression.Values,
+                        ReturnValuesOnConditionCheckFailure = item.Put.ReturnValuesOnConditionCheckFailure,
+                    }
+                };
             }
 
-            if (value.B != null)
+            if (item.Update != null)
             {
-                return AttributeValueFactory.CreateB(
-                    new MemoryStream(value.B.ToArray()));
-            }
-
-            if (value.BS != null && value.BS.Count > 0)
-            {
-                return AttributeValueFactory.CreateBS(
-                    value.BS.Select(v => new MemoryStream(v.ToArray())).ToList());
-            }
-
-            if (value.NS != null && value.NS.Count > 0)
-            {
-                return AttributeValueFactory.CreateNS(
-                    value.NS.Select(v => v).ToList());
-            }
-
-            if (value.SS != null && value.SS.Count > 0)
-            {
-                return AttributeValueFactory.CreateSS(
-                    value.SS.Select(v => v).ToList());
-            }
-
-            if (value.IsLSet && value.L != null)
-            {
-                return AttributeValueFactory.CreateL(value.L.Select(Clone).ToList());
-            }
-
-            if (value.IsMSet)
-            {
-                return AttributeValueFactory.CreateM(value.M.ToDictionary(k => k.Key, v => Clone(v.Value)));
-            }
-
-            if (value.NULL)
-            {
-                return AttributeValueFactory.CreateNULL(value.NULL);
+                var expression = LockedExpression.Create(
+                    state,
+                    id,
+                    item.Update.ConditionExpression,
+                    item.Update.ExpressionAttributeNames,
+                    item.Update.ExpressionAttributeValues,
+                    item.Update.UpdateExpression);
+                return new TransactWriteItem
+                {
+                    Update = new Update
+                    {
+                        TableName = item.Update.TableName,
+                        Key = Copy(item.Update.Key),
+                        UpdateExpression = expression.AddApplied(item.Update.UpdateExpression),
+                        ConditionExpression = expression.Condition,
+                        ExpressionAttributeNames = expression.Names,
+                        ExpressionAttributeValues = expression.Values,
+                        ReturnValuesOnConditionCheckFailure = item.Update.ReturnValuesOnConditionCheckFailure,
+                    }
+                };
             }
 
             throw new NotSupportedException();
         }
 
-        private static string AddSetStatement(
-            string existingUpdateStatement,
-            string newSetStatement)
+        // Items are deleted when the lock is released, so until then there is only the condition to check
+        private static TransactWriteItem? ToApplyDelete(
+            TransactionId id,
+            ItemTransactionState state,
+            string? conditionExpression,
+            Dictionary<string, string>? names,
+            Dictionary<string, AttributeValue>? values,
+            ReturnValuesOnConditionCheckFailure? returnValuesOnConditionCheckFailure)
         {
-            if (string.IsNullOrWhiteSpace(existingUpdateStatement))
+            return string.IsNullOrWhiteSpace(conditionExpression)
+                ? null
+                : ToConditionCheck(
+                    state.Key,
+                    LockedExpression.Create(state, id, conditionExpression, names, values),
+                    returnValuesOnConditionCheckFailure);
+        }
+
+        private static TransactWriteItem ToConditionCheck(
+            ItemKey itemKey,
+            LockedExpression expression,
+            ReturnValuesOnConditionCheckFailure? returnValuesOnConditionCheckFailure)
+        {
+            return new TransactWriteItem
             {
-                return $"SET {newSetStatement}";
+                ConditionCheck = new ConditionCheck
+                {
+                    TableName = itemKey.TableName,
+                    Key = itemKey.Key.Items.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()),
+                    ConditionExpression = expression.Condition,
+                    ExpressionAttributeNames = expression.Names,
+                    ExpressionAttributeValues = expression.Values,
+                    ReturnValuesOnConditionCheckFailure = returnValuesOnConditionCheckFailure,
+                }
+            };
+        }
+
+        // A put replaces the whole item, so has to include the lock
+        private static Dictionary<string, AttributeValue> GetAppliedItem(
+            TransactionId id, ItemTransactionState state, Dictionary<string, AttributeValue> item)
+        {
+            var date = state.LastUpdatedDate ?? DateTime.UtcNow;
+            var appliedItem = Copy(item);
+            appliedItem.Add(ItemAttributeName.TXID.Value, AttributeValueFactory.CreateS(id.Id));
+            appliedItem.Add(ItemAttributeName.APPLIED.Value, AttributeValueFactory.CreateS(TransactionConstants.BooleanTrueAttrVal));
+            appliedItem.Add(ItemAttributeName.DATE.Value, AttributeValueFactory.CreateN(date.Ticks.ToString(CultureInfo.InvariantCulture)));
+            if (state.IsTransient)
+            {
+                appliedItem.Add(ItemAttributeName.TRANSIENT.Value, AttributeValueFactory.CreateS(TransactionConstants.BooleanTrueAttrVal));
             }
 
-            if (existingUpdateStatement.Contains("SET"))
-            {
-                return string.Join(", ", [existingUpdateStatement, newSetStatement]);
-            }
+            return appliedItem;
+        }
 
-            throw new NotSupportedException("Adding to this type of UpdateStatement is not supported");
+        private static Dictionary<string, AttributeValue> Copy(Dictionary<string, AttributeValue> attributes)
+        {
+            return attributes.ToDictionary(k => k.Key, v => LockedExpression.Copy(v.Value));
         }
 
         private async Task<PutItemResponse> ApplyRequestAsync(
@@ -1201,150 +860,64 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             var itemKeys = await requestService.GetItemKeysAsync(putItemRequest, cancellationToken);
             var itemKey = itemKeys.Single();
             var itemTransactionState = request.ItemTransactionStatesByKey[itemKey];
-            request.ItemsToBackupByKey.TryGetValue(itemKey, out var itemRecord);
-            var item = putItemRequest.Item.ToImmutableDictionary();
-            if (itemTransactionState.IsApplied)
+            if (!itemTransactionState.IsApplied)
             {
-                if (putItemRequest.ReturnValues == null || putItemRequest.ReturnValues == ReturnValue.NONE)
+                var expression = LockedExpression.Create(
+                    itemTransactionState,
+                    request.Transaction.GetId(),
+                    putItemRequest.ConditionExpression,
+                    putItemRequest.ExpressionAttributeNames,
+                    putItemRequest.ExpressionAttributeValues);
+
+                await amazonDynamoDB.PutItemAsync(new PutItemRequest
                 {
-                    return new PutItemResponse
-                    {
-                        Attributes = []
-                    };
-                }
-
-                if (putItemRequest.ReturnValues == ReturnValue.ALL_OLD && itemTransactionState.IsTransient)
-                {
-                    // No old values for transient item
-                    return new PutItemResponse
-                    {
-                        Attributes = []
-                    };
-                }
-
-                if (putItemRequest.ReturnValues == ReturnValue.ALL_OLD)
-                {
-                    throw new NotSupportedException("ReturnValue.ALL_OLD is not supported");
-                }
-
-                if (putItemRequest.ReturnValues == ReturnValue.ALL_NEW)
-                {
-                    if (itemRecord == null)
-                    {
-                        throw new NotSupportedException("ReturnValue.ALL_NEW when ItemRecord is not available in a backup is not supported");
-                    }
-
-                    return new PutItemResponse
-                    {
-                        Attributes = itemRecord
-                             .AttributeValues
-                             .ToDictionary(k => k.Key, v => v.Value.ToAttributeValue())
-                    };
-                }
-
-                throw new NotSupportedException();
+                    TableName = putItemRequest.TableName,
+                    Item = GetAppliedItem(request.Transaction.GetId(), itemTransactionState, putItemRequest.Item),
+                    ConditionExpression = expression.Condition,
+                    ExpressionAttributeNames = expression.Names,
+                    ExpressionAttributeValues = expression.Values,
+                    ReturnConsumedCapacity = putItemRequest.ReturnConsumedCapacity,
+                    ReturnItemCollectionMetrics = putItemRequest.ReturnItemCollectionMetrics,
+                    ReturnValuesOnConditionCheckFailure = putItemRequest.ReturnValuesOnConditionCheckFailure,
+                }, cancellationToken);
             }
 
-            // Add the lock id and "is transient" flags to the put request (put replaces) 
-            putItemRequest.Item.Add(ItemAttributeName.TXID.Value, AttributeValueFactory.CreateS(request.Transaction.Id));
-            putItemRequest.Item.Add(ItemAttributeName.APPLIED.Value, AttributeValueFactory.CreateS(TransactionConstants.BooleanTrueAttrVal));
-            if (itemTransactionState.IsTransient)
+            return new PutItemResponse
             {
-                putItemRequest.Item.Add(ItemAttributeName.TRANSIENT.Value, AttributeValueFactory.CreateS(TransactionConstants.BooleanTrueAttrVal));
-            }
-            if (itemTransactionState.LastUpdatedDate.HasValue)
-            {
-                putItemRequest.Item.Add(ItemAttributeName.DATE.Value, AttributeValueFactory.CreateN(itemTransactionState.LastUpdatedDate.Value.Ticks.ToString(CultureInfo.InvariantCulture)));
-            }
-            putItemRequest.ConditionExpression = Combine(
-                $"#{ItemAttributeName.TXID.Value} = :{ItemAttributeName.TXID.Value}",
-                $"attribute_not_exists(#{ItemAttributeName.APPLIED.Value})",
-                putItemRequest.ConditionExpression);
-            putItemRequest.ExpressionAttributeNames.Add($"#{ItemAttributeName.TXID.Value}", ItemAttributeName.TXID.Value);
-            putItemRequest.ExpressionAttributeNames.Add($"#{ItemAttributeName.APPLIED.Value}", ItemAttributeName.APPLIED.Value);
-            putItemRequest.ExpressionAttributeValues.Add($":{ItemAttributeName.TXID.Value}", AttributeValueFactory.CreateS(request.Transaction.Id));
-            putItemRequest.ReturnValues = putItemRequest.GetReturnValues() ?? ReturnValue.NONE;
-
-            var putItemResponse = await amazonDynamoDB.PutItemAsync(putItemRequest, cancellationToken);
-            if (putItemRequest.ReturnValues == null || putItemRequest.ReturnValues == ReturnValue.NONE)
-            {
-                return new PutItemResponse
-                {
-                    Attributes = []
-                };
-            }
-
-            if (putItemRequest.ReturnValues == ReturnValue.ALL_OLD && itemTransactionState.IsTransient)
-            {
-                // No old values for transient item
-                return new PutItemResponse
-                {
-                    Attributes = []
-                };
-            }
-
-            if (putItemRequest.ReturnValues == ReturnValue.ALL_OLD)
-            {
-                return new PutItemResponse
-                {
-                    Attributes = itemRecord?.AttributeValues.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue())
-                        ?? []
-                };
-            }
-
-            if (putItemRequest.ReturnValues == ReturnValue.ALL_NEW)
-            {
-                var (responseItem, transactionState) = GetItemRecordAndTransactionState(putItemResponse.Attributes);
-
-                return new PutItemResponse
-                {
-                    Attributes = GetItemResponse(
-                        responseItem,
-                        itemTransactionState,
-                        null,
-                        putItemRequest.ExpressionAttributeNames)
-                };
-            }
-
-            throw new NotSupportedException();
+                Attributes = putItemRequest.ReturnValues == ReturnValue.ALL_OLD ? GetOldAttributes(request, itemKey) : []
+            };
         }
 
-        private static string Combine(params string?[] expressions)
-        {
-            return string.Join(" AND ", expressions.Where(e => !string.IsNullOrWhiteSpace(e)).Select(e => e?.Trim()));
-        }
-
-        private static DeleteItemResponse ApplyRequest(
+        private async Task<DeleteItemResponse> ApplyRequestAsync(
             ApplyRequestRequest request,
-            DeleteItemRequest deleteItemRequest)
+            DeleteItemRequest deleteItemRequest,
+            CancellationToken cancellationToken)
         {
-            // No op for the apply part
             var itemKey = ItemKey.Create(deleteItemRequest.TableName, deleteItemRequest.Key.ToImmutableDictionary());
-            var returnValues = deleteItemRequest.GetReturnValues() ?? ReturnValue.NONE;
-            var transactionState = request.ItemTransactionStatesByKey[itemKey];
-            if (returnValues == ReturnValue.ALL_OLD && transactionState.IsTransient)
+            var check = ToApplyDelete(
+                request.Transaction.GetId(),
+                request.ItemTransactionStatesByKey[itemKey],
+                deleteItemRequest.ConditionExpression,
+                deleteItemRequest.ExpressionAttributeNames,
+                deleteItemRequest.ExpressionAttributeValues,
+                deleteItemRequest.ReturnValuesOnConditionCheckFailure);
+
+            if (check != null)
             {
-                return new DeleteItemResponse
+                try
                 {
-                    Attributes = []
-                };
+                    await amazonDynamoDB.TransactWriteItemsAsync(new TransactWriteItemsRequest { TransactItems = [check] }, cancellationToken);
+                }
+                catch (TransactionCanceledException ex) when (ex.CancellationReasons?.FirstOrDefault()?.Code == ConditionalCheckFailed)
+                {
+                    // As if the item had been deleted now
+                    throw new ConditionalCheckFailedException("The conditional request failed", ex) { Item = ex.CancellationReasons[0].Item };
+                }
             }
 
-            if (returnValues == ReturnValue.ALL_OLD)
-            {
-                // Deletes are left alone in apply, so return the locked item
-                return new DeleteItemResponse
-                {
-                    Attributes = request.ItemsToBackupByKey[itemKey]
-                        .AttributeValues
-                        .ToDictionary(k => k.Key, v => v.Value.ToAttributeValue())
-                };
-            }
-
-            // In the case of NONE or ALL_NEW, it doesn't matter - item is (being) deleted.
             return new DeleteItemResponse
             {
-                Attributes = []
+                Attributes = deleteItemRequest.ReturnValues == ReturnValue.ALL_OLD ? GetOldAttributes(request, itemKey) : []
             };
         }
 
@@ -1354,61 +927,38 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             CancellationToken cancellationToken)
         {
             var itemKey = ItemKey.Create(getItemRequest.TableName, getItemRequest.Key.ToImmutableDictionary());
-            var itemTransactionState = request.ItemTransactionStatesByKey[itemKey];
-            if (itemTransactionState.LockItemRequestAction.RequestAction == RequestAction.Delete)
+            if (IsMissing(request, itemKey))
             {
-                // If the item we're getting is deleted in this transaction
-                return new GetItemResponse
-                {
-                    Item = []
-                };
+                return new GetItemResponse { Item = [] };
             }
 
-            if (itemTransactionState.LockItemRequestAction.RequestAction == RequestAction.Get && itemTransactionState.IsTransient)
+            // Otherwise it could return the item as it was before it was locked
+            var response = await amazonDynamoDB.GetItemAsync(new GetItemRequest
             {
-                // If the item has only a read lock and is transient
-                return new GetItemResponse
-                {
-                    Item = []
-                };
+                TableName = getItemRequest.TableName,
+                Key = getItemRequest.Key,
+                ProjectionExpression = getItemRequest.ProjectionExpression,
+                ExpressionAttributeNames = getItemRequest.ExpressionAttributeNames,
+                ReturnConsumedCapacity = getItemRequest.ReturnConsumedCapacity,
+                ConsistentRead = true,
+            }, cancellationToken);
+            return new GetItemResponse { Item = GetItemRecordAndTransactionState(response.Item ?? []).Item1 };
+        }
+
+        // Key attributes may have names that cannot be used in expressions, such as reserved words
+        private static IEnumerable<string> GetKeyPlaceholders(ItemKey itemKey)
+        {
+            return itemKey.Key.Items.Select((_, i) => $"#_Key{i}");
+        }
+
+        private static Dictionary<string, string> WithKeyNames(ItemKey itemKey, Dictionary<string, string> names)
+        {
+            foreach (var (placeholder, attribute) in GetKeyPlaceholders(itemKey).Zip(itemKey.Key.Items))
+            {
+                names.Add(placeholder, attribute.Key);
             }
 
-            if (request.ItemsToBackupByKey.TryGetValue(itemKey, out var item))
-            {
-                var projectedAttributeNames = getItemRequest
-                    .ProjectionExpression
-                    ?.Split(",")
-                    .Select(v => v.Trim())
-                    .Select(v =>
-                    {
-                        if (getItemRequest.ExpressionAttributeNames.TryGetValue(v, out var exprName))
-                        {
-                            return exprName;
-                        }
-
-                        return v;
-                    })
-                    .ToImmutableHashSet();
-
-                return new GetItemResponse
-                {
-                    Item = item
-                        .AttributeValues
-                        .Where(kv =>
-                            !ItemAttributeName.Values.Contains(new ItemAttributeName(kv.Key)) &&
-                            (projectedAttributeNames == null || projectedAttributeNames.Contains(kv.Key)))
-                        .ToDictionary(k => k.Key, v => v.Value.ToAttributeValue())
-                };
-            }
-
-            var response = await amazonDynamoDB.GetItemAsync(getItemRequest, cancellationToken);
-            return new GetItemResponse
-            {
-                Item = response
-                    .Item
-                    .Where(kv => !ItemAttributeName.Values.Contains(new ItemAttributeName(kv.Key)))
-                    .ToDictionary(k => k.Key, v => v.Value)
-            };
+            return names;
         }
 
         private static TransactWriteItem GetAcquireLockRequest(
@@ -1425,8 +975,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 throw new ArgumentException("LastUpdatedDate must be specified", nameof(itemTransactionState));
             }
 
-            var itemExists = $"{string.Join(" AND ", itemTransactionState.Key.Key.Items.Select(k => $"attribute_exists(#{k.Key})"))}";
-            var itemNotExists = $"{string.Join(" AND ", itemTransactionState.Key.Key.Items.Select(k => $"attribute_not_exists(#{k.Key})"))}";
+            var itemExists = $"{string.Join(" AND ", GetKeyPlaceholders(itemTransactionState.Key).Select(k => $"attribute_exists({k})"))}";
+            var itemNotExists = $"{string.Join(" AND ", GetKeyPlaceholders(itemTransactionState.Key).Select(k => $"attribute_not_exists({k})"))}";
             var itemLockedByUs = $"#{ItemAttributeName.TXID.Value} = :{ItemAttributeName.TXID.Value}";
             var itemNotLockedByAny = $"attribute_not_exists(#{ItemAttributeName.TXID.Value})";
 
@@ -1448,16 +998,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                         Key = itemTransactionState.Key.Key.Items.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()),
                         ConditionExpression = $"({itemExists}) AND {itemAppliedCondition} AND {itemTransientCondition} AND ({itemNotLockedByAny} OR {itemLockedByUs})",
                         UpdateExpression = $"SET #{ItemAttributeName.TXID.Value} = :{ItemAttributeName.TXID.Value}, #{ItemAttributeName.DATE.Value} = :{ItemAttributeName.DATE.Value}",
-                        ExpressionAttributeNames = itemTransactionState
-                            .Key.Key.Items
-                            .Select(k => new KeyValuePair<string, string>($"#{k.Key}", k.Key))
-                            .Concat([
-                                new KeyValuePair<string, string>($"#{ItemAttributeName.TXID.Value}", ItemAttributeName.TXID.Value),
-                                new KeyValuePair<string, string>($"#{ItemAttributeName.DATE.Value}", ItemAttributeName.DATE.Value),
-                                new KeyValuePair<string, string>($"#{ItemAttributeName.APPLIED.Value}", ItemAttributeName.APPLIED.Value),
-                                new KeyValuePair<string, string>($"#{ItemAttributeName.TRANSIENT.Value}", ItemAttributeName.TRANSIENT.Value),
-                        ])
-                            .ToDictionary(k => k.Key, v => v.Value),
+                        ExpressionAttributeNames = WithKeyNames(
+                            itemTransactionState.Key, ItemAttributeName.Values.ToDictionary(k => $"#{k.Value}", v => v.Value)),
                         ExpressionAttributeValues = new Dictionary<string, AttributeValue>
                             {
                                 {$":{ItemAttributeName.TXID.Value}", AttributeValueFactory.CreateS(itemTransactionState.TransactionId)},
@@ -1483,15 +1025,15 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                         ])
                         .ToDictionary(k => k.Key, v => v.Value),
                     ConditionExpression = itemNotExists,
-                    ExpressionAttributeNames = itemTransactionState
-                        .Key.Key.Items
-                        .Select(k => new KeyValuePair<string, string>($"#{k.Key}", k.Key))
-                        .ToDictionary(k => k.Key, v => v.Value),
+                    ExpressionAttributeNames = WithKeyNames(itemTransactionState.Key, []),
                     ReturnValuesOnConditionCheckFailure = ReturnValuesOnConditionCheckFailure.ALL_OLD,
                 }
             };
         }
 
+        // The decision is GuardedRelease in src/Verification/LockDecision.dfy, from which its C# is generated. This only
+        // converts to and from it, which LockReleaseConformanceTests checks for every input.
+        // The state may be out of date, so every write is conditional on the transaction still holding the lock.
         private static TransactWriteItem? ToReleaseLockTransactWriteItem(
             TransactionId id,
             ItemKey itemKey,
@@ -1499,96 +1041,100 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             bool rollback,
             ItemRecord? rollbackImage)
         {
-            var isGet = itemTransactionState.LockItemRequestAction.RequestAction is RequestAction.Get or
-                        RequestAction.ConditionCheck;
+            var decision = Verified.LockDecision.__default.GuardedRelease(
+                ToVerifiedAction(itemTransactionState.LockItemRequestAction.RequestAction),
+                rollback,
+                ToVerifiedSnapshot(id, itemTransactionState),
+                rollbackImage != null);
 
-            var isTransientGet = itemTransactionState.IsTransient && isGet;
-            var isTransientRollback = itemTransactionState.IsTransient && rollback;
-            if (isTransientGet || isTransientRollback)
+            return decision switch
             {
-                return new TransactWriteItem
+                Verified.LockDecision.Write_Skip => null,
+                Verified.LockDecision.Write_DeleteRow delete => ToReleaseLockDelete(id, itemKey, delete.dtor_ifTransient),
+                Verified.LockDecision.Write_Unlock unlock => ToReleaseLockUpdate(id, itemKey, unlock.dtor_ifNotApplied),
+                Verified.LockDecision.Write_RestoreImage when rollbackImage != null => ToReleaseLockPut(id, itemKey, rollbackImage),
+                Verified.LockDecision.Write_Unsupported => throw new NotSupportedException("Rollback without backup image not supported"),
+                _ => throw new UnreachableException("GuardedRelease is proved not to return this"),
+            };
+        }
+
+        internal static Verified.LockDecision._IAction ToVerifiedAction(RequestAction action)
+        {
+            return action switch
+            {
+                RequestAction.Get => Verified.LockDecision.Action.create_Get(),
+                RequestAction.ConditionCheck => Verified.LockDecision.Action.create_ConditionCheck(),
+                RequestAction.Put => Verified.LockDecision.Action.create_Put(),
+                RequestAction.Update => Verified.LockDecision.Action.create_Update(),
+                RequestAction.Delete => Verified.LockDecision.Action.create_Delete(),
+                _ => throw new NotSupportedException($"Request action {action} not supported"),
+            };
+        }
+
+        private static Verified.LockDecision._ISnapshot ToVerifiedSnapshot(TransactionId id, ItemTransactionState state)
+        {
+            var owner = state.TransactionId == null
+                ? Verified.LockDecision.Option<Verified.LockDecision._IOwner>.create_None()
+                : Verified.LockDecision.Option<Verified.LockDecision._IOwner>.create_Some(
+                    state.TransactionId == id.Id
+                        ? Verified.LockDecision.Owner.create_Us()
+                        : Verified.LockDecision.Owner.create_Them());
+
+            return Verified.LockDecision.Snapshot.create(state.Exists, owner, state.IsApplied, state.IsTransient);
+        }
+
+        private static TransactWriteItem ToReleaseLockDelete(TransactionId id, ItemKey itemKey, bool ifTransient)
+        {
+            var names = new Dictionary<string, string> {
+                { $"#{ItemAttributeName.TXID.Value}", ItemAttributeName.TXID.Value }
+            };
+
+            var condition = $"#{ItemAttributeName.TXID.Value} = :{ItemAttributeName.TXID.Value}_expected";
+            if (ifTransient)
+            {
+                names.Add($"#{ItemAttributeName.TRANSIENT.Value}", ItemAttributeName.TRANSIENT.Value);
+                condition += $" AND attribute_exists(#{ItemAttributeName.TRANSIENT.Value})";
+            }
+
+            return new TransactWriteItem
+            {
+                Delete = new Delete
                 {
-                    Delete = new Delete
-                    {
-                        TableName = itemKey.TableName,
-                        Key = itemKey.Key.Items.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()),
-                        ConditionExpression = $"#{ItemAttributeName.TXID.Value} = :{ItemAttributeName.TXID.Value}_expected AND attribute_exists(#{ItemAttributeName.TRANSIENT.Value})",
-                        ExpressionAttributeNames = new Dictionary<string, string> {
-                            { $"#{ItemAttributeName.TXID.Value}", ItemAttributeName.TXID.Value },
-                            { $"#{ItemAttributeName.TRANSIENT.Value}", ItemAttributeName.TRANSIENT.Value }
-                        },
-                        ExpressionAttributeValues = new Dictionary<string, AttributeValue> {
-                            { $":{ItemAttributeName.TXID.Value}_expected", AttributeValueFactory.CreateS(id.Id)},
-                        }
+                    TableName = itemKey.TableName,
+                    Key = itemKey.Key.Items.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()),
+                    ConditionExpression = condition,
+                    ExpressionAttributeNames = names,
+                    ExpressionAttributeValues = new Dictionary<string, AttributeValue> {
+                        { $":{ItemAttributeName.TXID.Value}_expected", AttributeValueFactory.CreateS(id.Id)},
                     }
-                };
-            }
+                }
+            };
+        }
 
-            if (itemTransactionState.LockItemRequestAction.RequestAction == RequestAction.Delete && !rollback && !itemTransactionState.Exists)
+        private static TransactWriteItem ToReleaseLockPut(TransactionId id, ItemKey itemKey, ItemRecord rollbackImage)
+        {
+            return new TransactWriteItem
             {
-                // A delete op which has already been carried out
-                return null;
-            }
-
-            // further action
-            if (itemTransactionState.LockItemRequestAction.RequestAction == RequestAction.Delete && !rollback)
-            {
-                return new TransactWriteItem
+                Put = new Put
                 {
-                    Delete = new Delete
-                    {
-                        TableName = itemKey.TableName,
-                        Key = itemKey.Key.Items.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()),
-                        ConditionExpression = $"#{ItemAttributeName.TXID.Value} = :{ItemAttributeName.TXID.Value}_expected",
-                        ExpressionAttributeNames = new Dictionary<string, string> {
-                            { $"#{ItemAttributeName.TXID.Value}", ItemAttributeName.TXID.Value }
-                        },
-                        ExpressionAttributeValues = new Dictionary<string, AttributeValue> {
-                            { $":{ItemAttributeName.TXID.Value}_expected", AttributeValueFactory.CreateS(id.Id)},
-                        }
+                    TableName = itemKey.TableName,
+                    Item = rollbackImage.AttributeValues.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()),
+                    ConditionExpression = $"#{ItemAttributeName.TXID.Value} = :{ItemAttributeName.TXID.Value}_expected",
+                    ExpressionAttributeNames = new Dictionary<string, string> {
+                        { $"#{ItemAttributeName.TXID.Value}", ItemAttributeName.TXID.Value }
+                    },
+                    ExpressionAttributeValues = new Dictionary<string, AttributeValue> {
+                        { $":{ItemAttributeName.TXID.Value}_expected", AttributeValueFactory.CreateS(id.Id)},
                     }
-                };
-            }
+                }
+            };
+        }
 
-            if (rollback && itemTransactionState.TransactionId == null)
-            {
-                return new TransactWriteItem
-                {
-                    ConditionCheck = new ConditionCheck
-                    {
-                        TableName = itemKey.TableName,
-                        Key = itemKey.Key.Items.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()),
-                        ConditionExpression = $"attribute_not_exists(#{ItemAttributeName.TXID.Value})",
-                        ExpressionAttributeNames = new Dictionary<string, string> {
-                            { $"#{ItemAttributeName.TXID.Value}", ItemAttributeName.TXID.Value }
-                        },
-                    }
-                };
-            }
-
-            if (rollback && !isGet && itemTransactionState.IsApplied && rollbackImage == null)
-            {
-                throw new NotSupportedException("Rollback without backup image not supported");
-            }
-
-            if (rollback && !isGet && itemTransactionState.IsApplied && rollbackImage != null)
-            {
-                // If we have 'applied' an update operation then we must use an image to restore it
-                return new TransactWriteItem
-                {
-                    Put = new Put
-                    {
-                        TableName = itemKey.TableName,
-                        Item = rollbackImage.AttributeValues.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue())
-                    }
-                };
-            }
-
-            if (!rollback && itemTransactionState.LockItemRequestAction.RequestAction != RequestAction.Delete && itemTransactionState.TransactionId == null)
-            {
-                // A op has already been carried out
-                return null;
-            }
+        private static TransactWriteItem ToReleaseLockUpdate(TransactionId id, ItemKey itemKey, bool ifNotApplied)
+        {
+            var notAppliedCondition = ifNotApplied
+                ? $" AND attribute_not_exists(#{ItemAttributeName.APPLIED.Value})"
+                : string.Empty;
 
             return new TransactWriteItem
             {
@@ -1596,12 +1142,12 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 {
                     TableName = itemKey.TableName,
                     Key = itemKey.Key.Items.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()),
-                    ConditionExpression = $"#{ItemAttributeName.TXID.Value} = :{ItemAttributeName.TXID.Value}_expected",
+                    ConditionExpression = $"#{ItemAttributeName.TXID.Value} = :{ItemAttributeName.TXID.Value}_expected{notAppliedCondition}",
                     UpdateExpression = $"REMOVE {string.Join(", ", ItemAttributeName.Values.Select(v => $"#{v.Value}"))}",
                     ExpressionAttributeNames = ItemAttributeName.Values.ToDictionary(k => $"#{k.Value}", v => v.Value),
                     ExpressionAttributeValues = new Dictionary<string, AttributeValue> {
-                            { $":{ItemAttributeName.TXID.Value}_expected", AttributeValueFactory.CreateS(id.Id)},
-                        }
+                        { $":{ItemAttributeName.TXID.Value}_expected", AttributeValueFactory.CreateS(id.Id)},
+                    }
                 }
             };
         }

@@ -238,8 +238,8 @@ namespace GraphlessDB.DynamoDB
                 return new GetItemResponse();
             }
 
-            var hasStubbedResults = options.Value.GetRequestsToStub.TryGetValue(request, out var stubbedResults);
-            if (hasStubbedResults && stubbedResults != null && stubbedResults.Count > 0)
+            var stubbedResults = options.Value.GetRequestsToStub.FirstOrDefault(r => AreEqual(r.Key, request)).Value;
+            if (stubbedResults != null && stubbedResults.Count > 0)
             {
                 return stubbedResults.Dequeue();
             }

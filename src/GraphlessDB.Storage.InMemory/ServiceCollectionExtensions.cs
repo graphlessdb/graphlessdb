@@ -6,6 +6,7 @@
  *
  */
 
+using System;
 using GraphlessDB.Storage;
 using GraphlessDB.Storage.Services;
 using GraphlessDB.Storage.Services.InMemory;
@@ -24,6 +25,17 @@ namespace GraphlessDB
                 .AddSingleton<IRDFTripleStore<StoreType.Data>, InMemoryRDFTripleStore>()
                 .AddSingleton<IInMemoryRDFEventReader, InMemoryRDFEventReader>()
                 .AddScoped<IInMemoryNodeEventProcessor, InMemoryNodeEventProcessor>();
+        }
+
+        public static IServiceCollection AddInMemoryRDFTripleStoreOptions(
+            this IServiceCollection source, Action<InMemoryRDFTripleStoreOptions> configureOptions)
+        {
+            source
+                .AddOptions<InMemoryRDFTripleStoreOptions>()
+                .Configure(configureOptions)
+                .Validate(options => options.WritesBehind >= 0);
+
+            return source;
         }
     }
 }

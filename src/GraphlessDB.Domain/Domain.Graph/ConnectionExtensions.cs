@@ -183,8 +183,9 @@ namespace GraphlessDB.Domain.Graph
                 .Take(page.Count())
                 .ToImmutableList();
 
-            var hasNextPage = !string.IsNullOrWhiteSpace(page.After) || source.PageInfo.HasNextPage;
-            var hasPreviousPage = !string.IsNullOrWhiteSpace(page.Before) || source.PageInfo.HasPreviousPage;
+            // What was left out is on the next page, in the direction being read
+            var hasNextPage = page.First != null || source.PageInfo.HasNextPage;
+            var hasPreviousPage = page.First == null || source.PageInfo.HasPreviousPage;
             var startCursor = pagedEdges.Select(e => e.Cursor).FirstOrDefault() ?? string.Empty;
             var endCursor = pagedEdges.Select(e => e.Cursor).LastOrDefault() ?? string.Empty;
             return new Connection<TEdge, TNode>(

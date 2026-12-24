@@ -12,10 +12,20 @@ namespace GraphlessDB.Storage.Services.FileBased
 {
     internal interface IFileBasedRDFEventReader
     {
+        /// <summary>
+        /// Gives each call that processes events its turn.
+        /// </summary>
+        OneAtATime Turns { get; }
+
         void OnRDFTripleAdded(RDFTriple rdfTriple);
 
         void OnRDFTripleUpdated(RDFTriple rdfTriple);
 
         ImmutableList<RDFTriple> DequeueRDFTripleEvents();
+
+        /// <summary>
+        /// Puts back events that were not processed, before any that have been added since.
+        /// </summary>
+        void ReturnRDFTripleEvents(ImmutableList<RDFTriple> values);
     }
 }

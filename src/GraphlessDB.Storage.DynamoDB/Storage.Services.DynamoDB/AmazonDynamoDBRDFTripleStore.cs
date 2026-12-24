@@ -32,6 +32,8 @@ namespace GraphlessDB.Storage.Services.DynamoDB
         IRDFTripleStoreConsumedCapacity rdfTripleStoreConsumedCapacity,
         ILogger<AmazonDynamoDBRDFTripleStore> logger) : IRDFTripleStore<StoreType.Data>
     {
+        private const int MaxRetries = 7;
+
         public async Task<GetRDFTriplesResponse> GetRDFTriplesAsync(
            GetRDFTriplesRequest request, CancellationToken cancellationToken)
         {
@@ -40,46 +42,61 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                 return new GetRDFTriplesResponse([], RDFTripleStoreConsumedCapacity.None());
             }
 
+            // DynamoDB does not allow a key to be repeated
             var responses = await Task.WhenAll(request
                 .Keys
+                .Distinct()
+                .ToImmutableList()
                 .ToImmutableListBatches(100)
                 .Select(keys => new GetRDFTriplesRequest(request.TableName, keys, request.ConsistentRead))
                 .Select(async batchedRequest =>
                 {
                     var dynamoDBRequest = ToDynamoDBRequest(batchedRequest);
-
                     var dynamoDBResponse = await BatchGetItemAsync(dynamoDBRequest, cancellationToken);
-
-                    if (dynamoDBResponse.UnprocessedKeys.Count > 0)
+                    var response = FromDynamoDBResponse(dynamoDBResponse);
+                    for (var retry = 0; dynamoDBResponse.UnprocessedKeys?.Count > 0; retry++)
                     {
-                        throw new InvalidOperationException("Unprocessed keys");
+                        await DelayAsync(retry, cancellationToken);
+                        dynamoDBResponse = await BatchGetItemAsync(
+                            new BatchGetItemRequest
+                            {
+                                RequestItems = dynamoDBResponse.UnprocessedKeys,
+                                ReturnConsumedCapacity = dynamoDBRequest.ReturnConsumedCapacity,
+                            },
+                            cancellationToken);
+                        var next = FromDynamoDBResponse(dynamoDBResponse);
+                        response = (response.Items.AddRange(next.Items), Add(response.ConsumedCapacity, next.ConsumedCapacity));
                     }
 
-                    return FromDynamoDBResponse(batchedRequest, dynamoDBResponse);
+                    return response;
                 }));
 
-            if (responses.Length == 1)
+            var itemsByKey = responses.SelectMany(r => r.Items).ToImmutableDictionary(k => k.AsKey());
+            var consumedCapacity = responses.Aggregate(RDFTripleStoreConsumedCapacity.None(), (acc, cur) => Add(acc, cur.ConsumedCapacity));
+            rdfTripleStoreConsumedCapacity.AddConsumedCapacity(consumedCapacity);
+            return new GetRDFTriplesResponse(request.Keys.Select(key => itemsByKey.GetValueOrDefault(key)).ToImmutableList(), consumedCapacity);
+        }
+
+        // DynamoDB may leave part of a batch undone, for example if it is busy
+        private static async Task DelayAsync(int retry, CancellationToken cancellationToken)
+        {
+            if (retry >= MaxRetries)
             {
-                return responses[0];
+                throw new GraphlessDBThroughputExceededException("DynamoDB did not process every item in the batch");
             }
 
-            var aggregatedResponse = responses
-                .Aggregate(
-                    new GetRDFTriplesResponse([], RDFTripleStoreConsumedCapacity.None()),
-                    (acc, cur) => new GetRDFTriplesResponse(acc.Items.AddRange(cur.Items), new RDFTripleStoreConsumedCapacity(
-                        acc.ConsumedCapacity.CapacityUnits + cur.ConsumedCapacity.CapacityUnits,
-                        acc.ConsumedCapacity.ReadCapacityUnits + cur.ConsumedCapacity.ReadCapacityUnits,
-                        acc.ConsumedCapacity.WriteCapacityUnits + cur.ConsumedCapacity.WriteCapacityUnits)));
-
-            return aggregatedResponse;
+            await Task.Delay(TimeSpan.FromMilliseconds(25 << retry), cancellationToken);
         }
 
         public async Task<WriteRDFTriplesResponse> WriteRDFTriplesAsync(
             WriteRDFTriplesRequest request, CancellationToken cancellationToken)
         {
-            return request.DisableTransaction
+            request.CheckItemsAreDistinct();
+            var response = request.DisableTransaction
                 ? await WriteRDFTriplesWithoutTransactionAsync(request, cancellationToken)
                 : await WriteRDFTriplesWithTransactionAsync(request, cancellationToken);
+            rdfTripleStoreConsumedCapacity.AddConsumedCapacity(response.ConsumedCapacity);
+            return response;
         }
 
         public async Task RunHouseKeepingAsync(CancellationToken cancellationToken)
@@ -99,12 +116,28 @@ namespace GraphlessDB.Storage.Services.DynamoDB
             }
 
             var dynamoDbRequests = ToBatchWriteItemRequests(request);
-            var responses = await Task.WhenAll(dynamoDbRequests.Select(r => BatchWriteItemAsync(r, cancellationToken)));
-            return new WriteRDFTriplesResponse(responses
-                .SelectMany(r => r.ConsumedCapacity)
-                .Aggregate(RDFTripleStoreConsumedCapacity.None(), (acc, cur) => Add(acc, FromConsumedCapacity(cur))));
-        }
+            var consumedCapacities = await Task.WhenAll(dynamoDbRequests.Select(async dynamoDbRequest =>
+            {
+                var response = await BatchWriteItemAsync(dynamoDbRequest, cancellationToken);
+                var consumedCapacity = FromConsumedCapacity(response.ConsumedCapacity);
+                for (var retry = 0; response.UnprocessedItems?.Count > 0; retry++)
+                {
+                    await DelayAsync(retry, cancellationToken);
+                    response = await BatchWriteItemAsync(
+                        new BatchWriteItemRequest
+                        {
+                            RequestItems = response.UnprocessedItems,
+                            ReturnConsumedCapacity = dynamoDbRequest.ReturnConsumedCapacity,
+                        },
+                        cancellationToken);
+                    consumedCapacity = Add(consumedCapacity, FromConsumedCapacity(response.ConsumedCapacity));
+                }
 
+                return consumedCapacity;
+            }));
+
+            return new WriteRDFTriplesResponse(consumedCapacities.Aggregate(RDFTripleStoreConsumedCapacity.None(), Add));
+        }
 
         private async Task<WriteRDFTriplesResponse> WriteRDFTriplesWithTransactionAsync(
             WriteRDFTriplesRequest request, CancellationToken cancellationToken)
@@ -117,39 +150,99 @@ namespace GraphlessDB.Storage.Services.DynamoDB
 
             var dynamoDbRequest = ToTransactWriteItemsRequest(request);
             var response = await TransactWriteItemsAsync(dynamoDbRequest, cancellationToken);
-            return new WriteRDFTriplesResponse(response
-                .ConsumedCapacity
-                .Aggregate(RDFTripleStoreConsumedCapacity.None(), (acc, cur) => Add(acc, FromConsumedCapacity(cur))));
+            return new WriteRDFTriplesResponse(FromConsumedCapacity(response.ConsumedCapacity));
         }
 
         public async Task<ScanRDFTriplesResponse> ScanRDFTriplesAsync(
             ScanRDFTriplesRequest request, CancellationToken cancellationToken)
         {
             var dynamoDBRequest = ToDynamoDBRequest(request);
-            var dynamoDBResponse = await ScanAsync(dynamoDBRequest, cancellationToken);
-            var response = FromDynamoDBResponse(dynamoDBResponse);
-            rdfTripleStoreConsumedCapacity.AddConsumedCapacity(response.ConsumedCapacity);
-            return response;
+            var (items, hasNextPage, consumedCapacity) = await GetPageAsync(request.Limit, async (startKey, limit) =>
+            {
+                dynamoDBRequest.ExclusiveStartKey = startKey ?? dynamoDBRequest.ExclusiveStartKey;
+                dynamoDBRequest.Limit = limit;
+                var response = await ScanAsync(dynamoDBRequest, cancellationToken);
+                return (response.Items, response.LastEvaluatedKey, response.ConsumedCapacity);
+            });
+            return new ScanRDFTriplesResponse(items, hasNextPage, consumedCapacity);
         }
 
-        public async Task<QueryRDFTriplesResponse> QueryRDFTriplesAsync(
+        public Task<QueryRDFTriplesResponse> QueryRDFTriplesAsync(
             QueryRDFTriplesRequest request, CancellationToken cancellationToken)
         {
-            var dynamoDbRequest = ToDynamoDBRequest(request);
-            var dynamoDBResponse = await QueryAsync(dynamoDbRequest, cancellationToken);
-            var response = FromDynamoDBResponse(dynamoDBResponse);
-            rdfTripleStoreConsumedCapacity.AddConsumedCapacity(response.ConsumedCapacity);
-            return response;
+            return QueryAsync(ToDynamoDBRequest(request), request.Limit, cancellationToken);
         }
 
-        public async Task<QueryRDFTriplesResponse> QueryRDFTriplesByPartitionAndPredicateAsync(
+        public Task<QueryRDFTriplesResponse> QueryRDFTriplesByPartitionAndPredicateAsync(
             QueryRDFTriplesByPartitionAndPredicateRequest request, CancellationToken cancellationToken)
         {
-            var dynamoDbRequest = ToDynamoDBRequest(request);
-            var dynamoDBResponse = await QueryAsync(dynamoDbRequest, cancellationToken);
-            var response = FromDynamoDBResponse(dynamoDBResponse);
-            rdfTripleStoreConsumedCapacity.AddConsumedCapacity(response.ConsumedCapacity);
-            return response;
+            return QueryAsync(ToDynamoDBRequest(request), request.Limit, cancellationToken);
+        }
+
+        private async Task<QueryRDFTriplesResponse> QueryAsync(QueryRequest dynamoDBRequest, int pageLimit, CancellationToken cancellationToken)
+        {
+            var (items, hasNextPage, consumedCapacity) = await GetPageAsync(pageLimit, async (startKey, limit) =>
+            {
+                dynamoDBRequest.ExclusiveStartKey = startKey ?? dynamoDBRequest.ExclusiveStartKey;
+                dynamoDBRequest.Limit = limit;
+                var response = await QueryAsync(dynamoDBRequest, cancellationToken);
+                return (response.Items, response.LastEvaluatedKey, response.ConsumedCapacity);
+            });
+            return new QueryRDFTriplesResponse(items, hasNextPage, consumedCapacity);
+        }
+
+        // Reads until the page is full, as DynamoDB returns fewer items if they are large, or if some of them are only
+        // locks on items that do not exist. It also says that there may be more items whenever the limit is reached, so
+        // this reads one more than was asked for to find out. StoreReads in StoreContract.dfy proves the result exact.
+        private async Task<(ImmutableList<RDFTriple> Items, bool HasNextPage, RDFTripleStoreConsumedCapacity ConsumedCapacity)> GetPageAsync(
+            int limit,
+            Func<Dictionary<string, AttributeValue>?, int, Task<(List<Dictionary<string, AttributeValue>> Items, Dictionary<string, AttributeValue>? LastEvaluatedKey, ConsumedCapacity? ConsumedCapacity)>> readAsync)
+        {
+            var items = ImmutableList<RDFTriple>.Empty;
+            var consumedCapacity = RDFTripleStoreConsumedCapacity.None();
+            Dictionary<string, AttributeValue>? startKey = null;
+            do
+            {
+                var response = await readAsync(startKey, limit < int.MaxValue ? limit + 1 - items.Count : limit);
+                items = items.AddRange(response.Items.Where(item => !IsTransient(item)).Select(dataModelMapper.ToRDFTriple));
+                consumedCapacity = Add(consumedCapacity, FromConsumedCapacity(response.ConsumedCapacity));
+                startKey = response.LastEvaluatedKey;
+            }
+            while (Verified.StoreDecision.__default.ReadOn(items.Count, limit, startKey?.Count > 0));
+
+            rdfTripleStoreConsumedCapacity.AddConsumedCapacity(consumedCapacity);
+            return (items.Count > limit ? items.GetRange(0, limit) : items, items.Count > limit, consumedCapacity);
+        }
+
+        // DynamoDB does not allow an empty prefix
+        private static string GetKeyCondition(string keyName, string predicateBeginsWith)
+        {
+            var condition = $"#{keyName} = :{keyName}";
+            return predicateBeginsWith.Length == 0
+                ? condition
+                : $"{condition} AND begins_with(#{nameof(RDFTriple.Predicate)}, :{nameof(RDFTriple.Predicate)})";
+        }
+
+        private static Dictionary<string, string> GetKeyConditionNames(string keyName, string predicateBeginsWith)
+        {
+            var names = new Dictionary<string, string> { [$"#{keyName}"] = keyName };
+            if (predicateBeginsWith.Length > 0)
+            {
+                names.Add($"#{nameof(RDFTriple.Predicate)}", nameof(RDFTriple.Predicate));
+            }
+
+            return names;
+        }
+
+        private static Dictionary<string, AttributeValue> GetKeyConditionValues(string keyName, string key, string predicateBeginsWith)
+        {
+            var values = new Dictionary<string, AttributeValue> { [$":{keyName}"] = AttributeValueFactory.CreateS(key) };
+            if (predicateBeginsWith.Length > 0)
+            {
+                values.Add($":{nameof(RDFTriple.Predicate)}", AttributeValueFactory.CreateS(predicateBeginsWith));
+            }
+
+            return values;
         }
 
         private QueryRequest ToDynamoDBRequest(QueryRDFTriplesByPartitionAndPredicateRequest request)
@@ -158,22 +251,13 @@ namespace GraphlessDB.Storage.Services.DynamoDB
             {
                 TableName = request.TableName,
                 IndexName = GetByPredicateIndexName(request.TableName),
-                KeyConditionExpression = $"#{nameof(RDFTriple.Partition)} = :{nameof(RDFTriple.Partition)} AND begins_with(#{nameof(RDFTriple.Predicate)}, :{nameof(RDFTriple.Predicate)})",
-                ExpressionAttributeNames = new Dictionary<string, string>
-                    {
-                        { $"#{nameof(RDFTriple.Partition)}", nameof(RDFTriple.Partition) },
-                        { $"#{nameof(RDFTriple.Predicate)}", nameof(RDFTriple.Predicate) }
-                    },
-                ExpressionAttributeValues = new Dictionary<string, AttributeValue>
-                    {
-                        { $":{nameof(RDFTriple.Partition)}", AttributeValueFactory.CreateS(request.Partition) },
-                        { $":{nameof(RDFTriple.Predicate)}", AttributeValueFactory.CreateS(request.PredicateBeginsWith) }
-                    },
+                KeyConditionExpression = GetKeyCondition(nameof(RDFTriple.Partition), request.PredicateBeginsWith),
+                ExpressionAttributeNames = GetKeyConditionNames(nameof(RDFTriple.Partition), request.PredicateBeginsWith),
+                ExpressionAttributeValues = GetKeyConditionValues(nameof(RDFTriple.Partition), request.Partition, request.PredicateBeginsWith),
                 ExclusiveStartKey = request.ExclusiveStartKey != null
                     ? dataModelMapper.ToAttributeMap(request.ExclusiveStartKey)
                     : null,
                 ScanIndexForward = request.ScanIndexForward,
-                Limit = request.Limit,
                 ConsistentRead = false, // NOT ALLOWED ON GLOBAL SECONDARY INDEXES
                 ReturnConsumedCapacity = GetReturnConsumedCapacity()
             };
@@ -184,18 +268,13 @@ namespace GraphlessDB.Storage.Services.DynamoDB
             return new QueryRequest
             {
                 TableName = request.TableName,
-                KeyConditionExpression = $"#{nameof(RDFTriple.Subject)} = :{nameof(RDFTriple.Subject)} AND begins_with(#{nameof(RDFTriple.Predicate)}, :{nameof(RDFTriple.Predicate)})",
-                ExpressionAttributeNames = new Dictionary<string, string> {
-                    { $"#{nameof(RDFTriple.Subject)}", nameof(RDFTriple.Subject) },
-                    { $"#{nameof(RDFTriple.Predicate)}", nameof(RDFTriple.Predicate)}},
-                ExpressionAttributeValues = new Dictionary<string, AttributeValue>{
-                    { $":{nameof(RDFTriple.Subject)}", AttributeValueFactory.CreateS(request.Subject)},
-                    { $":{nameof(RDFTriple.Predicate)}", AttributeValueFactory.CreateS(request.PredicateBeginsWith)}},
+                KeyConditionExpression = GetKeyCondition(nameof(RDFTriple.Subject), request.PredicateBeginsWith),
+                ExpressionAttributeNames = GetKeyConditionNames(nameof(RDFTriple.Subject), request.PredicateBeginsWith),
+                ExpressionAttributeValues = GetKeyConditionValues(nameof(RDFTriple.Subject), request.Subject, request.PredicateBeginsWith),
                 ExclusiveStartKey = request.ExclusiveStartKey != null
                     ? dataModelMapper.ToAttributeMap(request.ExclusiveStartKey)
                     : null,
                 ScanIndexForward = request.ScanIndexForward,
-                Limit = request.Limit,
                 ConsistentRead = request.ConsistentRead,
                 ReturnConsumedCapacity = GetReturnConsumedCapacity()
             };
@@ -218,38 +297,11 @@ namespace GraphlessDB.Storage.Services.DynamoDB
             };
         }
 
-        private ScanRDFTriplesResponse FromDynamoDBResponse(
-            ScanResponse dynamoDBResponse)
-        {
-            return new ScanRDFTriplesResponse(
-                dynamoDBResponse
-                    .Items
-                    .Where(item => !IsTransient(item))
-                    .Select(dataModelMapper.ToRDFTriple)
-                    .ToImmutableList(),
-                dynamoDBResponse.LastEvaluatedKey.Count > 0,
-                FromConsumedCapacity(dynamoDBResponse.ConsumedCapacity));
-        }
-
-        private QueryRDFTriplesResponse FromDynamoDBResponse(
-            QueryResponse dynamoDBResponse)
-        {
-            return new QueryRDFTriplesResponse(
-                dynamoDBResponse
-                    .Items
-                    .Where(item => !IsTransient(item))
-                    .Select(dataModelMapper.ToRDFTriple)
-                    .ToImmutableList(),
-                dynamoDBResponse.LastEvaluatedKey.Count > 0,
-                FromConsumedCapacity(dynamoDBResponse.ConsumedCapacity));
-        }
-
         private ScanRequest ToDynamoDBRequest(ScanRDFTriplesRequest request)
         {
             return new ScanRequest
             {
                 TableName = request.TableName,
-                Limit = request.Limit,
                 ExclusiveStartKey = request.ExclusiveStartKey != null
                     ? dataModelMapper.ToAttributeMap(request.ExclusiveStartKey)
                     : null,
@@ -270,33 +322,16 @@ namespace GraphlessDB.Storage.Services.DynamoDB
         }
 #pragma warning restore IDE0051 // Remove unused private members
 
-        private GetRDFTriplesResponse FromDynamoDBResponse(
-            GetRDFTriplesRequest request, BatchGetItemResponse dynamoDBResponse)
+        private (ImmutableList<RDFTriple> Items, RDFTripleStoreConsumedCapacity ConsumedCapacity) FromDynamoDBResponse(BatchGetItemResponse response)
         {
-            var rdfTriplesByKey = dynamoDBResponse
-                .Responses
-                .SelectMany(response => response
-                    .Value
+            return (
+                response
+                    .Responses
+                    .SelectMany(r => r.Value)
                     .Where(item => !IsTransient(item))
-                    .Select(item => dataModelMapper.ToRDFTriple(item)))
-                .ToImmutableDictionary(k => k.AsKey());
-
-            var items = request
-                .Keys
-                .Select(key =>
-                {
-                    rdfTriplesByKey.TryGetValue(new RDFTripleKey(key.Subject, key.Predicate), out var rdfTriple);
-                    return rdfTriple;
-                })
-                .ToImmutableList();
-
-            var consumedCapacity = dynamoDBResponse
-                .ConsumedCapacity
-                .Aggregate(RDFTripleStoreConsumedCapacity.None(), (acc, cur) => Add(acc, FromConsumedCapacity(cur)));
-
-            return new GetRDFTriplesResponse(
-                items,
-                consumedCapacity);
+                    .Select(dataModelMapper.ToRDFTriple)
+                    .ToImmutableList(),
+                FromConsumedCapacity(response.ConsumedCapacity));
         }
 
         private static ImmutableList<Tuple<TransactWriteItem, CancellationReason>> GetCancellationReasons(
@@ -348,21 +383,9 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                 ReturnConsumedCapacity = GetReturnConsumedCapacity(),
                 RequestItems = request
                     .Items
-                    .GroupBy(GetTableName)
-
+                    .GroupBy(item => item.GetTableNameAndKey().TableName)
                     .ToDictionary(k => k.Key, v => v.Select(ToWriteRequest).ToList())
             };
-        }
-
-        private string GetTableName(WriteRDFTriple value)
-        {
-            return value.Add?.TableName ??
-                value.Update?.TableName ??
-                value.Delete?.TableName ??
-                value.UpdateAllEdgesVersion?.TableName ??
-                value.IncrementAllEdgesVersion?.TableName ??
-                value.CheckRDFTripleVersion?.TableName ??
-                throw new InvalidOperationException();
         }
 
         private WriteRequest ToWriteRequest(WriteRDFTriple value)
@@ -453,11 +476,6 @@ namespace GraphlessDB.Storage.Services.DynamoDB
 
             if (value.UpdateAllEdgesVersion != null)
             {
-                if (!value.UpdateAllEdgesVersion.VersionDetailCondition.AllEdgesVersion.HasValue)
-                {
-                    throw new ArgumentException("AllEdgesVersion property must be set when using an UpdateAllEdgesVersion update");
-                }
-
                 return new TransactWriteItem
                 {
                     Update = new Update
@@ -471,7 +489,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                         ExpressionAttributeValues = GetExpressionAttributeValues(value.UpdateAllEdgesVersion.VersionDetailCondition)
                             .Add(
                                 $":{nameof(VersionDetail.AllEdgesVersion)}_new",
-                                AttributeValueFactory.CreateN((value.UpdateAllEdgesVersion.VersionDetailCondition.AllEdgesVersion.Value + 1).ToString(CultureInfo.InvariantCulture)))
+                                AttributeValueFactory.CreateN(value.UpdateAllEdgesVersion.AllEdgesVersion.ToString(CultureInfo.InvariantCulture)))
                             .ToDictionary(),
                     }
                 };
@@ -693,6 +711,11 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                 a.WriteCapacityUnits + b.WriteCapacityUnits);
         }
 
+        private static RDFTripleStoreConsumedCapacity FromConsumedCapacity(List<ConsumedCapacity>? values)
+        {
+            return (values ?? []).Aggregate(RDFTripleStoreConsumedCapacity.None(), (acc, cur) => Add(acc, FromConsumedCapacity(cur)));
+        }
+
         private static RDFTripleStoreConsumedCapacity FromConsumedCapacity(ConsumedCapacity? value)
         {
             return value == null
@@ -793,6 +816,14 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                     ToConditionExpressionValuesString(r.Item1)));
 
                 throw new GraphlessDBConcurrencyException($"Failed to put entities due to out of date nodes and / or edges.", ex);
+            }
+            catch (TransactionConflictedException ex)
+            {
+                throw new GraphlessDBConcurrencyException("Failed to put entities as another transaction is changing them.", ex);
+            }
+            catch (TransactionRolledBackException ex)
+            {
+                throw new GraphlessDBConcurrencyException("Failed to put entities as another process rolled the transaction back.", ex);
             }
         }
 

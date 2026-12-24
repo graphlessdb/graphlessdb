@@ -25,7 +25,6 @@ namespace GraphlessDB
                 .AddScoped<IGraphPartitionService, GraphPartitionService>()
                 .AddScoped<IGraphEntityTypeService, GraphEntityTypeNativeService>()
                 .AddScoped<IMemoryCache, ConcurrentMemoryCache>()
-                .AddScoped<IRDFTripleExclusiveStartKeyService, RDFTripleExclusiveStartKeyService>()
                 .AddScoped<IGraphQueryService, RDFTripleGraphQueryService>();
         }
 

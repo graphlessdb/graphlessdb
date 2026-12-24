@@ -65,30 +65,12 @@ namespace GraphlessDB.Analyzers
                     .SyntaxProvider
                     .ForAttributeWithMetadataName(
                         "GraphlessDB.GraphlessDBSchemaAttribute",
-                        predicate: static (node, cancelToken) => HasGraphlessDBAttribute(node),
+                        predicate: static (node, cancelToken) => node is TypeDeclarationSyntax,
                         transform: static (ctx, cancelToken) => GetGraphSchema(ctx));
 
                 context.RegisterSourceOutput(
                     graphNodeProvider,
                     (sourceProductionContext, source) => Generate(source, sourceProductionContext));
-            }
-            catch (Exception ex)
-            {
-                GeneratorLogging.LogMessage(ex.ToString(), LoggingLevel.Error);
-                throw;
-            }
-        }
-
-        private static bool HasGraphlessDBAttribute(SyntaxNode node)
-        {
-            try
-            {
-                GeneratorLogging.LogMessage($"HasGraphlessDBAttribute");
-                return node is ClassDeclarationSyntax classDeclaration && classDeclaration
-                    .AttributeLists
-                    .SelectMany(a => a.Attributes)
-                    .Where(IsGraphlessDBAttribute)
-                    .Any();
             }
             catch (Exception ex)
             {
@@ -105,8 +87,9 @@ namespace GraphlessDB.Analyzers
                 GeneratorLogging.LogMessage($"GetGraphlessDBModels [{attributeList.Count} attributes]");
                 return attributeList
                     .Where(IsGraphSchemaAttribute)
-                    .Select(GetGraphSchema)
-                    .Aggregate(GraphSchema.Empty, (acc, cur) => acc.Add(cur));
+                    .Select(a => GetGraphSchema(a, ctx.TargetSymbol))
+                    .Aggregate(GraphSchema.Empty, (acc, cur) => acc.Add(cur))
+                    .ThrowIfInvalid();
             }
             catch (Exception ex)
             {
@@ -115,57 +98,24 @@ namespace GraphlessDB.Analyzers
             }
         }
 
-        private static bool IsGraphlessDBAttribute(AttributeSyntax attribute)
-        {
-            GeneratorLogging.LogMessage($"IsGraphlessDBAttribute");
-            return attribute.Name.GetText().ToString() == "GraphlessDBSchema";
-        }
-
         private static bool IsGraphSchemaAttribute(AttributeData attribute)
         {
             GeneratorLogging.LogMessage($"IsGraphlessDBAttribute");
             return attribute.AttributeClass?.Name == "GraphlessDBSchemaAttribute";
         }
 
-        private static GraphSchema GetGraphSchema(AttributeData attribute)
+        private static GraphSchema GetGraphSchema(AttributeData attribute, ISymbol target)
         {
             GeneratorLogging.LogMessage($"GetGraphSchema");
             var schema = attribute.ConstructorArguments[0].Value?.ToString() ?? string.Empty;
-            var namespaceValue = GetNamespace(attribute.ApplicationSyntaxReference?.GetSyntax());
-            var name = GetName(attribute.ApplicationSyntaxReference?.GetSyntax());
-            return GraphSchemaParser.Default.Parse(namespaceValue, name, schema);
+            return GraphSchemaParser.Default.Parse(GetNamespace(target), target.Name, schema);
         }
 
-        private static string GetNamespace(SyntaxNode? syntaxNode)
+        private static string GetNamespace(ISymbol target)
         {
-            while (syntaxNode != null)
-            {
-                if (syntaxNode is NamespaceDeclarationSyntax namespaceDeclarationSyntax)
-                {
-                    GeneratorLogging.LogMessage($"GetNamespace ({namespaceDeclarationSyntax.Name.ToString()})");
-                    return namespaceDeclarationSyntax.Name.ToString();
-                }
-
-                syntaxNode = syntaxNode.Parent;
-            }
-
-            throw new InvalidOperationException("Namespace missing");
-        }
-
-        private static string GetName(SyntaxNode? syntaxNode)
-        {
-            while (syntaxNode != null)
-            {
-                if (syntaxNode is ClassDeclarationSyntax classDeclarationSyntax)
-                {
-                    GeneratorLogging.LogMessage($"GetName ({classDeclarationSyntax.Identifier})");
-                    return classDeclarationSyntax.Identifier.ToString();
-                }
-
-                syntaxNode = syntaxNode.Parent;
-            }
-
-            throw new InvalidOperationException("Name missing");
+            return target.ContainingNamespace.IsGlobalNamespace
+                ? throw new InvalidOperationException("Namespace missing")
+                : target.ContainingNamespace.ToDisplayString();
         }
 
         private static void Generate(GraphSchema graph, SourceProductionContext context)
@@ -215,12 +165,12 @@ namespace GraphlessDB.Analyzers
             generatedString.AppendLine("        {");
             foreach (var entity in graph.Entities.Items.OrderBy(v => v.Name))
             {
-                generatedString.AppendLine($"            source.TypeMappings.Add(nameof(global::{graph.Namespace}.{GetClassName(entity)}), typeof(global::{graph.Namespace}.{GetClassName(entity)}));");
+                generatedString.AppendLine($"            source.TypeMappings.Add(nameof(global::{graph.Namespace}.{entity.GetClassName()}), typeof(global::{graph.Namespace}.{entity.GetClassName()}));");
             }
             generatedString.AppendLine("        }");
             generatedString.AppendLine("    }");
             generatedString.AppendLine("}");
-            context.AddSource($"GraphEntityTypeNativeServiceOptionsExtensions.{graph.Name}.g.cs", generatedString.ToString());
+            context.AddSource($"GraphEntityTypeNativeServiceOptionsExtensions.{graph.Namespace}.{graph.Name}.g.cs", generatedString.ToString());
         }
 
 
@@ -245,7 +195,7 @@ namespace GraphlessDB.Analyzers
             generatedString.AppendLine("            {");
             foreach (var entity in graph.Entities.Items.Where(e => !e.Properties.Items.IsEmpty))
             {
-                generatedString.AppendLine($"                \"{GetClassName(entity)}\" => propertyName switch");
+                generatedString.AppendLine($"                \"{entity.GetClassName()}\" => propertyName switch");
                 generatedString.AppendLine("                {");
                 foreach (var entityProp in entity.Properties.Items)
                 {
@@ -259,17 +209,7 @@ namespace GraphlessDB.Analyzers
             generatedString.AppendLine("        }");
             generatedString.AppendLine("    }");
             generatedString.AppendLine("}");
-            context.AddSource($"GraphQueryablePropertyService.{graph.Name}.g.cs", generatedString.ToString());
-        }
-
-        private static string GetClassName(Entity entity)
-        {
-            return entity switch
-            {
-                Node node => node.Name,
-                Edge edge => $"{edge.Name}Edge",
-                _ => throw new NotSupportedException("Entity type not supported"),
-            };
+            context.AddSource($"GraphQueryablePropertyService.{graph.Namespace}.{graph.Name}.g.cs", generatedString.ToString());
         }
 
         private static void GenerateNode(GraphSchema graph, Node node, SourceProductionContext context)
@@ -333,7 +273,7 @@ namespace GraphlessDB.Analyzers
 ");
             generatedString.AppendLine("    }");
             generatedString.AppendLine("}");
-            context.AddSource($"FluentGraphQueryExtensions.{node.Name}.g.cs", generatedString.ToString());
+            context.AddSource($"FluentGraphQueryExtensions.{graph.Namespace}.{graph.Name}.{node.GetClassName()}.g.cs", generatedString.ToString());
         }
 
         private static void GenerateEdge(GraphSchema graph, Edge edge, SourceProductionContext context)
@@ -364,7 +304,7 @@ namespace GraphlessDB.Analyzers
             generatedString.AppendLine();
             GenerateFluentNodeConnectionQueryExtensions(graph, edge, generatedString);
             generatedString.AppendLine("}");
-            context.AddSource($"FluentGraphQueryExtensions.{edge.Name}.g.cs", generatedString.ToString());
+            context.AddSource($"FluentGraphQueryExtensions.{graph.Namespace}.{graph.Name}.{edge.GetClassName()}.g.cs", generatedString.ToString());
         }
 
         private static void GenerateEdgeFilter(GraphSchema graph, Edge edge, StringBuilder generatedString)
@@ -378,11 +318,12 @@ namespace GraphlessDB.Analyzers
             }
             generatedString.AppendLine($"          public global::GraphlessDB.Query.EdgeFilter? GetEdgeFilter()");
             generatedString.AppendLine($"          {{");
-            generatedString.AppendLine($"               return new global::GraphlessDB.Query.EdgeFilter(\"{edge.Name}\",\"{edge.In.NodeName}\",\"{edge.Out.NodeName}\", null, null,");
+            generatedString.AppendLine($"               return new global::GraphlessDB.Query.EdgeFilter(\"{edge.Name}Edge\",\"{edge.In.NodeName}\",\"{edge.Out.NodeName}\", null, null,");
             generatedString.AppendLine($"                    global::System.Collections.Immutable.ImmutableList<global::GraphlessDB.Query.ValueFilterItem>.Empty");
             foreach (var property in edge.Properties.Items)
             {
-                generatedString.AppendLine($"                         .AddIf({property.Name} != null, new global::GraphlessDB.Query.ValueFilterItem(\"{property.Name}\", {property.Name}))");
+                var value = IsEnumType(graph, property.Type) ? $"{property.Name}?.GetValueFilter()" : property.Name;
+                generatedString.AppendLine($"                         .AddIf({property.Name} != null, new global::GraphlessDB.Query.ValueFilterItem(\"{property.Name}\", {value}))");
             }
             generatedString.AppendLine($"                    );");
             generatedString.AppendLine($"          }}");

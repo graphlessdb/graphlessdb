@@ -82,19 +82,10 @@ namespace GraphlessDB.Query
         {
             var updatedQuery = configure(Query);
             var resultContext = await GraphQueryService.GetAsync(updatedQuery, cancellationToken);
-            var result = resultContext
+            return resultContext
                 .GetRootResult<NodeConnectionResult>()
                 .Connection
                 .AsType<TNode>();
-
-            return result with
-            {
-                PageInfo = result.PageInfo with
-                {
-                    HasNextPage = resultContext.ResultItems.Values.Where(v => v.IsConnection() && v.GetPageInfo().HasNextPage).Any(),
-                    HasPreviousPage = resultContext.ResultItems.Values.Where(v => v.IsConnection() && v.GetPageInfo().HasPreviousPage).Any(),
-                }
-            };
         }
 
         public FluentNodeQuery<TGraph, TNode> First(string? tag = null)
@@ -218,12 +209,18 @@ namespace GraphlessDB.Query
         {
             var key = Guid.NewGuid().ToString();
 
+            // The two can have parts in common, but a part belongs to only one place in a query
+            var newKeys = other.Query.Nodes.ByKey.Keys
+                .Where(Query.Nodes.ByKey.ContainsKey)
+                .ToImmutableDictionary(k => k, _ => Guid.NewGuid().ToString());
+
+            var otherQuery = other.Query.WithKeys(k => newKeys.GetValueOrDefault(k, k));
             var node = new GraphQueryNode(
-                new ZipNodeConnectionQuery(other.Query, ConnectionArguments.Default, 25, tag));
+                new ZipNodeConnectionQuery(otherQuery, ConnectionArguments.Default, 25, tag));
 
             var query = Query
                 .AddParentNode(Key, key, node)
-                .AddSubTree(key, other.Query);
+                .AddSubTree(key, otherQuery);
 
             return new FluentNodeConnectionQuery<TGraph, TNode>(
                 GraphQueryService,

@@ -14,10 +14,17 @@ using Microsoft.Extensions.Options;
 
 namespace GraphlessDB.Storage.Services.FileBased
 {
-    internal sealed class FileBasedRDFEventReader(IOptions<GraphOptions> options) : IFileBasedRDFEventReader
+    internal sealed class FileBasedRDFEventReader(IOptions<GraphOptions> options) : IFileBasedRDFEventReader, IDisposable
     {
         private ImmutableList<RDFTriple> _events = [];
         private readonly Lock _locker = new();
+
+        public OneAtATime Turns { get; } = new();
+
+        public void Dispose()
+        {
+            Turns.Dispose();
+        }
 
         public void OnRDFTripleAdded(RDFTriple value)
         {
@@ -48,6 +55,14 @@ namespace GraphlessDB.Storage.Services.FileBased
                 var events = _events;
                 _events = [];
                 return events;
+            }
+        }
+
+        public void ReturnRDFTripleEvents(ImmutableList<RDFTriple> values)
+        {
+            lock (_locker)
+            {
+                _events = values.AddRange(_events);
             }
         }
     }

@@ -835,7 +835,7 @@ namespace GraphlessDB.Storage.Services.Tests
                 false,
                 [writeTriple]);
 
-            await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(async () =>
+            await Assert.ThrowsExceptionAsync<NotSupportedException>(async () =>
             {
                 await cachedStore.WriteRDFTriplesAsync(writeRequest, CancellationToken.None);
             });

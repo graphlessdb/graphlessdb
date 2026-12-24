@@ -300,7 +300,7 @@ namespace GraphlessDB.Tests
             Assert.IsNotNull(newPerson2);
 
             // Attempted create
-            await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(async () =>
+            await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(async () =>
             {
                 await services
                     .CreateScope()
@@ -434,7 +434,7 @@ namespace GraphlessDB.Tests
             Assert.IsNull(noFriendOfPerson2);
 
             // Attempted create
-            await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(async () =>
+            await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(async () =>
             {
                 await services
                     .CreateScope()
@@ -1421,7 +1421,7 @@ namespace GraphlessDB.Tests
 
             Assert.AreEqual(0, zipResult1Cursors[0].GetRootNode().Indexed?.Index);
             Assert.AreEqual("UserA0", usernamesById[zipResult1Cursors[0].GetChildNodes(zipResult1Cursors[0].GetRootKey())[0].HasProp?.Subject ?? throw new InvalidOperationException()]);
-            Assert.AreEqual("UserB0", usernamesById[zipResult1Cursors[0].GetChildNodes(zipResult1Cursors[0].GetRootKey())[1].HasProp?.Subject ?? throw new InvalidOperationException()]);
+            Assert.IsNotNull(zipResult1Cursors[0].GetChildNodes(zipResult1Cursors[0].GetRootKey())[1].EndOfData); // Nothing read yet
 
             Assert.AreEqual(1, zipResult1Cursors[1].GetRootNode().Indexed?.Index);
             Assert.AreEqual("UserA0", usernamesById[zipResult1Cursors[1].GetChildNodes(zipResult1Cursors[1].GetRootKey())[0].HasProp?.Subject ?? throw new InvalidOperationException()]);
@@ -1429,7 +1429,7 @@ namespace GraphlessDB.Tests
 
             Assert.AreEqual(0, zipResult1Cursors[2].GetRootNode().Indexed?.Index);
             Assert.AreEqual("UserA1", usernamesById[zipResult1Cursors[2].GetChildNodes(zipResult1Cursors[2].GetRootKey())[0].HasProp?.Subject ?? throw new InvalidOperationException()]);
-            Assert.AreEqual("UserB1", usernamesById[zipResult1Cursors[2].GetChildNodes(zipResult1Cursors[2].GetRootKey())[1].HasProp?.Subject ?? throw new InvalidOperationException()]);
+            Assert.AreEqual("UserB0", usernamesById[zipResult1Cursors[2].GetChildNodes(zipResult1Cursors[2].GetRootKey())[1].HasProp?.Subject ?? throw new InvalidOperationException()]);
 
             Assert.AreEqual(1, zipResult1Cursors[3].GetRootNode().Indexed?.Index);
             Assert.AreEqual("UserA1", usernamesById[zipResult1Cursors[3].GetChildNodes(zipResult1Cursors[3].GetRootKey())[0].HasProp?.Subject ?? throw new InvalidOperationException()]);
@@ -1437,7 +1437,7 @@ namespace GraphlessDB.Tests
 
             Assert.AreEqual(0, zipResult1Cursors[4].GetRootNode().Indexed?.Index);
             Assert.AreEqual("UserA2", usernamesById[zipResult1Cursors[4].GetChildNodes(zipResult1Cursors[4].GetRootKey())[0].HasProp?.Subject ?? throw new InvalidOperationException()]);
-            Assert.AreEqual("UserB2", usernamesById[zipResult1Cursors[4].GetChildNodes(zipResult1Cursors[4].GetRootKey())[1].HasProp?.Subject ?? throw new InvalidOperationException()]);
+            Assert.AreEqual("UserB1", usernamesById[zipResult1Cursors[4].GetChildNodes(zipResult1Cursors[4].GetRootKey())[1].HasProp?.Subject ?? throw new InvalidOperationException()]);
 
             var zipResult2 = await query1
                 .Zip(query2)

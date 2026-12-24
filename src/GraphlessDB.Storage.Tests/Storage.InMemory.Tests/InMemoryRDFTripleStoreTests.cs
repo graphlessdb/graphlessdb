@@ -8,6 +8,7 @@
 
 using System;
 using System.Collections.Immutable;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GraphlessDB.Domain.Graph;
@@ -104,7 +105,7 @@ namespace GraphlessDB.Storage.InMemory.Tests
 
             await store.WriteRDFTriplesAsync(addRequest, CancellationToken.None);
 
-            await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(async () =>
+            await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(async () =>
             {
                 await store.WriteRDFTriplesAsync(addRequest, CancellationToken.None);
             });
@@ -147,7 +148,7 @@ namespace GraphlessDB.Storage.InMemory.Tests
                 false,
                 [WriteRDFTriple.Create(new UpdateRDFTriple(TableName, triple, new VersionDetailCondition(null, null)))]);
 
-            await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(async () =>
+            await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(async () =>
             {
                 await store.WriteRDFTriplesAsync(updateRequest, CancellationToken.None);
             });
@@ -236,7 +237,7 @@ namespace GraphlessDB.Storage.InMemory.Tests
                 false,
                 [WriteRDFTriple.Create(new DeleteRDFTriple(TableName, triple.AsKey(), new VersionDetailCondition(null, null)))]);
 
-            await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(async () =>
+            await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(async () =>
             {
                 await store.WriteRDFTriplesAsync(deleteRequest, CancellationToken.None);
             });
@@ -439,15 +440,14 @@ namespace GraphlessDB.Storage.InMemory.Tests
 
             var response = await store.QueryRDFTriplesAsync(queryRequest, CancellationToken.None);
 
-            // Note: The implementation's while loop condition (sortKeyIndex > 0) means it stops
-            // before processing index 0, so it returns 2 items instead of 3
-            Assert.AreEqual(2, response.Items.Count);
+            Assert.AreEqual(3, response.Items.Count);
             Assert.AreEqual("predicate:c", response.Items[0].Predicate);
             Assert.AreEqual("predicate:b", response.Items[1].Predicate);
+            Assert.AreEqual("predicate:a", response.Items[2].Predicate);
         }
 
         [TestMethod]
-        public async Task QueryRDFTriplesAsyncThrowsWhenExclusiveStartKeyNotFound()
+        public async Task QueryRDFTriplesAsyncContinuesFromExclusiveStartKeyNotFound()
         {
             var store = CreateStore();
             var triple1 = CreateTriple("subject1", "predicate:a");
@@ -463,16 +463,15 @@ namespace GraphlessDB.Storage.InMemory.Tests
                 TableName,
                 "subject1",
                 "predicate:",
-                new RDFTripleKey("subject1", "predicate:nonexistent"),
+                new RDFTripleKey("subject1", "predicate:0"),
                 true,
                 10,
                 false,
                 false);
 
-            await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(async () =>
-            {
-                await store.QueryRDFTriplesAsync(queryRequest, CancellationToken.None);
-            });
+            var response = await store.QueryRDFTriplesAsync(queryRequest, CancellationToken.None);
+
+            Assert.AreEqual(triple1, response.Items.Single());
         }
 
         [TestMethod]
@@ -597,11 +596,10 @@ namespace GraphlessDB.Storage.InMemory.Tests
 
             var response = await store.QueryRDFTriplesByPartitionAndPredicateAsync(queryRequest, CancellationToken.None);
 
-            // Note: The implementation's while loop condition (sortKeyIndex > 0) means it stops
-            // before processing index 0, so it returns 2 items instead of 3
-            Assert.AreEqual(2, response.Items.Count);
+            Assert.AreEqual(3, response.Items.Count);
             Assert.AreEqual("predicate:c", response.Items[0].Predicate);
             Assert.AreEqual("predicate:b", response.Items[1].Predicate);
+            Assert.AreEqual("predicate:a", response.Items[2].Predicate);
         }
 
         [TestMethod]
@@ -625,7 +623,7 @@ namespace GraphlessDB.Storage.InMemory.Tests
         }
 
         [TestMethod]
-        public async Task QueryRDFTriplesByPartitionAndPredicateAsyncThrowsWhenExclusiveStartKeyNotFound()
+        public async Task QueryRDFTriplesByPartitionAndPredicateAsyncContinuesFromExclusiveStartKeyNotFound()
         {
             var store = CreateStore();
             var triple1 = CreateTriple("subject1", "predicate:a", partition: "partition1");
@@ -641,17 +639,15 @@ namespace GraphlessDB.Storage.InMemory.Tests
                 TableName,
                 "partition1",
                 "predicate:",
-                new RDFTripleKeyWithPartition("subject1", "predicate:nonexistent", "partition1"),
+                new RDFTripleKeyWithPartition("subject1", "predicate:0", "partition1"),
                 true,
                 10,
                 false,
                 false);
 
-            // The implementation throws GraphlessDBOperationException when the predicate is not found
-            await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(async () =>
-            {
-                await store.QueryRDFTriplesByPartitionAndPredicateAsync(queryRequest, CancellationToken.None);
-            });
+            var response = await store.QueryRDFTriplesByPartitionAndPredicateAsync(queryRequest, CancellationToken.None);
+
+            Assert.AreEqual(triple1, response.Items.Single());
         }
 
         [TestMethod]
@@ -801,7 +797,7 @@ namespace GraphlessDB.Storage.InMemory.Tests
                     key,
                     new VersionDetailCondition(null, null)))]);
 
-            await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(async () =>
+            await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(async () =>
             {
                 await store.WriteRDFTriplesAsync(incrementRequest, CancellationToken.None);
             });
@@ -843,7 +839,7 @@ namespace GraphlessDB.Storage.InMemory.Tests
                     key,
                     new VersionDetailCondition(1, 5)))]);
 
-            await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(async () =>
+            await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(async () =>
             {
                 await store.WriteRDFTriplesAsync(checkRequest, CancellationToken.None);
             });
@@ -986,20 +982,77 @@ namespace GraphlessDB.Storage.InMemory.Tests
         }
 
         [TestMethod]
-        public async Task ScanRDFTriplesAsyncThrowsWithExclusiveStartKey()
+        public async Task ScanRDFTriplesAsyncReturnsEveryItemOnceInPages()
         {
             var store = CreateStore();
-            var scanRequest = new ScanRDFTriplesRequest(
-                TableName,
-                new RDFTripleKey("subject1", "predicate1"),
-                10,
-                false,
-                false);
+            var triples = Enumerable.Range(0, 4).Select(i => CreateTriple($"subject{i / 2}", $"predicate:{i}")).ToImmutableList();
+            await AddAsync(store, [.. triples]);
 
-            await Assert.ThrowsExceptionAsync<NotSupportedException>(async () =>
-            {
-                await store.ScanRDFTriplesAsync(scanRequest, CancellationToken.None);
-            });
+            var first = await store.ScanRDFTriplesAsync(new ScanRDFTriplesRequest(TableName, null, 2, false, false), CancellationToken.None);
+            var second = await store.ScanRDFTriplesAsync(
+                new ScanRDFTriplesRequest(TableName, first.Items[^1].AsKey(), 2, false, false), CancellationToken.None);
+
+            Assert.IsTrue(first.HasNextPage);
+            Assert.IsFalse(second.HasNextPage);
+            CollectionAssert.AreEqual(triples, first.Items.AddRange(second.Items));
+        }
+
+        [TestMethod]
+        public async Task FailedWriteChangesNothing()
+        {
+            var store = CreateStore();
+            var existing = CreateTriple("subject1", "predicate:a");
+            await AddAsync(store, existing);
+
+            await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(
+                () => AddAsync(store, CreateTriple("subject1", "predicate:b"), existing));
+
+            var response = await store.ScanRDFTriplesAsync(new ScanRDFTriplesRequest(TableName, null, 10, false, false), CancellationToken.None);
+            Assert.AreEqual(existing, response.Items.Single());
+        }
+
+        [TestMethod]
+        public async Task WritingAnItemTwiceInOneRequestThrows()
+        {
+            var store = CreateStore();
+            var triple = CreateTriple("subject1", "predicate:a");
+
+            await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(() => store.WriteRDFTriplesAsync(
+                new WriteRDFTriplesRequest(
+                    "token1",
+                    false,
+                    [
+                        WriteRDFTriple.Create(new AddRDFTriple(TableName, triple)),
+                        WriteRDFTriple.Create(new DeleteRDFTriple(TableName, triple.AsKey(), VersionDetailCondition.None)),
+                    ]),
+                CancellationToken.None));
+        }
+
+        [TestMethod]
+        public async Task DeleteRemovesTheRightItemWhenPredicatesAreShared()
+        {
+            var store = CreateStore();
+            var triples = Enumerable.Range(0, 3).Select(i => CreateTriple($"subject{i}", "predicate:same")).ToImmutableList();
+            await AddAsync(store, [.. triples]);
+
+            await store.WriteRDFTriplesAsync(
+                new WriteRDFTriplesRequest(
+                    "token2", false, [WriteRDFTriple.Create(new DeleteRDFTriple(TableName, triples[0].AsKey(), VersionDetailCondition.None))]),
+                CancellationToken.None);
+
+            var response = await store.QueryRDFTriplesByPartitionAndPredicateAsync(
+                new QueryRDFTriplesByPartitionAndPredicateRequest(TableName, "0", "predicate:", null, true, 10, false, false), CancellationToken.None);
+            CollectionAssert.AreEqual(triples.RemoveAt(0), response.Items);
+        }
+
+        private static Task<WriteRDFTriplesResponse> AddAsync(InMemoryRDFTripleStore store, params RDFTriple[] triples)
+        {
+            return store.WriteRDFTriplesAsync(
+                new WriteRDFTriplesRequest(
+                    Guid.NewGuid().ToString(),
+                    false,
+                    triples.Select(t => WriteRDFTriple.Create(new AddRDFTriple(TableName, t))).ToImmutableList()),
+                CancellationToken.None);
         }
 
         [TestMethod]
@@ -1095,7 +1148,7 @@ namespace GraphlessDB.Storage.InMemory.Tests
                     new VersionDetailCondition(null, null),
                     10))]);
 
-            await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(async () =>
+            await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(async () =>
             {
                 await store.WriteRDFTriplesAsync(updateRequest, CancellationToken.None);
             });
@@ -1355,9 +1408,9 @@ namespace GraphlessDB.Storage.InMemory.Tests
 
             var response = await store.QueryRDFTriplesAsync(queryRequest, CancellationToken.None);
 
-            // Note: backward scanning has a bug where it doesn't include index 0
-            Assert.AreEqual(1, response.Items.Count);
+            Assert.AreEqual(2, response.Items.Count);
             Assert.AreEqual("predicate:b", response.Items[0].Predicate);
+            Assert.AreEqual("predicate:a", response.Items[1].Predicate);
         }
 
         [TestMethod]
@@ -1391,9 +1444,9 @@ namespace GraphlessDB.Storage.InMemory.Tests
 
             var response = await store.QueryRDFTriplesByPartitionAndPredicateAsync(queryRequest, CancellationToken.None);
 
-            // Note: backward scanning has a bug where it doesn't include index 0
-            Assert.AreEqual(1, response.Items.Count);
+            Assert.AreEqual(2, response.Items.Count);
             Assert.AreEqual("predicate:b", response.Items[0].Predicate);
+            Assert.AreEqual("predicate:a", response.Items[1].Predicate);
         }
 
         [TestMethod]
@@ -1637,9 +1690,7 @@ namespace GraphlessDB.Storage.InMemory.Tests
 
             var response = await store.QueryRDFTriplesAsync(queryRequest, CancellationToken.None);
 
-            // Should get b and a (but a might be skipped due to the bug with index 0)
-            Assert.IsTrue(response.Items.Count >= 1);
-            Assert.AreEqual("b", response.Items[0].Predicate);
+            Assert.AreEqual("b,a", string.Join(",", response.Items.Select(i => i.Predicate)));
         }
 
         [TestMethod]
@@ -1715,10 +1766,9 @@ namespace GraphlessDB.Storage.InMemory.Tests
 
             var response = await store.QueryRDFTriplesAsync(queryRequest, CancellationToken.None);
 
-            // Note: backward scanning has a bug where it doesn't include index 0
-            // So we get predicate:b but not predicate:a
-            Assert.AreEqual(1, response.Items.Count);
+            Assert.AreEqual(2, response.Items.Count);
             Assert.AreEqual("predicate:b", response.Items[0].Predicate);
+            Assert.AreEqual("predicate:a", response.Items[1].Predicate);
         }
 
         [TestMethod]
@@ -1787,10 +1837,9 @@ namespace GraphlessDB.Storage.InMemory.Tests
 
             var response = await store.QueryRDFTriplesByPartitionAndPredicateAsync(queryRequest, CancellationToken.None);
 
-            // Note: backward scanning has a bug where it doesn't include index 0
-            // So we get predicate:b but not predicate:a
-            Assert.AreEqual(1, response.Items.Count);
+            Assert.AreEqual(2, response.Items.Count);
             Assert.AreEqual("predicate:b", response.Items[0].Predicate);
+            Assert.AreEqual("predicate:a", response.Items[1].Predicate);
         }
 
         [TestMethod]
@@ -1945,14 +1994,8 @@ namespace GraphlessDB.Storage.InMemory.Tests
 
             var response = await store.QueryRDFTriplesByPartitionAndPredicateAsync(queryRequest, CancellationToken.None);
 
-            // Note: backward scanning has a bug where it doesn't include index 0
-            // If subject2 is at index 1, this would return nothing
-            // But we're testing the duplicate predicate handling path
-            Assert.IsTrue(response.Items.Count <= 1);
-            if (response.Items.Count > 0)
-            {
-                Assert.AreEqual("subject1", response.Items[0].Subject);
-            }
+            Assert.AreEqual(1, response.Items.Count);
+            Assert.AreEqual("subject1", response.Items[0].Subject);
         }
     }
 }

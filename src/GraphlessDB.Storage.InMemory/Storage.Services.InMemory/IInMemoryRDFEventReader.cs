@@ -12,10 +12,20 @@ namespace GraphlessDB.Storage.Services.InMemory
 {
     internal interface IInMemoryRDFEventReader
     {
+        /// <summary>
+        /// Gives each call that processes events its turn.
+        /// </summary>
+        OneAtATime Turns { get; }
+
         void OnRDFTripleAdded(RDFTriple value);
 
         void OnRDFTripleUpdated(RDFTriple value);
 
         ImmutableList<RDFTriple> DequeueRDFTripleEvents();
+
+        /// <summary>
+        /// Puts back events that were not processed, before any that have been added since.
+        /// </summary>
+        void ReturnRDFTripleEvents(ImmutableList<RDFTriple> values);
     }
 }

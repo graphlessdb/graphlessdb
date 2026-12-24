@@ -24,33 +24,38 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         {
             var itemRequestGroups = await Task.WhenAll(transaction.Requests.Select(r => GetItemRequestActionsAsync(r, cancellationToken)));
 
-            var existingItemRequestActions = itemRequestGroups
+            return itemRequestGroups
                 .SelectMany(r => r)
                 .Aggregate(ImmutableDictionary<ItemKey, LockedItemRequestAction>.Empty, (agg, cur) =>
                 {
-                    if (!agg.TryGetValue(cur.Key, out var value))
+                    if (!agg.TryGetValue(cur.Key, out var held))
                     {
                         return agg.Add(cur.Key, cur);
                     }
 
-                    if (cur.RequestAction == RequestAction.Get)
-                    {
-                        // Keep the original lock
-                        return agg;
-                    }
-
-                    if (value.RequestAction == RequestAction.Get)
-                    {
-                        // Upgrade the lock to write
-                        return agg.SetItem(cur.Key, cur);
-                    }
-
-                    throw new InvalidOperationException("Previously applied requests are invalid");
-                });
-
-            return existingItemRequestActions
+                    var action = TryAdd(held.RequestAction, cur.RequestAction)
+                        ?? throw new InvalidOperationException("Previously applied requests are invalid");
+                    return action == held.RequestAction ? agg : agg.SetItem(cur.Key, cur);
+                })
                 .Values
                 .ToImmutableList();
+        }
+
+        /// <summary>
+        /// What a transaction holds an item for once it makes another request of it, or null if it cannot. The decision
+        /// is src/Verification/RequestDecision.dfy, from which the C# is generated.
+        /// </summary>
+        internal static RequestAction? TryAdd(RequestAction? held, RequestAction next)
+        {
+            var merge = Verified.RequestDecision.__default.Add(
+                held == null
+                    ? Verified.LockDecision.Option<Verified.LockDecision._IAction>.create_None()
+                    : Verified.LockDecision.Option<Verified.LockDecision._IAction>.create_Some(VersionedItemStore.ToVerifiedAction(held.Value)),
+                VersionedItemStore.ToVerifiedAction(next));
+
+            return merge.is_Refuse
+                ? null
+                : merge.dtor_action.Equals(VersionedItemStore.ToVerifiedAction(next)) ? next : held;
         }
 
         private async Task<ImmutableList<LockedItemRequestAction>> GetItemRequestActionsAsync(

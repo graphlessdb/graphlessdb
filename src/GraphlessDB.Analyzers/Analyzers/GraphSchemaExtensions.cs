@@ -61,7 +61,40 @@ namespace GraphlessDB.Analyzers
                 throw new InvalidOperationException($"Graph node had duplicate edge name '{duplicateEdgeFriendlyName.Item1} on '{string.Join(",", duplicateEdgeFriendlyName.Item2)}''");
             }
 
+            var duplicateClass = source
+                .Entities
+                .Items
+                .GroupBy(GetClassName)
+                .FirstOrDefault(g => g.Count() > 1);
+
+            if (duplicateClass != null)
+            {
+                throw new InvalidOperationException($"Graph had more than one '{duplicateClass.Key}'");
+            }
+
+            // Every node can be ordered and filtered by it, see INodeOrder and INodeFilter
+            var nodeWithoutCreatedAt = source
+                .Entities
+                .Items
+                .OfType<Node>()
+                .FirstOrDefault(n => !n.Properties.Items.Contains(new EntityProperty("CreatedAt", "DateTime")));
+
+            if (nodeWithoutCreatedAt != null)
+            {
+                throw new InvalidOperationException($"Graph node '{nodeWithoutCreatedAt.Name}' must have 'CreatedAt: DateTime'");
+            }
+
             return source;
+        }
+
+        public static string GetClassName(this Entity source)
+        {
+            return source switch
+            {
+                Node node => node.Name,
+                Edge edge => $"{edge.Name}Edge",
+                _ => throw new NotSupportedException("Entity type not supported"),
+            };
         }
     }
 }

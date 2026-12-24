@@ -34,10 +34,15 @@ namespace GraphlessDB.Query.Services
             CancellationToken cancellationToken)
         {
             var oldFilter = filter?.GetEdgeFilter();
+            if (oldFilter != null && !oldFilter.ValueFilterItems.All(item => item.IsMatch(edge)))
+            {
+                return false;
+            }
+
             if (oldFilter?.NodeInFilter != null)
             {
-                var nodeIn = await graphDataQueryService.GetNodeAsync(edge.InId, consistentRead, cancellationToken);
-                if (!await nodeFilterService.IsFilterMatchAsync(nodeIn.Node, oldFilter.NodeInFilter, consistentRead, cancellationToken))
+                var nodeIn = await graphDataQueryService.TryGetNodeAsync(edge.InId, consistentRead, cancellationToken);
+                if (nodeIn == null || !await nodeFilterService.IsFilterMatchAsync(nodeIn.Node, oldFilter.NodeInFilter, consistentRead, cancellationToken))
                 {
                     return false;
                 }
@@ -45,22 +50,12 @@ namespace GraphlessDB.Query.Services
 
             if (oldFilter?.NodeOutFilter != null)
             {
-                var nodeOut = await graphDataQueryService.GetNodeAsync(edge.OutId, consistentRead, cancellationToken);
-                if (!await nodeFilterService.IsFilterMatchAsync(nodeOut.Node, oldFilter.NodeOutFilter, consistentRead, cancellationToken))
+                var nodeOut = await graphDataQueryService.TryGetNodeAsync(edge.OutId, consistentRead, cancellationToken);
+                if (nodeOut == null || !await nodeFilterService.IsFilterMatchAsync(nodeOut.Node, oldFilter.NodeOutFilter, consistentRead, cancellationToken))
                 {
                     return false;
                 }
             }
-
-            // TODO
-            // if (f.ValueFilterItems.Any())
-            // {
-            //     var isMatch = await IsNodeValueFilterMatchAsync(node, f, consistentRead, cancellationToken);
-            //     if (!isMatch)
-            //     {
-            //         return false;
-            //     }
-            // }
 
             return true;
         }
@@ -71,6 +66,12 @@ namespace GraphlessDB.Query.Services
             IEdgeOrder? order)
         {
             var orderArguments = TryGetOrderArguments(order);
+            if (orderArguments != null && edgeTypeName != null && !queryablePropertyService.IsQueryableProperty(edgeTypeName, orderArguments.PropertyName))
+            {
+                // The store has no rows for it, so no edges would be found
+                throw new GraphlessDBOperationException("Cannot order using this property");
+            }
+
             var filterArguments = TryGetFilterArguments(edgeTypeName, filter, order);
             return new EdgePushdownQueryData(orderArguments, filterArguments);
         }

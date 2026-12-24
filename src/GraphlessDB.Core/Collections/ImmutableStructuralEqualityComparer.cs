@@ -6,8 +6,8 @@
  *
  */
 
+using System;
 using System.Collections;
-using System.Collections.Immutable;
 using System.Linq;
 
 namespace GraphlessDB.Collections
@@ -20,8 +20,9 @@ namespace GraphlessDB.Collections
         {
             return x switch
             {
-                IDictionary dic => Equals(dic, (IDictionary?)y),
-                IList list => Equals(list, (IList?)y),
+                IDictionary dic => Equals(dic, y as IDictionary),
+                IList list => Equals(list, y as IList),
+                IStructuralEquatable structure => structure.Equals(y, this),
                 _ => StructuralComparisons.StructuralEqualityComparer.Equals(x, y),
             };
         }
@@ -32,6 +33,7 @@ namespace GraphlessDB.Collections
             {
                 IDictionary dic => GetHashCode(dic),
                 IList list => GetHashCode(list),
+                IStructuralEquatable structure => structure.GetHashCode(this),
                 _ => StructuralComparisons.StructuralEqualityComparer.GetHashCode(obj),
             };
         }
@@ -76,18 +78,17 @@ namespace GraphlessDB.Collections
                 return false;
             }
 
-            var xKeys = x.Keys.Cast<object>().OrderBy(v => v).ToImmutableArray();
-            var yKeys = y.Keys.Cast<object>().OrderBy(v => v).ToImmutableArray();
-            if (!Equals(xKeys, yKeys))
+            if (x.Count != y.Count)
             {
                 return false;
             }
 
-            var xValues = xKeys.Select(k => x[k]).ToImmutableArray();
-            var yValues = yKeys.Select(k => y[k]).ToImmutableArray();
-            if (!Equals(xKeys, yKeys))
+            foreach (DictionaryEntry entry in x)
             {
-                return false;
+                if (!y.Contains(entry.Key) || !Equals(entry.Value, y[entry.Key]))
+                {
+                    return false;
+                }
             }
 
             return true;
@@ -108,20 +109,16 @@ namespace GraphlessDB.Collections
 
         private int GetHashCode(IDictionary obj)
         {
-            return obj.Keys.Cast<object>().OrderBy(v => v).Aggregate(0, (acc, cur) =>
+            // Equal dictionaries can have their entries in a different order
+            var hashCode = 0;
+            foreach (DictionaryEntry entry in obj)
             {
-                acc ^= GetHashCode(cur);
-                if (obj.Contains(cur))
-                {
-                    var value = obj[cur];
-                    if (value != null)
-                    {
-                        acc ^= GetHashCode(value);
-                    }
-                }
+                hashCode ^= HashCode.Combine(
+                    GetHashCode(entry.Key),
+                    entry.Value != null ? GetHashCode(entry.Value) : 0);
+            }
 
-                return acc;
-            });
+            return hashCode;
         }
     }
 }

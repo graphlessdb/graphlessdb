@@ -15,6 +15,7 @@ using GraphlessDB.Domain.Graph;
 using GraphlessDB.Domain.Graph.Services;
 using GraphlessDB.Storage.Services;
 using GraphlessDB.Storage.Services.InMemory;
+using Microsoft.Extensions.Options;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Storage.InMemory.Tests
@@ -55,6 +56,8 @@ namespace GraphlessDB.Storage.InMemory.Tests
         {
             private readonly Queue<ImmutableList<RDFTriple>> _queue;
 
+            public OneAtATime Turns { get; } = new();
+
             public MockInMemoryRDFEventReader(Queue<ImmutableList<RDFTriple>> queue)
             {
                 _queue = queue;
@@ -73,6 +76,11 @@ namespace GraphlessDB.Storage.InMemory.Tests
             public ImmutableList<RDFTriple> DequeueRDFTripleEvents()
             {
                 return _queue.Count > 0 ? _queue.Dequeue() : ImmutableList<RDFTriple>.Empty;
+            }
+
+            public void ReturnRDFTripleEvents(ImmutableList<RDFTriple> values)
+            {
+                // Not used in these tests
             }
         }
 
@@ -197,6 +205,136 @@ namespace GraphlessDB.Storage.InMemory.Tests
                 rdfEventReader,
                 rdfTripleFactory,
                 rdfTripleStore);
+        }
+
+        [TestMethod]
+        public async Task Bug89EventsAreNotLostWhenAHandlerFails()
+        {
+            var graphEventService = new FailingOnceGraphEventService("node2");
+            var rdfTripleFactory = new MockRDFTripleFactory();
+            var reader = new InMemoryRDFEventReader(Options.Create(new GraphOptions { GraphName = GraphName }));
+            void Add(string id)
+            {
+                var item = new RDFTriple(id, new HasType(GraphName, TypeName, id).ToString(), "indexedObject", "object", "0", new VersionDetail(0, 0));
+                rdfTripleFactory.AddNode(item, new MockNode(id));
+                reader.OnRDFTripleAdded(item);
+            }
+
+            Add("node1");
+            Add("node2");
+            Add("node3");
+            var processor = new InMemoryNodeEventProcessor(
+                new MockGraphSettingsService(new GraphSettings(TableName, GraphName, 1, "byPred", "byObj")),
+                graphEventService,
+                reader,
+                rdfTripleFactory,
+                new MockRDFTripleStore());
+
+            await Assert.ThrowsExceptionAsync<InvalidOperationException>(() => processor.ProcessInMemoryNodeEventsAsync(CancellationToken.None));
+            Add("node4");
+            await processor.ProcessInMemoryNodeEventsAsync(CancellationToken.None);
+
+            Assert.AreEqual("node1,node2,node3,node4", string.Join(",", graphEventService.Ids));
+        }
+
+        // The handler waits for the first event until another call has had time to handle the second
+        [TestMethod]
+        public async Task Bug132EventsAreHandledInOrderByCallsAtOnce()
+        {
+            var handling = new TaskCompletionSource();
+            var ids = new List<string>();
+            var graphEventService = new CallbackGraphEventService(async id =>
+            {
+                if (id == "node1")
+                {
+                    await handling.Task;
+                }
+
+                ids.Add(id);
+            });
+            var (add, createProcessor) = CreateWithReader(graphEventService);
+            add("node1");
+            var first = createProcessor().ProcessInMemoryNodeEventsAsync(CancellationToken.None);
+            add("node2");
+            var second = createProcessor().ProcessInMemoryNodeEventsAsync(CancellationToken.None);
+            Assert.IsFalse(second.IsCompleted, "The first event has not been handled");
+
+            handling.SetResult();
+            await Task.WhenAll(first, second);
+            Assert.AreEqual("node1,node2", string.Join(",", ids));
+        }
+
+        [TestMethod]
+        [Timeout(10000)]
+        public async Task Bug132HandlerCanAskForEventsToBeHandled()
+        {
+            var ids = new List<string>();
+            Func<Task>? process = null;
+            Action<string>? add = null;
+            var graphEventService = new CallbackGraphEventService(async id =>
+            {
+                if (id == "node1")
+                {
+                    add!("node3");
+                    await process!();
+                }
+
+                ids.Add(id);
+            });
+            var (addEvent, createProcessor) = CreateWithReader(graphEventService);
+            add = addEvent;
+            process = () => createProcessor().ProcessInMemoryNodeEventsAsync(CancellationToken.None);
+            add("node1");
+            add("node2");
+            await process();
+            Assert.AreEqual("node1,node2,node3", string.Join(",", ids));
+        }
+
+        private static (Action<string> Add, Func<InMemoryNodeEventProcessor> CreateProcessor) CreateWithReader(IGraphEventService graphEventService)
+        {
+            var rdfTripleFactory = new MockRDFTripleFactory();
+            var reader = new InMemoryRDFEventReader(Options.Create(new GraphOptions { GraphName = GraphName }));
+            void Add(string id)
+            {
+                var item = new RDFTriple(id, new HasType(GraphName, TypeName, id).ToString(), "indexedObject", "object", "0", new VersionDetail(0, 0));
+                rdfTripleFactory.AddNode(item, new MockNode(id));
+                reader.OnRDFTripleAdded(item);
+            }
+
+            return (Add, () => new InMemoryNodeEventProcessor(
+                new MockGraphSettingsService(new GraphSettings(TableName, GraphName, 1, "byPred", "byObj")),
+                graphEventService,
+                reader,
+                rdfTripleFactory,
+                new MockRDFTripleStore()));
+        }
+
+        private sealed class CallbackGraphEventService(Func<string, Task> onEvent) : IGraphEventService
+        {
+            public Task OnNodeEventAsync(NodeEvent nodeEvent, CancellationToken cancellationToken)
+            {
+                return onEvent((nodeEvent.New ?? throw new ArgumentException("A new node was expected", nameof(nodeEvent))).Id);
+            }
+        }
+
+        private sealed class FailingOnceGraphEventService(string failingId) : IGraphEventService
+        {
+            private bool _hasFailed;
+
+            public List<string> Ids { get; } = [];
+
+            public Task OnNodeEventAsync(NodeEvent nodeEvent, CancellationToken cancellationToken)
+            {
+                var id = (nodeEvent.New ?? throw new ArgumentException("A new node was expected", nameof(nodeEvent))).Id;
+                if (id == failingId && !_hasFailed)
+                {
+                    _hasFailed = true;
+                    throw new InvalidOperationException();
+                }
+
+                Ids.Add(id);
+                return Task.CompletedTask;
+            }
         }
 
         [TestMethod]

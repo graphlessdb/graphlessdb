@@ -9,6 +9,8 @@
 using System;
 using System.Collections.Immutable;
 using System.Linq;
+using GraphlessDB.Verified.CollectionDecision;
+using CollectionDecisions = GraphlessDB.Verified.CollectionDecision.__default;
 
 namespace GraphlessDB.Collections
 {
@@ -39,10 +41,9 @@ namespace GraphlessDB.Collections
         public static TNode? GetRootNodeOrDefault<TKey, TNode>(this ImmutableTree<TKey, TNode> source)
             where TKey : notnull
         {
-            var rootKey = source.GetRootKeyOrDefault();
-            return rootKey == null
+            return source.Nodes.ByKey.IsEmpty
                 ? default
-                : source.Nodes.ByKey[rootKey];
+                : source.GetRootNode();
         }
 
         public static TNode GetRootNode<TKey, TNode>(this ImmutableTree<TKey, TNode> source)
@@ -161,7 +162,9 @@ namespace GraphlessDB.Collections
             {
                 Nodes = source.Nodes with
                 {
-                    ByKey = source.Nodes.ByKey.Add(key, node)
+                    ByKey = source.Nodes.ByKey.ContainsKey(key)
+                        ? throw new ArgumentException("A node with the same key was already added", nameof(key))
+                        : source.Nodes.ByKey.Add(key, node)
                 }
             };
         }
@@ -238,9 +241,24 @@ namespace GraphlessDB.Collections
         public static ImmutableTree<TKey, TNode> AddEdge<TKey, TNode>(this ImmutableTree<TKey, TNode> source, TKey childOutKey, TKey parentInKey)
             where TKey : notnull
         {
-            if (!source.Nodes.ByKey.ContainsKey(parentInKey) || !source.Nodes.ByKey.ContainsKey(childOutKey))
+            var step = CollectionDecisions.NextEdgeStep(
+                source.Nodes.ByKey.ContainsKey(parentInKey),
+                source.Nodes.ByKey.ContainsKey(childOutKey),
+                source.Edges.ByOutKey.ContainsKey(childOutKey),
+                IsAtOrBelow(source, parentInKey, childOutKey));
+
+            switch (step)
             {
-                throw new ArgumentException("Referenced node was not found");
+                case EdgeStep_AddEdge:
+                    break;
+                case EdgeStep_NodeIsMissing:
+                    throw new ArgumentException("Referenced node was not found");
+                case EdgeStep_ChildHasAParent:
+                    throw new ArgumentException("The child already has a parent");
+                case EdgeStep_MakesACycle:
+                    throw new ArgumentException("The parent is below the child");
+                default:
+                    throw new NotSupportedException();
             }
 
             var edge = new KeyPair<TKey>(parentInKey, childOutKey);
@@ -253,6 +271,43 @@ namespace GraphlessDB.Collections
                     ByOutKey = GetByOutKey(source, edge)
                 }
             };
+        }
+
+        /// <summary>
+        /// Is the key that of the ancestor, or of a node somewhere below it?
+        /// </summary>
+        private static bool IsAtOrBelow<TKey, TNode>(ImmutableTree<TKey, TNode> source, TKey key, TKey ancestorKey)
+            where TKey : notnull
+        {
+            while (!key.Equals(ancestorKey))
+            {
+                if (!source.TryGetParentKey(key, out var parentKey) || parentKey == null)
+                {
+                    return false;
+                }
+
+                key = parentKey;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Gives the nodes other keys, which must all be different. The order of children is kept.
+        /// </summary>
+        public static ImmutableTree<TKey, TNode> WithKeys<TKey, TNode>(this ImmutableTree<TKey, TNode> source, Func<TKey, TKey> keySelector)
+            where TKey : notnull
+        {
+            ImmutableDictionary<TKey, ImmutableList<KeyPair<TKey>>> GetEdges(ImmutableDictionary<TKey, ImmutableList<KeyPair<TKey>>> edges)
+            {
+                return edges.ToImmutableDictionary(
+                    kv => keySelector(kv.Key),
+                    kv => kv.Value.ConvertAll(e => new KeyPair<TKey>(keySelector(e.InKey), keySelector(e.OutKey))));
+            }
+
+            return new ImmutableTree<TKey, TNode>(
+                new ImmutableNodeList<TNode, TKey>(source.Nodes.ByKey.ToDictionary(kv => keySelector(kv.Key), kv => kv.Value).ToImmutableDictionary()),
+                new ImmutableEdgeList<KeyPair<TKey>, TKey>(GetEdges(source.Edges.ByInKey), GetEdges(source.Edges.ByOutKey)));
         }
 
         private static ImmutableDictionary<TKey, ImmutableList<KeyPair<TKey>>> GetByOutKey<TKey, TNode>(ImmutableTree<TKey, TNode> source, KeyPair<TKey> edge) where TKey : notnull

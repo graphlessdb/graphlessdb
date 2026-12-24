@@ -48,6 +48,21 @@ namespace GraphlessDB.Query
             };
         }
 
+        /// <summary>
+        /// Can the query give more than one item?
+        /// </summary>
+        internal static bool IsConnection(this GraphQueryNode source)
+        {
+            return source.Query is FromEdgeConnectionQuery || source.SupportsConnectionArguments();
+        }
+
+        internal static bool IsEdgeQuery(this GraphQueryNode source)
+        {
+            return source.Query is EdgeByIdQuery or EdgeOrDefaultByIdQuery
+                or FirstEdgeQuery or FirstOrDefaultEdgeQuery or SingleEdgeQuery or SingleOrDefaultEdgeQuery
+                or ToEdgeConnectionQuery or WhereEdgeConnectionQuery;
+        }
+
         public static ConnectionArguments GetConnectionArguments(this GraphQueryNode source)
         {
             return source.Query switch
@@ -136,8 +151,8 @@ namespace GraphlessDB.Query
                 FirstEdgeQuery => source,
                 FirstOrDefaultEdgeQuery => source,
                 ZipNodeConnectionQuery => source,
-                WhereNodeConnectionQuery => source,
-                WhereEdgeConnectionQuery => source,
+                WhereNodeConnectionQuery query => new GraphQueryNode(query with { ConsistentRead = consistentRead }),
+                WhereEdgeConnectionQuery query => new GraphQueryNode(query with { ConsistentRead = consistentRead }),
                 EdgeByIdQuery query => new GraphQueryNode(query with { ConsistentRead = consistentRead }),
                 EdgeOrDefaultByIdQuery query => new GraphQueryNode(query with { ConsistentRead = consistentRead }),
                 NodeConnectionQuery query => new GraphQueryNode(query with { ConsistentRead = consistentRead }),

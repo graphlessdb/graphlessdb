@@ -97,7 +97,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void CanCheckIsHasBlobReturnsTrueForValidValue()
         {
-            var result = HasBlob.IsHasBlob("graph1", "graph1#$blob#type1#1");
+            var result = HasBlob.IsHasBlob("graph1", "graph1#blob#type1#1");
 
             Assert.IsTrue(result);
         }

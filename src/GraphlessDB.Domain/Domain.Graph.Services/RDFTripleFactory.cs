@@ -13,6 +13,7 @@ using System.Linq;
 using System.Reflection;
 using GraphlessDB.Domain.Graph;
 using GraphlessDB.Storage;
+using GraphlessDB.Text;
 
 namespace GraphlessDB.Domain.Graph.Services
 {
@@ -24,6 +25,16 @@ namespace GraphlessDB.Domain.Graph.Services
         IGraphEntitySerializationService entitySerializer,
         IGraphSerializationService entityValueSerializer) : IRDFTripleFactory
     {
+        private const int MaxKeyTextLength = 100;
+
+        /// <summary>
+        /// As much of a value as is in the predicate, which limits how much is looked for there.
+        /// </summary>
+        public static string GetKeyText(string propertyValue)
+        {
+            return Utf8Text.Truncate(propertyValue, MaxKeyTextLength);
+        }
+
         public RDFTriple HasType(INode node)
         {
             var options = graphOptionsProvider.GetGraphSettings();
@@ -53,7 +64,8 @@ namespace GraphlessDB.Domain.Graph.Services
         public RDFTriple HasProp(INode node, string propertyName, string propertyValue)
         {
             // NOTE : The indexed value cannot be an empty string, we must replace it.  Is this appropriate ???
-            var indexedPropertyValue = Truncate(propertyValue, 100);
+            propertyValue = Utf8Text.ToWellFormed(propertyValue);
+            var indexedPropertyValue = GetKeyText(propertyValue);
             if (indexedPropertyValue == string.Empty)
             {
                 indexedPropertyValue = " ";
@@ -62,7 +74,7 @@ namespace GraphlessDB.Domain.Graph.Services
             var options = graphOptionsProvider.GetGraphSettings();
             return new RDFTriple(
                 node.Id,
-                new HasProp(options.GraphName, node.GetType().Name, propertyName, Truncate(propertyValue, 100), node.Id).ToString(),
+                new HasProp(options.GraphName, node.GetType().Name, propertyName, GetKeyText(propertyValue), node.Id).ToString(),
                 indexedPropertyValue,
                 propertyValue,
                 partitionMapper.GetPartition(node.Id),
@@ -85,7 +97,8 @@ namespace GraphlessDB.Domain.Graph.Services
         public RDFTriple HasInEdgeProp(IEdge edge, string propertyName, string propertyValue)
         {
             // NOTE : The indexed value cannot be an empty string, we must replace it.  Is this appropriate ???
-            var indexedPropertyValue = Truncate(propertyValue, 100);
+            propertyValue = Utf8Text.ToWellFormed(propertyValue);
+            var indexedPropertyValue = GetKeyText(propertyValue);
             if (indexedPropertyValue == string.Empty)
             {
                 indexedPropertyValue = " ";
@@ -99,7 +112,7 @@ namespace GraphlessDB.Domain.Graph.Services
                     GlobalId.Parse(edge.InId).TypeName,
                     edge.GetType().Name,
                     propertyName,
-                    Truncate(propertyValue, 100),
+                    GetKeyText(propertyValue),
                     edge.InId,
                     edge.OutId).ToString(),
                 indexedPropertyValue,
@@ -137,7 +150,8 @@ namespace GraphlessDB.Domain.Graph.Services
         public RDFTriple HasOutEdgeProp(IEdge edge, string propertyName, string propertyValue)
         {
             // NOTE : The indexed value cannot be an empty string, we must replace it.  Is this appropriate ???
-            var indexedPropertyValue = Truncate(propertyValue, 100);
+            propertyValue = Utf8Text.ToWellFormed(propertyValue);
+            var indexedPropertyValue = GetKeyText(propertyValue);
             if (indexedPropertyValue == string.Empty)
             {
                 indexedPropertyValue = " ";
@@ -151,7 +165,7 @@ namespace GraphlessDB.Domain.Graph.Services
                     GlobalId.Parse(edge.OutId).TypeName,
                     edge.GetType().Name,
                     propertyName,
-                    Truncate(propertyValue, 100),
+                    GetKeyText(propertyValue),
                     edge.InId,
                     edge.OutId).ToString(),
                 indexedPropertyValue,
@@ -281,11 +295,6 @@ namespace GraphlessDB.Domain.Graph.Services
                         prop.Name,
                         entityValueSerializer.GetPropertyAsString(prop.GetValue(node))))
                 .ToImmutableList();
-        }
-
-        private static string Truncate(string value, int length)
-        {
-            return value.Length <= length ? value : value[..length];
         }
     }
 }

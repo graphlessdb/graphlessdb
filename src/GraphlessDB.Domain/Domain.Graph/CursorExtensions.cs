@@ -74,7 +74,7 @@ namespace GraphlessDB.Domain.Graph
 
             target = source
                 .GetChildNodeKeys(childNodeKey)
-                .Aggregate(target, (agg, cur) => GetSubTree(source, target, cur, source.Items.GetNode(cur), targetChildNodeKey));
+                .Aggregate(target, (agg, cur) => GetSubTree(source, agg, cur, source.Items.GetNode(cur), targetChildNodeKey));
 
             return target;
         }

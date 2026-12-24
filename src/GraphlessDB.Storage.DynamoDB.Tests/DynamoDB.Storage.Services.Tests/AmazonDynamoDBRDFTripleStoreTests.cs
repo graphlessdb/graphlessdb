@@ -318,31 +318,88 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
         }
 
         [TestMethod]
-        public async Task GetRDFTriplesAsyncThrowsForUnprocessedKeys()
+        [DataRow(1)]
+        [DataRow(int.MaxValue)]
+        public async Task Bug56UnprocessedKeysAreRequestedAgain(int timesUnprocessed)
         {
+            var triple = CreateTriple();
+            var calls = 0;
             var client = new MockAmazonDynamoDBClient(
                 batchGetItemHandler: (request, ct) =>
                 {
-                    var response = new BatchGetItemResponse
+                    Assert.AreEqual(triple.Subject, request.RequestItems[TableName].Keys.Single()["Subject"].S);
+                    var isProcessed = calls++ >= timesUnprocessed;
+                    return Task.FromResult(new BatchGetItemResponse
                     {
-                        Responses = new Dictionary<string, List<Dictionary<string, AttributeValue>>>(),
-                        ConsumedCapacity = new List<ConsumedCapacity>(),
-                        UnprocessedKeys = new Dictionary<string, KeysAndAttributes>
-                        {
-                            { TableName, new KeysAndAttributes() }
-                        }
-                    };
-                    return Task.FromResult(response);
+                        Responses = new() { [TableName] = isProcessed ? [ToItem(triple)] : [] },
+                        ConsumedCapacity = [],
+                        UnprocessedKeys = isProcessed ? [] : request.RequestItems,
+                    });
                 });
 
             var store = CreateStore(client);
-            var key = new RDFTripleKey("test-subject", "test-predicate");
-            var request = new GetRDFTriplesRequest(TableName, [key], false);
-
-            await Assert.ThrowsExceptionAsync<InvalidOperationException>(async () =>
+            var request = new GetRDFTriplesRequest(TableName, [triple.AsKey()], false);
+            if (timesUnprocessed == int.MaxValue)
             {
-                await store.GetRDFTriplesAsync(request, CancellationToken.None);
-            });
+                await Assert.ThrowsExceptionAsync<GraphlessDBThroughputExceededException>(
+                    () => store.GetRDFTriplesAsync(request, CancellationToken.None));
+                return;
+            }
+
+            var response = await store.GetRDFTriplesAsync(request, CancellationToken.None);
+            Assert.AreEqual(triple.Subject, response.Items.Single()?.Subject);
+            Assert.AreEqual(2, calls);
+        }
+
+        [TestMethod]
+        [DataRow(1)]
+        [DataRow(int.MaxValue)]
+        public async Task Bug55UnprocessedDeletesAreRequestedAgain(int timesUnprocessed)
+        {
+            var deleted = new List<string>();
+            var calls = 0;
+            var client = new MockAmazonDynamoDBClient(
+                batchWriteItemHandler: (request, ct) =>
+                {
+                    // Only the first is done if the rest are left unprocessed
+                    var writes = request.RequestItems[TableName];
+                    var done = calls++ >= timesUnprocessed ? writes : [.. writes.Take(1)];
+                    deleted.AddRange(done.Select(d => d.DeleteRequest.Key["Subject"].S));
+                    var rest = writes.Except(done).ToList();
+                    return Task.FromResult(new BatchWriteItemResponse
+                    {
+                        ConsumedCapacity = [],
+                        UnprocessedItems = rest.Count == 0 ? [] : new() { [TableName] = rest },
+                    });
+                });
+
+            var store = CreateStore(client);
+            var request = new WriteRDFTriplesRequest("token", true, Enumerable
+                .Range(0, 20)
+                .Select(i => WriteRDFTriple.Create(new DeleteRDFTriple(TableName, new RDFTripleKey($"subject-{i}", "predicate"), VersionDetailCondition.None)))
+                .ToImmutableList());
+            if (timesUnprocessed == int.MaxValue)
+            {
+                await Assert.ThrowsExceptionAsync<GraphlessDBThroughputExceededException>(
+                    () => store.WriteRDFTriplesAsync(request, CancellationToken.None));
+                return;
+            }
+
+            await store.WriteRDFTriplesAsync(request, CancellationToken.None);
+            Assert.AreEqual(20, deleted.Distinct().Count());
+            Assert.AreEqual(2, calls);
+        }
+
+        private static Dictionary<string, AttributeValue> ToItem(RDFTriple triple)
+        {
+            return new Dictionary<string, AttributeValue>
+            {
+                ["Subject"] = new(triple.Subject),
+                ["Predicate"] = new(triple.Predicate),
+                ["IndexedObject"] = new(triple.IndexedObject),
+                ["Object"] = new(triple.Object),
+                ["Partition"] = new(triple.Partition),
+            };
         }
 
         [TestMethod]
@@ -508,7 +565,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 });
 
             var store = CreateStore(client, trackConsumedCapacity: true);
-            var request = new ScanRDFTriplesRequest(TableName, null, 0, false, false);
+            var request = new ScanRDFTriplesRequest(TableName, null, 10, false, false);
 
             var response = await store.ScanRDFTriplesAsync(request, CancellationToken.None);
 
@@ -518,26 +575,42 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
         }
 
         [TestMethod]
+        [DataRow(2, false)]
+        [DataRow(3, true)]
+        public async Task QueryRDFTriplesAsyncOnlyReportsANextPageIfThereIsOne(int available, bool hasNextPage)
+        {
+            // DynamoDB sets LastEvaluatedKey whenever the limit is reached, even if there are no more items
+            var items = Enumerable
+                .Range(0, available)
+                .Select(i => new AmazonDynamoDBRDFTripleItemService().ToAttributeMap(CreateTriple(predicate: $"test-predicate{i}")))
+                .ToList();
+            var client = new MockAmazonDynamoDBClient(
+                queryHandler: (request, ct) => Task.FromResult(new QueryResponse
+                {
+                    Items = items.Take(request.Limit).ToList(),
+                    LastEvaluatedKey = items.Count >= request.Limit ? items[request.Limit - 1] : [],
+                }));
+
+            var response = await CreateStore(client).QueryRDFTriplesAsync(
+                new QueryRDFTriplesRequest(TableName, "test-subject", "test-predicate", null, true, 2, false, false), CancellationToken.None);
+
+            Assert.AreEqual(2, response.Items.Count);
+            Assert.AreEqual(hasNextPage, response.HasNextPage);
+        }
+
+        [TestMethod]
         public async Task QueryRDFTriplesAsyncReturnsResults()
         {
             var triple = CreateTriple();
             var client = new MockAmazonDynamoDBClient(
                 queryHandler: (request, ct) =>
                 {
+                    // DynamoDB can say that there may be more items when there are not
+                    var isFirst = request.ExclusiveStartKey == null || request.ExclusiveStartKey.Count == 0;
                     var response = new QueryResponse
                     {
-                        Items = new List<Dictionary<string, AttributeValue>>
-                        {
-                            new Dictionary<string, AttributeValue>
-                            {
-                                { "Subject", AttributeValueFactory.CreateS(triple.Subject) },
-                                { "Predicate", AttributeValueFactory.CreateS(triple.Predicate) },
-                                { "IndexedObject", AttributeValueFactory.CreateS(triple.IndexedObject) },
-                                { "Object", AttributeValueFactory.CreateS(triple.Object) },
-                                { "Partition", AttributeValueFactory.CreateS(triple.Partition) }
-                            }
-                        },
-                        LastEvaluatedKey = new Dictionary<string, AttributeValue>
+                        Items = isFirst ? [ToItem(triple)] : [],
+                        LastEvaluatedKey = !isFirst ? null : new Dictionary<string, AttributeValue>
                         {
                             { "Subject", AttributeValueFactory.CreateS(triple.Subject) },
                             { "Predicate", AttributeValueFactory.CreateS(triple.Predicate) }
@@ -552,13 +625,13 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 });
 
             var store = CreateStore(client, trackConsumedCapacity: true);
-            var request = new QueryRDFTriplesRequest(TableName, "test-subject", "test-predicate", null, true, 0, false, false);
+            var request = new QueryRDFTriplesRequest(TableName, "test-subject", "test-predicate", null, true, 10, false, false);
 
             var response = await store.QueryRDFTriplesAsync(request, CancellationToken.None);
 
             Assert.AreEqual(1, response.Items.Count);
-            Assert.IsTrue(response.HasNextPage);
-            Assert.AreEqual(1.0, response.ConsumedCapacity.CapacityUnits);
+            Assert.IsFalse(response.HasNextPage);
+            Assert.AreEqual(2.0, response.ConsumedCapacity.CapacityUnits);
         }
 
         [TestMethod]
@@ -592,7 +665,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 });
 
             var store = CreateStore(client, trackConsumedCapacity: true);
-            var request = new QueryRDFTriplesByPartitionAndPredicateRequest(TableName, "test-partition", "test-predicate", null, true, 0, false, false);
+            var request = new QueryRDFTriplesByPartitionAndPredicateRequest(TableName, "test-partition", "test-predicate", null, true, 10, false, false);
 
             var response = await store.QueryRDFTriplesByPartitionAndPredicateAsync(request, CancellationToken.None);
 
@@ -953,6 +1026,19 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
         }
 
         [TestMethod]
+        public async Task Bug127WriteRolledBackByAnotherProcessCanBeRetried()
+        {
+            var client = new MockAmazonDynamoDBClient(
+                transactWriteItemsHandler: (request, ct) => throw new TransactionRolledBackException("id", "Test error"));
+            var store = CreateStore(client);
+            var addRequest = WriteRDFTriple.Create(new AddRDFTriple(TableName, CreateTriple()));
+            var request = new WriteRDFTriplesRequest("token", false, [addRequest]);
+
+            // The graph tries again after this exception, but not after others
+            await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(() => store.WriteRDFTriplesAsync(request, CancellationToken.None));
+        }
+
+        [TestMethod]
         public async Task ScanAsyncWrapsInternalServerErrorException()
         {
             var client = new MockAmazonDynamoDBClient(
@@ -962,7 +1048,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 });
 
             var store = CreateStore(client);
-            var request = new ScanRDFTriplesRequest(TableName, null, 0, false, false);
+            var request = new ScanRDFTriplesRequest(TableName, null, 10, false, false);
 
             var exception = await Assert.ThrowsExceptionAsync<GraphlessDBInternalServerErrorException>(async () =>
             {
@@ -982,7 +1068,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 });
 
             var store = CreateStore(client);
-            var request = new ScanRDFTriplesRequest(TableName, null, 0, false, false);
+            var request = new ScanRDFTriplesRequest(TableName, null, 10, false, false);
 
             var exception = await Assert.ThrowsExceptionAsync<GraphlessDBThroughputExceededException>(async () =>
             {
@@ -1002,7 +1088,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 });
 
             var store = CreateStore(client);
-            var request = new ScanRDFTriplesRequest(TableName, null, 0, false, false);
+            var request = new ScanRDFTriplesRequest(TableName, null, 10, false, false);
 
             var exception = await Assert.ThrowsExceptionAsync<GraphlessDBRequestLimitExceededException>(async () =>
             {
@@ -1022,7 +1108,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 });
 
             var store = CreateStore(client);
-            var request = new ScanRDFTriplesRequest(TableName, null, 0, false, false);
+            var request = new ScanRDFTriplesRequest(TableName, null, 10, false, false);
 
             var exception = await Assert.ThrowsExceptionAsync<GraphlessDBResourceNotFoundException>(async () =>
             {
@@ -1042,7 +1128,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 });
 
             var store = CreateStore(client);
-            var request = new QueryRDFTriplesRequest(TableName, "subject", "predicate", null, true, 0, false, false);
+            var request = new QueryRDFTriplesRequest(TableName, "subject", "predicate", null, true, 10, false, false);
 
             var exception = await Assert.ThrowsExceptionAsync<GraphlessDBInternalServerErrorException>(async () =>
             {
@@ -1062,7 +1148,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 });
 
             var store = CreateStore(client);
-            var request = new QueryRDFTriplesRequest(TableName, "subject", "predicate", null, true, 0, false, false);
+            var request = new QueryRDFTriplesRequest(TableName, "subject", "predicate", null, true, 10, false, false);
 
             var exception = await Assert.ThrowsExceptionAsync<GraphlessDBThroughputExceededException>(async () =>
             {
@@ -1082,7 +1168,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 });
 
             var store = CreateStore(client);
-            var request = new QueryRDFTriplesRequest(TableName, "subject", "predicate", null, true, 0, false, false);
+            var request = new QueryRDFTriplesRequest(TableName, "subject", "predicate", null, true, 10, false, false);
 
             var exception = await Assert.ThrowsExceptionAsync<GraphlessDBRequestLimitExceededException>(async () =>
             {
@@ -1102,7 +1188,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 });
 
             var store = CreateStore(client);
-            var request = new QueryRDFTriplesRequest(TableName, "subject", "predicate", null, true, 0, false, false);
+            var request = new QueryRDFTriplesRequest(TableName, "subject", "predicate", null, true, 10, false, false);
 
             var exception = await Assert.ThrowsExceptionAsync<GraphlessDBResourceNotFoundException>(async () =>
             {
@@ -1204,23 +1290,21 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
         }
 
         [TestMethod]
-        public async Task TransactWriteWithUpdateAllEdgesVersionThrowsWhenAllEdgesVersionNotSet()
+        [DataRow(null)]
+        [DataRow(5)]
+        public async Task Bug54UpdateAllEdgesVersionSendsTheVersionGiven(int? expectedVersion)
         {
-            var triple = CreateTriple();
             var client = new MockAmazonDynamoDBClient(
                 transactWriteItemsHandler: (request, ct) =>
                 {
-                    throw new InvalidOperationException("Should not be called");
+                    Assert.AreEqual("2", request.TransactItems[0].Update.ExpressionAttributeValues[":AllEdgesVersion_new"].N);
+                    return Task.FromResult(new TransactWriteItemsResponse { ConsumedCapacity = [] });
                 });
 
-            var store = CreateStore(client);
-            var updateAllEdgesRequest = WriteRDFTriple.Create(new UpdateRDFTripleAllEdgesVersion(TableName, triple.AsKey(), new VersionDetailCondition(null, null), 2));
-            var request = new WriteRDFTriplesRequest("token", false, [updateAllEdgesRequest]);
-
-            await Assert.ThrowsExceptionAsync<ArgumentException>(async () =>
-            {
-                await store.WriteRDFTriplesAsync(request, CancellationToken.None);
-            });
+            await CreateStore(client).WriteRDFTriplesAsync(
+                new WriteRDFTriplesRequest("token", false, [WriteRDFTriple.Create(new UpdateRDFTripleAllEdgesVersion(
+                    TableName, CreateTriple().AsKey(), new VersionDetailCondition(null, expectedVersion), 2))]),
+                CancellationToken.None);
         }
 
         [TestMethod]
@@ -1363,7 +1447,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 });
 
             var store = CreateStore(client);
-            var request = new ScanRDFTriplesRequest(TableName, null, 0, false, false);
+            var request = new ScanRDFTriplesRequest(TableName, null, 10, false, false);
 
             var response = await store.ScanRDFTriplesAsync(request, CancellationToken.None);
 
@@ -1407,7 +1491,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 });
 
             var store = CreateStore(client);
-            var request = new QueryRDFTriplesRequest(TableName, "subject", "predicate", null, true, 0, false, false);
+            var request = new QueryRDFTriplesRequest(TableName, "subject", "predicate", null, true, 10, false, false);
 
             var response = await store.QueryRDFTriplesAsync(request, CancellationToken.None);
 
@@ -1460,8 +1544,9 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
 
             var store = CreateStore(client);
             var triple = CreateTriple();
-            var addRequest = WriteRDFTriple.Create(new AddRDFTriple(TableName, triple));
-            var request = new WriteRDFTriplesRequest("token", false, [addRequest, addRequest, addRequest]);
+            var request = new WriteRDFTriplesRequest("token", false, [.. Enumerable
+                .Range(0, 3)
+                .Select(i => WriteRDFTriple.Create(new AddRDFTriple(TableName, triple with { Subject = $"subject-{i}" })))]);
 
             await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(async () =>
             {
