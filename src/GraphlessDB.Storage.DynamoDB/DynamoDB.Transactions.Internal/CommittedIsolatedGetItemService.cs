@@ -16,6 +16,7 @@ using System.Threading.Tasks;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
 using GraphlessDB.DynamoDB.Transactions.Storage;
+using Decision = GraphlessDB.Verified.TransactionDecision;
 
 namespace GraphlessDB.DynamoDB.Transactions.Internal
 {
@@ -200,7 +201,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
 
         private static void ThrowIfLastAttempt(int attempt, ReadResult unresolved)
         {
-            if (attempt == MaxAttempts)
+            if (!Decision.__default.TryAgain(attempt, MaxAttempts))
             {
                 throw new TransactionException(
                     unresolved.TransactionId ?? string.Empty, "Ran out of attempts to get a committed image of the item");
@@ -315,7 +316,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             {
                 var transaction = await transactionStore.GetAsync(new TransactionId(id), true, cancellationToken);
                 return new Holder(
-                    transaction.State is TransactionState.Committing or TransactionState.Committed,
+                    Decision.__default.Commits(transaction.State.ToVerified()),
                     await requestService.GetItemRequestActionsAsync(transaction, cancellationToken));
             }
             catch (TransactionNotFoundException)

@@ -41,28 +41,26 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         {
             var allNames = new Dictionary<string, string>(names ?? []);
             var theirs = condition?.Trim() ?? string.Empty;
-            if (state.IsTransient && theirs.Length > 0)
+
+            // If the item does not exist, the row that locks it still has its key, which the condition must not see
+            var keyNames = state.Key.Key.Items.Select(k => k.Key).ToHashSet();
+            var hidden = Verified.ExpressionDecision.__default.Hide(
+                state.IsTransient,
+                ToDafny(theirs),
+                ToDafny(update ?? string.Empty),
+                ToDafny(keyNames),
+                ToDafny(allNames.Where(n => keyNames.Contains(n.Value)).Select(n => n.Key)),
+                ToDafny(MissingName));
+
+            // DynamoDB rejects names that are not used
+            foreach (var placeholder in hidden.dtor_unused)
             {
-                // The item does not exist, but the row that locks it has its key
-                var keyNames = state.Key.Key.Items.Select(k => k.Key).ToHashSet();
-                var placeholders = allNames.Where(n => keyNames.Contains(n.Value)).Select(n => n.Key).ToList();
-                theirs = Verified.ExpressionDecision.__default
-                    .HideKey(
-                        ToDafny(theirs),
-                        Dafny.Sequence<Dafny.ISequence<Dafny.Rune>>.FromElements([.. keyNames.Concat(placeholders).Select(ToDafny)]),
-                        ToDafny(MissingName))
-                    .ToVerbatimString(false);
+                allNames.Remove(placeholder.ToVerbatimString(false));
+            }
 
-                // DynamoDB rejects names that are not used
-                foreach (var placeholder in placeholders.Where(p => !Mentions(update, p)))
-                {
-                    allNames.Remove(placeholder);
-                }
-
-                if (Mentions(theirs, MissingName))
-                {
-                    allNames.Add(MissingName, Missing);
-                }
+            if (hidden.dtor_mentionsMissing)
+            {
+                allNames.Add(MissingName, Missing);
             }
 
             allNames.Add(TransactionIdName, ItemAttributeName.TXID.Value);
@@ -72,7 +70,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             allValues.Add(TransactionIdValue, new AttributeValue(id.Id));
 
             var ours = $"{TransactionIdName} = {TransactionIdValue} AND attribute_not_exists({AppliedName})";
-            var both = Verified.ExpressionDecision.__default.Both(ToDafny(ours), ToDafny(theirs)).ToVerbatimString(false);
+            var both = Verified.ExpressionDecision.__default.Both(ToDafny(ours), hidden.dtor_condition).ToVerbatimString(false);
             return new LockedExpression(both, allNames, allValues);
         }
 
@@ -104,9 +102,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             return ImmutableAttributeValue.Create(value).ToAttributeValue();
         }
 
-        private static bool Mentions(string? expression, string word)
+        private static Dafny.ISequence<Dafny.ISequence<Dafny.Rune>> ToDafny(IEnumerable<string> values)
         {
-            return Verified.ExpressionDecision.__default.Mentions(ToDafny(expression ?? string.Empty), ToDafny(word));
+            return Dafny.Sequence<Dafny.ISequence<Dafny.Rune>>.FromElements([.. values.Select(ToDafny)]);
         }
 
         private static Dafny.ISequence<Dafny.Rune> ToDafny(string value)

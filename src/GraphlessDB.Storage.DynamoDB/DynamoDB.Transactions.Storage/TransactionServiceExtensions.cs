@@ -10,6 +10,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Amazon.DynamoDBv2.Model;
+using Decision = GraphlessDB.Verified.TransactionDecision;
 
 namespace GraphlessDB.DynamoDB.Transactions.Storage
 {
@@ -42,7 +43,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             try
             {
                 var transaction = await source.GetAsync(id, true, cancellationToken);
-                if (transaction.State is not (TransactionState.Committed or TransactionState.RolledBack))
+                if (!Decision.__default.IsFinal(transaction.State.ToVerified()))
                 {
                     throw new TransactionException(id.Id, "You can only delete a transaction that is committed or rolledback");
                 }

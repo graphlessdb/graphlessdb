@@ -14,6 +14,7 @@ using System.Threading.Tasks;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
 using GraphlessDB.DynamoDB.Transactions.Storage;
+using Decision = GraphlessDB.Verified.TransactionDecision;
 
 namespace GraphlessDB.DynamoDB.Transactions.Internal
 {
@@ -123,7 +124,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             }
 
             var (itemRecord, transactionState) = versionedItemStore.GetItemRecordAndTransactionState(item);
-            return transactionState.IsTransient && !transactionState.IsApplied ? [] : itemRecord;
+            return Decision.__default.IsPlaceholder(transactionState.IsTransient, transactionState.IsApplied) ? [] : itemRecord;
         }
     }
 }

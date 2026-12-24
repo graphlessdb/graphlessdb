@@ -16,6 +16,7 @@ using System.Threading.Tasks;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
 using Microsoft.Extensions.Options;
+using Decision = GraphlessDB.Verified.TransactionDecision;
 
 namespace GraphlessDB.DynamoDB.Transactions.Storage
 {
@@ -119,14 +120,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             catch (ConditionalCheckFailedException ex)
             {
                 transaction = await GetAsync(transaction.GetId(), true, cancellationToken);
-                throw transaction.State switch
-                {
-                    TransactionState.Committing => new TransactionCommittedException(transaction.Id, "Transaction is already committing", ex),
-                    TransactionState.Committed => new TransactionCommittedException(transaction.Id, "Transaction is already committed", ex),
-                    TransactionState.RollingBack => new TransactionRolledBackException(transaction.Id, "Transaction is already rolling back", ex),
-                    TransactionState.RolledBack => new TransactionRolledBackException(transaction.Id, "Transaction is already rolled back", ex),
-                    _ => new TransactionException(transaction.Id, "Failed to add transaction", ex),
-                };
+                throw transaction.ToRefusal("Failed to add transaction", ex);
             }
         }
 
@@ -201,14 +195,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             catch (ConditionalCheckFailedException ex)
             {
                 transaction = await GetAsync(transaction.GetId(), true, cancellationToken);
-                throw transaction.State switch
-                {
-                    TransactionState.Committing => new TransactionCommittedException(transaction.Id, "Transaction is already committing", ex),
-                    TransactionState.Committed => new TransactionCommittedException(transaction.Id, "Transaction is already committed", ex),
-                    TransactionState.RollingBack => new TransactionRolledBackException(transaction.Id, "Transaction is already rolling back", ex),
-                    TransactionState.RolledBack => new TransactionRolledBackException(transaction.Id, "Transaction is already rolled back", ex),
-                    _ => new TransactionException(transaction.Id, "Failed to update transaction", ex),
-                };
+                throw transaction.ToRefusal("Failed to update transaction", ex);
             }
         }
 
@@ -263,15 +250,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             catch (ConditionalCheckFailedException ex)
             {
                 transaction = await GetAsync(transaction.GetId(), true, cancellationToken);
-                throw transaction.State switch
-                {
-                    TransactionState.Committing => new TransactionCommittedException(transaction.Id, "Transaction is already committing", ex),
-                    TransactionState.Committed => new TransactionCommittedException(transaction.Id, "Transaction is already committed", ex),
-                    TransactionState.RollingBack => new TransactionRolledBackException(transaction.Id, "Transaction is already rolling back", ex),
-                    TransactionState.RolledBack => new TransactionRolledBackException(transaction.Id, "Transaction is already rolled back", ex),
-                    // TransactionState.Active => new UnknownCompletedTransactionException(transaction.Id, "Attempted to add a request to a transaction that was not in state " + TransactionState.Active + ", state is " + transaction.State),
-                    _ => new TransactionException(transaction.Id, "Failed to add request to transaction", ex),
-                };
+                throw transaction.ToRefusal("Failed to add request to transaction", ex);
             }
         }
 
@@ -319,20 +298,18 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
 
         private static string StateToString(TransactionState state)
         {
-            return state switch
+            return Decision.__default.MarkOf(state.ToVerified()) switch
             {
-                TransactionState.Active => StatePending,
-                TransactionState.Committing => StateCommitted,
-                TransactionState.Committed => StateCommitted,
-                TransactionState.RollingBack => StateRolledBack,
-                TransactionState.RolledBack => StateRolledBack,
+                Decision.Mark_Pending => StatePending,
+                Decision.Mark_Commit => StateCommitted,
+                Decision.Mark_Rollback => StateRolledBack,
                 _ => throw new NotSupportedException(),
             };
         }
 
         private static string IsCompletedToString(TransactionState state)
         {
-            return IsCompletedToString(state is TransactionState.Committed or TransactionState.RolledBack);
+            return IsCompletedToString(Decision.__default.IsFinal(state.ToVerified()));
         }
 
         private static string IsCompletedToString(bool value)
@@ -350,22 +327,14 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             var isCompleted = item[TransactionAttributeName.FINALIZED.Value].S == IsCompletedToString(true);
             var hasAttribute = item.TryGetValue(TransactionAttributeName.STATE.Value, out var attributeValue);
             var transactionState = hasAttribute && attributeValue != null ? attributeValue.S : null;
-            if (StateCommitted == transactionState)
+            Decision._IMark mark = transactionState switch
             {
-                return isCompleted ? TransactionState.Committed : TransactionState.Committing;
-            }
-            else if (StateRolledBack == transactionState)
-            {
-                return isCompleted ? TransactionState.RolledBack : TransactionState.RollingBack;
-            }
-            else if (StatePending == transactionState)
-            {
-                return TransactionState.Active;
-            }
-            else
-            {
-                throw new InvalidOperationException("Unrecognized transaction state: " + transactionState);
-            }
+                StatePending => Decision.Mark.create_Pending(),
+                StateCommitted => Decision.Mark.create_Commit(),
+                StateRolledBack => Decision.Mark.create_Rollback(),
+                _ => throw new InvalidOperationException("Unrecognized transaction state: " + transactionState),
+            };
+            return Decision.__default.StateOf(mark, isCompleted).FromVerified();
         }
 
         private static int GetVersion(Dictionary<string, AttributeValue> item)

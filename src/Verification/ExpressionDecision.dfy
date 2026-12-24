@@ -60,6 +60,25 @@ module ExpressionDecision {
   // that defines names it does not use.
   predicate Mentions(expression: string, word: string) { word in Tokens(expression) }
 
+  // A condition on an item that is locked, the names in it that are no longer used by the
+  // request, and whether it now mentions the missing attribute
+  datatype Hidden = Hidden(condition: string, unused: seq<string>, mentionsMissing: bool)
+
+  // names are those of the key, and placeholders are the names in the request that stand for them
+  function Hide(transient: bool, condition: string, update: string, names: seq<string>, placeholders: seq<string>, missing: string): Hidden {
+    if !transient || condition == "" then Hidden(condition, [], false)
+    else
+      var hidden := HideKey(condition, names + placeholders, missing);
+      Hidden(hidden, Unmentioned(update, placeholders), Mentions(hidden, missing))
+  }
+
+  function Unmentioned(expression: string, words: seq<string>): (r: seq<string>)
+    ensures forall w :: w in r <==> w in words && !Mentions(expression, w)
+  {
+    if |words| == 0 then []
+    else (if Mentions(expression, words[0]) then [] else [words[0]]) + Unmentioned(expression, words[1..])
+  }
+
   function Upper(s: string): string {
     if |s| == 0 then ""
     else [if 'a' <= s[0] <= 'z' then s[0] - 'a' + 'A' else s[0]] + Upper(s[1..])

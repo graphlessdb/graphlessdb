@@ -129,7 +129,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                     // saved before any of its writes were applied, and the items have been locked since, so keep them.
                     return;
                 }
-                catch (TransactionCanceledException ex) when (attempt < BusyItems.MaxAttempts && BusyItems.IsCause(ex))
+                catch (TransactionCanceledException ex) when (
+                    Verified.TransactionDecision.__default.TryAgain(attempt, BusyItems.MaxAttempts) && BusyItems.IsCause(ex))
                 {
                     await BusyItems.DelayAsync(attempt, cancellationToken);
                 }

@@ -20,6 +20,7 @@ using GraphlessDB.DynamoDB.Transactions.Storage;
 using GraphlessDB.Linq;
 using GraphlessDB.Threading;
 using Microsoft.Extensions.Options;
+using Decision = GraphlessDB.Verified.TransactionDecision;
 
 namespace GraphlessDB.DynamoDB.Transactions.Internal
 {
@@ -86,31 +87,29 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 var transaction = await transactionStore.GetAsync(id, false, cancellationToken);
                 try
                 {
+                    if (!Enum.IsDefined(transaction.State))
+                    {
+                        throw new TransactionException(transaction.Id, "Unexpected state " + transaction.State);
+                    }
+
                     var processOutstandingRequests = !rollback;
                     transaction = await ProcessTransactionAsync(transaction, processOutstandingRequests, cancellationToken);
-                    switch (transaction.State)
+                    switch (Decision.__default.Complete(transaction.State.ToVerified(), rollback))
                     {
-                        case TransactionState.Active:
+                        case Decision.Completion_Decide:
                             transaction = await transactionStore.UpdateAsync(transaction with
                             {
                                 Version = transaction.Version + 1,
-                                State = rollback ? TransactionState.RollingBack : TransactionState.Committing
+                                State = Decision.__default.Decided(rollback).FromVerified()
                             }, cancellationToken);
+
                             await ProcessTransactionAsync(transaction, processOutstandingRequests, cancellationToken);
                             return;
-                        case TransactionState.Committing:
-                        case TransactionState.Committed:
-                            if (rollback)
-                            {
-                                throw new TransactionCommittedException(transaction.Id, "The transaction is already committed");
-                            }
+                        case Decision.Completion_AsAsked:
                             return;
-                        case TransactionState.RollingBack:
-                        case TransactionState.RolledBack:
-                            if (rollback)
-                            {
-                                return;
-                            }
+                        case Decision.Completion_HasCommitted:
+                            throw new TransactionCommittedException(transaction.Id, "The transaction is already committed");
+                        case Decision.Completion_HasRolledBack:
                             throw new TransactionRolledBackException(id.Id, "The transaction is already rolled back");
                         default:
                             throw new TransactionException(transaction.Id, "Unexpected state " + transaction.State);
@@ -132,7 +131,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             }, new RetryOptions
             {
                 Condition = v => new RetryConditionResponse(
-                    v.Exception is TransactionException && v.RetryAttempt < 3, TimeSpan.Zero)
+                    v.Exception is TransactionException && Decision.__default.TryAgain(v.RetryAttempt, 3), TimeSpan.Zero)
             }, cancellationToken);
         }
 
@@ -161,42 +160,42 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
 
         public async Task<RunHouseKeepingResponse> RunHouseKeepingAsync(RunHouseKeepingRequest request, CancellationToken cancellationToken)
         {
-            var transactions = await transactionStore.ListAsync(request.Limit, t => NeedsHouseKeeping(request, t), cancellationToken);
+            var transactions = await transactionStore.ListAsync(request.Limit, t => !GetHouseKeeping(request, t).is_Leave, cancellationToken);
             var transactionResponses = await Task.WhenAll(transactions.Select(transaction => TryRunHouseKeepingAsync(request, transaction, cancellationToken)));
             return new RunHouseKeepingResponse([.. transactionResponses]);
         }
 
-        private static bool NeedsHouseKeeping(RunHouseKeepingRequest request, Transaction transaction)
+        private static Decision._IHousekeeping GetHouseKeeping(RunHouseKeepingRequest request, Transaction transaction)
         {
-            return transaction.State switch
-            {
-                TransactionState.Committed or TransactionState.RolledBack => transaction.LastUpdateDateTime + request.DeleteAfterDuration <= DateTime.UtcNow,
-                TransactionState.Active => transaction.LastUpdateDateTime + request.RollbackAfterDuration < DateTime.UtcNow,
-                _ => true,
-            };
+            return GetHouseKeeping(
+                request, transaction, DateTime.UtcNow - transaction.LastUpdateDateTime >= request.DeleteAfterDuration);
+        }
+
+        private static Decision._IHousekeeping GetHouseKeeping(RunHouseKeepingRequest request, Transaction transaction, bool removable)
+        {
+            var age = DateTime.UtcNow - transaction.LastUpdateDateTime;
+            return Decision.__default.KeepHouse(transaction.State.ToVerified(), removable, age > request.RollbackAfterDuration);
         }
 
         private async Task<HouseKeepTransactionResponse> TryRunHouseKeepingAsync(RunHouseKeepingRequest request, Transaction transaction, CancellationToken cancellationToken)
         {
             try
             {
-                switch (transaction.State)
+                if (!Enum.IsDefined(transaction.State))
                 {
-                    case TransactionState.Committed:
-                    case TransactionState.RolledBack:
+                    throw new TransactionAssertionException(transaction.Id, "Unexpected state in transaction: " + transaction.State);
+                }
+
+                // Its age is checked when it is removed, after reading it again
+                switch (GetHouseKeeping(request, transaction, removable: true))
+                {
+                    case Decision.Housekeeping_Remove:
                         var removed = await transactionStore.TryRemoveAsync(transaction.GetId(), request.DeleteAfterDuration, cancellationToken);
                         return new HouseKeepTransactionResponse(transaction, removed ? HouseKeepTransactionAction.Removed : HouseKeepTransactionAction.None, null);
-                    case TransactionState.Active:
-                        if (NeedsHouseKeeping(request, transaction))
-                        {
-                            return await FinishTransactionAsync(transaction, cancellationToken);
-                        }
-                        return new HouseKeepTransactionResponse(transaction, HouseKeepTransactionAction.None, null);
-                    case TransactionState.Committing: // NOTE: falling through to ROLLED_BACK
-                    case TransactionState.RollingBack:
+                    case Decision.Housekeeping_Finish:
                         return await FinishTransactionAsync(transaction, cancellationToken);
                     default:
-                        throw new TransactionAssertionException(transaction.Id, "Unexpected state in transaction: " + transaction.State);
+                        return new HouseKeepTransactionResponse(transaction, HouseKeepTransactionAction.None, null);
                 }
             }
             catch (Exception ex)
@@ -225,7 +224,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             try
             {
                 var latest = await transactionStore.GetAsync(transaction.GetId(), false, cancellationToken);
-                if (latest.State is TransactionState.Committing or TransactionState.RollingBack)
+                if (Decision.__default.NeedsTidying(latest.State.ToVerified()))
                 {
                     // Tidying up failed. Doing it again here, rather than hiding it, reports why if it still fails.
                     await TidyUpAsync(latest, cancellationToken);
@@ -283,24 +282,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                         var owningTransaction = await transactionStore.GetAsync(owningTransactionId, true, cancellationToken);
 
                         // NOTE: Don't process an recently updated transaction as it would be half way through
-                        if (!IsStale(owningTransaction))
+                        var resolution = Decision.__default.Resolve(owningTransaction.State.ToVerified(), IsStale(owningTransaction));
+                        if (!resolution.is_LeaveAlone)
                         {
-                            return;
+                            await CompleteTransactionAsync(owningTransactionId, resolution.is_RollBack, cancellationToken);
                         }
-
-                        if (owningTransaction.State == TransactionState.Committing)
-                        {
-                            await CompleteTransactionAsync(owningTransactionId, false, cancellationToken);
-                            return;
-                        }
-
-                        if (owningTransaction.State is TransactionState.RollingBack or TransactionState.Active)
-                        {
-                            await CompleteTransactionAsync(owningTransactionId, true, cancellationToken);
-                            return;
-                        }
-
-                        return;
                     }
                     catch (TransactionCompletedException)
                     {
@@ -603,7 +589,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                     }, new RetryOptions
                     {
                         Condition = v => new RetryConditionResponse(
-                            v.Exception is TransactionException && v.RetryAttempt < 3, TimeSpan.Zero)
+                            v.Exception is TransactionException && Decision.__default.TryAgain(v.RetryAttempt, 3), TimeSpan.Zero)
                     }, cancellationToken);
 
                     var requestId = transaction.Version;
@@ -620,7 +606,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                         }
                     }, new RetryOptions
                     {
-                        Condition = v => new RetryConditionResponse(v.Exception is TransactionException && v.RetryAttempt < 3, TimeSpan.Zero)
+                        Condition = v => new RetryConditionResponse(v.Exception is TransactionException && Decision.__default.TryAgain(v.RetryAttempt, 3), TimeSpan.Zero)
                     }, cancellationToken);
                 case TransactionState.Committed:
                     throw new TransactionCommittedException(transaction.Id, "The transaction already committed");
@@ -677,13 +663,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
 
                 transaction = await ProcessTransactionAsync(transaction, false, cancellationToken);
 
-                switch (transaction.State)
+                switch (Decision.__default.MarkOf(transaction.State.ToVerified()))
                 {
-                    case TransactionState.Committing:
-                    case TransactionState.Committed:
+                    case Decision.Mark_Commit:
                         throw new TransactionCommittedException(transaction.Id);
-                    case TransactionState.RollingBack:
-                    case TransactionState.RolledBack:
+                    case Decision.Mark_Rollback:
                         throw new TransactionRolledBackException(transaction.Id);
                 }
 
@@ -750,37 +734,33 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
 
         private async Task<Transaction> ProcessTransactionAsync(Transaction transaction, bool processOutstandingRequests, CancellationToken cancellationToken)
         {
-            switch (transaction.State)
+            if (Decision.__default.NeedsTidying(transaction.State.ToVerified()))
             {
-                case TransactionState.Active:
-                    if (processOutstandingRequests)
-                    {
-                        await ProcessOutstandingRequestsAsync(transaction, cancellationToken);
-                    }
-
-                    // Not a later version, even if one was seen. The next write to the transaction must fail if another
-                    // process has added a request, because that request may not have been applied.
+                try
+                {
+                    return await TidyUpAsync(transaction, cancellationToken);
+                }
+                catch (Exception ex) when (ex is TransactionNotFoundException or AmazonServiceException or AmazonClientException or HttpRequestException)
+                {
+                    // Either another process has finished it, and it has since been removed, or it can be done later
                     return transaction;
-                case TransactionState.Committing:
-                case TransactionState.RollingBack:
-                    try
-                    {
-                        return await TidyUpAsync(transaction, cancellationToken);
-                    }
-                    catch (Exception ex) when (ex is TransactionNotFoundException or AmazonServiceException or AmazonClientException or HttpRequestException)
-                    {
-                        // Either another process has finished it, and it has since been removed, or it can be done later
-                        return transaction;
-                    }
-                default:
-                    return transaction;
+                }
             }
+
+            if (transaction.State == TransactionState.Active && processOutstandingRequests)
+            {
+                await ProcessOutstandingRequestsAsync(transaction, cancellationToken);
+            }
+
+            // Not a later version, even if one was seen. The next write to the transaction must fail if another
+            // process has added a request, because that request may not have been applied.
+            return transaction;
         }
 
         // Releases the locks of a transaction whose outcome is decided, and removes its backups
         private async Task<Transaction> TidyUpAsync(Transaction transaction, CancellationToken cancellationToken)
         {
-            var commits = transaction.State == TransactionState.Committing;
+            var commits = Decision.__default.Commits(transaction.State.ToVerified());
             var rollbackImagesByKey = ImmutableDictionary<ItemKey, ItemRecord>.Empty;
             if (commits)
             {
@@ -809,7 +789,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             return await transactionStore.UpdateAsync(transaction with
             {
                 Version = transaction.Version + 1,
-                State = commits ? TransactionState.Committed : TransactionState.RolledBack
+                State = Decision.__default.Tidied(commits).FromVerified()
             }, cancellationToken);
         }
 
@@ -890,7 +870,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             TransactWriteItemsRequest request,
             CancellationToken cancellationToken = default)
         {
-            if (options.Value.QuickTransactionsEnabled && request.TransactItems.Count <= options.Value.TransactWriteItemCountMaxValue)
+            if (Decision.__default.IsQuick(
+                options.Value.QuickTransactionsEnabled, request.TransactItems.Count, options.Value.TransactWriteItemCountMaxValue))
             {
                 // We can shortcut the batched transactions because this group
                 // of items fits within the standard dynamodb transaction limit

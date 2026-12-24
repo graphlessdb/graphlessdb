@@ -13,10 +13,11 @@ is in exactly one of these groups, and none is unclassified**:
 | --- | --- | --- |
 | **Proved** | Logic written in Dafny, with the C# generated from it | Machine-checked proof of the code that ships |
 | **Modelled** | The order of I/O calls, proved on a model | Proof of the design, plus recorded runs of the C# checked against the model |
+| **Tested** | Conversions between formats, such as JSON and the types of the AWS SDK. No requests, and any decision has moved to Dafny | A test of every case, named in the ledger. This is not proof |
 | **Trusted** | Wiring, data types, SDK calls, and the assumptions below | Listed by name, kept free of decisions, tested |
 
 The target is for no branching logic to be in the trusted group. A build check
-enforces it, using `LEDGER.csv`, which assigns each source file to a group. Files not
+enforces it, and that a tested file makes no requests and names a test that exists, using `LEDGER.csv`, which assigns each source file to a group. Files not
 yet dealt with are marked `Todo`, with the phase that will do so.
 
 What stays assumed, however far we go: Dafny, its C# compiler and Z3, the .NET

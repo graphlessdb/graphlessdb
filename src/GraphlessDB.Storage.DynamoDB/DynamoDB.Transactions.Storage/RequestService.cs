@@ -146,7 +146,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             throw new NotSupportedException("Request type is not supported");
         }
 
-        private static RequestAction GetRequestAction(TransactWriteItem item)
+        internal static RequestAction GetRequestAction(TransactWriteItem item)
         {
             if (item.Put != null)
             {
@@ -171,7 +171,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             throw new NotSupportedException();
         }
 
-        private static string? GetConditionExpression(TransactWriteItem item)
+        internal static string? GetConditionExpression(TransactWriteItem item)
         {
             if (item.Put != null)
             {

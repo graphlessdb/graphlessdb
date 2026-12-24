@@ -35,6 +35,10 @@ if it is out of date.
 | `Numbers.dfy` | Proof that numbers stored as text sort in order |
 | `QueryDecision.dfy` | When a page is full, where to go on from a cursor, and what a filter's comparisons mean. The shipped C# is generated from this |
 | `Queries.dfy` | What each kind of query means, with the theorem that its pages have exactly those items |
+| `TransactionDecision.dfy` | What to do with a transaction in each state, and with an item given its lock. The shipped C# is generated from this |
+| `TransactionDecisions.dfy` | Proof that outcomes are kept, clearing up is safe, and a transaction sees its own writes |
+| `ProjectionDecision.dfy` | Which attributes a projection selects. The shipped C# is generated from this |
+| `Projections.dfy` | Proof that it selects what the paths name, and nothing else |
 | `CollectionDecision.dfy` | Which edges a tree accepts, and when a batch is full. The shipped C# is generated from this |
 | `Trees.dfy` | Proof that trees stay trees, that walks end and visit each node once, and that batches lose nothing |
 | `tla/Transactions.tla` | What clients, housekeeping and DynamoDB can do to each other, one request at a time, and what each caller is told or reads |
