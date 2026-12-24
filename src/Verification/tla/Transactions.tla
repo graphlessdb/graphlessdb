@@ -211,9 +211,7 @@ Decide:
       end either;
     elsif txs[tx].state = "Active" then
       if rollback then
-        seen := txs[tx];
-        Remember();
-        goto Decide;
+        goto ReadAgain;
       else
         result[self] := "again"; \* it has another request, which has to be done first
         return;
@@ -292,6 +290,16 @@ Finalise:
     result[self] := Result(seen.state, rollback);
   end if;
   return;
+\* Someone else may have decided the transaction by now, and then this helps to finish it
+ReadAgain:
+  if ~Exists(tx) then
+    result[self] := "notfound";
+    return;
+  else
+    seen := txs[tx];
+    Remember();
+    goto Decide;
+  end if;
 end procedure;
 
 \* ProcessRequestAsync for each request, and then CommitTransactionAsync
@@ -300,6 +308,7 @@ variables
   batch = 1, locking = {}, retried = FALSE, blockers = {},
   held = <<>>,      \* each item of this request, as it was when it was locked
   toSave = <<>>,    \* and what it was before this transaction, if that is needed
+  aim = None,       \* the transaction as it was when it started to commit it, if it did not know that every request was done
   going = FALSE,    \* committing, so requests that have been added are done, but none are added
   refused = FALSE;  \* the caller is to be told that a condition failed
 begin
@@ -334,7 +343,7 @@ Acquire:
       cancels := cancels + 1;
     or
       \* It guesses whether each item exists and has been written, then goes by what it found, and both can be out of date
-      await self \notin Quick /\ (going \/ Of(self) # self \/ \E i \in Batches[Of(self)][batch] : ComesAndGoes(i));
+      await self \notin Quick /\ (going \/ (\E c \in Clients \ {self} : Of(c) = Of(self)) \/ \E i \in Batches[Of(self)][batch] : ComesAndGoes(i));
     end either;
     if retried \/ self \in Quick then
       result[self] := "conflicted";
@@ -492,14 +501,15 @@ Apply:
           THEN [rows[i] EXCEPT !.val = After(Ops[t][batch][i], @, t), !.applied = TRUE] ELSE rows[i]];
         toSave := <<>>;
         held := <<>>;
-        if going /\ batch < Requests(known[self]) then
+        if going /\ batch < Requests(aim) then
           Start(batch + 1);
         elsif ~going /\ batch < Len(Batches[self]) then
           batch := batch + 1;
           goto AddRequest;
         else
           batch := batch + 1;
-          call Complete(t, FALSE, known[self]);
+          \* Not a later version, which can have a request that has not been done
+          call Complete(t, FALSE, IF going THEN aim ELSE known[self]);
           goto Committed;
         end if;
       end if;
@@ -512,8 +522,9 @@ LostLock:
     goto Revert;
   else
     known[self] := txs[Of(self)];
+    \* Another process has done this request
     if known[self].state = "Active" then
-      Start(batch); \* another process has done this request
+      if going then goto Again; else Start(batch); end if;
     else
       result[self] := Result(known[self].state, FALSE);
       if Commits(known[self].state) /\ LeavesCommitted then goto Fail; else goto Revert; end if;
@@ -535,6 +546,7 @@ Again:
     end if;
   end either;
 LastRead:
+  aim := known[self];
   if known[self].state = "Active" /\ batch <= Requests(known[self]) then
     Start(batch);
   else
@@ -554,6 +566,7 @@ Fail:
   held := <<>>;
   toSave := <<>>;
   retried := FALSE;
+  aim := None;
   if going /\ result[self] \in {"ok", "committed"} then
     outcome[self] := "ok"; \* whoever did it
     goto Done;
@@ -680,14 +693,14 @@ Result(state, rollback) ==
 Holding(t, i) == Action(t, Requests(txs[t]), i)
 
 VARIABLES tx, rollback, seen, view, backup, unread, trouble, batch, locking, 
-          retried, blockers, held, toSave, going, refused, left, sure, saw, 
-          asking, holders, fetching, fetched, given, was
+          retried, blockers, held, toSave, aim, going, refused, left, sure, 
+          saw, asking, holders, fetching, fetched, given, was
 
 vars == << pc, rows, txs, images, cancels, known, result, decided, outcome, 
            committed, before, got, wrongRefusals, answer, crashes, lost, 
            stack, tx, rollback, seen, view, backup, unread, trouble, batch, 
-           locking, retried, blockers, held, toSave, going, refused, left, 
-           sure, saw, asking, holders, fetching, fetched, given, was >>
+           locking, retried, blockers, held, toSave, aim, going, refused, 
+           left, sure, saw, asking, holders, fetching, fetched, given, was >>
 
 ProcSet == (Clients) \cup (Readers) \cup (Housekeepers)
 
@@ -722,6 +735,7 @@ Init == (* Global variables *)
         /\ blockers = [self \in Clients |-> {}]
         /\ held = [self \in Clients |-> <<>>]
         /\ toSave = [self \in Clients |-> <<>>]
+        /\ aim = [self \in Clients |-> None]
         /\ going = [self \in Clients |-> FALSE]
         /\ refused = [self \in Clients |-> FALSE]
         (* Process Reader *)
@@ -786,16 +800,12 @@ Decide(self) == /\ pc[self] = "Decide"
                                                        /\ known' = known
                                             ELSE /\ IF txs[tx[self]].state = "Active"
                                                        THEN /\ IF rollback[self]
-                                                                  THEN /\ seen' = [seen EXCEPT ![self] = txs[tx[self]]]
-                                                                       /\ IF self \in Clients /\ tx[self] = Of(self)
-                                                                             THEN /\ known' = [known EXCEPT ![self] = txs[tx[self]]]
-                                                                             ELSE /\ TRUE
-                                                                                  /\ known' = known
-                                                                       /\ pc' = [pc EXCEPT ![self] = "Decide"]
+                                                                  THEN /\ pc' = [pc EXCEPT ![self] = "ReadAgain"]
                                                                        /\ UNCHANGED << result, 
                                                                                        stack, 
                                                                                        tx, 
                                                                                        rollback, 
+                                                                                       seen, 
                                                                                        view, 
                                                                                        backup, 
                                                                                        unread, 
@@ -810,7 +820,7 @@ Decide(self) == /\ pc[self] = "Decide"
                                                                        /\ rollback' = [rollback EXCEPT ![self] = Head(stack[self]).rollback]
                                                                        /\ seen' = [seen EXCEPT ![self] = Head(stack[self]).seen]
                                                                        /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
-                                                                       /\ known' = known
+                                                            /\ known' = known
                                                        ELSE /\ IF self \in Clients /\ tx[self] = Of(self)
                                                                   THEN /\ known' = [known EXCEPT ![self] = txs[tx[self]]]
                                                                   ELSE /\ TRUE
@@ -847,7 +857,7 @@ Decide(self) == /\ pc[self] = "Decide"
                                            before, lost >>
                 /\ UNCHANGED << rows, images, cancels, outcome, got, 
                                 wrongRefusals, answer, crashes, batch, locking, 
-                                retried, blockers, held, toSave, going, 
+                                retried, blockers, held, toSave, aim, going, 
                                 refused, left, sure, saw, asking, holders, 
                                 fetching, fetched, given, was >>
 
@@ -860,9 +870,9 @@ ReadImages(self) == /\ pc[self] = "ReadImages"
                                     wrongRefusals, answer, crashes, lost, 
                                     stack, tx, rollback, seen, view, trouble, 
                                     batch, locking, retried, blockers, held, 
-                                    toSave, going, refused, left, sure, saw, 
-                                    asking, holders, fetching, fetched, given, 
-                                    was >>
+                                    toSave, aim, going, refused, left, sure, 
+                                    saw, asking, holders, fetching, fetched, 
+                                    given, was >>
 
 ReadItems(self) == /\ pc[self] = "ReadItems"
                    /\ IF unread[self] # {}
@@ -890,7 +900,7 @@ ReadItems(self) == /\ pc[self] = "ReadItems"
                    /\ UNCHANGED << rows, txs, images, known, decided, outcome, 
                                    committed, before, got, wrongRefusals, 
                                    answer, crashes, lost, batch, locking, 
-                                   retried, blockers, held, toSave, going, 
+                                   retried, blockers, held, toSave, aim, going, 
                                    refused, left, sure, saw, asking, holders, 
                                    fetching, fetched, given, was >>
 
@@ -937,8 +947,8 @@ ReleaseItems(self) == /\ pc[self] = "ReleaseItems"
                       /\ UNCHANGED << txs, images, known, decided, outcome, 
                                       committed, before, got, wrongRefusals, 
                                       answer, crashes, lost, batch, locking, 
-                                      retried, blockers, held, toSave, going, 
-                                      refused, left, sure, saw, asking, 
+                                      retried, blockers, held, toSave, aim, 
+                                      going, refused, left, sure, saw, asking, 
                                       holders, fetching, fetched, given, was >>
 
 DeleteImages(self) == /\ pc[self] = "DeleteImages"
@@ -953,9 +963,9 @@ DeleteImages(self) == /\ pc[self] = "DeleteImages"
                                       wrongRefusals, answer, crashes, lost, 
                                       stack, tx, rollback, seen, view, backup, 
                                       unread, trouble, batch, locking, retried, 
-                                      blockers, held, toSave, going, refused, 
-                                      left, sure, saw, asking, holders, 
-                                      fetching, fetched, given, was >>
+                                      blockers, held, toSave, aim, going, 
+                                      refused, left, sure, saw, asking, 
+                                      holders, fetching, fetched, given, was >>
 
 Finalise(self) == /\ pc[self] = "Finalise"
                   /\ IF ~Exists(tx[self])
@@ -982,13 +992,42 @@ Finalise(self) == /\ pc[self] = "Finalise"
                   /\ UNCHANGED << rows, images, cancels, decided, outcome, 
                                   committed, before, got, wrongRefusals, 
                                   answer, crashes, lost, batch, locking, 
-                                  retried, blockers, held, toSave, going, 
+                                  retried, blockers, held, toSave, aim, going, 
                                   refused, left, sure, saw, asking, holders, 
                                   fetching, fetched, given, was >>
 
+ReadAgain(self) == /\ pc[self] = "ReadAgain"
+                   /\ IF ~Exists(tx[self])
+                         THEN /\ result' = [result EXCEPT ![self] = "notfound"]
+                              /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
+                              /\ view' = [view EXCEPT ![self] = Head(stack[self]).view]
+                              /\ backup' = [backup EXCEPT ![self] = Head(stack[self]).backup]
+                              /\ unread' = [unread EXCEPT ![self] = Head(stack[self]).unread]
+                              /\ trouble' = [trouble EXCEPT ![self] = Head(stack[self]).trouble]
+                              /\ tx' = [tx EXCEPT ![self] = Head(stack[self]).tx]
+                              /\ rollback' = [rollback EXCEPT ![self] = Head(stack[self]).rollback]
+                              /\ seen' = [seen EXCEPT ![self] = Head(stack[self]).seen]
+                              /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                              /\ known' = known
+                         ELSE /\ seen' = [seen EXCEPT ![self] = txs[tx[self]]]
+                              /\ IF self \in Clients /\ tx[self] = Of(self)
+                                    THEN /\ known' = [known EXCEPT ![self] = txs[tx[self]]]
+                                    ELSE /\ TRUE
+                                         /\ known' = known
+                              /\ pc' = [pc EXCEPT ![self] = "Decide"]
+                              /\ UNCHANGED << result, stack, tx, rollback, 
+                                              view, backup, unread, trouble >>
+                   /\ UNCHANGED << rows, txs, images, cancels, decided, 
+                                   outcome, committed, before, got, 
+                                   wrongRefusals, answer, crashes, lost, batch, 
+                                   locking, retried, blockers, held, toSave, 
+                                   aim, going, refused, left, sure, saw, 
+                                   asking, holders, fetching, fetched, given, 
+                                   was >>
+
 Complete(self) == Decide(self) \/ ReadImages(self) \/ ReadItems(self)
                      \/ ReleaseItems(self) \/ DeleteImages(self)
-                     \/ Finalise(self)
+                     \/ Finalise(self) \/ ReadAgain(self)
 
 Begin(self) == /\ pc[self] = "Begin"
                /\ IF self \in Quick
@@ -1006,9 +1045,9 @@ Begin(self) == /\ pc[self] = "Begin"
                                committed, before, got, wrongRefusals, answer, 
                                crashes, lost, stack, tx, rollback, seen, view, 
                                backup, unread, trouble, batch, locking, 
-                               retried, blockers, held, toSave, refused, left, 
-                               sure, saw, asking, holders, fetching, fetched, 
-                               given, was >>
+                               retried, blockers, held, toSave, aim, refused, 
+                               left, sure, saw, asking, holders, fetching, 
+                               fetched, given, was >>
 
 AddRequest(self) == /\ pc[self] = "AddRequest"
                     /\ IF ~Exists(self)
@@ -1031,14 +1070,14 @@ AddRequest(self) == /\ pc[self] = "AddRequest"
                                     committed, before, got, wrongRefusals, 
                                     answer, crashes, lost, stack, tx, rollback, 
                                     seen, view, backup, unread, trouble, batch, 
-                                    blockers, held, toSave, going, refused, 
-                                    left, sure, saw, asking, holders, fetching, 
-                                    fetched, given, was >>
+                                    blockers, held, toSave, aim, going, 
+                                    refused, left, sure, saw, asking, holders, 
+                                    fetching, fetched, given, was >>
 
 Acquire(self) == /\ pc[self] = "Acquire"
                  /\ \/ /\ \/ /\ MayCancel(self)
                              /\ cancels' = cancels + 1
-                          \/ /\ self \notin Quick /\ (going[self] \/ Of(self) # self \/ \E i \in Batches[Of(self)][batch[self]] : ComesAndGoes(i))
+                          \/ /\ self \notin Quick /\ (going[self] \/ (\E c \in Clients \ {self} : Of(c) = Of(self)) \/ \E i \in Batches[Of(self)][batch[self]] : ComesAndGoes(i))
                              /\ UNCHANGED cancels
                        /\ IF retried[self] \/ self \in Quick
                              THEN /\ result' = [result EXCEPT ![self] = "conflicted"]
@@ -1121,9 +1160,9 @@ Acquire(self) == /\ pc[self] = "Acquire"
                        /\ UNCHANGED cancels
                  /\ UNCHANGED << txs, images, wrongRefusals, answer, crashes, 
                                  lost, stack, tx, rollback, seen, view, backup, 
-                                 unread, trouble, batch, toSave, going, left, 
-                                 sure, saw, asking, holders, fetching, fetched, 
-                                 given, was >>
+                                 unread, trouble, batch, toSave, aim, going, 
+                                 left, sure, saw, asking, holders, fetching, 
+                                 fetched, given, was >>
 
 Resolve(self) == /\ pc[self] = "Resolve"
                  /\ IF blockers[self] # {}
@@ -1163,7 +1202,7 @@ Resolve(self) == /\ pc[self] = "Resolve"
                  /\ UNCHANGED << rows, txs, images, cancels, known, result, 
                                  decided, outcome, committed, before, got, 
                                  wrongRefusals, answer, crashes, lost, batch, 
-                                 locking, retried, held, toSave, going, 
+                                 locking, retried, held, toSave, aim, going, 
                                  refused, left, sure, saw, asking, holders, 
                                  fetching, fetched, given, was >>
 
@@ -1178,9 +1217,9 @@ Resolved(self) == /\ pc[self] = "Resolved"
                                   wrongRefusals, answer, crashes, lost, stack, 
                                   tx, rollback, seen, view, backup, unread, 
                                   trouble, batch, locking, retried, blockers, 
-                                  held, toSave, going, refused, left, sure, 
-                                  saw, asking, holders, fetching, fetched, 
-                                  given, was >>
+                                  held, toSave, aim, going, refused, left, 
+                                  sure, saw, asking, holders, fetching, 
+                                  fetched, given, was >>
 
 ReadBackup(self) == /\ pc[self] = "ReadBackup"
                     /\ \/ /\ (\E i \in Batches[Of(self)][batch[self]] : ~IsRead(Ops[Of(self)][batch[self]][i])) /\ MayCancel(self)
@@ -1196,9 +1235,9 @@ ReadBackup(self) == /\ pc[self] = "ReadBackup"
                                     committed, before, got, wrongRefusals, 
                                     answer, crashes, lost, stack, tx, rollback, 
                                     seen, view, backup, unread, trouble, batch, 
-                                    locking, retried, blockers, held, going, 
-                                    refused, left, sure, saw, asking, holders, 
-                                    fetching, fetched, given, was >>
+                                    locking, retried, blockers, held, aim, 
+                                    going, refused, left, sure, saw, asking, 
+                                    holders, fetching, fetched, given, was >>
 
 SaveBackup(self) == /\ pc[self] = "SaveBackup"
                     /\ \/ /\ SavesIfActive /\ DOMAIN toSave[self] # {} /\ MayCancel(self)
@@ -1222,9 +1261,9 @@ SaveBackup(self) == /\ pc[self] = "SaveBackup"
                                     committed, before, got, wrongRefusals, 
                                     answer, crashes, lost, stack, tx, rollback, 
                                     seen, view, backup, unread, trouble, batch, 
-                                    locking, retried, blockers, held, going, 
-                                    refused, left, sure, saw, asking, holders, 
-                                    fetching, fetched, given, was >>
+                                    locking, retried, blockers, held, aim, 
+                                    going, refused, left, sure, saw, asking, 
+                                    holders, fetching, fetched, given, was >>
 
 Check(self) == /\ pc[self] = "Check"
                /\ IF ~Exists(Of(self))
@@ -1260,9 +1299,9 @@ Check(self) == /\ pc[self] = "Check"
                /\ UNCHANGED << rows, txs, images, cancels, decided, outcome, 
                                committed, before, got, wrongRefusals, answer, 
                                crashes, lost, batch, locking, retried, 
-                               blockers, held, toSave, going, refused, left, 
-                               sure, saw, asking, holders, fetching, fetched, 
-                               given, was >>
+                               blockers, held, toSave, aim, going, refused, 
+                               left, sure, saw, asking, holders, fetching, 
+                               fetched, given, was >>
 
 Finished(self) == /\ pc[self] = "Finished"
                   /\ IF result[self] = "cancelled"
@@ -1277,9 +1316,9 @@ Finished(self) == /\ pc[self] = "Finished"
                                   wrongRefusals, answer, crashes, lost, stack, 
                                   tx, rollback, seen, view, backup, unread, 
                                   trouble, batch, locking, retried, blockers, 
-                                  held, toSave, going, refused, left, sure, 
-                                  saw, asking, holders, fetching, fetched, 
-                                  given, was >>
+                                  held, toSave, aim, going, refused, left, 
+                                  sure, saw, asking, holders, fetching, 
+                                  fetched, given, was >>
 
 Revert(self) == /\ pc[self] = "Revert"
                 /\ LET t == Of(self) IN
@@ -1294,7 +1333,7 @@ Revert(self) == /\ pc[self] = "Revert"
                                 outcome, committed, before, got, wrongRefusals, 
                                 answer, crashes, lost, stack, tx, rollback, 
                                 seen, view, backup, unread, trouble, batch, 
-                                locking, retried, blockers, held, toSave, 
+                                locking, retried, blockers, held, toSave, aim, 
                                 going, refused, left, sure, saw, asking, 
                                 holders, fetching, fetched, given, was >>
 
@@ -1360,7 +1399,7 @@ Apply(self) == /\ pc[self] = "Apply"
                                                                   THEN [rows[i] EXCEPT !.val = After(Ops[t][batch[self]][i], @, t), !.applied = TRUE] ELSE rows[i]]
                                                        /\ toSave' = [toSave EXCEPT ![self] = <<>>]
                                                        /\ held' = [held EXCEPT ![self] = <<>>]
-                                                       /\ IF going[self] /\ batch[self] < Requests(known[self])
+                                                       /\ IF going[self] /\ batch[self] < Requests(aim[self])
                                                              THEN /\ locking' = [locking EXCEPT ![self] = Batches[Of(self)][(batch[self] + 1)]]
                                                                   /\ batch' = [batch EXCEPT ![self] = batch[self] + 1]
                                                                   /\ retried' = [retried EXCEPT ![self] = FALSE]
@@ -1386,7 +1425,7 @@ Apply(self) == /\ pc[self] = "Apply"
                                                                                              trouble >>
                                                                         ELSE /\ batch' = [batch EXCEPT ![self] = batch[self] + 1]
                                                                              /\ /\ rollback' = [rollback EXCEPT ![self] = FALSE]
-                                                                                /\ seen' = [seen EXCEPT ![self] = known[self]]
+                                                                                /\ seen' = [seen EXCEPT ![self] = IF going[self] THEN aim[self] ELSE known[self]]
                                                                                 /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Complete",
                                                                                                                          pc        |->  "Committed",
                                                                                                                          view      |->  view[self],
@@ -1409,9 +1448,9 @@ Apply(self) == /\ pc[self] = "Apply"
                                                                        refused >>
                      /\ UNCHANGED <<cancels, result>>
                /\ UNCHANGED << txs, images, known, decided, outcome, committed, 
-                               before, answer, crashes, lost, blockers, going, 
-                               left, sure, saw, asking, holders, fetching, 
-                               fetched, given, was >>
+                               before, answer, crashes, lost, blockers, aim, 
+                               going, left, sure, saw, asking, holders, 
+                               fetching, fetched, given, was >>
 
 LostLock(self) == /\ pc[self] = "LostLock"
                   /\ IF ~Exists(Of(self))
@@ -1420,10 +1459,15 @@ LostLock(self) == /\ pc[self] = "LostLock"
                              /\ UNCHANGED << known, batch, locking, retried >>
                         ELSE /\ known' = [known EXCEPT ![self] = txs[Of(self)]]
                              /\ IF known'[self].state = "Active"
-                                   THEN /\ locking' = [locking EXCEPT ![self] = Batches[Of(self)][batch[self]]]
-                                        /\ batch' = [batch EXCEPT ![self] = batch[self]]
-                                        /\ retried' = [retried EXCEPT ![self] = FALSE]
-                                        /\ pc' = [pc EXCEPT ![self] = "Acquire"]
+                                   THEN /\ IF going[self]
+                                              THEN /\ pc' = [pc EXCEPT ![self] = "Again"]
+                                                   /\ UNCHANGED << batch, 
+                                                                   locking, 
+                                                                   retried >>
+                                              ELSE /\ locking' = [locking EXCEPT ![self] = Batches[Of(self)][batch[self]]]
+                                                   /\ batch' = [batch EXCEPT ![self] = batch[self]]
+                                                   /\ retried' = [retried EXCEPT ![self] = FALSE]
+                                                   /\ pc' = [pc EXCEPT ![self] = "Acquire"]
                                         /\ UNCHANGED result
                                    ELSE /\ result' = [result EXCEPT ![self] = Result(known'[self].state, FALSE)]
                                         /\ IF Commits(known'[self].state) /\ LeavesCommitted
@@ -1435,8 +1479,8 @@ LostLock(self) == /\ pc[self] = "LostLock"
                                   committed, before, got, wrongRefusals, 
                                   answer, crashes, lost, stack, tx, rollback, 
                                   seen, view, backup, unread, trouble, 
-                                  blockers, held, toSave, going, refused, left, 
-                                  sure, saw, asking, holders, fetching, 
+                                  blockers, held, toSave, aim, going, refused, 
+                                  left, sure, saw, asking, holders, fetching, 
                                   fetched, given, was >>
 
 Again(self) == /\ pc[self] = "Again"
@@ -1457,10 +1501,11 @@ Again(self) == /\ pc[self] = "Again"
                                committed, before, got, wrongRefusals, answer, 
                                crashes, lost, stack, tx, rollback, seen, view, 
                                backup, unread, trouble, batch, locking, 
-                               retried, blockers, going, left, sure, saw, 
+                               retried, blockers, aim, going, left, sure, saw, 
                                asking, holders, fetching, fetched, given, was >>
 
 LastRead(self) == /\ pc[self] = "LastRead"
+                  /\ aim' = [aim EXCEPT ![self] = known[self]]
                   /\ IF known[self].state = "Active" /\ batch[self] <= Requests(known[self])
                         THEN /\ locking' = [locking EXCEPT ![self] = Batches[Of(self)][batch[self]]]
                              /\ batch' = [batch EXCEPT ![self] = batch[self]]
@@ -1507,9 +1552,9 @@ Committed(self) == /\ pc[self] = "Committed"
                                    wrongRefusals, answer, crashes, lost, stack, 
                                    tx, rollback, seen, view, backup, unread, 
                                    trouble, batch, locking, retried, blockers, 
-                                   held, toSave, going, refused, left, sure, 
-                                   saw, asking, holders, fetching, fetched, 
-                                   given, was >>
+                                   held, toSave, aim, going, refused, left, 
+                                   sure, saw, asking, holders, fetching, 
+                                   fetched, given, was >>
 
 Fail(self) == /\ pc[self] = "Fail"
               /\ locking' = [locking EXCEPT ![self] = {}]
@@ -1517,6 +1562,7 @@ Fail(self) == /\ pc[self] = "Fail"
               /\ held' = [held EXCEPT ![self] = <<>>]
               /\ toSave' = [toSave EXCEPT ![self] = <<>>]
               /\ retried' = [retried EXCEPT ![self] = FALSE]
+              /\ aim' = [aim EXCEPT ![self] = None]
               /\ IF going[self] /\ result[self] \in {"ok", "committed"}
                     THEN /\ outcome' = [outcome EXCEPT ![self] = "ok"]
                          /\ pc' = [pc EXCEPT ![self] = "Done"]
@@ -1571,7 +1617,7 @@ Failed(self) == /\ pc[self] = "Failed"
                                 decided, committed, before, got, wrongRefusals, 
                                 answer, crashes, lost, stack, tx, rollback, 
                                 seen, view, backup, unread, trouble, batch, 
-                                locking, retried, blockers, held, toSave, 
+                                locking, retried, blockers, held, toSave, aim, 
                                 going, refused, left, sure, saw, asking, 
                                 holders, fetching, fetched, given, was >>
 
@@ -1615,8 +1661,8 @@ Read(self) == /\ pc[self] = "Read"
                               outcome, committed, before, got, wrongRefusals, 
                               crashes, lost, stack, tx, rollback, seen, view, 
                               backup, unread, trouble, batch, locking, retried, 
-                              blockers, held, toSave, going, refused, sure, 
-                              fetching, given >>
+                              blockers, held, toSave, aim, going, refused, 
+                              sure, fetching, given >>
 
 LookUp(self) == /\ pc[self] = "LookUp"
                 /\ IF asking[self] # {}
@@ -1634,8 +1680,8 @@ LookUp(self) == /\ pc[self] = "LookUp"
                                 wrongRefusals, answer, crashes, lost, stack, 
                                 tx, rollback, seen, view, backup, unread, 
                                 trouble, batch, locking, retried, blockers, 
-                                held, toSave, going, refused, left, sure, saw, 
-                                fetched, given, was >>
+                                held, toSave, aim, going, refused, left, sure, 
+                                saw, fetched, given, was >>
 
 Fetch(self) == /\ pc[self] = "Fetch"
                /\ IF fetching[self] # {}
@@ -1666,7 +1712,7 @@ Fetch(self) == /\ pc[self] = "Fetch"
                                wrongRefusals, crashes, lost, stack, tx, 
                                rollback, seen, view, backup, unread, trouble, 
                                batch, locking, retried, blockers, held, toSave, 
-                               going, refused, asking, holders, was >>
+                               aim, going, refused, asking, holders, was >>
 
 Reader(self) == Read(self) \/ LookUp(self) \/ Fetch(self)
 
@@ -1699,9 +1745,9 @@ Look(self) == /\ pc[self] = "Look"
               /\ UNCHANGED << rows, images, cancels, known, result, decided, 
                               outcome, committed, before, got, wrongRefusals, 
                               answer, crashes, lost, batch, locking, retried, 
-                              blockers, held, toSave, going, refused, left, 
-                              sure, saw, asking, holders, fetching, fetched, 
-                              given, was >>
+                              blockers, held, toSave, aim, going, refused, 
+                              left, sure, saw, asking, holders, fetching, 
+                              fetched, given, was >>
 
 Housekeeper(self) == Look(self)
 
@@ -1732,7 +1778,7 @@ Crash(c) ==
   /\ stack' = [stack EXCEPT ![c] = <<>>]
   /\ UNCHANGED <<rows, txs, images, cancels, known, result, decided, outcome, committed, before, got, wrongRefusals,
                  answer, lost, tx, rollback, seen, view, backup, unread, trouble, batch, locking, retried, blockers, held,
-                 toSave, going, refused, left, sure, saw, asking, holders, fetching, fetched, given, was>>
+                 toSave, aim, going, refused, left, sure, saw, asking, holders, fetching, fetched, given, was>>
 
 NextOrCrash == Next \/ \E c \in Clients : Crash(c)
 Clean == \A i \in Items : rows[i].owner = None

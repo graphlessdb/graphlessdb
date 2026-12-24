@@ -4,7 +4,7 @@
 (* of the specification that does the same, for every run. utils/run-traces.sh does both.                                 *)
 (*                                                                                                                        *)
 (* Each request is one step of the process that made it, at a label where the specification makes a request of that kind. *)
-(* A request that changes nothing can also be no step at all, because the C# makes some that the specification leaves out. *)
+(* One that changes nothing can also be no step at all, but only at such a label. IsExtra says why.                       *)
 (* The specification cannot do anything that is not in the recording, apart from steps that make no request.              *)
 EXTENDS Transactions
 CONSTANTS Runs, Databases   \* the database is an index, because many are the same
@@ -19,9 +19,9 @@ StepOf(p) == Complete(p) \/ (p \in Clients /\ Client(p)) \/ (p \in Housekeepers 
 Labels == [
   AddTransaction    |-> {"Begin"},
   UpdateTransaction |-> {"AddRequest", "Decide", "Finalise"},
-  ReadTransaction   |-> {"AddRequest", "Acquire", "Resolve", "Check", "Decide", "Finalise", "LookUp", "LostLock", "Again"},
+  ReadTransaction   |-> {"AddRequest", "Acquire", "Resolve", "Check", "Decide", "Finalise", "LookUp", "LostLock", "Again", "ReadAgain"},
   RemoveTransaction |-> {"Look"},
-  Scan              |-> {},
+  Scan              |-> {"Look"},
   ReadItems         |-> {"ReadItems", "ReadBackup", "Apply", "Read"},
   WriteItems        |-> {"Acquire", "Apply", "Revert", "ReleaseItems"},
   AddImage          |-> {"SaveBackup"},
@@ -59,13 +59,42 @@ Silent ==
 \* What a reader has just read
 Added(r) == {i \in left[r] : i \in DOMAIN saw'[r] /\ i \notin left'[r]}
 
+\* A request that changes nothing need not be a step, because the C# makes several where the specification makes one, and some, such as
+\* to delete a backup that was never made, where it makes none. But it has to be one that is made at this point.
+IsExtra ==
+  \/ pc[Line.by] \in Labels[Line.kind]
+  \/ Line.kind = "ReadTransaction" /\ pc[Line.by] = "Look"
+  \/ Line.kind = "ReadImage" /\ pc[Line.by] \in {"SaveBackup", "Revert"}
+  \* It was sent before the crash
+  \/ Line.by \in Clients /\ pc[Line.by] = "Done" /\ outcome[Line.by] = None
+
+\* For each run, the lines of whoever was told that an item was busy by its request before. They are found once, because it is slow.
+AfterBusy ==
+  LET all == Runs
+      Before(lines, l) == {k \in 1..(l - 1) : lines[k].by = lines[l].by}
+      Busy(lines, l) == LET earlier == Before(lines, l) IN
+        earlier # {} /\ LET last == lines[CHOOSE k \in earlier : \A other \in earlier : other <= k]
+                       IN  last.kind = "WriteItems" /\ last.response = "busy"
+  IN  TLCEval([r \in DOMAIN all |-> LET lines == all[r] IN
+        {l \in DOMAIN lines : lines[l].kind = "WriteItems" /\ lines[l].response = "failed" /\ Busy(lines, l)}])
+
+\* If a request to lock items is refused because one is busy, the C# has not found out whether they exist. So its second attempt can fail
+\* because it guessed wrong, and then it gives up because of both.
+GuessedAfterBusy == pc[Line.by] = "Acquire" /\ Line.by \notin Quick /\ line \in AfterBusy[run]
+
+\* If items were locked or released, and nothing changed, then they already were
+WasDone ==
+  Line.kind = "WriteItems" /\ Line.response = "ok" =>
+    /\ pc[Line.by] = "Acquire" => \A i \in Line.items : rows[i].owner = Of(Line.by)
+    /\ pc[Line.by] = "ReleaseItems" => \A i \in Line.items : rows[i].owner # tx[Line.by]
+
 Request ==
   /\ Line.kind \in DOMAIN Labels
   /\ DatabaseIs(Databases[Line.database])
   /\ Line.kind \in {"AddTransaction", "UpdateTransaction", "RemoveTransaction"} /\ Line.response \in {"ok", "lost"} => txs' # txs
-  \* A read changes nothing
-  /\ Line.kind \in {"ReadTransaction", "Scan", "ReadItems", "ReadImage"} => UNCHANGED <<rows, txs, images>>
-  /\ \/ UNCHANGED vars
+  \* A read changes nothing, and nor does a request that DynamoDB refuses
+  /\ Line.kind \in {"ReadTransaction", "Scan", "ReadItems", "ReadImage"} \/ Line.response \in {"busy", "failed"} => UNCHANGED <<rows, txs, images>>
+  /\ \/ UNCHANGED vars /\ IsExtra /\ WasDone
      \/ /\ pc[Line.by] \in Labels[Line.kind]
         /\ StepOf(Line.by)
         \* DynamoDB reads the items of a batch one at a time, and can skip some, for the caller to ask for again
@@ -77,7 +106,8 @@ Request ==
         /\ pc[Line.by] = "ReadItems" /\ Line.response = "ok" => Line.items \cap unread[Line.by] # {} /\ unread'[Line.by] = unread[Line.by] \ Line.items
         /\ pc[Line.by] = "ReleaseItems" /\ Line.response \in {"ok", "failed"} => Line.items \subseteq DOMAIN view[Line.by] \ DOMAIN view'[Line.by]
         /\ pc[Line.by] = "Acquire" /\ Line.response = "ok" /\ Line.by \notin Quick => locking'[Line.by] \cap Line.items = {}
-        /\ cancels' = cancels + (IF Line.response = "busy" THEN 1 ELSE 0)
+        /\ \/ cancels' = cancels + (IF Line.response = "busy" THEN 1 ELSE 0)
+           \/ GuessedAfterBusy /\ cancels' = cancels + 1
         /\ lost' = lost + (IF Line.response = "lost" THEN 1 ELSE 0)
 
 Crashed == Line.kind = "Crash" /\ Crash(Line.by)
