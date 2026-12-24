@@ -114,6 +114,19 @@ the numbers stable, because tests refer to them.
 | 106 | [Unsupported order finds nothing](#106-unsupported-order-finds-nothing) | Missing results | Reading the code | Fixed 2026-12-23 |
 | 107 | [Page size is ignored](#107-page-size-is-ignored) | More reads than asked for | Reading the code | Fixed 2026-12-23 |
 | 108 | [Generated filters name the wrong edge](#108-generated-filters-name-the-wrong-edge) | Wrong results | Testing the fix for bug 103 | Fixed 2026-12-23 |
+| 109 | [Different trees compare as equal](#109-different-trees-compare-as-equal) | Wrong comparisons of queries and cursors | Reading the code | Fixed 2026-12-24 |
+| 110 | [Zip fails if its queries share a part](#110-zip-fails-if-its-queries-share-a-part) | Error | Modelling | Fixed 2026-12-24 |
+| 111 | [Trees accept edges that are not a tree](#111-trees-accept-edges-that-are-not-a-tree) | Later errors, or a walk that never ends | Modelling | Fixed 2026-12-24 |
+| 112 | [Equal dictionaries can be unequal](#112-equal-dictionaries-can-be-unequal) | Item not recognised, very rarely | Reading the code | Fixed 2026-12-24 |
+| 113 | [Empty tree with number keys has a root](#113-empty-tree-with-number-keys-has-a-root) | Error | Reading the code | Fixed 2026-12-24 |
+| 114 | [Edges cannot have enum properties](#114-edges-cannot-have-enum-properties) | Generated code does not compile | Checking the generated code | Fixed 2026-12-24 |
+| 115 | [Some namespaces do not work](#115-some-namespaces-do-not-work) | Nothing generated, or code that does not compile | Reading the code | Fixed 2026-12-24 |
+| 116 | [Full name of the attribute is ignored](#116-full-name-of-the-attribute-is-ignored) | Nothing generated, with no message | Reading the code | Fixed 2026-12-24 |
+| 117 | [Same name twice stops generation](#117-same-name-twice-stops-generation) | Nothing generated | Reading the code | Fixed 2026-12-24 |
+| 118 | [Blank lines in a schema](#118-blank-lines-in-a-schema) | Nothing generated, or an enum with an empty value | Reading the code | Fixed 2026-12-24 |
+| 119 | [Incomplete schemas are accepted](#119-incomplete-schemas-are-accepted) | Entities missing, with no message | Reading the code | Fixed 2026-12-24 |
+| 120 | [Names used twice are not reported](#120-names-used-twice-are-not-reported) | Unclear errors | Reading the code | Fixed 2026-12-24 |
+| 121 | [Node without CreatedAt does not compile](#121-node-without-createdat-does-not-compile) | Unclear errors | Checking the generated code | Fixed 2026-12-24 |
 
 Bugs 1 to 8, 11 to 14, 19 and 21 to 47 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were
 reproduced in the C#, and 14 and 31 to 46 on DynamoDB Local as well as in memory, apart from 43. Bug 44 could be
@@ -136,6 +149,9 @@ DynamoDB Local. Each of these bugs was reproduced on the old code, in memory.
 
 Most came from how a query was run: each kind had its own code for working out what to read next, and they did not agree.
 It has been replaced by one engine, `QuerySources`, which `Queries.dfy` describes.
+
+Bugs 109 to 121 are in the core collections and the code generator. Each was reproduced before it was fixed. `RandomTreesAreAsTheProofSays`
+compares 500 random trees with a list of parents. `GeneratedCodeTests` generates code from schemas, compiles it, and calls everything in it.
 
 ## The fix for bugs 1, 2, 3, 4 and 7
 
@@ -1054,6 +1070,97 @@ Generated edge filters had the name in the schema (`UserLikesUser`), but edges a
 - Fixed by: generating the name of the class.
 - Test: `Bug108GeneratedFilterNamesTheTypeOfTheEdge`.
 
+### 109. Different trees compare as equal
+
+`ImmutableStructuralEqualityComparer` compared the keys of two dictionaries twice, and never the values. So two queries or cursors of the same shape were equal, whatever was in them. It also failed on keys that cannot be sorted. A unit test required this.
+
+- Fixed by: comparing the values, and looking keys up instead of sorting them.
+- Tests: `Bug109TreesWithDifferentNodesAreDifferent`, `Bug109AnythingCanBeCompared`.
+
+### 110. Zip fails if its queries share a part
+
+Queries made from the same variable, such as `users.Zip(users)`, or both ends of one node's edges, share parts with the same keys. In the combined query those parts had two parents, and reading it failed.
+
+- Fixed by: giving the shared parts of the second query new keys.
+- Test: `Bug110QueriesWithTheSameStartCanBeZipped`.
+
+### 111. Trees accept edges that are not a tree
+
+`AddEdge` let a node have two parents, or be above itself, and `AddNode` ignored a node added twice. Nothing in the library made a cycle.
+
+- Fixed by: refusing them. `CollectionDecision.dfy` says which.
+- Tests: `Bug111EdgesThatWouldNotLeaveATreeAreRefused`, `Bug111KeysOfAnAddedTreeMustBeNew`.
+
+### 112. Equal dictionaries can be unequal
+
+`ImmutableDictionarySequence`, which identifies items in transactions, compared entries in order. If two keys have the same hash, the order depends on which was added first. For text that is about one pair in four billion.
+
+- Fixed by: not depending on the order.
+- Test: `Bug112DictionariesAreEqualHoweverTheyWereMade`.
+
+### 113. Empty tree with number keys has a root
+
+`GetRootNodeOrDefault` looked for the node with key 0. The library uses only text as keys.
+
+- Fixed by: checking whether the tree is empty.
+- Test: `Bug113EmptyTreeWithNumbersAsKeysHasNoRoot`.
+
+### 114. Edges cannot have enum properties
+
+The filter generated for such an edge passed on the wrong type.
+
+- Fixed by: converting it.
+- Test: `Bug114EdgesCanHaveEnumProperties`.
+
+### 115. Some namespaces do not work
+
+A graph in a file-scoped namespace (`namespace App;`) had nothing generated. In nested namespaces only the innermost was used.
+
+- Fixed by: asking the compiler for the namespace.
+- Test: `Bug115EveryKindOfNamespaceWorks`.
+
+### 116. Full name of the attribute is ignored
+
+`[GraphlessDBSchemaAttribute]`, `[GraphlessDB.GraphlessDBSchema]` and extra spaces were not recognised.
+
+- Fixed by: leaving it to the compiler, which had already found the attribute.
+- Test: `Bug116TheAttributeCanHaveItsFullName`.
+
+### 117. Same name twice stops generation
+
+A node and an edge with the same name, or two graphs that both had a `User`, were given the same file name.
+
+- Fixed by: using the names of the graph and of the class.
+- Tests: `Bug117ANodeAndAnEdgeCanHaveTheSameName`, `Bug117TwoGraphsCanHaveNodesWithTheSameName`.
+
+### 118. Blank lines in a schema
+
+A blank line was an error, except in an enum, where it was a value with no name.
+
+- Fixed by: ignoring them.
+- Test: `Bug118BlankLinesAreAllowed`.
+
+### 119. Incomplete schemas are accepted
+
+The last entity was left out if its `}` was missing. An edge without `in` or `out`, and empty names and types, were accepted.
+
+- Fixed by: refusing them.
+- Test: `Bug119IncompleteSchemasAreRefused`.
+
+### 120. Names used twice are not reported
+
+A graph can have several schemas. The check for names used twice looked at each alone, and not at the names of classes.
+
+- Fixed by: checking them together.
+- Tests: `Bug120NamesUsedTwiceInDifferentSchemasAreReported`, `Bug120NamesUsedTwiceAreReported`.
+
+### 121. Node without CreatedAt does not compile
+
+Every node must have `CreatedAt: DateTime` in the schema. Without it, the generated code did not compile.
+
+- Fixed by: saying so.
+- Test: `Bug121NodesMustHaveCreatedAt`.
+
 ## Stored data affected by these fixes
 
 - **Numbers (82):** negative `float`, `double` and `decimal` values are stored differently, and so are `float` and
@@ -1079,6 +1186,11 @@ Generated edge filters had the name in the schema (`UserLikesUser`), but edges a
 - The result context has only the final result, not those of the inner parts of the query.
 - The cursors of `Zip` and `InAndOutFromEdges` have changed. Those of other queries have not.
 
+## Changes in behaviour from bugs 109 to 121
+
+- `AddNode`, `AddEdge` and `AddSubTree` on a tree throw an `ArgumentException` if the result would not be a tree.
+- Schemas that are incomplete, use a name twice, or have a node without `CreatedAt: DateTime` are refused. Generated files have new names.
+
 ## Known limits of queries
 
 - Queries for the nodes of edges, and zips, give each node once on a page. It can come again on a later page, because the
@@ -1086,6 +1198,11 @@ Generated edge filters had the name in the schema (`UserLikesUser`), but edges a
 - With reads that are not consistent, an edge that was only just added can be left out.
 - Text filters on a property that has no value never match, not even `Ne`.
 - `IntFilter` is not supported, and says so.
+
+## Known limits of the code generator
+
+- If a schema is refused, the compiler shows the reason as a warning (CS8785), and then errors about the missing code.
+- A graph must be in a namespace.
 
 ## Test gaps
 
@@ -1124,3 +1241,5 @@ Fixing bugs 65 to 89 meant changing 13 unit tests that required the old behaviou
 Fixing bugs 90 to 108 meant removing the 149 unit tests of the old query executors, which no longer exist. They tested each step
 with mocks. `GraphContractTests` covers what they were for on real stores: 7,200 random queries in memory, and 960 on each of the
 file store and DynamoDB Local. Five other tests that required the old behaviour were changed.
+
+Fixing bugs 109 and 111 meant changing two unit tests that required the old behaviour.

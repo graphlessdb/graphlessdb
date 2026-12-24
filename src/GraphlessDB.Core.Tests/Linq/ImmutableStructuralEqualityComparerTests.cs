@@ -102,13 +102,12 @@ namespace GraphlessDB.Linq.Tests
         }
 
         [TestMethod]
-        public void EqualsReturnsTrueForDictionariesWithSameKeysButDifferentValues()
+        public void EqualsReturnsFalseForDictionariesWithSameKeysButDifferentValues()
         {
             var comparer = ImmutableStructuralEqualityComparer.Default;
             IDictionary dict1 = new Dictionary<string, int> { { "a", 1 }, { "b", 2 } };
             IDictionary dict2 = new Dictionary<string, int> { { "a", 1 }, { "b", 3 } };
-            // Note: Current implementation has a bug on line 88 that compares keys twice instead of comparing values
-            Assert.IsTrue(comparer.Equals(dict1, dict2));
+            Assert.IsFalse(comparer.Equals(dict1, dict2));
         }
 
         [TestMethod]

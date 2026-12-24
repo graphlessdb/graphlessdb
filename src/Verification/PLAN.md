@@ -162,6 +162,16 @@ and 14).
 
 ### Phase 6: The rest (size 1)
 
+**Status, 2026-12-24:** the helpers are proved and the generator's output is checked. The 13 bugs found are fixed (109 to 121 in
+`BUGS.md`). The ledger is not closed.
+
+- `Trees.dfy` proves that adding nodes, edges and whole trees leaves a tree with one root, that an edge is refused only if it has to
+  be, that walks and searches are exact and end, that giving nodes new keys changes nothing else, and that batches lose nothing.
+- Which edges a tree accepts, and when a batch is full, are proved code that ships.
+- `GeneratedCodeTests` compiles the generated code for every kind of entity and property, and checks each class and method in it.
+- **Not done:** closing the ledger. The C# around the proved decisions, in every phase, is tested against the same specifications
+  but not proved. It fits none of the three groups, so it stays `Todo`.
+
 - Prove the collection and tree helpers in `GraphlessDB.Core`.
 - `GraphlessDB.Analyzers` generates code at build time. Proving a Roslyn generator is
   not practical, so check its output for each entity type instead.

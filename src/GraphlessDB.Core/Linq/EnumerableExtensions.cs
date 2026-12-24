@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using CollectionDecisions = GraphlessDB.Verified.CollectionDecision.__default;
 
 namespace GraphlessDB.Linq
 {
@@ -60,7 +61,7 @@ namespace GraphlessDB.Linq
             {
                 batch.Add(item);
 
-                if (batch.Count >= batchSize)
+                if (CollectionDecisions.IsBatchFull(batch.Count, batchSize))
                 {
                     yield return batch.ToList();
 
@@ -81,7 +82,7 @@ namespace GraphlessDB.Linq
             {
                 batch.Add(item);
 
-                if (batch.Count >= batchSize)
+                if (CollectionDecisions.IsBatchFull(batch.Count, batchSize))
                 {
                     yield return batch.ToImmutableList();
 

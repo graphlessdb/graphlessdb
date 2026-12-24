@@ -35,6 +35,8 @@ if it is out of date.
 | `Numbers.dfy` | Proof that numbers stored as text sort in order |
 | `QueryDecision.dfy` | When a page is full, where to go on from a cursor, and what a filter's comparisons mean. The shipped C# is generated from this |
 | `Queries.dfy` | What each kind of query means, with the theorem that its pages have exactly those items |
+| `CollectionDecision.dfy` | Which edges a tree accepts, and when a batch is full. The shipped C# is generated from this |
+| `Trees.dfy` | Proof that trees stay trees, that walks end and visit each node once, and that batches lose nothing |
 | `Reads.dfy` | Proof that it is the committed value at the instant of the read |
 | `LockRelease.dfy` | Properties of that decision, and the logic it replaced |
 | `Protocol.dfy` | One item, one transaction and any number of concurrent processes, with the safety theorem |
@@ -72,6 +74,9 @@ changes compared with a simple graph in memory.
 Almost one in five random queries gave a wrong answer, or none. `PagesGiveWhatBelongs` in `Queries.dfy` proves the replacement:
 whatever the size of the pages, together they have exactly the items that the query means. `GraphContractTests` compares random
 queries with plain lists on every store.
+
+Queries are trees, and `Trees.dfy` proves that they stay trees as they are built. The code generator is not proved.
+`GeneratedCodeTests` compiles what it generates, and checks it against the schema.
 
 ## What is and is not covered
 

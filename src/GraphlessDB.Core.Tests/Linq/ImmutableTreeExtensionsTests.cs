@@ -679,17 +679,12 @@ namespace GraphlessDB.Linq.Tests
         }
 
         [TestMethod]
-        public void AddEdgeAllowsMultipleParentsForSameChild()
+        public void AddEdgeThrowsWhenChildHasAParent()
         {
             var tree = CreateTreeWithNodes(("parent1", "Parent1"), ("parent2", "Parent2"), ("child", "Child"));
             tree = tree.AddEdge("child", "parent1");
 
-            tree = tree.AddEdge("child", "parent2");
-
-            // Although this creates an invalid tree structure, the code allows it
-            // We verify that the edge was added
-            Assert.IsTrue(tree.Edges.ByOutKey.ContainsKey("child"));
-            Assert.AreEqual(2, tree.Edges.ByOutKey["child"].Count);
+            Assert.ThrowsException<ArgumentException>(() => tree.AddEdge("child", "parent2"));
         }
 
         #endregion

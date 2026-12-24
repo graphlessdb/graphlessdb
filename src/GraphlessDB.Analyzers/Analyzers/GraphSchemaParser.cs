@@ -25,193 +25,66 @@ namespace GraphlessDB.Analyzers
             var enums = ImmutableList.CreateBuilder<EnumSchema>();
             var entities = ImmutableList.CreateBuilder<Entity>();
             using var reader = new StringReader(value);
-            var state = SchemaState.Document;
             var enumSchema = (EnumSchema?)null;
-            var node = (Node?)null;
-            var edge = (Edge?)null;
-            while (true)
+            var entity = (Entity?)null;
+            string? line;
+            while ((line = reader.ReadLine()) != null)
             {
-                var line = reader.ReadLine();
-                if (line == null)
-                {
-                    break;
-                }
-
                 line = line.Trim();
-                switch (state)
+                if (line.Length == 0)
                 {
-                    case SchemaState.Document:
-                        if (line.StartsWith("enum ", StringComparison.Ordinal) &&
-                            line.EndsWith(" {", StringComparison.Ordinal))
-                        {
-                            state = SchemaState.Enum;
-                            enumSchema = new EnumSchema(
-                                line.Substring(5, line.Length - 7),
-                                ImmutableListSequence<string>.Empty);
-                            break;
-                        }
-
-                        if (line.StartsWith("node ", StringComparison.Ordinal) &&
-                            line.EndsWith(" {", StringComparison.Ordinal))
-                        {
-                            state = SchemaState.Node;
-                            node = new Node(
-                                line.Substring(5, line.Length - 7),
-                                ImmutableListSequence<EntityProperty>.Empty);
-                            break;
-                        }
-
-                        if (line.StartsWith("edge ", StringComparison.Ordinal) &&
-                            line.EndsWith(" {", StringComparison.Ordinal))
-                        {
-                            state = SchemaState.Edge;
-                            edge = new Edge(
-                                line.Substring(5, line.Length - 7),
-                                new NodeRef(string.Empty, string.Empty),
-                                new NodeRef(string.Empty, string.Empty),
-                                ImmutableListSequence<EntityProperty>.Empty);
-                            break;
-                        }
-
-                        throw new InvalidOperationException($"Invalid schema format in state {Enum.GetName(typeof(SchemaState), state)} '{line}'");
-                    case SchemaState.Enum:
-                        if (enumSchema == null)
-                        {
-                            throw new InvalidOperationException("Enum was missing");
-                        }
-
-                        if (line == "}")
-                        {
-                            state = SchemaState.Document;
-                            enums.Add(enumSchema);
-                            break;
-                        }
-
-                        var enumValueParts = line
-                            .Split(':', ' ')
-                            .Select(p => p.Trim())
-                            .ToList();
-
-                        if (enumValueParts.Count == 1)
-                        {
-                            enumSchema = enumSchema with
-                            {
-                                Values = enumSchema
-                                    .Values
-                                    .Items
-                                    .Add(enumValueParts[0])
-                                    .ToImmutableListSequence()
-                            };
-                            break;
-                        }
-
-                        throw new InvalidOperationException($"Invalid schema format in state {Enum.GetName(typeof(SchemaState), state)} '{line}'");
-                    case SchemaState.Node:
-                        if (node == null)
-                        {
-                            throw new InvalidOperationException("Node was missing");
-                        }
-
-                        if (line == "}")
-                        {
-                            state = SchemaState.Document;
-                            entities.Add(node);
-                            break;
-                        }
-
-                        var nodePropParts = line
-                            .Split(':')
-                            .Select(p => p.Trim())
-                            .ToList();
-
-                        if (nodePropParts.Count == 2)
-                        {
-                            node = node with
-                            {
-                                Properties = node
-                                    .Properties
-                                    .Items
-                                    .Add(new EntityProperty(nodePropParts[0], nodePropParts[1]))
-                                    .ToImmutableListSequence()
-                            };
-                            break;
-                        }
-
-                        throw new InvalidOperationException($"Invalid schema format in state {Enum.GetName(typeof(SchemaState), state)} '{line}'");
-                    case SchemaState.Edge:
-                        if (edge == null)
-                        {
-                            throw new InvalidOperationException("Node was missing");
-                        }
-
-                        if (line == "}")
-                        {
-                            state = SchemaState.Document;
-                            entities.Add(edge);
-                            break;
-                        }
-
-                        if (line.StartsWith("in ", StringComparison.Ordinal))
-                        {
-                            var edgeInNodeParts = line
-                                .Substring(3)
-                                .Split(':')
-                                .Select(p => p.Trim())
-                                .ToList();
-
-                            if (edgeInNodeParts.Count != 2)
-                            {
-                                throw new InvalidOperationException($"Invalid schema format in state {Enum.GetName(typeof(SchemaState), state)} '{line}'");
-                            }
-
-                            edge = edge with
-                            {
-                                In = new NodeRef(edgeInNodeParts[0], edgeInNodeParts[1])
-                            };
-                            break;
-                        }
-
-                        if (line.StartsWith("out ", StringComparison.Ordinal))
-                        {
-                            var edgeOutNodeParts = line
-                                .Substring(4)
-                                .Split(':')
-                                .Select(p => p.Trim())
-                                .ToList();
-
-                            if (edgeOutNodeParts.Count != 2)
-                            {
-                                throw new InvalidOperationException($"Invalid schema format in state {Enum.GetName(typeof(SchemaState), state)} '{line}'");
-                            }
-
-                            edge = edge with
-                            {
-                                Out = new NodeRef(edgeOutNodeParts[0], edgeOutNodeParts[1])
-                            };
-                            break;
-                        }
-
-                        var edgePropParts = line
-                            .Split(':')
-                            .Select(p => p.Trim())
-                            .ToList();
-
-                        if (edgePropParts.Count == 2)
-                        {
-                            edge = edge with
-                            {
-                                Properties = edge
-                                    .Properties
-                                    .Items
-                                    .Add(new EntityProperty(edgePropParts[0], ParseType(edgePropParts[1])))
-                                    .ToImmutableListSequence()
-                            };
-                            break;
-                        }
-                        throw new InvalidOperationException($"Invalid schema format in state {Enum.GetName(typeof(SchemaState), state)} '{line}'");
-                    default:
-                        throw new NotSupportedException();
+                    continue;
                 }
+
+                if (enumSchema != null)
+                {
+                    if (line == "}")
+                    {
+                        enums.Add(enumSchema);
+                        enumSchema = null;
+                        continue;
+                    }
+
+                    enumSchema = enumSchema with { Values = enumSchema.Values.Items.Add(ParseName(line, line)).ToImmutableListSequence() };
+                }
+                else if (entity != null)
+                {
+                    if (line == "}")
+                    {
+                        entities.Add(entity is Edge { In.NodeName.Length: 0 } or Edge { Out.NodeName.Length: 0 }
+                            ? throw new InvalidOperationException($"Edge '{entity.Name}' must have 'in' and 'out'")
+                            : entity);
+                        entity = null;
+                        continue;
+                    }
+
+                    entity = ParseEntityLine(entity, line);
+                }
+                else if (TryParseStart(line, "enum", out var enumName))
+                {
+                    enumSchema = new EnumSchema(enumName, ImmutableListSequence<string>.Empty);
+                }
+                else if (TryParseStart(line, "node", out var nodeName))
+                {
+                    entity = new Node(nodeName, ImmutableListSequence<EntityProperty>.Empty);
+                }
+                else if (TryParseStart(line, "edge", out var edgeName))
+                {
+                    entity = new Edge(
+                        edgeName,
+                        new NodeRef(string.Empty, string.Empty),
+                        new NodeRef(string.Empty, string.Empty),
+                        ImmutableListSequence<EntityProperty>.Empty);
+                }
+                else
+                {
+                    throw InvalidLine(line);
+                }
+            }
+
+            if (enumSchema != null || entity != null)
+            {
+                throw new InvalidOperationException($"Invalid schema format, '{enumSchema?.Name ?? entity?.Name}' has no '}}'");
             }
 
             return new GraphSchema(
@@ -226,25 +99,65 @@ namespace GraphlessDB.Analyzers
                     .ThrowIfInvalid();
         }
 
-        private static string ParseType(string value)
+        private static bool TryParseStart(string line, string kind, out string name)
         {
-            return value;
-            // return value switch
-            // {
-            //     "Id" => EntityPropertyType.Id,
-            //     "String" => EntityPropertyType.String,
-            //     "DateTime" => EntityPropertyType.DateTime,
-            //     "Enum" => EntityPropertyType.Enum,
-            //     _ => throw new NotSupportedException($"EntityPropertyType '{value}' not supported"),
-            // };
-        }
-    }
+            name = string.Empty;
+            if (!line.StartsWith(kind + " ", StringComparison.Ordinal) || !line.EndsWith(" {", StringComparison.Ordinal))
+            {
+                return false;
+            }
 
-    public enum SchemaState
-    {
-        Document,
-        Enum,
-        Node,
-        Edge,
+            name = ParseName(line.Substring(kind.Length, line.Length - kind.Length - 1), line);
+            return true;
+        }
+
+        private static Entity ParseEntityLine(Entity entity, string line)
+        {
+            if (entity is Edge edge)
+            {
+                if (line.StartsWith("in ", StringComparison.Ordinal))
+                {
+                    var (name, type) = ParsePair(line.Substring(3), line);
+                    return edge with { In = new NodeRef(name, type) };
+                }
+
+                if (line.StartsWith("out ", StringComparison.Ordinal))
+                {
+                    var (name, type) = ParsePair(line.Substring(4), line);
+                    return edge with { Out = new NodeRef(name, type) };
+                }
+            }
+
+            var (propertyName, propertyType) = ParsePair(line, line);
+            return entity with
+            {
+                Properties = entity
+                    .Properties
+                    .Items
+                    .Add(new EntityProperty(propertyName, propertyType))
+                    .ToImmutableListSequence()
+            };
+        }
+
+        private static (string Name, string Type) ParsePair(string value, string line)
+        {
+            var parts = value.Split(':');
+            return parts.Length == 2
+                ? (ParseName(parts[0], line), ParseName(parts[1], line))
+                : throw InvalidLine(line);
+        }
+
+        private static string ParseName(string value, string line)
+        {
+            var name = value.Trim();
+            return name.Length > 0 && name.All(c => char.IsLetterOrDigit(c) || c == '_')
+                ? name
+                : throw InvalidLine(line);
+        }
+
+        private static InvalidOperationException InvalidLine(string line)
+        {
+            return new InvalidOperationException($"Invalid schema format '{line}'");
+        }
     }
 }

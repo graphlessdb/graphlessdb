@@ -318,6 +318,23 @@ namespace GraphlessDB.Tests
             return services;
         }
 
+        [TestMethod]
+        public async Task Bug110QueriesWithTheSameStartCanBeZipped()
+        {
+            var services = await CreateLikesAsync("a>b a>c d>a");
+            Assert.AreEqual("a,b,c,d", await ReadUsersAsync(services, 5, g =>
+            {
+                var users = g.Nodes<User>(c => c with { Order = ByUsername });
+                return users.Zip(users);
+            }));
+            // The two take turns
+            Assert.AreEqual("b,d,c", await ReadUsersAsync(services, 5, g =>
+            {
+                var user = FirstUser(g);
+                return user.InToEdges<UserLikesUserEdge, User>().OutFromEdges().Zip(user.OutToEdges<UserLikesUserEdge, User>().InFromEdges());
+            }));
+        }
+
         private static FluentNodeQuery<TestGraph, User> FirstUser(FluentGraphQuery<TestGraph> graph)
         {
             return graph.User(GlobalId.Get<User>("a"));

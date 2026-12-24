@@ -35,6 +35,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GraphlessDB.Query.Tests", "
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GraphlessDB.Verified", "GraphlessDB.Verified\GraphlessDB.Verified.csproj", "{9AEFAAEB-910C-444B-A688-863938A5DC1B}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GraphlessDB.Analyzers.Tests", "GraphlessDB.Analyzers.Tests\GraphlessDB.Analyzers.Tests.csproj", "{40CFCD96-800F-44A9-B583-7D15C1203792}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -237,6 +239,18 @@ Global
 		{9AEFAAEB-910C-444B-A688-863938A5DC1B}.Release|x64.Build.0 = Release|Any CPU
 		{9AEFAAEB-910C-444B-A688-863938A5DC1B}.Release|x86.ActiveCfg = Release|Any CPU
 		{9AEFAAEB-910C-444B-A688-863938A5DC1B}.Release|x86.Build.0 = Release|Any CPU
+		{40CFCD96-800F-44A9-B583-7D15C1203792}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{40CFCD96-800F-44A9-B583-7D15C1203792}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{40CFCD96-800F-44A9-B583-7D15C1203792}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{40CFCD96-800F-44A9-B583-7D15C1203792}.Debug|x64.Build.0 = Debug|Any CPU
+		{40CFCD96-800F-44A9-B583-7D15C1203792}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{40CFCD96-800F-44A9-B583-7D15C1203792}.Debug|x86.Build.0 = Debug|Any CPU
+		{40CFCD96-800F-44A9-B583-7D15C1203792}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{40CFCD96-800F-44A9-B583-7D15C1203792}.Release|Any CPU.Build.0 = Release|Any CPU
+		{40CFCD96-800F-44A9-B583-7D15C1203792}.Release|x64.ActiveCfg = Release|Any CPU
+		{40CFCD96-800F-44A9-B583-7D15C1203792}.Release|x64.Build.0 = Release|Any CPU
+		{40CFCD96-800F-44A9-B583-7D15C1203792}.Release|x86.ActiveCfg = Release|Any CPU
+		{40CFCD96-800F-44A9-B583-7D15C1203792}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
