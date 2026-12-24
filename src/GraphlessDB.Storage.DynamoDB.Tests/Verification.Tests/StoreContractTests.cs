@@ -31,6 +31,10 @@ namespace GraphlessDB.Verification.Tests
 
         protected static string Table { get; } = $"graph-{Guid.NewGuid():N}";
 
+        private const string Half = "a\ud83d";
+
+        private const string Replaced = "a\ufffd";
+
         // Tests share a table on DynamoDB
         private readonly string _run = Guid.NewGuid().ToString("N");
 
@@ -149,6 +153,81 @@ namespace GraphlessDB.Verification.Tests
             await WriteAsync(Add("a"));
             await AssertInvalidAsync(() => WriteAsync(Check("a"), Delete("a", VersionDetailCondition.None)));
             Assert.AreEqual("a", await ShowAsync("a"));
+        }
+
+        // DynamoDB is sent UTF-8, in which half of a character becomes U+FFFD
+        [TestMethod]
+        [DataRow("Increment")]
+        [DataRow("Set")]
+        [DataRow("Check")]
+        public async Task Bug142HalfACharacterIsTheSameInEveryWrite(string kind)
+        {
+            await WriteAsync(Add(Half, version: new VersionDetail(1, 5)));
+            await WriteAsync(kind switch
+            {
+                "Increment" => Increment(Half, new VersionDetailCondition(1, 5)),
+                "Set" => WriteRDFTriple.Create(new UpdateRDFTripleAllEdgesVersion(Table, KeyOf(Half), new VersionDetailCondition(1, 5), 6)),
+                _ => Check(Half),
+            });
+
+            foreach (var predicate in new[] { Half, Replaced })
+            {
+                Assert.AreEqual(kind == "Check" ? 5 : 6, await EdgesVersionAsync(predicate));
+            }
+        }
+
+        [TestMethod]
+        public async Task Bug142HalfACharacterDoesNotHideAnItemWrittenTwice()
+        {
+            await WriteAsync(Add(Half));
+            await AssertInvalidAsync(() => WriteAsync(Check(Half), Delete(Replaced, VersionDetailCondition.None)));
+            Assert.AreEqual(Replaced, await ShowAsync(Replaced));
+        }
+
+        [TestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public async Task Bug142HalfACharacterCanBeQueried(bool byPartition)
+        {
+            await WriteAsync(Add(Half + "1"), Add(Half + "2"), Add(Half + "3"));
+            var after = Item(Half + "1");
+            var response = byPartition
+                ? await Store.QueryRDFTriplesByPartitionAndPredicateAsync(
+                    new QueryRDFTriplesByPartitionAndPredicateRequest(
+                        Table, _run, Half, new RDFTripleKeyWithPartition(_run, after.Predicate, _run), true, 5, true, true), Token)
+                : await Store.QueryRDFTriplesAsync(new QueryRDFTriplesRequest(Table, _run, Half, after.AsKey(), true, 5, true, true), Token);
+            Assert.AreEqual($"{Replaced}2,{Replaced}3", string.Join(",", response.Items.Select(i => i.Predicate)));
+        }
+
+        [TestMethod]
+        public async Task Bug142HalfACharacterInAPartitionIsReplaced()
+        {
+            await WriteAsync(WriteRDFTriple.Create(new AddRDFTriple(Table, Item("a") with { Partition = _run + Half })));
+            foreach (var partition in new[] { _run + Half, _run + Replaced })
+            {
+                var response = await Store.QueryRDFTriplesByPartitionAndPredicateAsync(
+                    new QueryRDFTriplesByPartitionAndPredicateRequest(Table, partition, "a", null, true, 5, true, true), Token);
+                Assert.AreEqual(_run + Replaced, response.Items.Single().Partition);
+            }
+        }
+
+        [TestMethod]
+        public async Task Bug143HalfACharacterIsReadAsItWasWritten()
+        {
+            await WriteAsync(Add("b"), Add(Half, version: new VersionDetail(1, 5)));
+            Assert.AreEqual("b", await ReadAsync("b"));
+            Assert.AreEqual($"b,{Replaced}", await ReadAsync("b", Half));
+
+            // Whichever way it is written, a read that need not be consistent sees what this scope wrote
+            Assert.AreEqual(Replaced, await ReadAsync(Replaced));
+            await WriteAsync(Delete(Half, VersionDetailCondition.None));
+            Assert.AreEqual(string.Empty, await ReadAsync(Replaced));
+
+            async Task<string> ReadAsync(params string[] predicates)
+            {
+                var response = await Store.GetRDFTriplesAsync(new GetRDFTriplesRequest(Table, [.. predicates.Select(KeyOf)], false), Token);
+                return string.Join(",", response.Items.OfType<RDFTriple>().Select(i => i.Predicate));
+            }
         }
 
         [TestMethod]

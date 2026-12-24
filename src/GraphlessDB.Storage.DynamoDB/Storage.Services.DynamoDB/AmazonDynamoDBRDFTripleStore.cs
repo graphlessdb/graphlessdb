@@ -35,6 +35,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
         public async Task<GetRDFTriplesResponse> GetRDFTriplesAsync(
            GetRDFTriplesRequest request, CancellationToken cancellationToken)
         {
+            request = request.ToWellFormed();
             if (request.Keys.IsEmpty)
             {
                 return new GetRDFTriplesResponse([], RDFTripleStoreConsumedCapacity.None());
@@ -78,6 +79,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
         public async Task<WriteRDFTriplesResponse> WriteRDFTriplesAsync(
             WriteRDFTriplesRequest request, CancellationToken cancellationToken)
         {
+            request = request.ToWellFormed();
             request.CheckItemsAreDistinct();
             var response = request.DisableTransaction
                 ? await WriteRDFTriplesWithoutTransactionAsync(request, cancellationToken)

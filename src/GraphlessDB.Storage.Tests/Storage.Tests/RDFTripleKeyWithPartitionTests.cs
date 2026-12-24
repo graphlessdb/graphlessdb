@@ -6,6 +6,8 @@
  *
  */
 
+using System.Linq;
+using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Storage.Tests
@@ -13,6 +15,30 @@ namespace GraphlessDB.Storage.Tests
     [TestClass]
     public sealed class RDFTripleKeyWithPartitionTests
     {
+        // As the stores sort them, which is as UTF-8. In UTF-16, characters from U+10000 come before U+E000.
+        [TestMethod]
+        public void Bug144KeysAreSortedAsTheStoresSortThem()
+        {
+            string[] texts = ["", "a", "a#", "b", "\ud7ff", "\ue000", "\uffff", "\U00010000", "\U0001F600"];
+            for (var i = 0; i < texts.Length; i++)
+            {
+                for (var j = 0; j < texts.Length; j++)
+                {
+                    foreach (var (left, right) in Keys(texts[i]).Zip(Keys(texts[j])))
+                    {
+                        Assert.AreEqual(Math.Sign(i - j), Math.Sign(left.CompareTo(right)));
+                        Assert.AreEqual(i < j, left < right);
+                        Assert.AreEqual(i > j, left > right);
+                        Assert.AreEqual(i <= j, left <= right);
+                        Assert.AreEqual(i >= j, left >= right);
+                    }
+                }
+            }
+
+            // The first part that differs decides
+            static RDFTripleKeyWithPartition[] Keys(string a) => [new RDFTripleKeyWithPartition(a, "p", "q"), new RDFTripleKeyWithPartition("s", a, "q"), new RDFTripleKeyWithPartition("s", "p", a)];
+        }
+
         [TestMethod]
         public void CanCompareToWithEqualKeys()
         {

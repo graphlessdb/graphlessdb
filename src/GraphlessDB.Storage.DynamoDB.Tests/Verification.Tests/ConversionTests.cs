@@ -21,6 +21,8 @@ using GraphlessDB.DynamoDB;
 using GraphlessDB.DynamoDB.Transactions;
 using GraphlessDB.DynamoDB.Transactions.Internal;
 using GraphlessDB.DynamoDB.Transactions.Storage;
+using GraphlessDB.Storage;
+using GraphlessDB.Storage.Services.DynamoDB;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
@@ -101,6 +103,42 @@ namespace GraphlessDB.Verification.Tests
             Assert.ThrowsException<ArgumentException>(() => AttributeValueFactory.CreateBS([]));
             Assert.ThrowsException<ArgumentException>(() => AttributeValueFactory.CreateL([]));
             Assert.ThrowsException<ArgumentException>(() => AttributeValueFactory.CreateM([]));
+        }
+
+        [TestMethod]
+        public void EveryRDFTripleSurvivesBeingStored()
+        {
+            var service = new AmazonDynamoDBRDFTripleItemService();
+            foreach (var version in new[] { null, new VersionDetail(0, 0), new VersionDetail(1, int.MaxValue), new VersionDetail(-1, 2) })
+            {
+                foreach (var text in Texts)
+                {
+                    var triple = new RDFTriple("s" + text, "p" + text, "i" + text, text, "q" + text, version);
+                    var item = service.ToAttributeMap(triple);
+                    Assert.IsTrue(service.IsRDFTriple(item));
+                    Assert.AreEqual(triple, service.ToRDFTriple(item));
+
+                    // Items without these can be read
+                    item.Remove("IndexedObject");
+                    item.Remove("VersionDetail");
+                    Assert.IsTrue(service.IsRDFTriple(item));
+                    Assert.AreEqual(triple with { IndexedObject = " ", VersionDetail = null }, service.ToRDFTriple(item));
+
+                    // But not without any of the others
+                    foreach (var name in item.Keys)
+                    {
+                        Assert.IsFalse(service.IsRDFTriple(item.Where(a => a.Key != name).ToDictionary()));
+                    }
+
+                    var key = new RDFTripleKeyWithPartition(triple.Subject, triple.Predicate, triple.Partition);
+                    Assert.AreEqual(
+                        Show(new AttributeValue { M = new() { ["Subject"] = new(key.Subject), ["Predicate"] = new(key.Predicate) } }),
+                        Show(new AttributeValue { M = service.ToAttributeMap(triple.AsKey()) }));
+                    Assert.AreEqual(
+                        Show(new AttributeValue { M = new() { ["Subject"] = new(key.Subject), ["Predicate"] = new(key.Predicate), ["Partition"] = new(key.Partition) } }),
+                        Show(new AttributeValue { M = service.ToAttributeMap(key) }));
+                }
+            }
         }
 
         [TestMethod]

@@ -7,6 +7,7 @@
  */
 
 using System;
+using GraphlessDB.Text;
 
 namespace GraphlessDB.Storage
 {
@@ -15,20 +16,20 @@ namespace GraphlessDB.Storage
     {
         public int CompareTo(RDFTripleKeyWithPartition? other)
         {
-            // By byte value, as the stores sort them
-            var subject = string.CompareOrdinal(Subject, other?.Subject);
+            // By the bytes of their UTF-8, as the stores sort them
+            var subject = Utf8Text.Comparer.Compare(Subject, other?.Subject);
             if (subject != 0)
             {
                 return subject;
             }
 
-            var predicate = string.CompareOrdinal(Predicate, other?.Predicate);
+            var predicate = Utf8Text.Comparer.Compare(Predicate, other?.Predicate);
             if (predicate != 0)
             {
                 return predicate;
             }
 
-            return string.CompareOrdinal(Partition, other?.Partition);
+            return Utf8Text.Comparer.Compare(Partition, other?.Partition);
         }
 
         public static bool operator <(RDFTripleKeyWithPartition left, RDFTripleKeyWithPartition right)

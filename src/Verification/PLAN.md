@@ -120,7 +120,11 @@ and 14).
 - `Cache.dfy` proves that once a write has finished, the cache returns nothing older for its items. Since T3 it allows for reads that lag.
 - **Not done:** the C# around the decisions is tested, not proved, and so is that cached queries do not go back
   in time. DynamoDB applies its writes itself, so that it does so as `StoreDecision.dfy` says is tested against
-  DynamoDB Local. So the files stay `Todo` in the ledger.
+  DynamoDB Local. So the files stay `Todo` in the ledger, apart from those below.
+- **2026-12-24:** bugs 142 to 144 are fixed. The four files that only convert requests, items and predicates are `Tested`.
+- `EveryCaseTests` also covers the in-memory table, the registration of its services, and the consumed capacity, and `Bug144` tests cover the
+  keys. Those files make no requests, but are not conversions, so they stay `Todo`. So do the two event readers, which share state between threads.
+- The nine files that wait for requests or other work are described by no recorded model, so they stay `Todo` as well.
 
 - Write one specification of `IRDFTripleStore`, and show that the in-memory, file,
   DynamoDB and cached stores all meet it. The cache's staleness is part of it.

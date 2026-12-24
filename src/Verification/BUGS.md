@@ -147,6 +147,9 @@ the numbers stable, because tests refer to them.
 | 139 | [A leftover lock is reported as a failed condition](#139-a-leftover-lock-is-reported-as-a-failed-condition) | Wrong error, although no condition was given | A recorded run that `Transactions.tla` does not allow | Fixed 2026-12-24 |
 | 140 | [Removing rows never gives up or waits](#140-removing-rows-never-gives-up-or-waits) | Endless loop, and more load on a busy table | Reading the code | Fixed 2026-12-24 |
 | 141 | [A table named by its ARN is refused](#141-a-table-named-by-its-arn-is-refused) | Error on every use | Reading the code | Fixed 2026-12-24 |
+| 142 | [Half characters break some requests in memory](#142-half-characters-break-some-requests-in-memory) | Error or missing results, unlike DynamoDB | Reading the code, confirmed on DynamoDB Local | Fixed 2026-12-24 |
+| 143 | [An item cannot be read by the key it was written with](#143-an-item-cannot-be-read-by-the-key-it-was-written-with) | Missing item, or an old value from the cache | Testing the fix for bug 142 | Fixed 2026-12-24 |
+| 144 | [Keys are not sorted as the stores sort them](#144-keys-are-not-sorted-as-the-stores-sort-them) | Wrong order for anyone who sorts or compares keys | Reading the code | Fixed 2026-12-24 |
 
 Bugs 1 to 8, 11 to 14, 19 and 21 to 47 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were
 reproduced in the C#, and 14 and 31 to 46 on DynamoDB Local as well as in memory, apart from 43. Bug 44 could be
@@ -161,6 +164,9 @@ Bugs 20 and 48 to 64 are in the four stores. `StoreContractTests` runs the same 
 
 Bugs 140 and 141 are in `GraphlessDB.Storage.DynamoDB`, in code that only DynamoDB needs, so the in-memory store has no equivalent. Their
 tests are in `BatchWriteItemTests` and `TableSchemaServiceTests`, and failed before the fix.
+
+Bugs 142 and 143 are in the stores, and their tests in `StoreContractTests`, which runs them on each store. Bug 144 is in
+`RDFTripleKeyTests` and `RDFTripleKeyWithPartitionTests`. All were reproduced before they were fixed.
 
 Bugs 65 to 89 are in the graph. `GraphContractTests` runs the same tests on the in-memory and file stores and on
 DynamoDB Local; the tests for 77 to 82 are in `GraphValuesTests`, and for 89 in the tests of each event processor. All were
@@ -1379,6 +1385,33 @@ asked for, which failed with `KeyNotFoundException`. Asking again also failed, a
 
 - Fixed by: keeping them under what was asked for.
 - Test: `Bug141TableCanBeNamedByItsArn`. The response is simulated.
+
+### 142. Half characters break some requests in memory
+
+.NET text can have half of a character, for example if it was cut in the middle of an emoji. DynamoDB is sent UTF-8, in which that becomes U+FFFD. The
+in-memory and file stores imitated this only for adds, updates, deletes and reads of an item. Changing the version of an item's edges failed with
+`KeyNotFoundException`, queries found nothing, partitions were not changed, and events had the text as it was sent. An item could also be
+written twice in one request, if its key was given in both forms.
+
+- Fixed by: `WellFormedExtensions`, which every store applies to a request before anything else.
+- Tests: the four that start with `Bug142`. DynamoDB Local passed those for queries, partitions and items written twice before the fix. The other
+  failed there because of bug 143.
+
+### 143. An item cannot be read by the key it was written with
+
+Items that DynamoDB returned were matched to the keys that were asked for, which can have half a character where the item has U+FFFD. The item was
+then said to be missing. The cache did the same, and also kept items under both forms of a key, so a write with one left the old value under the other.
+
+- Fixed by: the same change as bug 142, in the DynamoDB store and the cache.
+- Tests: `Bug143HalfACharacterIsReadAsItWasWritten`, and `Bug142HalfACharacterIsTheSameInEveryWrite` on DynamoDB Local.
+
+### 144. Keys are not sorted as the stores sort them
+
+`RDFTripleKey` and `RDFTripleKeyWithPartition` compared UTF-16, where the stores compare UTF-8. The two differ for characters from U+10000, such as
+emoji, compared with those from U+E000. The stores themselves did not use this order, so no page was wrong.
+
+- Fixed by: using the comparison that the in-memory store uses, on which `KeyText.dfy` has a proof.
+- Tests: `Bug144KeysAreSortedAsTheStoresSortThem`, for each kind of key.
 
 ## Stored data affected by these fixes
 
