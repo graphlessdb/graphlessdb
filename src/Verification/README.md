@@ -17,6 +17,7 @@ if it is out of date.
 | [`PLAN.md`](PLAN.md) | The plan for verifying the rest of GraphlessDB, then specifying it in TLA+ |
 | [`BUGS.md`](BUGS.md) | Every bug found by this process, and whether it has been fixed |
 | [`LEDGER.csv`](LEDGER.csv) | How each source file is verified, checked by `utils/check-ledger.py` |
+| `BASELINE.json` | The least there may be: the group of each file, and how many proofs, scenarios, recorded runs and tests. `utils/check-ledger.py --tighten` raises it, and nothing lowers it |
 | `LockDecision.dfy` | What to write when releasing a lock. The shipped C# is generated from this |
 | `ReadDecision.dfy` | What a committed read returns. The shipped C# is generated from this |
 | `RequestDecision.dfy` | What a transaction holds an item for, and which requests it refuses. The shipped C# is generated from this |

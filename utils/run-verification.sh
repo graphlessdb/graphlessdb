@@ -17,7 +17,8 @@ export DOTNET_ROLL_FORWARD=Major
 
 cd "$REPO_ROOT/src"
 dotnet tool restore >/dev/null
-dotnet dafny verify Verification/*.dfy --verification-time-limit 60
+dotnet dafny verify Verification/*.dfy --verification-time-limit 60 | tee "$BUILD_DIR/verify.log"
+"$SCRIPT_DIR/check-ledger.py" --at-least proofs "$(sed -nE 's/.* ([0-9]+) verified, 0 errors.*/\1/p' "$BUILD_DIR/verify.log")"
 
 # The code that ships. The arguments, which Dafny records in it, are left out
 # because they include a temporary path.

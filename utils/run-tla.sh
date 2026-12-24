@@ -56,6 +56,8 @@ check() {
 export -f check
 export JAR BUILD_DIR
 
+"$(dirname "$SPECS")/../../utils/check-ledger.py" --at-least scenarios "$(ls -- *.cfg | wc -l)"
+
 # The slowest are first, so that they do not run alone at the end
 ls -- *.cfg | sed 's/\.cfg$//' | awk '{print ($0 ~ /^(Housekeeping|ThreeClients)$/ ? 0 : 1), $0}' | sort | cut -d' ' -f2 \
   | xargs -P "$JOBS" -I{} bash -c 'set -uo pipefail; check "$1"' _ {}

@@ -33,7 +33,8 @@ check() {
 export -f check
 export JAR WORK_DIR TRACES SPECS="$ROOT/src/Verification/tla"
 
-# Fails if there are none
+# Fails if there are none, or fewer than there were
+"$ROOT/utils/check-ledger.py" --at-least runsPerSeed "$(cat "$TRACES"/Trace*.tla | grep -c '^<<\[by')" || FAILED=1
 ls -- "$TRACES"/Trace*.cfg | xargs -n 1 basename | sed 's/\.cfg$//' \
   | xargs -P "${TLA_JOBS:-4}" -I{} bash -c 'set -uo pipefail; check "$1"' _ {}
 exit "$FAILED"
