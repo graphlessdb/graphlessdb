@@ -24,7 +24,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace GraphlessDB.Verification.Tests
 {
     /// <summary>
-    /// Records what the library does while clients write to the same items at once, for TLC to check that Transactions.tla
+    /// Records what the library does while clients read and write the same items at once, for TLC to check that Transactions.tla
     /// allows it. utils/run-traces.sh runs this and then TLC. Otherwise the recordings are only checked for what they cover.
     /// </summary>
     [TestClass]
@@ -39,26 +39,32 @@ namespace GraphlessDB.Verification.Tests
 
         public TestContext TestContext { get; set; } = null!;
 
-        // The items of each client in turn. A quick client's are written in one request, and others in batches of 2.
+        // What each client does: the first letter of Update, Put, Delete, Get or Check, and then the item. A quick client's
+        // are written in one request, and others in batches of 2. A client that only gets makes a read, and others a write.
+        // Then the items that do not exist at the start, and those that each reader reads without locks.
         [TestMethod]
-        [DataRow("Batches", "abc;abc", "")]
-        [DataRow("QuickWrite", "abc;bc", "c2")]
-        [DataRow("ThreeClients", "a;a;a", "")]
-        public async Task RunsAreRecorded(string name, string items, string quick)
+        [DataRow("Batches", "Ua Ub Uc;Ua Ub Uc", "", "", "")]
+        [DataRow("QuickWrite", "Ua Ub Uc;Ub Uc", "c2", "", "")]
+        [DataRow("ThreeClients", "Ua;Ua;Ua", "", "", "")]
+        [DataRow("CreateAndDelete", "Ua Pb Dc;Da Ub Pc", "", "ab", "abc;b")]
+        [DataRow("Replace", "Pa Db;Ca Ub;Da", "c3", "", "ab;a")]
+        [DataRow("ReadInTransaction", "Ga Gb Gc;Ua Db Pc", "", "c", "bc")]
+        public async Task RunsAreRecorded(string name, string calls, string quick, string missing, string readers)
         {
             var firstSeed = Environment.GetEnvironmentVariable(SeedVariable) is { Length: > 0 } text ? int.Parse(text, CultureInfo.InvariantCulture) : 0;
-            var clients = items.Split(';').Select((own, i) => new Client($"c{i + 1}", own, quick == $"c{i + 1}")).ToImmutableList();
+            var clients = calls.Split(';').Select((own, i) => new Client($"c{i + 1}", [.. own.Split(' ')], quick == $"c{i + 1}")).ToImmutableList();
+            var scenario = new Scenario(clients, missing, [.. readers.Split(';', StringSplitOptions.RemoveEmptyEntries).Select((r, i) => new Reader($"r{i + 1}", r))]);
             var databases = new Dictionary<string, int>();
             var runs = new List<List<Line>>();
             for (var seed = firstSeed; seed < firstSeed + RunCount; seed++)
             {
-                runs.Add(await new Recording(clients, databases, seed, TestContext.CancellationTokenSource.Token).RunAsync());
+                runs.Add(await new Recording(scenario, databases, seed, TestContext.CancellationTokenSource.Token).RunAsync());
             }
 
             // Before anything is asserted, as TLC may be able to say what went wrong
             if (Environment.GetEnvironmentVariable(DirectoryVariable) is { Length: > 0 } directory)
             {
-                await WriteAsync(directory, $"Trace{name}", clients, databases, runs);
+                await WriteAsync(directory, $"Trace{name}", scenario, databases, runs);
             }
 
             Assert.IsFalse(runs.Any(run => run.Count >= MaxLines), "A run did not finish");
@@ -75,15 +81,20 @@ namespace GraphlessDB.Verification.Tests
         }
 
         private static async Task WriteAsync(
-            string directory, string name, ImmutableList<Client> clients, Dictionary<string, int> databases, List<List<Line>> runs)
+            string directory, string name, Scenario scenario, Dictionary<string, int> databases, List<List<Line>> runs)
         {
+            var clients = scenario.Clients;
+            var readers = scenario.Readers;
             // Without TLCEval, TLC works out all of the runs again whenever it looks at one line
             var ids = string.Join(", ", clients.Select(c => c.Id));
+            var names = clients.Select(c => c.Id).Concat(readers.Select(r => r.Id)).Append("h1").ToImmutableList();
             var module = new StringBuilder()
                 .AppendLine(CultureInfo.InvariantCulture, $"---- MODULE {name} ----")
                 .AppendLine("EXTENDS TraceTransactions")
-                .AppendLine(CultureInfo.InvariantCulture, $"CONSTANTS {ids}, h1")
+                .AppendLine(CultureInfo.InvariantCulture, $"CONSTANTS {string.Join(", ", names)}")
                 .AppendLine(CultureInfo.InvariantCulture, $"RecordedBatches == {string.Join(" @@ ", clients.Select(c => $"{c.Id} :> <<{string.Join(", ", c.Batches.Select(ToSet))}>>"))}")
+                .AppendLine(CultureInfo.InvariantCulture, $"RecordedOps == {string.Join(" @@ ", clients.Select(c => $"{c.Id} :> [{string.Join(", ", c.Items.Select(i => $"{i} |-> \"{c.OpOn(i)}\""))}]"))}")
+                .AppendLine(CultureInfo.InvariantCulture, $"RecordedReads == {(readers.IsEmpty ? "<<>>" : string.Join(" @@ ", readers.Select(r => $"{r.Id} :> {ToSet(r.Items)}")))}")
                 .AppendLine(CultureInfo.InvariantCulture, $"RecordedDatabases == TLCEval(<<\n{string.Join(",\n", databases.OrderBy(d => d.Value).Select(d => d.Key))}>>)")
                 .AppendLine(CultureInfo.InvariantCulture, $"RecordedRuns == TLCEval(<<\n{string.Join(",\n", runs.Select(run => $"<<{string.Join(",\n", run)}>>"))}>>)")
                 .AppendLine("====");
@@ -91,11 +102,15 @@ namespace GraphlessDB.Verification.Tests
                 \* Module: {name}
                 SPECIFICATION TraceSpec
                 CONSTANTS
-                  {string.Join("  ", clients.Select(c => $"{c.Id} = {c.Id}"))}  h1 = h1  None = None  defaultInitValue = None
+                  {string.Join("  ", names.Select(id => $"{id} = {id}"))}  None = None  defaultInitValue = None
                   Clients = {ids.Insert(0, "{") + "}"}
                   Quick = {"{" + string.Join(", ", clients.Where(c => c.IsQuick).Select(c => c.Id)) + "}"}
                   Housekeepers = {"{h1}"}
                   Batches <- RecordedBatches
+                  Ops <- RecordedOps
+                  Missing = {ToSet(scenario.Missing)}
+                  Readers = {"{" + string.Join(", ", readers.Select(r => r.Id)) + "}"}
+                  Reads <- RecordedReads
                   Databases <- RecordedDatabases
                   Runs <- RecordedRuns
                   MayCancel <- AnyTime
@@ -105,7 +120,7 @@ namespace GraphlessDB.Verification.Tests
                   ReportsCommit = TRUE
                   CleansUpLater = TRUE
                   SavesIfActive = TRUE
-                INVARIANTS ItemsAreRight AllOrNothing NoStrandedLocks NoBackupsLeft CallersAreToldTheTruth
+                INVARIANTS ItemsAreRight AllOrNothing NoStrandedLocks NoBackupsLeft ReadsAreRight CallersAreToldTheTruth
                 CONSTRAINT Follow
                 POSTCONDITION EveryRunIsAllowed
                 CHECK_DEADLOCK FALSE
@@ -137,18 +152,40 @@ namespace GraphlessDB.Verification.Tests
             Return,
         }
 
-        private sealed record Client(string Id, string Items, bool IsQuick)
+        private sealed record Client(string Id, ImmutableList<string> Calls, bool IsQuick)
         {
-            public ImmutableList<char[]> Batches => IsQuick ? [Items.ToCharArray()] : [.. Items.Chunk(2)];
+            public ImmutableList<char> Items => [.. Calls.Select(c => c[1])];
+
+            public ImmutableList<char[]> Batches => IsQuick ? [[.. Items]] : [.. Items.Chunk(2)];
+
+            public bool IsReading => Calls.All(c => c[0] == 'G');
 
             public int Amount => 1 << (Id[1] - '1');
+
+            public string OpOn(char item)
+            {
+                return Calls.Single(c => c[1] == item)[0] switch
+                {
+                    'U' => "Update",
+                    'P' => "Put",
+                    'D' => "Delete",
+                    'G' => "Get",
+                    'C' => "Check",
+                    var other => throw new NotSupportedException(other.ToString()),
+                };
+            }
         }
 
-        private sealed record Line(string By, Kind Kind, string Response, int Database)
+        // Reads committed values, without locks
+        private sealed record Reader(string Id, string Items);
+
+        private sealed record Scenario(ImmutableList<Client> Clients, string Missing, ImmutableList<Reader> Readers);
+
+        private sealed record Line(string By, Kind Kind, string Response, int Database, string Answer)
         {
             public override string ToString()
             {
-                return $"[by |-> {By}, kind |-> \"{Kind}\", response |-> \"{Response}\", database |-> {Database}]";
+                return $"[by |-> {By}, kind |-> \"{Kind}\", response |-> \"{Response}\", database |-> {Database}, answer |-> {Answer}]";
             }
         }
 
@@ -159,8 +196,9 @@ namespace GraphlessDB.Verification.Tests
         /// <summary>
         /// One run. Requests are made one at a time, in a random order.
         /// </summary>
-        private sealed class Recording(ImmutableList<Client> clients, Dictionary<string, int> databases, int seed, CancellationToken cancellationToken)
+        private sealed class Recording(Scenario scenario, Dictionary<string, int> databases, int seed, CancellationToken cancellationToken)
         {
+            private readonly ImmutableList<Client> _clients = scenario.Clients;
             private readonly Random _random = new(seed);
             private readonly Lock _locker = new();
             private readonly List<TaskCompletionSource> _waiting = [];
@@ -174,13 +212,13 @@ namespace GraphlessDB.Verification.Tests
 
             public async Task<List<Line>> RunAsync()
             {
-                // Transactions.tla is about items that exist
-                _tables.Write([.. clients
+                _tables.Write([.. _clients
                     .SelectMany(c => c.Items)
                     .Distinct()
+                    .Except(scenario.Missing)
                     .Select(i => new RowWrite("items", KeyOf(i), _ => true, row => new(row) { ["n"] = new() { N = "0" } }))]);
 
-                var calls = clients.Select(CallAsync).ToList();
+                var calls = _clients.Select(CallAsync).Concat(scenario.Readers.Select(ReadAsync)).ToList();
                 var housekeeping = KeepHouseAsync(calls);
                 while (!housekeeping.IsCompleted)
                 {
@@ -219,6 +257,11 @@ namespace GraphlessDB.Verification.Tests
                 using var process = new TransactionClient(_tables, TimeSpan.Zero, batchSize: 2, quick: client.IsQuick);
                 process.BeforeRequest = async request =>
                 {
+                    if (IsAboutTheTable(request))
+                    {
+                        return;
+                    }
+
                     if (!hasCrashed)
                     {
                         await WaitAsync();
@@ -242,6 +285,11 @@ namespace GraphlessDB.Verification.Tests
                 };
                 process.AfterRequest = (request, exception) =>
                 {
+                    if (IsAboutTheTable(request))
+                    {
+                        return;
+                    }
+
                     if (request is PutItemRequest { TableName: "transactions" } put)
                     {
                         _owners[put.Item[TransactionAttributeName.TXID.Value].S] = client;
@@ -256,27 +304,20 @@ namespace GraphlessDB.Verification.Tests
                     }
                 };
 
-                string? response;
+                var response = "ok";
+                var answer = "None";
                 try
                 {
-                    await process.Db.TransactWriteItemsAsync(
-                        new TransactWriteItemsRequest
-                        {
-                            TransactItems = client.Items
-                                .Select(i => new TransactWriteItem
-                                {
-                                    Update = new Update
-                                    {
-                                        TableName = "items",
-                                        Key = KeyOf(i),
-                                        UpdateExpression = "ADD n :n",
-                                        ExpressionAttributeValues = new() { [":n"] = new() { N = client.Amount.ToString(CultureInfo.InvariantCulture) } },
-                                    }
-                                })
-                                .ToList()
-                        },
-                        cancellationToken);
-                    response = "ok";
+                    if (client.IsReading)
+                    {
+                        var items = await process.Db.TransactGetItemsAsync(ToRead(client.Items), cancellationToken);
+                        answer = ToAnswer(client.Items, items);
+                    }
+                    else
+                    {
+                        await process.Db.TransactWriteItemsAsync(
+                            new TransactWriteItemsRequest { TransactItems = [.. client.Items.Select(i => ToWrite(client, i))] }, cancellationToken);
+                    }
                 }
                 catch (Exception)
                 {
@@ -285,8 +326,108 @@ namespace GraphlessDB.Verification.Tests
 
                 if (!hasCrashed)
                 {
-                    Record(client.Id, Kind.Return, response);
+                    Record(client.Id, Kind.Return, response, answer);
                 }
+            }
+
+            private async Task ReadAsync(Reader reader)
+            {
+                using var process = new TransactionClient(_tables, TimeSpan.Zero, batchSize: 2);
+                process.BeforeRequest = async request =>
+                {
+                    if (IsAboutTheTable(request))
+                    {
+                        return;
+                    }
+
+                    await WaitAsync();
+                    ThrowIfBusy(reader.Id, request);
+                };
+                process.AfterRequest = (request, exception) =>
+                {
+                    if (!IsAboutTheTable(request))
+                    {
+                        Record(reader.Id, GetKind(request), exception == null ? "ok" : "failed");
+                    }
+                };
+
+                // At any point in the run
+                for (var turns = _random.Next(20); turns > 0; turns--)
+                {
+                    await WaitAsync();
+                }
+
+                var response = "ok";
+                var answer = "None";
+                try
+                {
+                    var items = reader.Items.Length > 1
+                        ? await process.Db.TransactGetItemsAsync(IsolationLevel.Committed, ToRead(reader.Items), cancellationToken)
+                        : new TransactGetItemsResponse
+                        {
+                            Responses =
+                            [
+                                new ItemResponse
+                                {
+                                    Item = (await process.Db.GetItemAsync(
+                                        IsolationLevel.Committed,
+                                        new GetItemRequest { TableName = "items", Key = KeyOf(reader.Items[0]), ConsistentRead = true },
+                                        cancellationToken)).Item
+                                }
+                            ]
+                        };
+                    answer = ToAnswer(reader.Items, items);
+                }
+                catch (Exception)
+                {
+                    response = "threw";
+                }
+
+                Record(reader.Id, Kind.Return, response, answer);
+            }
+
+            private static TransactGetItemsRequest ToRead(IEnumerable<char> items)
+            {
+                return new TransactGetItemsRequest
+                {
+                    TransactItems = [.. items.Select(i => new TransactGetItem { Get = new Get { TableName = "items", Key = KeyOf(i) } })]
+                };
+            }
+
+            private static TransactWriteItem ToWrite(Client client, char item)
+            {
+                var amount = new AttributeValue { N = client.Amount.ToString(CultureInfo.InvariantCulture) };
+                return client.OpOn(item) switch
+                {
+                    "Update" => new TransactWriteItem
+                    {
+                        Update = new Update
+                        {
+                            TableName = "items",
+                            Key = KeyOf(item),
+                            UpdateExpression = "ADD n :n",
+                            ExpressionAttributeValues = new() { [":n"] = amount },
+                        }
+                    },
+                    "Put" => new TransactWriteItem { Put = new Put { TableName = "items", Item = new(KeyOf(item)) { ["n"] = amount } } },
+                    "Delete" => new TransactWriteItem { Delete = new Delete { TableName = "items", Key = KeyOf(item) } },
+                    "Check" => new TransactWriteItem
+                    {
+                        ConditionCheck = new ConditionCheck { TableName = "items", Key = KeyOf(item), ConditionExpression = "attribute_not_exists(never)" }
+                    },
+                    var other => throw new NotSupportedException(other),
+                };
+            }
+
+            private string ToAnswer(IEnumerable<char> items, TransactGetItemsResponse response)
+            {
+                return $"[{string.Join(", ", items.Zip(response.Responses).Select(r => $"{r.First} |-> {ToAnswer(r.Second.Item)}"))}]";
+            }
+
+            // A row that is only there to be locked must not be returned, so is not taken for an item that does not exist
+            private string ToAnswer(Dictionary<string, AttributeValue>? item)
+            {
+                return item?.Count > 0 && !item.ContainsKey("n") ? "{\"only its key\"}" : ToValue(item);
             }
 
             // One transaction at a time, as Transactions.tla has one housekeeper. Runs differ in how often it interrupts a client.
@@ -295,10 +436,21 @@ namespace GraphlessDB.Verification.Tests
                 using var process = new TransactionClient(_tables, TimeSpan.Zero, batchSize: 2);
                 process.BeforeRequest = async request =>
                 {
+                    if (IsAboutTheTable(request))
+                    {
+                        return;
+                    }
+
                     await WaitAsync();
                     ThrowIfBusy("h1", request);
                 };
-                process.AfterRequest = (request, exception) => Record("h1", GetKind(request), exception == null ? "ok" : "failed");
+                process.AfterRequest = (request, exception) =>
+                {
+                    if (!IsAboutTheTable(request))
+                    {
+                        Record("h1", GetKind(request), exception == null ? "ok" : "failed");
+                    }
+                };
                 var oneIn = 2 << _random.Next(7);
                 bool HaveFinished() => calls.All(c => c.IsCompleted);
                 bool HasSomethingHappened() => _tables.RunAlone(() => _lines.Count > 0 && _lines[^1].Kind != Kind.Scan);
@@ -347,7 +499,7 @@ namespace GraphlessDB.Verification.Tests
                 }
             }
 
-            private void Record(string by, Kind kind, string response)
+            private void Record(string by, Kind kind, string response, string answer = "None")
             {
                 _tables.RunAlone(() =>
                 {
@@ -358,9 +510,15 @@ namespace GraphlessDB.Verification.Tests
                         databases.Add(database, index);
                     }
 
-                    _lines.Add(new Line(by, kind, response, index));
+                    _lines.Add(new Line(by, kind, response, index, answer));
                     return 0;
                 });
+            }
+
+            // It asks for the name of the key, which does not change, so it is not recorded
+            private static bool IsAboutTheTable(object request)
+            {
+                return request is DescribeTableRequest;
             }
 
             private static Kind GetKind(object request)
@@ -375,7 +533,7 @@ namespace GraphlessDB.Verification.Tests
                     TransactWriteItemsRequest write when write.TransactItems[0].Put?.TableName == "images" => Kind.AddImage,
                     GetItemRequest { TableName: "images" } => Kind.ReadImage,
                     DeleteItemRequest { TableName: "images" } => Kind.RemoveImage,
-                    TransactGetItemsRequest => Kind.ReadItems,
+                    TransactGetItemsRequest or GetItemRequest { TableName: "items" } => Kind.ReadItems,
                     TransactWriteItemsRequest => Kind.WriteItems,
                     _ => throw new NotSupportedException(request.GetType().Name),
                 };
@@ -389,11 +547,14 @@ namespace GraphlessDB.Verification.Tests
 
             private string GetDatabase()
             {
-                var items = _tables.ReadAll("items").OrderBy(row => row["id"].S, StringComparer.Ordinal).Select(row =>
+                var rows = _tables.ReadAll("items").ToDictionary(row => row["id"].S);
+                var items = _clients.SelectMany(c => c.Items).Distinct().Order().Select(item =>
                 {
+                    var row = rows.GetValueOrDefault(item.ToString(), []);
                     var owner = row.TryGetValue(ItemAttributeName.TXID.Value, out var id) ? _owners[id.S].Id : "None";
                     var isApplied = row.ContainsKey(ItemAttributeName.APPLIED.Value) ? "TRUE" : "FALSE";
-                    return $"{row["id"].S} |-> [val |-> {ToValue(row["n"].N)}, owner |-> {owner}, applied |-> {isApplied}]";
+                    var isTransient = row.ContainsKey(ItemAttributeName.TRANSIENT.Value) ? "TRUE" : "FALSE";
+                    return $"{item} |-> [val |-> {ToValue(row)}, owner |-> {owner}, applied |-> {isApplied}, transient |-> {isTransient}]";
                 });
                 var transactions = _tables.ReadAll("transactions").ToDictionary(row => _owners[row[TransactionAttributeName.TXID.Value].S], row =>
                 {
@@ -421,14 +582,20 @@ namespace GraphlessDB.Verification.Tests
                         .Select(image => $"{image.Key.Key.Items["id"].S} |-> {ToValue(image.AttributeValues["n"].N)}"));
 
                 return $"[rows |-> [{string.Join(", ", items)}], "
-                    + $"txs |-> {string.Join(" @@ ", clients.Select(c => $"{c.Id} :> {transactions.GetValueOrDefault(c, "None")}"))}, "
-                    + $"images |-> {string.Join(" @@ ", clients.Select(c => $"{c.Id} :> <<{string.Join(", ", c.Batches.Select((_, i) => images.TryGetValue((c, i), out var image) ? $"[{string.Join(", ", image)}]" : "None"))}>>"))}]";
+                    + $"txs |-> {string.Join(" @@ ", _clients.Select(c => $"{c.Id} :> {transactions.GetValueOrDefault(c, "None")}"))}, "
+                    + $"images |-> {string.Join(" @@ ", _clients.Select(c => $"{c.Id} :> <<{string.Join(", ", c.Batches.Select((_, i) => images.TryGetValue((c, i), out var image) ? $"[{string.Join(", ", image)}]" : "None"))}>>"))}]";
+            }
+
+            // An item that exists has a number, and a row without one is only there to be locked
+            private string ToValue(Dictionary<string, AttributeValue>? item)
+            {
+                return item?.TryGetValue("n", out var number) == true ? ToValue(number.N) : "None";
             }
 
             private string ToValue(string? number)
             {
                 var value = int.Parse(number!, CultureInfo.InvariantCulture);
-                return $"{{{string.Join(", ", clients.Where(c => (value & c.Amount) != 0).Select(c => c.Id))}}}";
+                return $"{{{string.Join(", ", _clients.Where(c => (value & c.Amount) != 0).Select(c => c.Id))}}}";
             }
 
             private static Dictionary<string, AttributeValue> KeyOf(char item)

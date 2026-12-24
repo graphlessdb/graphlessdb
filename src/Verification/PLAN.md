@@ -206,17 +206,25 @@ eventually happens.
   - Handling DynamoDB Streams is left out, because the library has no code for it.
 - **T4:** `TraceTests` records the C# as clients write to the same items at once, with crashes, housekeeping, busy items and lost
   responses. TLC checks that `Transactions.tla` allows every request, and what each caller was told.
-  - 1,440 runs were checked, with about 70,000 requests. `utils/run-traces.sh` checks 240 in CI.
+  - 1,440 runs were checked, with about 70,000 requests.
   - Of the first 240 it rejected 117. The C# was right each time, and the specification too simple: the C# reads
     items in several requests, remembers its own transaction, and tries again when items are busy. The specification now does too, and still passes.
   - It then rejected 1 of the 1,440, because of bug 133: a backup could be left behind for ever.
   - It rejects wrong runs: 238 of 240 recordings with one thing changed, where the other two were still possible, and all the deliberate faults
     in the C# that were tried, including bug 133.
+- **T4, reads, creates and deletes:** the specification and the recordings now also have puts, deletes, condition checks, items that do not
+  exist, reads in a transaction, and committed reads by clients that take no locks. A read must give the values as they were at one instant,
+  which for a read in a transaction is when it commits.
+  - `utils/run-traces.sh` now checks 480 runs in CI. 2,880 runs, with about 145,000 lines, were checked and all are allowed.
+  - It rejected one of the first 480. The C# was right: an item can be created or deleted between the two attempts to lock it, and the
+    specification did not have that.
+  - It rejects 239 of 240 recordings with one thing changed, where the other was still possible. It also rejects deliberate faults in how the C#
+    reads and releases items. Three faults had no effect on these runs: a second check covers one, one needs a write and a read of the
+    same item in one transaction, and the last only affects conditions and returned values, where other tests catch it.
 - **Limits of T1 and T2:** TLC checks 1 to 3 clients, 1 or 2 items and 1 housekeeper. Each client makes one call, by one process. The largest
   scenario has 5 million states. With busy items as well it was run once and passed, but not since T4 made the specification more detailed.
-  Items that do not exist, and reads, are left to the Dafny proofs.
-- **Limits of T4:** it covers large and quick writes to items that exist, against the in-memory DynamoDB that the tests use, and not AWS. Requests
-  are made one at a time, in random orders. Only `Transactions.tla` is compared with recordings, not the other specifications.
+- **Limits of T4:** it runs against the in-memory DynamoDB that the tests use, and not AWS. Requests are made one at a time, in random orders.
+  Conditions that fail, the old values that a write can return, batch reads, uncommitted reads, and transactions that both read and write are not recorded. Only `Transactions.tla` is compared with recordings, not the other specifications.
 - **Assumed:** a process that is still running is not mistaken for one that has crashed, for progress only.
 
 - Total size 3. T1 and T2 come first, since they cover what the Dafny proof

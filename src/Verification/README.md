@@ -37,7 +37,7 @@ if it is out of date.
 | `Queries.dfy` | What each kind of query means, with the theorem that its pages have exactly those items |
 | `CollectionDecision.dfy` | Which edges a tree accepts, and when a batch is full. The shipped C# is generated from this |
 | `Trees.dfy` | Proof that trees stay trees, that walks end and visit each node once, and that batches lose nothing |
-| `tla/Transactions.tla` | What clients, housekeeping and DynamoDB can do to each other, one request at a time, and what each caller is told |
+| `tla/Transactions.tla` | What clients, housekeeping and DynamoDB can do to each other, one request at a time, and what each caller is told or reads |
 | `tla/TraceTransactions.tla` | Whether recorded runs of the C# are ones that `Transactions.tla` allows |
 | `tla/Progress.tla` | Whether large writes to the same items can block each other for ever |
 | `tla/ScopeCache.tla` | What a scope sees through the cache when DynamoDB lags |
