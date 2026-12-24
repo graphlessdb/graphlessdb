@@ -38,6 +38,7 @@ if it is out of date.
 | `CollectionDecision.dfy` | Which edges a tree accepts, and when a batch is full. The shipped C# is generated from this |
 | `Trees.dfy` | Proof that trees stay trees, that walks end and visit each node once, and that batches lose nothing |
 | `tla/Transactions.tla` | What clients, housekeeping and DynamoDB can do to each other, one request at a time, and what each caller is told |
+| `tla/TraceTransactions.tla` | Whether recorded runs of the C# are ones that `Transactions.tla` allows |
 | `tla/Progress.tla` | Whether large writes to the same items can block each other for ever |
 | `tla/ScopeCache.tla` | What a scope sees through the cache when DynamoDB lags |
 | `tla/IndexedReads.tla` | What a query finds when the index is out of date |
@@ -51,6 +52,9 @@ if it is out of date.
 
 Run `utils/run-tla.sh` to check the TLA+ specifications, which takes about a minute. It needs Java, and downloads TLC the first time.
 After changing the algorithm in `Transactions.tla`, run it with `--translate`.
+
+Run `utils/run-traces.sh` to record runs of the C# and check them against `Transactions.tla`. It also needs .NET. If it says that a run is not
+allowed, either the C# or the specification is wrong. Give it a directory to keep the recordings in, and look at the line it names.
 
 ## Results
 
@@ -97,7 +101,8 @@ in `Protocol.dfy` was transcribed by hand, and is supported only by the replayed
 detail on each. Neither covers uncommitted reads. They prove that a lone process can finish a decided
 transaction, but not that contending processes always make progress. The TLA+ specifications cover that, for a few clients.
 
-They are models too, transcribed by hand. TLC searches every interleaving of a small number of clients, so it finds faults but does
+They are models too, transcribed by hand. `Transactions.tla` is compared with recorded runs of the C#, which shows that it allows what
+the C# did in those runs, not in every run. TLC searches every interleaving of a small number of clients, so it finds faults but does
 not prove that there are none with more.
 
 `Expressions.dfy` proves how the text of an expression is changed. What DynamoDB then makes of

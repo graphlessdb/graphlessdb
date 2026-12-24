@@ -191,7 +191,7 @@ eventually happens.
 | T3 | Graph over DynamoDB: indexes that lag, the cache, stream events | What can a reader see, and when? |
 | T4 | Checks on the real system | Do recorded C# runs match the specification? |
 
-**Status, 2026-12-24:** T1, T2 and T3 are done, and the 11 bugs found are fixed (122 to 132 in `BUGS.md`). T4 is not started.
+**Status, 2026-12-24:** all four are done, and the 12 bugs found are fixed (122 to 133 in `BUGS.md`).
 
 - **T1:** `Transactions.tla` follows the C# one DynamoDB request at a time, with crashes, housekeeping, busy items and lost responses.
   It agrees with Phase 2 that transactions are all or nothing. It adds that callers are told what really happened.
@@ -204,9 +204,19 @@ eventually happens.
     recent changes, but finds everything once the index has caught up.
   - `Events.tla`: the in-memory and file stores handle events in order, and lose none.
   - Handling DynamoDB Streams is left out, because the library has no code for it.
+- **T4:** `TraceTests` records the C# as clients write to the same items at once, with crashes, housekeeping, busy items and lost
+  responses. TLC checks that `Transactions.tla` allows every request, and what each caller was told.
+  - 1,440 runs were checked, with about 70,000 requests. `utils/run-traces.sh` checks 240 in CI.
+  - Of the first 240 it rejected 117. The C# was right each time, and the specification too simple: the C# reads
+    items in several requests, remembers its own transaction, and tries again when items are busy. The specification now does too, and still passes.
+  - It then rejected 1 of the 1,440, because of bug 133: a backup could be left behind for ever.
+  - It rejects wrong runs: 238 of 240 recordings with one thing changed, where the other two were still possible, and all the deliberate faults
+    in the C# that were tried, including bug 133.
 - **Limits of T1 and T2:** TLC checks 1 to 3 clients, 1 or 2 items and 1 housekeeper. Each client makes one call, by one process. The largest
-  scenario has 4 million states. With busy items as well it has 12 million, which was run once and passed. Items that do not exist,
-  and reads, are left to the Dafny proofs.
+  scenario has 5 million states. With busy items as well it was run once and passed, but not since T4 made the specification more detailed.
+  Items that do not exist, and reads, are left to the Dafny proofs.
+- **Limits of T4:** it covers large and quick writes to items that exist, against the in-memory DynamoDB that the tests use, and not AWS. Requests
+  are made one at a time, in random orders. Only `Transactions.tla` is compared with recordings, not the other specifications.
 - **Assumed:** a process that is still running is not mistaken for one that has crashed, for progress only.
 
 - Total size 3. T1 and T2 come first, since they cover what the Dafny proof

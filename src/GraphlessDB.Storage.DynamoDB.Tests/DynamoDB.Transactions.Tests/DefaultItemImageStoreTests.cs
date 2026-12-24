@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -31,16 +32,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         private sealed class MockAmazonDynamoDB : IAmazonDynamoDB
         {
             private readonly Func<GetItemRequest, CancellationToken, Task<GetItemResponse>>? _getItemAsync;
-            private readonly Func<PutItemRequest, CancellationToken, Task<PutItemResponse>>? _putItemAsync;
+            private readonly Func<TransactWriteItemsRequest, CancellationToken, Task<TransactWriteItemsResponse>>? _transactWriteItemsAsync;
             private readonly Func<DeleteItemRequest, CancellationToken, Task<DeleteItemResponse>>? _deleteItemAsync;
 
             public MockAmazonDynamoDB(
                 Func<GetItemRequest, CancellationToken, Task<GetItemResponse>>? getItemAsync = null,
-                Func<PutItemRequest, CancellationToken, Task<PutItemResponse>>? putItemAsync = null,
+                Func<TransactWriteItemsRequest, CancellationToken, Task<TransactWriteItemsResponse>>? transactWriteItemsAsync = null,
                 Func<DeleteItemRequest, CancellationToken, Task<DeleteItemResponse>>? deleteItemAsync = null)
             {
                 _getItemAsync = getItemAsync;
-                _putItemAsync = putItemAsync;
+                _transactWriteItemsAsync = transactWriteItemsAsync;
                 _deleteItemAsync = deleteItemAsync;
             }
 
@@ -50,10 +51,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                     ?? Task.FromResult(new GetItemResponse());
             }
 
-            public Task<PutItemResponse> PutItemAsync(PutItemRequest request, CancellationToken cancellationToken = default)
+            public Task<TransactWriteItemsResponse> TransactWriteItemsAsync(TransactWriteItemsRequest request, CancellationToken cancellationToken = default)
             {
-                return _putItemAsync?.Invoke(request, cancellationToken)
-                    ?? Task.FromResult(new PutItemResponse());
+                return _transactWriteItemsAsync?.Invoke(request, cancellationToken)
+                    ?? Task.FromResult(new TransactWriteItemsResponse());
             }
 
             public Task<DeleteItemResponse> DeleteItemAsync(DeleteItemRequest request, CancellationToken cancellationToken = default)
@@ -127,7 +128,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             public Task<ScanResponse> ScanAsync(ScanRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
             public Task<TagResourceResponse> TagResourceAsync(TagResourceRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
             public Task<TransactGetItemsResponse> TransactGetItemsAsync(TransactGetItemsRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<TransactWriteItemsResponse> TransactWriteItemsAsync(TransactWriteItemsRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+            public Task<PutItemResponse> PutItemAsync(PutItemRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
             public Task<UntagResourceResponse> UntagResourceAsync(UntagResourceRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
             public Task<UpdateContinuousBackupsResponse> UpdateContinuousBackupsAsync(UpdateContinuousBackupsRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
             public Task<UpdateContributorInsightsResponse> UpdateContributorInsightsAsync(UpdateContributorInsightsRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
@@ -182,7 +183,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             return new DefaultItemImageStore(
                 optionsSnapshot,
                 transactionServiceEvents ?? new MockTransactionServiceEvents(),
-                amazonDynamoDB ?? new MockAmazonDynamoDB());
+                amazonDynamoDB ?? new MockAmazonDynamoDB(),
+                new DefaultTransactionStore(
+                    new MockOptionsSnapshot<TransactionStoreOptions>(new TransactionStoreOptions { TransactionTableName = "TransactionTable" }),
+                    new MockAmazonDynamoDB(),
+                    new RequestRecordSerializer()));
         }
 
         private static TransactionVersion CreateTransactionVersion(string id = "tx-123", int version = 1)
@@ -356,10 +361,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         {
             var putCalled = false;
             var mockAmazonDynamoDB = new MockAmazonDynamoDB(
-                putItemAsync: (request, ct) =>
+                transactWriteItemsAsync: (request, ct) =>
                 {
                     putCalled = true;
-                    return Task.FromResult(new PutItemResponse());
+                    return Task.FromResult(new TransactWriteItemsResponse());
                 });
 
             var store = CreateDefaultItemImageStore(amazonDynamoDB: mockAmazonDynamoDB);
@@ -415,12 +420,12 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         [TestMethod]
         public async Task AddItemImagesAsyncSerializesAndStoresItems()
         {
-            PutItemRequest? capturedRequest = null;
+            Put? capturedRequest = null;
             var mockAmazonDynamoDB = new MockAmazonDynamoDB(
-                putItemAsync: (request, ct) =>
+                transactWriteItemsAsync: (request, ct) =>
                 {
-                    capturedRequest = request;
-                    return Task.FromResult(new PutItemResponse());
+                    capturedRequest = request.TransactItems[0].Put;
+                    return Task.FromResult(new TransactWriteItemsResponse());
                 });
 
             var store = CreateDefaultItemImageStore(amazonDynamoDB: mockAmazonDynamoDB);
@@ -440,12 +445,12 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         [TestMethod]
         public async Task AddItemImagesAsyncUsesConditionExpression()
         {
-            PutItemRequest? capturedRequest = null;
+            Put? capturedRequest = null;
             var mockAmazonDynamoDB = new MockAmazonDynamoDB(
-                putItemAsync: (request, ct) =>
+                transactWriteItemsAsync: (request, ct) =>
                 {
-                    capturedRequest = request;
-                    return Task.FromResult(new PutItemResponse());
+                    capturedRequest = request.TransactItems[0].Put;
+                    return Task.FromResult(new TransactWriteItemsResponse());
                 });
 
             var store = CreateDefaultItemImageStore(amazonDynamoDB: mockAmazonDynamoDB);
@@ -466,11 +471,65 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         public async Task AddItemImagesAsyncKeepsExistingImages()
         {
             var mockAmazonDynamoDB = new MockAmazonDynamoDB(
-                putItemAsync: (request, ct) => throw new ConditionalCheckFailedException("The conditional request failed"));
+                transactWriteItemsAsync: (request, ct) => throw Cancelled("ConditionalCheckFailed", "None"));
 
             var store = CreateDefaultItemImageStore(amazonDynamoDB: mockAmazonDynamoDB);
 
             await store.AddItemImagesAsync(CreateTransactionVersion("tx-123", 1), [CreateItemRecord()], CancellationToken.None);
+        }
+
+        [TestMethod]
+        public async Task Bug133ImagesAreOnlyAddedToAnActiveTransaction()
+        {
+            TransactWriteItemsRequest? captured = null;
+            var mockAmazonDynamoDB = new MockAmazonDynamoDB(
+                transactWriteItemsAsync: (request, ct) =>
+                {
+                    captured = request;
+                    throw Cancelled("None", "ConditionalCheckFailed");
+                });
+
+            var store = CreateDefaultItemImageStore(amazonDynamoDB: mockAmazonDynamoDB);
+
+            // The caller finds out that the transaction is finished when it next reads it
+            await store.AddItemImagesAsync(CreateTransactionVersion("tx-123", 1), [CreateItemRecord()], CancellationToken.None);
+
+            Assert.AreEqual(2, captured!.TransactItems.Count);
+            Assert.AreEqual("tx-123", captured.TransactItems[1].ConditionCheck.Key[TransactionAttributeName.TXID.Value].S);
+        }
+
+        [TestMethod]
+        [DataRow(4, true)]
+        [DataRow(5, false)]
+        public async Task AddItemImagesAsyncTriesAgainWhenBusy(int busyTimes, bool succeeds)
+        {
+            var attempts = 0;
+            var mockAmazonDynamoDB = new MockAmazonDynamoDB(
+                transactWriteItemsAsync: (request, ct) => ++attempts <= busyTimes
+                    ? throw Cancelled("None", "TransactionConflict")
+                    : Task.FromResult(new TransactWriteItemsResponse()));
+
+            var store = CreateDefaultItemImageStore(amazonDynamoDB: mockAmazonDynamoDB);
+            Task AddAsync() => store.AddItemImagesAsync(CreateTransactionVersion("tx-123", 1), [CreateItemRecord()], CancellationToken.None);
+
+            if (succeeds)
+            {
+                await AddAsync();
+            }
+            else
+            {
+                await Assert.ThrowsExceptionAsync<TransactionCanceledException>(AddAsync);
+            }
+
+            Assert.AreEqual(5, attempts);
+        }
+
+        private static TransactionCanceledException Cancelled(params string[] reasons)
+        {
+            return new TransactionCanceledException("Transaction cancelled")
+            {
+                CancellationReasons = [.. reasons.Select(r => new CancellationReason { Code = r })]
+            };
         }
 
         [TestMethod]

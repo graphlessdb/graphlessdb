@@ -18,11 +18,15 @@ if [ ! -f "$JAR" ]; then
   mv "$JAR.part" "$JAR"
 fi
 echo "$SHA256  $JAR" | shasum -a 256 -c - >/dev/null || { echo "$JAR is not the expected file" >&2; exit 1; }
+if [ "${1:-}" = "--download" ]; then
+  echo "$JAR"
+  exit
+fi
 
 # The TLA+ in Transactions.tla is translated from the PlusCal above it
 cp "$SPECS"/* "$BUILD_DIR"
 cd "$BUILD_DIR"
-java -cp "$JAR" pcal.trans -nocfg Transactions.tla >/dev/null
+java -cp "$JAR" pcal.trans -nocfg Transactions.tla >pcal.out || { cat pcal.out >&2; exit 1; }
 if [ "${1:-}" = "--translate" ]; then
   cp Transactions.tla "$SPECS/Transactions.tla"
 else

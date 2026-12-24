@@ -49,10 +49,18 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Nerdbank.GitVersioning needs the history
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
       - run: utils/run-tla.sh
+        env:
+          TLA_JOBS: 2
+      - run: utils/run-traces.sh
         env:
           TLA_JOBS: 2

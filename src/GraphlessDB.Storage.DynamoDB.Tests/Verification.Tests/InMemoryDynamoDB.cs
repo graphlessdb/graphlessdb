@@ -52,6 +52,15 @@ namespace GraphlessDB.Verification.Tests
             }
         }
 
+        // Nothing else reads or writes meanwhile, as each DynamoDB request happens at one instant
+        public T RunAlone<T>(Func<T> request)
+        {
+            lock (_lock)
+            {
+                return request();
+            }
+        }
+
         // Applies every write, or none of them. Returns the outcome of each, in order.
         public List<RowResult> Write(List<RowWrite> writes)
         {
@@ -200,13 +209,16 @@ namespace GraphlessDB.Verification.Tests
     {
         private InMemoryTables _tables = null!;
         private Func<object, Task> _beforeRequest = null!;
+        private Action<object, Exception?>? _afterRequest;
 
-        // beforeRequest runs before each request is executed, which lets a test pause this client there.
-        public static IAmazonDynamoDB Create(InMemoryTables tables, Func<object, Task> beforeRequest)
+        // beforeRequest runs before each request is executed, which lets a test pause this client there. afterRequest runs
+        // before anything else can happen, with the exception if it failed, and can throw one instead of giving the response.
+        public static IAmazonDynamoDB Create(InMemoryTables tables, Func<object, Task> beforeRequest, Action<object, Exception?>? afterRequest = null)
         {
             var client = Create<IAmazonDynamoDB, InMemoryDynamoDB>();
             ((InMemoryDynamoDB)(object)client)._tables = tables;
             ((InMemoryDynamoDB)(object)client)._beforeRequest = beforeRequest;
+            ((InMemoryDynamoDB)(object)client)._afterRequest = afterRequest;
             return client;
         }
 
@@ -237,7 +249,22 @@ namespace GraphlessDB.Verification.Tests
         private async Task<T> RunAsync<T>(object request, Func<T> execute)
         {
             await _beforeRequest(request);
-            return execute();
+            return _tables.RunAlone(() =>
+            {
+                T response;
+                try
+                {
+                    response = execute();
+                }
+                catch (Exception ex)
+                {
+                    _afterRequest?.Invoke(request, ex);
+                    throw;
+                }
+
+                _afterRequest?.Invoke(request, null);
+                return response;
+            });
         }
 
         public static AmazonDynamoDBException ValidationException(string message)

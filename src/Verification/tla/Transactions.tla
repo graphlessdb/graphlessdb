@@ -22,7 +22,8 @@ CONSTANTS
   None,
   \* The design. All are TRUE in the C#.
   ReportsCommit,   \* a call that finds its transaction committed says it succeeded
-  CleansUpLater    \* once the outcome is decided, failing to clean up is not an error
+  CleansUpLater,   \* once the outcome is decided, failing to clean up is not an error
+  SavesIfActive    \* a backup is only saved if the transaction is active
 
 ASSUME Quick \subseteq Clients
 
@@ -39,6 +40,7 @@ variables
   txs = [t \in Clients |-> None],                                  \* None if there is no row
   images = [t \in Clients |-> [r \in DOMAIN Batches[t] |-> None]],
   cancels = 0,
+  known = [c \in Clients |-> None],                                \* what each client last saw of its own transaction
   result = [p \in Clients \cup Housekeepers |-> None],              \* how the latest call ended
   \* These are not in the C#. They record what happened.
   decided = {},                                                    \* transactions that have committed
@@ -58,9 +60,14 @@ define
     IF Commits(state) = ~rollback THEN "ok" ELSE IF rollback THEN "committed" ELSE "rolledback"
 end define;
 
+macro Remember()
+begin
+  if tx = self then known[self] := txs[tx]; end if;
+end macro;
+
 \* CompleteTransactionAsync. `seen` is the transaction as it was last read.
 procedure Complete(tx = None, rollback = FALSE, seen = None)
-variables view = <<>>, backup = <<>>;
+variables view = <<>>, backup = <<>>, unread = {}, trouble = None;
 begin
 Decide:
   if seen.state = "Active" then
@@ -71,7 +78,8 @@ Decide:
       if ~rollback then decided := decided \cup {tx}; end if;
       txs[tx] := [seen EXCEPT !.version = @ + 1, !.state = IF rollback THEN "RollingBack" ELSE "Committing"];
       either
-        seen := [seen EXCEPT !.version = @ + 1, !.state = IF rollback THEN "RollingBack" ELSE "Committing"];
+        seen := txs[tx];
+        Remember();
       or
         await lost < MaxLost;
         lost := lost + 1;
@@ -80,8 +88,10 @@ Decide:
       end either;
     elsif txs[tx].state = "Active" then
       seen := txs[tx];
+      Remember();
       goto Decide;
     else
+      Remember();
       result[self] := Result(txs[tx].state, rollback);
       return;
     end if;
@@ -91,32 +101,59 @@ Decide:
   end if;
 ReadImages:
   backup := [i \in ItemsOf(tx) |-> Image(tx, i)];
+  unread := ItemsOf(tx);
+\* In any number of requests at once, each for some of the items
 ReadItems:
-  either
-    await MayCancel(self);
-    cancels := cancels + 1;
-    result[self] := IF CleansUpLater THEN Result(seen.state, rollback) ELSE "cancelled";
-    return;
-  or
-    view := [i \in ItemsOf(tx) |-> rows[i]];
-  end either;
+  while unread # {} do
+    either
+      await MayCancel(self);
+      cancels := cancels + 1;
+      result[self] := IF CleansUpLater THEN Result(seen.state, rollback) ELSE "cancelled";
+      return;
+    or
+      with read \in (SUBSET unread) \ {{}} do
+        view := [i \in DOMAIN view \cup {j \in read : rows[j].owner = tx} |-> IF i \in read THEN rows[i] ELSE view[i]];
+        unread := unread \ read;
+      end with;
+    end either;
+  end while;
+\* The same
 ReleaseItems:
-  either
-    await MayCancel(self) /\ \E i \in ItemsOf(tx) : view[i].owner = tx;
-    cancels := cancels + 1;
-    result[self] := IF CleansUpLater THEN Result(seen.state, rollback) ELSE "cancelled";
-    return;
-  or
-    if \A i \in ItemsOf(tx) : view[i].owner = tx => rows[i] = view[i] then
-      rows := [i \in Items |->
-        IF i \notin ItemsOf(tx) \/ view[i].owner # tx THEN rows[i]
-        ELSE [Free EXCEPT !.val = IF Commits(seen.state) \/ ~rows[i].applied THEN rows[i].val ELSE backup[i]]];
-    else
-      goto ReadItems; \* another process changed an item first
-    end if;
-  end either;
+  while DOMAIN view # {} do
+    with released \in (SUBSET DOMAIN view) \ {{}} do
+      either
+        await MayCancel(self);
+        cancels := cancels + 1;
+        trouble := "busy";
+      or
+        if \A i \in released : rows[i] = view[i] then
+          rows := [i \in Items |->
+            IF i \notin released THEN rows[i]
+            ELSE [Free EXCEPT !.val = IF Commits(seen.state) \/ ~rows[i].applied THEN rows[i].val ELSE backup[i]]];
+        else
+          trouble := "changed"; \* another process changed an item first
+        end if;
+      end either;
+      view := [i \in DOMAIN view \ released |-> view[i]];
+    end with;
+  end while;
+  if trouble # None then
+    either
+      trouble := None;
+      unread := ItemsOf(tx);
+      goto ReadItems;
+    or
+      await trouble = "busy";
+      result[self] := IF CleansUpLater THEN Result(seen.state, rollback) ELSE "cancelled";
+      return;
+    end either;
+  end if;
 DeleteImages:
-  images[tx] := [r \in DOMAIN Batches[tx] |-> None];
+  while \E r \in DOMAIN images[tx] : images[tx][r] # None do
+    with r \in {n \in DOMAIN images[tx] : images[tx][n] # None} do
+      images[tx][r] := None;
+    end with;
+  end while;
 Finalise:
   if ~Exists(tx) then
     result[self] := IF CleansUpLater THEN Result(seen.state, rollback) ELSE "notfound";
@@ -124,6 +161,7 @@ Finalise:
     if txs[tx].version = seen.version then
       txs[tx] := [seen EXCEPT !.version = @ + 1, !.state = IF Commits(@) THEN "Committed" ELSE "RolledBack"];
     end if;
+    Remember();
     result[self] := Result(seen.state, rollback);
   end if;
   return;
@@ -132,54 +170,70 @@ end procedure;
 \* TransactWriteItemsAsync
 fair process Client \in Clients
 variables
-  latest = None, batch = 1, retried = FALSE, blockers = {}, toSave = <<>>;
+  batch = 1, locking = {}, retried = FALSE, blockers = {}, toSave = <<>>;
 begin
 Begin:
   if self \in Quick then
     goto Acquire;
   else
     txs[self] := [state |-> "Active", version |-> 1];
-    latest := txs[self];
+    known[self] := txs[self];
   end if;
 AddRequest:
   if ~Exists(self) then
     result[self] := "notfound";
     goto Fail;
-  elsif txs[self].version = latest.version then
-    txs[self] := [latest EXCEPT !.version = @ + 1];
-    latest := txs[self];
+  elsif txs[self].version = known[self].version then
+    txs[self] := [known[self] EXCEPT !.version = @ + 1];
+    known[self] := txs[self];
     retried := FALSE;
+    locking := Batches[self][batch];
   else
-    latest := txs[self];
-    result[self] := Result(latest.state, FALSE);
+    known[self] := txs[self];
+    result[self] := Result(known[self].state, FALSE);
     goto Fail;
   end if;
 Acquire:
   either
     await MayCancel(self);
     cancels := cancels + 1;
-    result[self] := "conflicted";
-    goto Fail;
-  or
-    if self \notin Quick /\ (~Exists(self) \/ txs[self].state # "Active") then
-      result[self] := IF Exists(self) THEN "rolledback" ELSE "notfound";
-      goto Fail;
-    elsif \A i \in Batches[self][batch] : rows[i].owner \in {None, self} then
-      if self \in Quick then
-        rows := [i \in Items |-> IF i \in Batches[self][batch] THEN [rows[i] EXCEPT !.val = @ \cup {self}] ELSE rows[i]];
-        decided := decided \cup {self};
-        outcome[self] := "ok";
-        goto Done;
-      else
-        rows := [i \in Items |-> IF i \in Batches[self][batch] THEN [rows[i] EXCEPT !.owner = self] ELSE rows[i]];
-        goto ReadBackup;
-      end if;
-    elsif retried then
+    if retried \/ self \in Quick then
       result[self] := "conflicted";
       goto Fail;
     else
       retried := TRUE;
-      blockers := {rows[i].owner : i \in Batches[self][batch]} \ {None, self};
+      locking := Batches[self][batch];
+      goto Acquire;
+    end if;
+  or
+    if self \notin Quick /\ (~Exists(self) \/ txs[self].state # "Active") then
+      if Exists(self) then known[self] := txs[self]; end if;
+      result[self] := IF Exists(self) THEN "rolledback" ELSE "notfound";
+      goto Fail;
+    else
+    \* A quick write is one request. Otherwise there can be several, each to lock some of the items.
+    with wanted \in IF self \in Quick THEN {Batches[self][batch]} ELSE (SUBSET locking) \ {{}} do
+      if \A i \in wanted : rows[i].owner \in {None, self} then
+        if self \in Quick then
+          rows := [i \in Items |-> IF i \in wanted THEN [rows[i] EXCEPT !.val = @ \cup {self}] ELSE rows[i]];
+          decided := decided \cup {self};
+          outcome[self] := "ok";
+          goto Done;
+        else
+          rows := [i \in Items |-> IF i \in wanted THEN [rows[i] EXCEPT !.owner = self] ELSE rows[i]];
+          locking := locking \ wanted;
+          if locking = {} then goto ReadBackup; else goto Acquire; end if;
+        end if;
+      elsif retried then
+        result[self] := "conflicted";
+        goto Fail;
+      else
+        retried := TRUE;
+        locking := Batches[self][batch];
+        blockers := {rows[i].owner : i \in wanted} \ {None, self};
+        goto Resolve;
+      end if;
+    end with;
     end if;
   end either;
 \* ProcessTransactionConflictAsync
@@ -203,15 +257,24 @@ Resolve:
 ReadBackup:
   toSave := [i \in {j \in Batches[self][batch] : rows[j].owner = self} |-> rows[i].val];
 SaveBackup:
-  if DOMAIN toSave # {} /\ images[self][batch] = None then images[self][batch] := toSave; end if;
+  either
+    await SavesIfActive /\ DOMAIN toSave # {} /\ MayCancel(self);
+    cancels := cancels + 1;
+    result[self] := "cancelled";
+    goto Fail;
+  or
+    if DOMAIN toSave # {} /\ images[self][batch] = None /\ (SavesIfActive => Exists(self) /\ txs[self].state = "Active") then
+      images[self][batch] := toSave;
+    end if;
+  end either;
 Check:
   if ~Exists(self) then
     result[self] := "notfound";
     goto Revert;
   else
-    latest := txs[self];
-    if latest.state # "Active" then
-      call Complete(self, ~Commits(latest.state), latest);
+    known[self] := txs[self];
+    if known[self].state # "Active" then
+      call Complete(self, ~Commits(known[self].state), known[self]);
       goto Finished;
     else
       goto Apply;
@@ -239,7 +302,7 @@ Apply:
         batch := batch + 1;
         goto AddRequest;
       else
-        call Complete(self, FALSE, latest);
+        call Complete(self, FALSE, known[self]);
         goto Committed;
       end if;
     else
@@ -251,15 +314,13 @@ Committed:
   if result[self] = "ok" then
     outcome[self] := "ok";
     goto Done;
-  else
-    skip; \* latest is not read again, so may be out of date
   end if;
 Fail:
   if self \in Quick then
     outcome[self] := "threw";
     goto Done;
   else
-    call Complete(self, TRUE, latest);
+    call Complete(self, TRUE, known[self]);
   end if;
 Failed:
   outcome[self] := IF result[self] = "committed" /\ ReportsCommit THEN "ok" ELSE "threw";
@@ -281,8 +342,8 @@ Look:
 end process;
 end algorithm; *)
 \* BEGIN TRANSLATION
-VARIABLES pc, rows, txs, images, cancels, result, decided, outcome, crashes, 
-          lost, stack
+VARIABLES pc, rows, txs, images, cancels, known, result, decided, outcome, 
+          crashes, lost, stack
 
 (* define statement *)
 Exists(t) == txs[t] # None
@@ -295,12 +356,12 @@ Image(t, i) ==
 Result(state, rollback) ==
   IF Commits(state) = ~rollback THEN "ok" ELSE IF rollback THEN "committed" ELSE "rolledback"
 
-VARIABLES tx, rollback, seen, view, backup, latest, batch, retried, blockers, 
-          toSave
+VARIABLES tx, rollback, seen, view, backup, unread, trouble, batch, locking, 
+          retried, blockers, toSave
 
-vars == << pc, rows, txs, images, cancels, result, decided, outcome, crashes, 
-           lost, stack, tx, rollback, seen, view, backup, latest, batch, 
-           retried, blockers, toSave >>
+vars == << pc, rows, txs, images, cancels, known, result, decided, outcome, 
+           crashes, lost, stack, tx, rollback, seen, view, backup, unread, 
+           trouble, batch, locking, retried, blockers, toSave >>
 
 ProcSet == (Clients) \cup (Housekeepers)
 
@@ -309,6 +370,7 @@ Init == (* Global variables *)
         /\ txs = [t \in Clients |-> None]
         /\ images = [t \in Clients |-> [r \in DOMAIN Batches[t] |-> None]]
         /\ cancels = 0
+        /\ known = [c \in Clients |-> None]
         /\ result = [p \in Clients \cup Housekeepers |-> None]
         /\ decided = {}
         /\ outcome = [c \in Clients |-> None]
@@ -320,9 +382,11 @@ Init == (* Global variables *)
         /\ seen = [ self \in ProcSet |-> None]
         /\ view = [ self \in ProcSet |-> <<>>]
         /\ backup = [ self \in ProcSet |-> <<>>]
+        /\ unread = [ self \in ProcSet |-> {}]
+        /\ trouble = [ self \in ProcSet |-> None]
         (* Process Client *)
-        /\ latest = [self \in Clients |-> None]
         /\ batch = [self \in Clients |-> 1]
+        /\ locking = [self \in Clients |-> {}]
         /\ retried = [self \in Clients |-> FALSE]
         /\ blockers = [self \in Clients |-> {}]
         /\ toSave = [self \in Clients |-> <<>>]
@@ -337,43 +401,65 @@ Decide(self) == /\ pc[self] = "Decide"
                                       /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
                                       /\ view' = [view EXCEPT ![self] = Head(stack[self]).view]
                                       /\ backup' = [backup EXCEPT ![self] = Head(stack[self]).backup]
+                                      /\ unread' = [unread EXCEPT ![self] = Head(stack[self]).unread]
+                                      /\ trouble' = [trouble EXCEPT ![self] = Head(stack[self]).trouble]
                                       /\ tx' = [tx EXCEPT ![self] = Head(stack[self]).tx]
                                       /\ rollback' = [rollback EXCEPT ![self] = Head(stack[self]).rollback]
                                       /\ seen' = [seen EXCEPT ![self] = Head(stack[self]).seen]
                                       /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
-                                      /\ UNCHANGED << txs, decided, lost >>
+                                      /\ UNCHANGED << txs, known, decided, 
+                                                      lost >>
                                  ELSE /\ IF txs[tx[self]].version = seen[self].version
                                             THEN /\ IF ~rollback[self]
                                                        THEN /\ decided' = (decided \cup {tx[self]})
                                                        ELSE /\ TRUE
                                                             /\ UNCHANGED decided
                                                  /\ txs' = [txs EXCEPT ![tx[self]] = [seen[self] EXCEPT !.version = @ + 1, !.state = IF rollback[self] THEN "RollingBack" ELSE "Committing"]]
-                                                 /\ \/ /\ seen' = [seen EXCEPT ![self] = [seen[self] EXCEPT !.version = @ + 1, !.state = IF rollback[self] THEN "RollingBack" ELSE "Committing"]]
+                                                 /\ \/ /\ seen' = [seen EXCEPT ![self] = txs'[tx[self]]]
+                                                       /\ IF tx[self] = self
+                                                             THEN /\ known' = [known EXCEPT ![self] = txs'[tx[self]]]
+                                                             ELSE /\ TRUE
+                                                                  /\ known' = known
                                                        /\ pc' = [pc EXCEPT ![self] = "ReadImages"]
-                                                       /\ UNCHANGED <<result, lost, stack, tx, rollback, view, backup>>
+                                                       /\ UNCHANGED <<result, lost, stack, tx, rollback, view, backup, unread, trouble>>
                                                     \/ /\ lost < MaxLost
                                                        /\ lost' = lost + 1
                                                        /\ result' = [result EXCEPT ![self] = "cancelled"]
                                                        /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
                                                        /\ view' = [view EXCEPT ![self] = Head(stack[self]).view]
                                                        /\ backup' = [backup EXCEPT ![self] = Head(stack[self]).backup]
+                                                       /\ unread' = [unread EXCEPT ![self] = Head(stack[self]).unread]
+                                                       /\ trouble' = [trouble EXCEPT ![self] = Head(stack[self]).trouble]
                                                        /\ tx' = [tx EXCEPT ![self] = Head(stack[self]).tx]
                                                        /\ rollback' = [rollback EXCEPT ![self] = Head(stack[self]).rollback]
                                                        /\ seen' = [seen EXCEPT ![self] = Head(stack[self]).seen]
                                                        /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                                                       /\ known' = known
                                             ELSE /\ IF txs[tx[self]].state = "Active"
                                                        THEN /\ seen' = [seen EXCEPT ![self] = txs[tx[self]]]
+                                                            /\ IF tx[self] = self
+                                                                  THEN /\ known' = [known EXCEPT ![self] = txs[tx[self]]]
+                                                                  ELSE /\ TRUE
+                                                                       /\ known' = known
                                                             /\ pc' = [pc EXCEPT ![self] = "Decide"]
                                                             /\ UNCHANGED << result, 
                                                                             stack, 
                                                                             tx, 
                                                                             rollback, 
                                                                             view, 
-                                                                            backup >>
-                                                       ELSE /\ result' = [result EXCEPT ![self] = Result(txs[tx[self]].state, rollback[self])]
+                                                                            backup, 
+                                                                            unread, 
+                                                                            trouble >>
+                                                       ELSE /\ IF tx[self] = self
+                                                                  THEN /\ known' = [known EXCEPT ![self] = txs[tx[self]]]
+                                                                  ELSE /\ TRUE
+                                                                       /\ known' = known
+                                                            /\ result' = [result EXCEPT ![self] = Result(txs[tx[self]].state, rollback[self])]
                                                             /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
                                                             /\ view' = [view EXCEPT ![self] = Head(stack[self]).view]
                                                             /\ backup' = [backup EXCEPT ![self] = Head(stack[self]).backup]
+                                                            /\ unread' = [unread EXCEPT ![self] = Head(stack[self]).unread]
+                                                            /\ trouble' = [trouble EXCEPT ![self] = Head(stack[self]).trouble]
                                                             /\ tx' = [tx EXCEPT ![self] = Head(stack[self]).tx]
                                                             /\ rollback' = [rollback EXCEPT ![self] = Head(stack[self]).rollback]
                                                             /\ seen' = [seen EXCEPT ![self] = Head(stack[self]).seen]
@@ -385,6 +471,8 @@ Decide(self) == /\ pc[self] = "Decide"
                                       /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
                                       /\ view' = [view EXCEPT ![self] = Head(stack[self]).view]
                                       /\ backup' = [backup EXCEPT ![self] = Head(stack[self]).backup]
+                                      /\ unread' = [unread EXCEPT ![self] = Head(stack[self]).unread]
+                                      /\ trouble' = [trouble EXCEPT ![self] = Head(stack[self]).trouble]
                                       /\ tx' = [tx EXCEPT ![self] = Head(stack[self]).tx]
                                       /\ rollback' = [rollback EXCEPT ![self] = Head(stack[self]).rollback]
                                       /\ seen' = [seen EXCEPT ![self] = Head(stack[self]).seen]
@@ -392,87 +480,129 @@ Decide(self) == /\ pc[self] = "Decide"
                                  ELSE /\ pc' = [pc EXCEPT ![self] = "ReadImages"]
                                       /\ UNCHANGED << result, stack, tx, 
                                                       rollback, seen, view, 
-                                                      backup >>
-                           /\ UNCHANGED << txs, decided, lost >>
-                /\ UNCHANGED << rows, images, cancels, outcome, crashes, 
-                                latest, batch, retried, blockers, toSave >>
+                                                      backup, unread, trouble >>
+                           /\ UNCHANGED << txs, known, decided, lost >>
+                /\ UNCHANGED << rows, images, cancels, outcome, crashes, batch, 
+                                locking, retried, blockers, toSave >>
 
 ReadImages(self) == /\ pc[self] = "ReadImages"
                     /\ backup' = [backup EXCEPT ![self] = [i \in ItemsOf(tx[self]) |-> Image(tx[self], i)]]
+                    /\ unread' = [unread EXCEPT ![self] = ItemsOf(tx[self])]
                     /\ pc' = [pc EXCEPT ![self] = "ReadItems"]
-                    /\ UNCHANGED << rows, txs, images, cancels, result, 
+                    /\ UNCHANGED << rows, txs, images, cancels, known, result, 
                                     decided, outcome, crashes, lost, stack, tx, 
-                                    rollback, seen, view, latest, batch, 
-                                    retried, blockers, toSave >>
+                                    rollback, seen, view, trouble, batch, 
+                                    locking, retried, blockers, toSave >>
 
 ReadItems(self) == /\ pc[self] = "ReadItems"
-                   /\ \/ /\ MayCancel(self)
-                         /\ cancels' = cancels + 1
-                         /\ result' = [result EXCEPT ![self] = IF CleansUpLater THEN Result(seen[self].state, rollback[self]) ELSE "cancelled"]
-                         /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
-                         /\ view' = [view EXCEPT ![self] = Head(stack[self]).view]
-                         /\ backup' = [backup EXCEPT ![self] = Head(stack[self]).backup]
-                         /\ tx' = [tx EXCEPT ![self] = Head(stack[self]).tx]
-                         /\ rollback' = [rollback EXCEPT ![self] = Head(stack[self]).rollback]
-                         /\ seen' = [seen EXCEPT ![self] = Head(stack[self]).seen]
-                         /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
-                      \/ /\ view' = [view EXCEPT ![self] = [i \in ItemsOf(tx[self]) |-> rows[i]]]
-                         /\ pc' = [pc EXCEPT ![self] = "ReleaseItems"]
-                         /\ UNCHANGED <<cancels, result, stack, tx, rollback, seen, backup>>
-                   /\ UNCHANGED << rows, txs, images, decided, outcome, 
-                                   crashes, lost, latest, batch, retried, 
+                   /\ IF unread[self] # {}
+                         THEN /\ \/ /\ MayCancel(self)
+                                    /\ cancels' = cancels + 1
+                                    /\ result' = [result EXCEPT ![self] = IF CleansUpLater THEN Result(seen[self].state, rollback[self]) ELSE "cancelled"]
+                                    /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
+                                    /\ view' = [view EXCEPT ![self] = Head(stack[self]).view]
+                                    /\ backup' = [backup EXCEPT ![self] = Head(stack[self]).backup]
+                                    /\ unread' = [unread EXCEPT ![self] = Head(stack[self]).unread]
+                                    /\ trouble' = [trouble EXCEPT ![self] = Head(stack[self]).trouble]
+                                    /\ tx' = [tx EXCEPT ![self] = Head(stack[self]).tx]
+                                    /\ rollback' = [rollback EXCEPT ![self] = Head(stack[self]).rollback]
+                                    /\ seen' = [seen EXCEPT ![self] = Head(stack[self]).seen]
+                                    /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                                 \/ /\ \E read \in (SUBSET unread[self]) \ {{}}:
+                                         /\ view' = [view EXCEPT ![self] = [i \in DOMAIN view[self] \cup {j \in read : rows[j].owner = tx[self]} |-> IF i \in read THEN rows[i] ELSE view[self][i]]]
+                                         /\ unread' = [unread EXCEPT ![self] = unread[self] \ read]
+                                    /\ pc' = [pc EXCEPT ![self] = "ReadItems"]
+                                    /\ UNCHANGED <<cancels, result, stack, tx, rollback, seen, backup, trouble>>
+                         ELSE /\ pc' = [pc EXCEPT ![self] = "ReleaseItems"]
+                              /\ UNCHANGED << cancels, result, stack, tx, 
+                                              rollback, seen, view, backup, 
+                                              unread, trouble >>
+                   /\ UNCHANGED << rows, txs, images, known, decided, outcome, 
+                                   crashes, lost, batch, locking, retried, 
                                    blockers, toSave >>
 
 ReleaseItems(self) == /\ pc[self] = "ReleaseItems"
-                      /\ \/ /\ MayCancel(self) /\ \E i \in ItemsOf(tx[self]) : view[self][i].owner = tx[self]
-                            /\ cancels' = cancels + 1
-                            /\ result' = [result EXCEPT ![self] = IF CleansUpLater THEN Result(seen[self].state, rollback[self]) ELSE "cancelled"]
-                            /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
-                            /\ view' = [view EXCEPT ![self] = Head(stack[self]).view]
-                            /\ backup' = [backup EXCEPT ![self] = Head(stack[self]).backup]
-                            /\ tx' = [tx EXCEPT ![self] = Head(stack[self]).tx]
-                            /\ rollback' = [rollback EXCEPT ![self] = Head(stack[self]).rollback]
-                            /\ seen' = [seen EXCEPT ![self] = Head(stack[self]).seen]
-                            /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
-                            /\ rows' = rows
-                         \/ /\ IF \A i \in ItemsOf(tx[self]) : view[self][i].owner = tx[self] => rows[i] = view[self][i]
-                                  THEN /\ rows' =       [i \in Items |->
-                                                  IF i \notin ItemsOf(tx[self]) \/ view[self][i].owner # tx[self] THEN rows[i]
-                                                  ELSE [Free EXCEPT !.val = IF Commits(seen[self].state) \/ ~rows[i].applied THEN rows[i].val ELSE backup[self][i]]]
-                                       /\ pc' = [pc EXCEPT ![self] = "DeleteImages"]
-                                  ELSE /\ pc' = [pc EXCEPT ![self] = "ReadItems"]
-                                       /\ rows' = rows
-                            /\ UNCHANGED <<cancels, result, stack, tx, rollback, seen, view, backup>>
-                      /\ UNCHANGED << txs, images, decided, outcome, crashes, 
-                                      lost, latest, batch, retried, blockers, 
-                                      toSave >>
+                      /\ IF DOMAIN view[self] # {}
+                            THEN /\ \E released \in (SUBSET DOMAIN view[self]) \ {{}}:
+                                      /\ \/ /\ MayCancel(self)
+                                            /\ cancels' = cancels + 1
+                                            /\ trouble' = [trouble EXCEPT ![self] = "busy"]
+                                            /\ rows' = rows
+                                         \/ /\ IF \A i \in released : rows[i] = view[self][i]
+                                                  THEN /\ rows' =       [i \in Items |->
+                                                                  IF i \notin released THEN rows[i]
+                                                                  ELSE [Free EXCEPT !.val = IF Commits(seen[self].state) \/ ~rows[i].applied THEN rows[i].val ELSE backup[self][i]]]
+                                                       /\ UNCHANGED trouble
+                                                  ELSE /\ trouble' = [trouble EXCEPT ![self] = "changed"]
+                                                       /\ rows' = rows
+                                            /\ UNCHANGED cancels
+                                      /\ view' = [view EXCEPT ![self] = [i \in DOMAIN view[self] \ released |-> view[self][i]]]
+                                 /\ pc' = [pc EXCEPT ![self] = "ReleaseItems"]
+                                 /\ UNCHANGED << result, stack, tx, rollback, 
+                                                 seen, backup, unread >>
+                            ELSE /\ IF trouble[self] # None
+                                       THEN /\ \/ /\ trouble' = [trouble EXCEPT ![self] = None]
+                                                  /\ unread' = [unread EXCEPT ![self] = ItemsOf(tx[self])]
+                                                  /\ pc' = [pc EXCEPT ![self] = "ReadItems"]
+                                                  /\ UNCHANGED <<result, stack, tx, rollback, seen, view, backup>>
+                                               \/ /\ trouble[self] = "busy"
+                                                  /\ result' = [result EXCEPT ![self] = IF CleansUpLater THEN Result(seen[self].state, rollback[self]) ELSE "cancelled"]
+                                                  /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
+                                                  /\ view' = [view EXCEPT ![self] = Head(stack[self]).view]
+                                                  /\ backup' = [backup EXCEPT ![self] = Head(stack[self]).backup]
+                                                  /\ unread' = [unread EXCEPT ![self] = Head(stack[self]).unread]
+                                                  /\ trouble' = [trouble EXCEPT ![self] = Head(stack[self]).trouble]
+                                                  /\ tx' = [tx EXCEPT ![self] = Head(stack[self]).tx]
+                                                  /\ rollback' = [rollback EXCEPT ![self] = Head(stack[self]).rollback]
+                                                  /\ seen' = [seen EXCEPT ![self] = Head(stack[self]).seen]
+                                                  /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                                       ELSE /\ pc' = [pc EXCEPT ![self] = "DeleteImages"]
+                                            /\ UNCHANGED << result, stack, tx, 
+                                                            rollback, seen, 
+                                                            view, backup, 
+                                                            unread, trouble >>
+                                 /\ UNCHANGED << rows, cancels >>
+                      /\ UNCHANGED << txs, images, known, decided, outcome, 
+                                      crashes, lost, batch, locking, retried, 
+                                      blockers, toSave >>
 
 DeleteImages(self) == /\ pc[self] = "DeleteImages"
-                      /\ images' = [images EXCEPT ![tx[self]] = [r \in DOMAIN Batches[tx[self]] |-> None]]
-                      /\ pc' = [pc EXCEPT ![self] = "Finalise"]
-                      /\ UNCHANGED << rows, txs, cancels, result, decided, 
-                                      outcome, crashes, lost, stack, tx, 
-                                      rollback, seen, view, backup, latest, 
-                                      batch, retried, blockers, toSave >>
+                      /\ IF \E r \in DOMAIN images[tx[self]] : images[tx[self]][r] # None
+                            THEN /\ \E r \in {n \in DOMAIN images[tx[self]] : images[tx[self]][n] # None}:
+                                      images' = [images EXCEPT ![tx[self]][r] = None]
+                                 /\ pc' = [pc EXCEPT ![self] = "DeleteImages"]
+                            ELSE /\ pc' = [pc EXCEPT ![self] = "Finalise"]
+                                 /\ UNCHANGED images
+                      /\ UNCHANGED << rows, txs, cancels, known, result, 
+                                      decided, outcome, crashes, lost, stack, 
+                                      tx, rollback, seen, view, backup, unread, 
+                                      trouble, batch, locking, retried, 
+                                      blockers, toSave >>
 
 Finalise(self) == /\ pc[self] = "Finalise"
                   /\ IF ~Exists(tx[self])
                         THEN /\ result' = [result EXCEPT ![self] = IF CleansUpLater THEN Result(seen[self].state, rollback[self]) ELSE "notfound"]
-                             /\ txs' = txs
+                             /\ UNCHANGED << txs, known >>
                         ELSE /\ IF txs[tx[self]].version = seen[self].version
                                    THEN /\ txs' = [txs EXCEPT ![tx[self]] = [seen[self] EXCEPT !.version = @ + 1, !.state = IF Commits(@) THEN "Committed" ELSE "RolledBack"]]
                                    ELSE /\ TRUE
                                         /\ txs' = txs
+                             /\ IF tx[self] = self
+                                   THEN /\ known' = [known EXCEPT ![self] = txs'[tx[self]]]
+                                   ELSE /\ TRUE
+                                        /\ known' = known
                              /\ result' = [result EXCEPT ![self] = Result(seen[self].state, rollback[self])]
                   /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
                   /\ view' = [view EXCEPT ![self] = Head(stack[self]).view]
                   /\ backup' = [backup EXCEPT ![self] = Head(stack[self]).backup]
+                  /\ unread' = [unread EXCEPT ![self] = Head(stack[self]).unread]
+                  /\ trouble' = [trouble EXCEPT ![self] = Head(stack[self]).trouble]
                   /\ tx' = [tx EXCEPT ![self] = Head(stack[self]).tx]
                   /\ rollback' = [rollback EXCEPT ![self] = Head(stack[self]).rollback]
                   /\ seen' = [seen EXCEPT ![self] = Head(stack[self]).seen]
                   /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
                   /\ UNCHANGED << rows, images, cancels, decided, outcome, 
-                                  crashes, lost, latest, batch, retried, 
+                                  crashes, lost, batch, locking, retried, 
                                   blockers, toSave >>
 
 Complete(self) == Decide(self) \/ ReadImages(self) \/ ReadItems(self)
@@ -482,71 +612,93 @@ Complete(self) == Decide(self) \/ ReadImages(self) \/ ReadItems(self)
 Begin(self) == /\ pc[self] = "Begin"
                /\ IF self \in Quick
                      THEN /\ pc' = [pc EXCEPT ![self] = "Acquire"]
-                          /\ UNCHANGED << txs, latest >>
+                          /\ UNCHANGED << txs, known >>
                      ELSE /\ txs' = [txs EXCEPT ![self] = [state |-> "Active", version |-> 1]]
-                          /\ latest' = [latest EXCEPT ![self] = txs'[self]]
+                          /\ known' = [known EXCEPT ![self] = txs'[self]]
                           /\ pc' = [pc EXCEPT ![self] = "AddRequest"]
                /\ UNCHANGED << rows, images, cancels, result, decided, outcome, 
                                crashes, lost, stack, tx, rollback, seen, view, 
-                               backup, batch, retried, blockers, toSave >>
+                               backup, unread, trouble, batch, locking, 
+                               retried, blockers, toSave >>
 
 AddRequest(self) == /\ pc[self] = "AddRequest"
                     /\ IF ~Exists(self)
                           THEN /\ result' = [result EXCEPT ![self] = "notfound"]
                                /\ pc' = [pc EXCEPT ![self] = "Fail"]
-                               /\ UNCHANGED << txs, latest, retried >>
-                          ELSE /\ IF txs[self].version = latest[self].version
-                                     THEN /\ txs' = [txs EXCEPT ![self] = [latest[self] EXCEPT !.version = @ + 1]]
-                                          /\ latest' = [latest EXCEPT ![self] = txs'[self]]
+                               /\ UNCHANGED << txs, known, locking, retried >>
+                          ELSE /\ IF txs[self].version = known[self].version
+                                     THEN /\ txs' = [txs EXCEPT ![self] = [known[self] EXCEPT !.version = @ + 1]]
+                                          /\ known' = [known EXCEPT ![self] = txs'[self]]
                                           /\ retried' = [retried EXCEPT ![self] = FALSE]
+                                          /\ locking' = [locking EXCEPT ![self] = Batches[self][batch[self]]]
                                           /\ pc' = [pc EXCEPT ![self] = "Acquire"]
                                           /\ UNCHANGED result
-                                     ELSE /\ latest' = [latest EXCEPT ![self] = txs[self]]
-                                          /\ result' = [result EXCEPT ![self] = Result(latest'[self].state, FALSE)]
+                                     ELSE /\ known' = [known EXCEPT ![self] = txs[self]]
+                                          /\ result' = [result EXCEPT ![self] = Result(known'[self].state, FALSE)]
                                           /\ pc' = [pc EXCEPT ![self] = "Fail"]
-                                          /\ UNCHANGED << txs, retried >>
+                                          /\ UNCHANGED << txs, locking, 
+                                                          retried >>
                     /\ UNCHANGED << rows, images, cancels, decided, outcome, 
                                     crashes, lost, stack, tx, rollback, seen, 
-                                    view, backup, batch, blockers, toSave >>
+                                    view, backup, unread, trouble, batch, 
+                                    blockers, toSave >>
 
 Acquire(self) == /\ pc[self] = "Acquire"
                  /\ \/ /\ MayCancel(self)
                        /\ cancels' = cancels + 1
-                       /\ result' = [result EXCEPT ![self] = "conflicted"]
-                       /\ pc' = [pc EXCEPT ![self] = "Fail"]
-                       /\ UNCHANGED <<rows, decided, outcome, retried, blockers>>
+                       /\ IF retried[self] \/ self \in Quick
+                             THEN /\ result' = [result EXCEPT ![self] = "conflicted"]
+                                  /\ pc' = [pc EXCEPT ![self] = "Fail"]
+                                  /\ UNCHANGED << locking, retried >>
+                             ELSE /\ retried' = [retried EXCEPT ![self] = TRUE]
+                                  /\ locking' = [locking EXCEPT ![self] = Batches[self][batch[self]]]
+                                  /\ pc' = [pc EXCEPT ![self] = "Acquire"]
+                                  /\ UNCHANGED result
+                       /\ UNCHANGED <<rows, known, decided, outcome, blockers>>
                     \/ /\ IF self \notin Quick /\ (~Exists(self) \/ txs[self].state # "Active")
-                             THEN /\ result' = [result EXCEPT ![self] = IF Exists(self) THEN "rolledback" ELSE "notfound"]
+                             THEN /\ IF Exists(self)
+                                        THEN /\ known' = [known EXCEPT ![self] = txs[self]]
+                                        ELSE /\ TRUE
+                                             /\ known' = known
+                                  /\ result' = [result EXCEPT ![self] = IF Exists(self) THEN "rolledback" ELSE "notfound"]
                                   /\ pc' = [pc EXCEPT ![self] = "Fail"]
                                   /\ UNCHANGED << rows, decided, outcome, 
-                                                  retried, blockers >>
-                             ELSE /\ IF \A i \in Batches[self][batch[self]] : rows[i].owner \in {None, self}
-                                        THEN /\ IF self \in Quick
-                                                   THEN /\ rows' = [i \in Items |-> IF i \in Batches[self][batch[self]] THEN [rows[i] EXCEPT !.val = @ \cup {self}] ELSE rows[i]]
-                                                        /\ decided' = (decided \cup {self})
-                                                        /\ outcome' = [outcome EXCEPT ![self] = "ok"]
-                                                        /\ pc' = [pc EXCEPT ![self] = "Done"]
-                                                   ELSE /\ rows' = [i \in Items |-> IF i \in Batches[self][batch[self]] THEN [rows[i] EXCEPT !.owner = self] ELSE rows[i]]
-                                                        /\ pc' = [pc EXCEPT ![self] = "ReadBackup"]
-                                                        /\ UNCHANGED << decided, 
-                                                                        outcome >>
-                                             /\ UNCHANGED << result, retried, 
-                                                             blockers >>
-                                        ELSE /\ IF retried[self]
-                                                   THEN /\ result' = [result EXCEPT ![self] = "conflicted"]
-                                                        /\ pc' = [pc EXCEPT ![self] = "Fail"]
-                                                        /\ UNCHANGED << retried, 
-                                                                        blockers >>
-                                                   ELSE /\ retried' = [retried EXCEPT ![self] = TRUE]
-                                                        /\ blockers' = [blockers EXCEPT ![self] = {rows[i].owner : i \in Batches[self][batch[self]]} \ {None, self}]
-                                                        /\ pc' = [pc EXCEPT ![self] = "Resolve"]
-                                                        /\ UNCHANGED result
-                                             /\ UNCHANGED << rows, decided, 
-                                                             outcome >>
+                                                  locking, retried, blockers >>
+                             ELSE /\ \E wanted \in IF self \in Quick THEN {Batches[self][batch[self]]} ELSE (SUBSET locking[self]) \ {{}}:
+                                       IF \A i \in wanted : rows[i].owner \in {None, self}
+                                          THEN /\ IF self \in Quick
+                                                     THEN /\ rows' = [i \in Items |-> IF i \in wanted THEN [rows[i] EXCEPT !.val = @ \cup {self}] ELSE rows[i]]
+                                                          /\ decided' = (decided \cup {self})
+                                                          /\ outcome' = [outcome EXCEPT ![self] = "ok"]
+                                                          /\ pc' = [pc EXCEPT ![self] = "Done"]
+                                                          /\ UNCHANGED locking
+                                                     ELSE /\ rows' = [i \in Items |-> IF i \in wanted THEN [rows[i] EXCEPT !.owner = self] ELSE rows[i]]
+                                                          /\ locking' = [locking EXCEPT ![self] = locking[self] \ wanted]
+                                                          /\ IF locking'[self] = {}
+                                                                THEN /\ pc' = [pc EXCEPT ![self] = "ReadBackup"]
+                                                                ELSE /\ pc' = [pc EXCEPT ![self] = "Acquire"]
+                                                          /\ UNCHANGED << decided, 
+                                                                          outcome >>
+                                               /\ UNCHANGED << result, retried, 
+                                                               blockers >>
+                                          ELSE /\ IF retried[self]
+                                                     THEN /\ result' = [result EXCEPT ![self] = "conflicted"]
+                                                          /\ pc' = [pc EXCEPT ![self] = "Fail"]
+                                                          /\ UNCHANGED << locking, 
+                                                                          retried, 
+                                                                          blockers >>
+                                                     ELSE /\ retried' = [retried EXCEPT ![self] = TRUE]
+                                                          /\ locking' = [locking EXCEPT ![self] = Batches[self][batch[self]]]
+                                                          /\ blockers' = [blockers EXCEPT ![self] = {rows[i].owner : i \in wanted} \ {None, self}]
+                                                          /\ pc' = [pc EXCEPT ![self] = "Resolve"]
+                                                          /\ UNCHANGED result
+                                               /\ UNCHANGED << rows, decided, 
+                                                               outcome >>
+                                  /\ known' = known
                        /\ UNCHANGED cancels
                  /\ UNCHANGED << txs, images, crashes, lost, stack, tx, 
-                                 rollback, seen, view, backup, latest, batch, 
-                                 toSave >>
+                                 rollback, seen, view, backup, unread, trouble, 
+                                 batch, toSave >>
 
 Resolve(self) == /\ pc[self] = "Resolve"
                  /\ IF blockers[self] # {}
@@ -557,16 +709,19 @@ Resolve(self) == /\ pc[self] = "Resolve"
                                             /\ pc' = [pc EXCEPT ![self] = "Fail"]
                                             /\ UNCHANGED << stack, tx, 
                                                             rollback, seen, 
-                                                            view, backup >>
+                                                            view, backup, 
+                                                            unread, trouble >>
                                        ELSE /\ \/ /\ TRUE
                                                   /\ pc' = [pc EXCEPT ![self] = "Resolved"]
-                                                  /\ UNCHANGED <<stack, tx, rollback, seen, view, backup>>
+                                                  /\ UNCHANGED <<stack, tx, rollback, seen, view, backup, unread, trouble>>
                                                \/ /\ /\ rollback' = [rollback EXCEPT ![self] = txs[b].state # "Committing"]
                                                      /\ seen' = [seen EXCEPT ![self] = txs[b]]
                                                      /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Complete",
                                                                                               pc        |->  "Resolved",
                                                                                               view      |->  view[self],
                                                                                               backup    |->  backup[self],
+                                                                                              unread    |->  unread[self],
+                                                                                              trouble   |->  trouble[self],
                                                                                               tx        |->  tx[self],
                                                                                               rollback  |->  rollback[self],
                                                                                               seen      |->  seen[self] ] >>
@@ -574,13 +729,17 @@ Resolve(self) == /\ pc[self] = "Resolve"
                                                      /\ tx' = [tx EXCEPT ![self] = b]
                                                   /\ view' = [view EXCEPT ![self] = <<>>]
                                                   /\ backup' = [backup EXCEPT ![self] = <<>>]
+                                                  /\ unread' = [unread EXCEPT ![self] = {}]
+                                                  /\ trouble' = [trouble EXCEPT ![self] = None]
                                                   /\ pc' = [pc EXCEPT ![self] = "Decide"]
                                             /\ UNCHANGED result
                        ELSE /\ pc' = [pc EXCEPT ![self] = "Acquire"]
                             /\ UNCHANGED << result, stack, tx, rollback, seen, 
-                                            view, backup, blockers >>
-                 /\ UNCHANGED << rows, txs, images, cancels, decided, outcome, 
-                                 crashes, lost, latest, batch, retried, toSave >>
+                                            view, backup, unread, trouble, 
+                                            blockers >>
+                 /\ UNCHANGED << rows, txs, images, cancels, known, decided, 
+                                 outcome, crashes, lost, batch, locking, 
+                                 retried, toSave >>
 
 Resolved(self) == /\ pc[self] = "Resolved"
                   /\ IF result[self] = "cancelled"
@@ -588,44 +747,52 @@ Resolved(self) == /\ pc[self] = "Resolved"
                              /\ UNCHANGED result
                         ELSE /\ result' = [result EXCEPT ![self] = None]
                              /\ pc' = [pc EXCEPT ![self] = "Resolve"]
-                  /\ UNCHANGED << rows, txs, images, cancels, decided, outcome, 
-                                  crashes, lost, stack, tx, rollback, seen, 
-                                  view, backup, latest, batch, retried, 
-                                  blockers, toSave >>
+                  /\ UNCHANGED << rows, txs, images, cancels, known, decided, 
+                                  outcome, crashes, lost, stack, tx, rollback, 
+                                  seen, view, backup, unread, trouble, batch, 
+                                  locking, retried, blockers, toSave >>
 
 ReadBackup(self) == /\ pc[self] = "ReadBackup"
                     /\ toSave' = [toSave EXCEPT ![self] = [i \in {j \in Batches[self][batch[self]] : rows[j].owner = self} |-> rows[i].val]]
                     /\ pc' = [pc EXCEPT ![self] = "SaveBackup"]
-                    /\ UNCHANGED << rows, txs, images, cancels, result, 
+                    /\ UNCHANGED << rows, txs, images, cancels, known, result, 
                                     decided, outcome, crashes, lost, stack, tx, 
-                                    rollback, seen, view, backup, latest, 
-                                    batch, retried, blockers >>
+                                    rollback, seen, view, backup, unread, 
+                                    trouble, batch, locking, retried, blockers >>
 
 SaveBackup(self) == /\ pc[self] = "SaveBackup"
-                    /\ IF DOMAIN toSave[self] # {} /\ images[self][batch[self]] = None
-                          THEN /\ images' = [images EXCEPT ![self][batch[self]] = toSave[self]]
-                          ELSE /\ TRUE
-                               /\ UNCHANGED images
-                    /\ pc' = [pc EXCEPT ![self] = "Check"]
-                    /\ UNCHANGED << rows, txs, cancels, result, decided, 
-                                    outcome, crashes, lost, stack, tx, 
-                                    rollback, seen, view, backup, latest, 
-                                    batch, retried, blockers, toSave >>
+                    /\ \/ /\ SavesIfActive /\ DOMAIN toSave[self] # {} /\ MayCancel(self)
+                          /\ cancels' = cancels + 1
+                          /\ result' = [result EXCEPT ![self] = "cancelled"]
+                          /\ pc' = [pc EXCEPT ![self] = "Fail"]
+                          /\ UNCHANGED images
+                       \/ /\ IF DOMAIN toSave[self] # {} /\ images[self][batch[self]] = None /\ (SavesIfActive => Exists(self) /\ txs[self].state = "Active")
+                                THEN /\ images' = [images EXCEPT ![self][batch[self]] = toSave[self]]
+                                ELSE /\ TRUE
+                                     /\ UNCHANGED images
+                          /\ pc' = [pc EXCEPT ![self] = "Check"]
+                          /\ UNCHANGED <<cancels, result>>
+                    /\ UNCHANGED << rows, txs, known, decided, outcome, 
+                                    crashes, lost, stack, tx, rollback, seen, 
+                                    view, backup, unread, trouble, batch, 
+                                    locking, retried, blockers, toSave >>
 
 Check(self) == /\ pc[self] = "Check"
                /\ IF ~Exists(self)
                      THEN /\ result' = [result EXCEPT ![self] = "notfound"]
                           /\ pc' = [pc EXCEPT ![self] = "Revert"]
-                          /\ UNCHANGED << stack, tx, rollback, seen, view, 
-                                          backup, latest >>
-                     ELSE /\ latest' = [latest EXCEPT ![self] = txs[self]]
-                          /\ IF latest'[self].state # "Active"
-                                THEN /\ /\ rollback' = [rollback EXCEPT ![self] = ~Commits(latest'[self].state)]
-                                        /\ seen' = [seen EXCEPT ![self] = latest'[self]]
+                          /\ UNCHANGED << known, stack, tx, rollback, seen, 
+                                          view, backup, unread, trouble >>
+                     ELSE /\ known' = [known EXCEPT ![self] = txs[self]]
+                          /\ IF known'[self].state # "Active"
+                                THEN /\ /\ rollback' = [rollback EXCEPT ![self] = ~Commits(known'[self].state)]
+                                        /\ seen' = [seen EXCEPT ![self] = known'[self]]
                                         /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Complete",
                                                                                  pc        |->  "Finished",
                                                                                  view      |->  view[self],
                                                                                  backup    |->  backup[self],
+                                                                                 unread    |->  unread[self],
+                                                                                 trouble   |->  trouble[self],
                                                                                  tx        |->  tx[self],
                                                                                  rollback  |->  rollback[self],
                                                                                  seen      |->  seen[self] ] >>
@@ -633,13 +800,17 @@ Check(self) == /\ pc[self] = "Check"
                                         /\ tx' = [tx EXCEPT ![self] = self]
                                      /\ view' = [view EXCEPT ![self] = <<>>]
                                      /\ backup' = [backup EXCEPT ![self] = <<>>]
+                                     /\ unread' = [unread EXCEPT ![self] = {}]
+                                     /\ trouble' = [trouble EXCEPT ![self] = None]
                                      /\ pc' = [pc EXCEPT ![self] = "Decide"]
                                 ELSE /\ pc' = [pc EXCEPT ![self] = "Apply"]
                                      /\ UNCHANGED << stack, tx, rollback, seen, 
-                                                     view, backup >>
+                                                     view, backup, unread, 
+                                                     trouble >>
                           /\ UNCHANGED result
                /\ UNCHANGED << rows, txs, images, cancels, decided, outcome, 
-                               crashes, lost, batch, retried, blockers, toSave >>
+                               crashes, lost, batch, locking, retried, 
+                               blockers, toSave >>
 
 Finished(self) == /\ pc[self] = "Finished"
                   /\ IF result[self] = "cancelled"
@@ -647,10 +818,10 @@ Finished(self) == /\ pc[self] = "Finished"
                              /\ UNCHANGED result
                         ELSE /\ result' = [result EXCEPT ![self] = "rolledback"]
                              /\ pc' = [pc EXCEPT ![self] = "Revert"]
-                  /\ UNCHANGED << rows, txs, images, cancels, decided, outcome, 
-                                  crashes, lost, stack, tx, rollback, seen, 
-                                  view, backup, latest, batch, retried, 
-                                  blockers, toSave >>
+                  /\ UNCHANGED << rows, txs, images, cancels, known, decided, 
+                                  outcome, crashes, lost, stack, tx, rollback, 
+                                  seen, view, backup, unread, trouble, batch, 
+                                  locking, retried, blockers, toSave >>
 
 Revert(self) == /\ pc[self] = "Revert"
                 /\ IF \A i \in Batches[self][batch[self]] : rows[i].owner = self /\ ~rows[i].applied
@@ -658,17 +829,17 @@ Revert(self) == /\ pc[self] = "Revert"
                       ELSE /\ TRUE
                            /\ rows' = rows
                 /\ pc' = [pc EXCEPT ![self] = "Fail"]
-                /\ UNCHANGED << txs, images, cancels, result, decided, outcome, 
-                                crashes, lost, stack, tx, rollback, seen, view, 
-                                backup, latest, batch, retried, blockers, 
-                                toSave >>
+                /\ UNCHANGED << txs, images, cancels, known, result, decided, 
+                                outcome, crashes, lost, stack, tx, rollback, 
+                                seen, view, backup, unread, trouble, batch, 
+                                locking, retried, blockers, toSave >>
 
 Apply(self) == /\ pc[self] = "Apply"
                /\ \/ /\ MayCancel(self)
                      /\ cancels' = cancels + 1
                      /\ result' = [result EXCEPT ![self] = "cancelled"]
                      /\ pc' = [pc EXCEPT ![self] = "Fail"]
-                     /\ UNCHANGED <<rows, stack, tx, rollback, seen, view, backup, batch, toSave>>
+                     /\ UNCHANGED <<rows, stack, tx, rollback, seen, view, backup, unread, trouble, batch, toSave>>
                   \/ /\ IF \A i \in Batches[self][batch[self]] : rows[i].owner = self /\ ~rows[i].applied
                            THEN /\ rows' =       [i \in Items |->
                                            IF i \in Batches[self][batch[self]] THEN [rows[i] EXCEPT !.val = @ \cup {self}, !.applied = TRUE] ELSE rows[i]]
@@ -677,13 +848,16 @@ Apply(self) == /\ pc[self] = "Apply"
                                       THEN /\ batch' = [batch EXCEPT ![self] = batch[self] + 1]
                                            /\ pc' = [pc EXCEPT ![self] = "AddRequest"]
                                            /\ UNCHANGED << stack, tx, rollback, 
-                                                           seen, view, backup >>
+                                                           seen, view, backup, 
+                                                           unread, trouble >>
                                       ELSE /\ /\ rollback' = [rollback EXCEPT ![self] = FALSE]
-                                              /\ seen' = [seen EXCEPT ![self] = latest[self]]
+                                              /\ seen' = [seen EXCEPT ![self] = known[self]]
                                               /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Complete",
                                                                                        pc        |->  "Committed",
                                                                                        view      |->  view[self],
                                                                                        backup    |->  backup[self],
+                                                                                       unread    |->  unread[self],
+                                                                                       trouble   |->  trouble[self],
                                                                                        tx        |->  tx[self],
                                                                                        rollback  |->  rollback[self],
                                                                                        seen      |->  seen[self] ] >>
@@ -691,42 +865,45 @@ Apply(self) == /\ pc[self] = "Apply"
                                               /\ tx' = [tx EXCEPT ![self] = self]
                                            /\ view' = [view EXCEPT ![self] = <<>>]
                                            /\ backup' = [backup EXCEPT ![self] = <<>>]
+                                           /\ unread' = [unread EXCEPT ![self] = {}]
+                                           /\ trouble' = [trouble EXCEPT ![self] = None]
                                            /\ pc' = [pc EXCEPT ![self] = "Decide"]
                                            /\ batch' = batch
                                 /\ UNCHANGED result
                            ELSE /\ result' = [result EXCEPT ![self] = "cancelled"]
                                 /\ pc' = [pc EXCEPT ![self] = "Fail"]
                                 /\ UNCHANGED << rows, stack, tx, rollback, 
-                                                seen, view, backup, batch, 
-                                                toSave >>
+                                                seen, view, backup, unread, 
+                                                trouble, batch, toSave >>
                      /\ UNCHANGED cancels
-               /\ UNCHANGED << txs, images, decided, outcome, crashes, lost, 
-                               latest, retried, blockers >>
+               /\ UNCHANGED << txs, images, known, decided, outcome, crashes, 
+                               lost, locking, retried, blockers >>
 
 Committed(self) == /\ pc[self] = "Committed"
                    /\ IF result[self] = "ok"
                          THEN /\ outcome' = [outcome EXCEPT ![self] = "ok"]
                               /\ pc' = [pc EXCEPT ![self] = "Done"]
-                         ELSE /\ TRUE
-                              /\ pc' = [pc EXCEPT ![self] = "Fail"]
+                         ELSE /\ pc' = [pc EXCEPT ![self] = "Fail"]
                               /\ UNCHANGED outcome
-                   /\ UNCHANGED << rows, txs, images, cancels, result, decided, 
-                                   crashes, lost, stack, tx, rollback, seen, 
-                                   view, backup, latest, batch, retried, 
-                                   blockers, toSave >>
+                   /\ UNCHANGED << rows, txs, images, cancels, known, result, 
+                                   decided, crashes, lost, stack, tx, rollback, 
+                                   seen, view, backup, unread, trouble, batch, 
+                                   locking, retried, blockers, toSave >>
 
 Fail(self) == /\ pc[self] = "Fail"
               /\ IF self \in Quick
                     THEN /\ outcome' = [outcome EXCEPT ![self] = "threw"]
                          /\ pc' = [pc EXCEPT ![self] = "Done"]
                          /\ UNCHANGED << stack, tx, rollback, seen, view, 
-                                         backup >>
+                                         backup, unread, trouble >>
                     ELSE /\ /\ rollback' = [rollback EXCEPT ![self] = TRUE]
-                            /\ seen' = [seen EXCEPT ![self] = latest[self]]
+                            /\ seen' = [seen EXCEPT ![self] = known[self]]
                             /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Complete",
                                                                      pc        |->  "Failed",
                                                                      view      |->  view[self],
                                                                      backup    |->  backup[self],
+                                                                     unread    |->  unread[self],
+                                                                     trouble   |->  trouble[self],
                                                                      tx        |->  tx[self],
                                                                      rollback  |->  rollback[self],
                                                                      seen      |->  seen[self] ] >>
@@ -734,19 +911,21 @@ Fail(self) == /\ pc[self] = "Fail"
                             /\ tx' = [tx EXCEPT ![self] = self]
                          /\ view' = [view EXCEPT ![self] = <<>>]
                          /\ backup' = [backup EXCEPT ![self] = <<>>]
+                         /\ unread' = [unread EXCEPT ![self] = {}]
+                         /\ trouble' = [trouble EXCEPT ![self] = None]
                          /\ pc' = [pc EXCEPT ![self] = "Decide"]
                          /\ UNCHANGED outcome
-              /\ UNCHANGED << rows, txs, images, cancels, result, decided, 
-                              crashes, lost, latest, batch, retried, blockers, 
-                              toSave >>
+              /\ UNCHANGED << rows, txs, images, cancels, known, result, 
+                              decided, crashes, lost, batch, locking, retried, 
+                              blockers, toSave >>
 
 Failed(self) == /\ pc[self] = "Failed"
                 /\ outcome' = [outcome EXCEPT ![self] = IF result[self] = "committed" /\ ReportsCommit THEN "ok" ELSE "threw"]
                 /\ pc' = [pc EXCEPT ![self] = "Done"]
-                /\ UNCHANGED << rows, txs, images, cancels, result, decided, 
-                                crashes, lost, stack, tx, rollback, seen, view, 
-                                backup, latest, batch, retried, blockers, 
-                                toSave >>
+                /\ UNCHANGED << rows, txs, images, cancels, known, result, 
+                                decided, crashes, lost, stack, tx, rollback, 
+                                seen, view, backup, unread, trouble, batch, 
+                                locking, retried, blockers, toSave >>
 
 Client(self) == Begin(self) \/ AddRequest(self) \/ Acquire(self)
                    \/ Resolve(self) \/ Resolved(self) \/ ReadBackup(self)
@@ -760,13 +939,15 @@ Look(self) == /\ pc[self] = "Look"
                       THEN /\ txs' = [txs EXCEPT ![x] = None]
                            /\ pc' = [pc EXCEPT ![self] = "Look"]
                            /\ UNCHANGED << stack, tx, rollback, seen, view, 
-                                           backup >>
+                                           backup, unread, trouble >>
                       ELSE /\ /\ rollback' = [rollback EXCEPT ![self] = txs[x].state # "Committing"]
                               /\ seen' = [seen EXCEPT ![self] = txs[x]]
                               /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Complete",
                                                                        pc        |->  "Look",
                                                                        view      |->  view[self],
                                                                        backup    |->  backup[self],
+                                                                       unread    |->  unread[self],
+                                                                       trouble   |->  trouble[self],
                                                                        tx        |->  tx[self],
                                                                        rollback  |->  rollback[self],
                                                                        seen      |->  seen[self] ] >>
@@ -774,11 +955,13 @@ Look(self) == /\ pc[self] = "Look"
                               /\ tx' = [tx EXCEPT ![self] = x]
                            /\ view' = [view EXCEPT ![self] = <<>>]
                            /\ backup' = [backup EXCEPT ![self] = <<>>]
+                           /\ unread' = [unread EXCEPT ![self] = {}]
+                           /\ trouble' = [trouble EXCEPT ![self] = None]
                            /\ pc' = [pc EXCEPT ![self] = "Decide"]
                            /\ txs' = txs
-              /\ UNCHANGED << rows, images, cancels, result, decided, outcome, 
-                              crashes, lost, latest, batch, retried, blockers, 
-                              toSave >>
+              /\ UNCHANGED << rows, images, cancels, known, result, decided, 
+                              outcome, crashes, lost, batch, locking, retried, 
+                              blockers, toSave >>
 
 Housekeeper(self) == Look(self)
 
@@ -806,7 +989,7 @@ Crash(c) ==
   /\ pc' = [pc EXCEPT ![c] = "Done"]
   /\ stack' = [stack EXCEPT ![c] = <<>>]
   /\ UNCHANGED <<rows, txs, images, cancels, lost, result, decided, outcome, tx, rollback, seen, view, backup,
-                 latest, batch, retried, blockers, toSave>>
+                 unread, trouble, known, batch, locking, retried, blockers, toSave>>
 
 NextOrCrash == Next \/ \E c \in Clients : Crash(c)
 Clean == \A i \in Items : rows[i].owner = None
@@ -832,6 +1015,9 @@ AllOrNothing == \A i \in Items : rows[i].owner \in decided => rows[i].applied
 
 \* Whoever finds a locked item can find out who locked it, and finish that transaction
 NoStrandedLocks == \A i \in Items : rows[i].owner # None => Exists(rows[i].owner) /\ ~Final(txs[rows[i].owner].state)
+
+\* Nothing looks for the backups of a transaction that is finished, so none can be left
+NoBackupsLeft == \A t \in Clients : ~Exists(t) \/ Final(txs[t].state) => \A r \in DOMAIN images[t] : images[t][r] = None
 
 \* A call says it succeeded if it committed, and only then
 CallersAreToldTheTruth == \A c \in Clients : outcome[c] # None => (outcome[c] = "ok" <=> c \in decided)

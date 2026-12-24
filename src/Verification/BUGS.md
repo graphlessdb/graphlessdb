@@ -138,6 +138,7 @@ the numbers stable, because tests refer to them.
 | 130 | [Consistent query by type returns old nodes](#130-consistent-query-by-type-returns-old-nodes) | Out of date or deleted nodes | Reading the code, confirmed by TLC | Fixed 2026-12-24 |
 | 131 | [Queries by property trust an old index](#131-queries-by-property-trust-an-old-index) | Nodes that do not match, or found twice | TLC | Fixed 2026-12-24 |
 | 132 | [Events are handled out of order](#132-events-are-handled-out-of-order) | Handlers see changes in the wrong order | Modelling for TLA+ | Fixed 2026-12-24 |
+| 133 | [Backups are left behind for ever](#133-backups-are-left-behind-for-ever) | Old values of items kept, storage never freed | Comparing recorded runs with TLA+ | Fixed 2026-12-24 |
 
 Bugs 1 to 8, 11 to 14, 19 and 21 to 47 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were
 reproduced in the C#, and 14 and 31 to 46 on DynamoDB Local as well as in memory, apart from 43. Bug 44 could be
@@ -1284,8 +1285,21 @@ one could return while the other was still handling events from before it. So co
 - Specification: `Events.tla`. `Bug132.cfg` and `Bug132Returns.cfg` show the bug.
 - Tests: `Bug132EventsAreHandledInOrderByCallsAtOnce`, `Bug132HandlerCanAskForEventsToBeHandled`, for each store.
 
+### 133. Backups are left behind for ever
+
+A client that locks an item then saves a backup of it. If another process, such as housekeeping, finished the transaction in between, the
+backup was saved after the others had been deleted. Nothing looks for the backups of a finished transaction, so it was never deleted. The
+client did not have to crash. This happened in 13 of 1,440 recorded runs, which interrupt clients far more than is usual. No item was wrong.
+
+- Fixed by: saving a backup only if the transaction is active, checked in the same request, in `DefaultItemImageStore.AddItemImagesAsync`.
+- Specification: `NoBackupsLeft` in `Transactions.tla`. `Bug133.cfg` shows the bug.
+- Tests: `Bug133BackupIsNotSavedOnceTheTransactionIsFinished`, in memory and on DynamoDB Local, `Bug133ImagesAreOnlyAddedToAnActiveTransaction`,
+  and `TraceTests` with `utils/run-traces.sh`.
+
 ## Stored data affected by these fixes
 
+- **Backups left behind (133):** those already in the images table remain. A row can be deleted if its transaction, which is the part of its
+  id before the last `_`, is not in the transactions table.
 - **Numbers (82):** negative `float`, `double` and `decimal` values are stored differently, and so are `float` and
   `double` values below 0.0001 or from 1E+15. Until rewritten, those already stored can be out of order or not found.
   Updating a node or edge rewrites its rows. No other number changes: 20,000 random values of each kind were compared with the old code.
@@ -1329,6 +1343,12 @@ one could return while the other was still handling events from before it. So co
   page which turns out to be empty.
 - A handler that asks for events to be processed no longer waits for them. It must not wait for some other call that processes events,
   because that call is waiting for the handler.
+
+## Changes in behaviour from bug 133
+
+- Saving a backup is a `TransactWriteItems` request instead of a `PutItem`, so it costs twice as much, plus the check of the transaction. There is
+  one for each request in a transaction. Quick writes save none.
+- The constructor of `DefaultItemImageStore` also takes an `ITransactionStore`. Nothing changes for those who use `AddDynamoDBTransactionsWithDefaultStorage`.
 
 ## Known limits while DynamoDB catches up
 

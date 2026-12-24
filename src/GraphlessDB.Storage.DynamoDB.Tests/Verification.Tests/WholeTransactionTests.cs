@@ -15,6 +15,7 @@ using System.Threading.Tasks;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
 using GraphlessDB.DynamoDB.Transactions;
+using GraphlessDB.DynamoDB.Transactions.Storage;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
@@ -584,6 +585,32 @@ namespace GraphlessDB.Verification.Tests
         {
             var request = new GetItemRequest { TableName = table, Key = key, ConsistentRead = true };
             return (await DynamoDB.GetItemAsync(request, Token)).Item ?? [];
+        }
+
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public async Task Bug133BackupIsNotSavedOnceTheTransactionIsFinished(bool crashes)
+        {
+            using var client = CreateClient();
+            using var other = CreateClient();
+            var id = await client.Db.BeginTransactionAsync(Token);
+
+            // The client stalls after reading the item and before saving the backup
+            client.Events.OnBackupItemImagesAsync = (_, _) => other.Db.RollbackTransactionAsync(id, Token);
+            client.Events.OnReleaseLockFromOtherTransactionAsync = (_, _, _) => crashes ? throw new InvalidOperationException("Crash") : Task.CompletedTask;
+            if (crashes)
+            {
+                await Assert.ThrowsExceptionAsync<InvalidOperationException>(() => client.Db.UpdateItemAsync(id, SetV("a", "new"), Token));
+            }
+            else
+            {
+                await Assert.ThrowsExceptionAsync<TransactionRolledBackException>(() => client.Db.UpdateItemAsync(id, SetV("a", "new"), Token));
+            }
+
+            var backup = await GetRawAsync(TablePrefix + "images", new() { [ImageAttributeName.ImageId.Value] = new($"{id.Id}_2") });
+            Assert.AreEqual(0, backup.Count, "Nothing would ever delete the backup");
+            Assert.AreEqual("old", await ReadVAsync("a"));
         }
 
         private async Task<Dictionary<string, AttributeValue>> ReadRawAsync(string id)

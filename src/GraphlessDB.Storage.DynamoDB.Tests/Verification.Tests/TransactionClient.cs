@@ -23,17 +23,18 @@ namespace GraphlessDB.Verification.Tests
         private readonly ServiceProvider _provider;
         private readonly IServiceScope _scope;
 
-        public TransactionClient(InMemoryTables tables, TimeSpan? staleDuration = null, int? batchSize = null)
-            : this(null, tables, string.Empty, staleDuration, batchSize)
+        public TransactionClient(InMemoryTables tables, TimeSpan? staleDuration = null, int? batchSize = null, bool quick = true)
+            : this(null, tables, string.Empty, staleDuration, batchSize, quick)
         {
         }
 
         public TransactionClient(IAmazonDynamoDB dynamoDB, string tablePrefix)
-            : this(dynamoDB, null, tablePrefix, null, null)
+            : this(dynamoDB, null, tablePrefix, null, null, true)
         {
         }
 
-        private TransactionClient(IAmazonDynamoDB? dynamoDB, InMemoryTables? tables, string tablePrefix, TimeSpan? staleDuration, int? batchSize)
+        private TransactionClient(
+            IAmazonDynamoDB? dynamoDB, InMemoryTables? tables, string tablePrefix, TimeSpan? staleDuration, int? batchSize, bool quick)
         {
             _provider = new ServiceCollection()
                 .AddDynamoDBTransactionsWithDefaultStorage()
@@ -41,16 +42,19 @@ namespace GraphlessDB.Verification.Tests
                 {
                     o.TransactionStaleDuration = staleDuration ?? o.TransactionStaleDuration;
                     o.TransactWriteItemCountMaxValue = batchSize ?? o.TransactWriteItemCountMaxValue;
+                    o.QuickTransactionsEnabled = quick;
                     o.TransactGetItemCountMaxValue = batchSize ?? o.TransactGetItemCountMaxValue;
                 })
                 .Configure<TransactionStoreOptions>(o => o.TransactionTableName = tablePrefix + "transactions")
                 .Configure<ItemImageStoreOptions>(o => o.ItemImageTableName = tablePrefix + "images")
-                .AddSingleton(dynamoDB ?? InMemoryDynamoDB.Create(tables!, r => BeforeRequest(r)))
+                .AddSingleton(dynamoDB ?? InMemoryDynamoDB.Create(tables!, r => BeforeRequest(r), (r, ex) => AfterRequest(r, ex)))
                 .BuildServiceProvider();
             _scope = _provider.CreateScope();
         }
 
         public Func<object, Task> BeforeRequest { get; set; } = _ => Task.CompletedTask;
+
+        public Action<object, Exception?> AfterRequest { get; set; } = (_, _) => { };
 
         public IAmazonDynamoDBWithTransactions Db => _scope.ServiceProvider.GetRequiredService<IAmazonDynamoDBWithTransactions>();
 

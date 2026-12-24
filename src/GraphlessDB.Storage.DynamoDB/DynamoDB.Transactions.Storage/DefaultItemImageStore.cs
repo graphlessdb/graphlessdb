@@ -9,6 +9,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -22,8 +23,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
     public sealed class DefaultItemImageStore(
         IOptionsSnapshot<ItemImageStoreOptions> options,
         ITransactionServiceEvents transactionServiceEvents,
-        IAmazonDynamoDB amazonDynamoDB) : IItemImageStore
+        IAmazonDynamoDB amazonDynamoDB,
+        ITransactionStore transactionStore) : IItemImageStore
     {
+        private const string ConditionalCheckFailed = "ConditionalCheckFailed";
+
         public Task<ImmutableList<TransactionVersion>> GetTransactionVersions(
             TransactionId id, CancellationToken cancellationToken)
         {
@@ -87,7 +91,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
 
             var json = JsonSerializer.Serialize(items, ItemImageStoreSerializerContext.Default.ImmutableListItemRecord);
 
-            var putItemRequest = new PutItemRequest
+            var put = new Put
             {
                 TableName = options.Value.ItemImageTableName,
                 ConditionExpression = $"attribute_not_exists(#{ImageAttributeName.ImageId.Value})",
@@ -100,15 +104,35 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 }
             };
 
-            try
+            // Whoever finishes a transaction deletes its images, and nothing looks for them after that. So none can be
+            // added once its outcome is decided.
+            var request = new TransactWriteItemsRequest
             {
-                await amazonDynamoDB.PutItemAsync(putItemRequest, cancellationToken);
-            }
-            catch (ConditionalCheckFailedException)
+                TransactItems =
+                [
+                    new TransactWriteItem { Put = put },
+                    new TransactWriteItem { ConditionCheck = transactionStore.GetActiveCheck(transactionVersion.GetId()) },
+                ]
+            };
+
+            for (var attempt = 1; ; attempt++)
             {
-                // Another process has already saved the images for this request, perhaps before stopping part way
-                // through. They were saved before any of its writes were applied, and the items have been locked since,
-                // so keep them.
+                try
+                {
+                    await amazonDynamoDB.TransactWriteItemsAsync(request, cancellationToken);
+                    return;
+                }
+                catch (TransactionCanceledException ex) when (ex.CancellationReasons?.Any(r => r.Code == ConditionalCheckFailed) == true)
+                {
+                    // Either the transaction is no longer active, which the caller checks next, or another process has
+                    // already saved the images for this request, perhaps before stopping part way through. They were
+                    // saved before any of its writes were applied, and the items have been locked since, so keep them.
+                    return;
+                }
+                catch (TransactionCanceledException ex) when (attempt < BusyItems.MaxAttempts && BusyItems.IsCause(ex))
+                {
+                    await BusyItems.DelayAsync(attempt, cancellationToken);
+                }
             }
         }
 
