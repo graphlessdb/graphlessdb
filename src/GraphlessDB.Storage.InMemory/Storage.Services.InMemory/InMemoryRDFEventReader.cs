@@ -14,10 +14,17 @@ using Microsoft.Extensions.Options;
 
 namespace GraphlessDB.Storage.Services.InMemory
 {
-    internal sealed class InMemoryRDFEventReader(IOptions<GraphOptions> options) : IInMemoryRDFEventReader
+    internal sealed class InMemoryRDFEventReader(IOptions<GraphOptions> options) : IInMemoryRDFEventReader, IDisposable
     {
         private ImmutableList<RDFTriple> _events = [];
         private readonly Lock _locker = new();
+
+        public OneAtATime Turns { get; } = new();
+
+        public void Dispose()
+        {
+            Turns.Dispose();
+        }
 
         public void OnRDFTripleAdded(RDFTriple value)
         {

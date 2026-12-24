@@ -56,6 +56,8 @@ namespace GraphlessDB.Storage.FileBased.Tests
         {
             private readonly Queue<ImmutableList<RDFTriple>> _queue;
 
+            public OneAtATime Turns { get; } = new();
+
             public MockFileBasedRDFEventReader(Queue<ImmutableList<RDFTriple>> queue)
             {
                 _queue = queue;
@@ -232,6 +234,86 @@ namespace GraphlessDB.Storage.FileBased.Tests
             await processor.ProcessFileBasedNodeEventsAsync(CancellationToken.None);
 
             Assert.AreEqual("node1,node2,node3,node4", string.Join(",", graphEventService.Ids));
+        }
+
+        // The handler waits for the first event until another call has had time to handle the second
+        [TestMethod]
+        public async Task Bug132EventsAreHandledInOrderByCallsAtOnce()
+        {
+            var handling = new TaskCompletionSource();
+            var ids = new List<string>();
+            var graphEventService = new CallbackGraphEventService(async id =>
+            {
+                if (id == "node1")
+                {
+                    await handling.Task;
+                }
+
+                ids.Add(id);
+            });
+            var (add, createProcessor) = CreateWithReader(graphEventService);
+            add("node1");
+            var first = createProcessor().ProcessFileBasedNodeEventsAsync(CancellationToken.None);
+            add("node2");
+            var second = createProcessor().ProcessFileBasedNodeEventsAsync(CancellationToken.None);
+            Assert.IsFalse(second.IsCompleted, "The first event has not been handled");
+
+            handling.SetResult();
+            await Task.WhenAll(first, second);
+            Assert.AreEqual("node1,node2", string.Join(",", ids));
+        }
+
+        [TestMethod]
+        [Timeout(10000)]
+        public async Task Bug132HandlerCanAskForEventsToBeHandled()
+        {
+            var ids = new List<string>();
+            Func<Task>? process = null;
+            Action<string>? add = null;
+            var graphEventService = new CallbackGraphEventService(async id =>
+            {
+                if (id == "node1")
+                {
+                    add!("node3");
+                    await process!();
+                }
+
+                ids.Add(id);
+            });
+            var (addEvent, createProcessor) = CreateWithReader(graphEventService);
+            add = addEvent;
+            process = () => createProcessor().ProcessFileBasedNodeEventsAsync(CancellationToken.None);
+            add("node1");
+            add("node2");
+            await process();
+            Assert.AreEqual("node1,node2,node3", string.Join(",", ids));
+        }
+
+        private static (Action<string> Add, Func<FileBasedNodeEventProcessor> CreateProcessor) CreateWithReader(IGraphEventService graphEventService)
+        {
+            var rdfTripleFactory = new MockRDFTripleFactory();
+            var reader = new FileBasedRDFEventReader(Options.Create(new GraphOptions { GraphName = GraphName }));
+            void Add(string id)
+            {
+                var item = new RDFTriple(id, new HasType(GraphName, TypeName, id).ToString(), "indexedObject", "object", "0", new VersionDetail(0, 0));
+                rdfTripleFactory.AddNode(item, new MockNode(id));
+                reader.OnRDFTripleAdded(item);
+            }
+
+            return (Add, () => new FileBasedNodeEventProcessor(
+                new MockGraphSettingsService(new GraphSettings(TableName, GraphName, 1, "byPred", "byObj")),
+                graphEventService,
+                reader,
+                rdfTripleFactory,
+                new MockRDFTripleStore()));
+        }
+
+        private sealed class CallbackGraphEventService(Func<string, Task> onEvent) : IGraphEventService
+        {
+            public Task OnNodeEventAsync(NodeEvent nodeEvent, CancellationToken cancellationToken)
+            {
+                return onEvent((nodeEvent.New ?? throw new ArgumentException("A new node was expected", nameof(nodeEvent))).Id);
+            }
         }
 
         private sealed class FailingOnceGraphEventService(string failingId) : IGraphEventService

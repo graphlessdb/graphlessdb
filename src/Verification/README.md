@@ -27,7 +27,7 @@ if it is out of date.
 | `TransactionExamples.dfy` | How a commit lost a write, and why each safeguard is needed |
 | `StoreDecision.dfy` | What a write does to an item, what is on a page, and when to ask DynamoDB for more. The shipped C# is generated from this |
 | `StoreContract.dfy` | What every store promises: writes are all or nothing, and paging returns each item once |
-| `Cache.dfy` | Proof that the cache never hides a finished write, and why each safeguard is needed |
+| `Cache.dfy` | Proof that a scope with the cache never goes back in time, even if DynamoDB lags, and why each safeguard is needed |
 | `GraphDecision.dfy` | What to write for a node, which property rows change, and where a page starts. The shipped C# is generated from this |
 | `Graph.dfy` | Any number of concurrent puts, with the theorem that the graph stays consistent |
 | `GraphPages.dfy` | Proof that pages made from several queries give each result once, in order |
@@ -39,6 +39,9 @@ if it is out of date.
 | `Trees.dfy` | Proof that trees stay trees, that walks end and visit each node once, and that batches lose nothing |
 | `tla/Transactions.tla` | What clients, housekeeping and DynamoDB can do to each other, one request at a time, and what each caller is told |
 | `tla/Progress.tla` | Whether large writes to the same items can block each other for ever |
+| `tla/ScopeCache.tla` | What a scope sees through the cache when DynamoDB lags |
+| `tla/IndexedReads.tla` | What a query finds when the index is out of date |
+| `tla/Events.tla` | Whether the in-memory and file stores handle events in order, without losing any |
 | `tla/*.cfg` | The scenarios that TLC checks, and what to expect of each |
 | `Reads.dfy` | Proof that it is the committed value at the instant of the read |
 | `LockRelease.dfy` | Properties of that decision, and the logic it replaced |
@@ -101,8 +104,10 @@ not prove that there are none with more.
 the text is assumed, and tested against DynamoDB Local. How requests and backups are stored is
 tested, not proved.
 
-`StoreContract.dfy` covers a write to one store at a time. How long the partition index in DynamoDB lags
-behind the items is not covered: queries that use it can be out of date.
+`StoreContract.dfy` covers a write to one store at a time. The partition index in DynamoDB lags
+behind the items. `IndexedReads.tla` covers what a consistent query then finds, for one node and one page. "Known limits while DynamoDB
+catches up" in `BUGS.md` says what can be missed. To test code against a store that lags, set
+`InMemoryRDFTripleStoreOptions.WritesBehind` with `AddInMemoryRDFTripleStoreOptions`.
 
 `Graph.dfy` assumes that a caller has read the version of the node it updates, that ids are not used again, and that each
 write to an edge has a different random stamp. `KeyText.dfy` and `Numbers.dfy` are models of the C#, which is

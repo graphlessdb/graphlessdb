@@ -22,7 +22,12 @@ namespace GraphlessDB.Storage.Services.FileBased
         IRDFTripleFactory rdfTripleFactory,
         IRDFTripleStore rdfTripleStore) : IFileBasedNodeEventProcessor
     {
-        public async Task ProcessFileBasedNodeEventsAsync(CancellationToken cancellationToken)
+        public Task ProcessFileBasedNodeEventsAsync(CancellationToken cancellationToken)
+        {
+            return rdfEventHandler.Turns.RunAsync(() => ProcessAsync(cancellationToken), cancellationToken);
+        }
+
+        private async Task ProcessAsync(CancellationToken cancellationToken)
         {
             var options = graphOptionsProvider.GetGraphSettings();
             while (true)

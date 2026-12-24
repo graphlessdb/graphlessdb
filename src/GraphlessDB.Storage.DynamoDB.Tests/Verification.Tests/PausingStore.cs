@@ -23,6 +23,8 @@ namespace GraphlessDB.Verification.Tests
 
         public Action? AfterWrite { get; set; }
 
+        public Func<Task>? AfterWriteAsync { get; set; }
+
         public async Task<GetRDFTriplesResponse> GetRDFTriplesAsync(GetRDFTriplesRequest request, CancellationToken cancellationToken)
         {
             var response = await store.GetRDFTriplesAsync(request, cancellationToken);
@@ -34,23 +36,30 @@ namespace GraphlessDB.Verification.Tests
         {
             var response = await store.WriteRDFTriplesAsync(request, cancellationToken);
             AfterWrite?.Invoke();
+            await (AfterWriteAsync?.Invoke() ?? Task.CompletedTask);
             return response;
         }
 
-        public Task<ScanRDFTriplesResponse> ScanRDFTriplesAsync(ScanRDFTriplesRequest request, CancellationToken cancellationToken)
+        public async Task<ScanRDFTriplesResponse> ScanRDFTriplesAsync(ScanRDFTriplesRequest request, CancellationToken cancellationToken)
         {
-            return store.ScanRDFTriplesAsync(request, cancellationToken);
+            var response = await store.ScanRDFTriplesAsync(request, cancellationToken);
+            await (AfterRead?.Invoke() ?? Task.CompletedTask);
+            return response;
         }
 
-        public Task<QueryRDFTriplesResponse> QueryRDFTriplesAsync(QueryRDFTriplesRequest request, CancellationToken cancellationToken)
+        public async Task<QueryRDFTriplesResponse> QueryRDFTriplesAsync(QueryRDFTriplesRequest request, CancellationToken cancellationToken)
         {
-            return store.QueryRDFTriplesAsync(request, cancellationToken);
+            var response = await store.QueryRDFTriplesAsync(request, cancellationToken);
+            await (AfterRead?.Invoke() ?? Task.CompletedTask);
+            return response;
         }
 
-        public Task<QueryRDFTriplesResponse> QueryRDFTriplesByPartitionAndPredicateAsync(
+        public async Task<QueryRDFTriplesResponse> QueryRDFTriplesByPartitionAndPredicateAsync(
             QueryRDFTriplesByPartitionAndPredicateRequest request, CancellationToken cancellationToken)
         {
-            return store.QueryRDFTriplesByPartitionAndPredicateAsync(request, cancellationToken);
+            var response = await store.QueryRDFTriplesByPartitionAndPredicateAsync(request, cancellationToken);
+            await (AfterRead?.Invoke() ?? Task.CompletedTask);
+            return response;
         }
 
         public Task RunHouseKeepingAsync(CancellationToken cancellationToken)

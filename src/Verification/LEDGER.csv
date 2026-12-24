@@ -379,13 +379,14 @@ GraphlessDB.Storage.FileBased/Storage.Services.FileBased/FileBasedRDFTripleStore
 GraphlessDB.Storage.FileBased/Storage.Services.FileBased/FileBasedRDFTripleStoreOptions.cs,Trusted,
 GraphlessDB.Storage.FileBased/Storage.Services.FileBased/IFileBasedNodeEventProcessor.cs,Trusted,
 GraphlessDB.Storage.FileBased/Storage.Services.FileBased/IFileBasedRDFEventReader.cs,Trusted,
-GraphlessDB.Storage.InMemory/ServiceCollectionExtensions.cs,Trusted,
+GraphlessDB.Storage.InMemory/ServiceCollectionExtensions.cs,Todo,3
 GraphlessDB.Storage.InMemory/Storage.Services.InMemory/IInMemoryNodeEventProcessor.cs,Trusted,
 GraphlessDB.Storage.InMemory/Storage.Services.InMemory/IInMemoryRDFEventReader.cs,Trusted,
 GraphlessDB.Storage.InMemory/Storage.Services.InMemory/InMemoryNodeEventProcessor.cs,Todo,3
 GraphlessDB.Storage.InMemory/Storage.Services.InMemory/InMemoryRDFEventReader.cs,Todo,3
 GraphlessDB.Storage.InMemory/Storage.Services.InMemory/InMemoryRDFTripleStore.cs,Todo,3
 GraphlessDB.Storage.InMemory/Storage.Services.InMemory/InMemoryRDFTripleStoreConsumedCapacity.cs,Todo,3
+GraphlessDB.Storage.InMemory/Storage.Services.InMemory/InMemoryRDFTripleStoreOptions.cs,Trusted,
 GraphlessDB.Storage.InMemory/Storage.Services.InMemory/InMemoryRDFTripleStoreTable.cs,Todo,3
 GraphlessDB.Storage/Storage.Services/CachedRDFTripleStore.cs,Todo,3
 GraphlessDB.Storage/Storage.Services/ConcurrentMemoryCache.cs,Trusted,
@@ -394,6 +395,7 @@ GraphlessDB.Storage/Storage.Services/IRDFTripleIntegrityChecker.cs,Trusted,
 GraphlessDB.Storage/Storage.Services/IRDFTripleKeyValueStore.cs,Trusted,
 GraphlessDB.Storage/Storage.Services/IRDFTripleStore.cs,Trusted,
 GraphlessDB.Storage/Storage.Services/IRDFTripleStoreConsumedCapacity.cs,Trusted,
+GraphlessDB.Storage/Storage.Services/OneAtATime.cs,Todo,3
 GraphlessDB.Storage/Storage.Services/RDFTripleStore.cs,Todo,3
 GraphlessDB.Storage/Storage/AddRDFTriple.cs,Trusted,
 GraphlessDB.Storage/Storage/CheckRDFTripleVersion.cs,Trusted,

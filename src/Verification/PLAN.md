@@ -113,7 +113,7 @@ and 14).
   exactly once even if others change meanwhile, and that a page from DynamoDB is exact however it is divided.
 - What a write does, what is on a page and when to read on are proved code that ships, in the in-memory and
   DynamoDB stores. The file store uses the in-memory one.
-- `Cache.dfy` proves that once a write has finished, the cache returns nothing older for its items.
+- `Cache.dfy` proves that once a write has finished, the cache returns nothing older for its items. Since T3 it allows for reads that lag.
 - **Not done:** the C# around the decisions is tested, not proved, and so is that cached queries do not go back
   in time. DynamoDB applies its writes itself, so that it does so as `StoreDecision.dfy` says is tested against
   DynamoDB Local. So the files stay `Todo` in the ledger.
@@ -191,13 +191,20 @@ eventually happens.
 | T3 | Graph over DynamoDB: indexes that lag, the cache, stream events | What can a reader see, and when? |
 | T4 | Checks on the real system | Do recorded C# runs match the specification? |
 
-**Status, 2026-12-24:** T1 and T2 are done, and the 6 bugs found are fixed (122 to 127 in `BUGS.md`). T3 and T4 are not started.
+**Status, 2026-12-24:** T1, T2 and T3 are done, and the 11 bugs found are fixed (122 to 132 in `BUGS.md`). T4 is not started.
 
 - **T1:** `Transactions.tla` follows the C# one DynamoDB request at a time, with crashes, housekeeping, busy items and lost responses.
   It agrees with Phase 2 that transactions are all or nothing. It adds that callers are told what really happened.
 - **T2:** `Progress.tla` shows that large writes could block each other for ever, and that locking in one order prevents it.
   Every call ends, and with housekeeping running no item stays locked.
-- **Limits:** TLC checks 1 to 3 clients, 1 or 2 items and 1 housekeeper. Each client makes one call, by one process. The largest
+- **T3:** what a reader can see, and when:
+  - `ScopeCache.tla`: a scope with the cache never goes back in time, and sees its own writes, except in queries that use the index.
+    `Cache.dfy` proves it for any number of calls.
+  - `IndexedReads.tla`: a consistent query by type or property returns only nodes that match, as they are now, and none twice. It can miss
+    recent changes, but finds everything once the index has caught up.
+  - `Events.tla`: the in-memory and file stores handle events in order, and lose none.
+  - Handling DynamoDB Streams is left out, because the library has no code for it.
+- **Limits of T1 and T2:** TLC checks 1 to 3 clients, 1 or 2 items and 1 housekeeper. Each client makes one call, by one process. The largest
   scenario has 4 million states. With busy items as well it has 12 million, which was run once and passed. Items that do not exist,
   and reads, are left to the Dafny proofs.
 - **Assumed:** a process that is still running is not mistaken for one that has crashed, for progress only.

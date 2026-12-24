@@ -226,9 +226,6 @@ namespace GraphlessDB.Domain.Graph.Services
                 ? node.HasType?.Subject ?? throw new NotSupportedException("Cursor type not supported")
                 : null;
 
-            // TODO: If the request was meant to be consistent read but it used an index where that is
-            // not guaranteed then we need to do an addition consistent read on the main table for each item
-            // before proceeding
             var page = await ReadPartitionsAsync(
                 HasType.ByType(graphSettingsService.GetGraphSettings().GraphName, request.TypeName),
                 [(string.Empty, null)],
@@ -237,13 +234,15 @@ namespace GraphlessDB.Domain.Graph.Services
                 GetScanIndexForward(request.ConnectionArguments),
                 cancellationToken);
 
-            var edges = page
-                .Rows
-                .Select(row => new RelayEdge<INode>(ToCursor(row.Item), rdfTripleFactory.GetNode(row.Item)))
-                .ToImmutableList();
+            // The index can be out of date. If that matters, the nodes are read from the table.
+            var nodes = request.ConsistentRead
+                ? (await TryGetNodesAsync(new TryGetNodesRequest(page.Rows.Select(row => row.Item.Subject).ToImmutableList(), true), cancellationToken))
+                    .Nodes
+                    .Select(node => node?.Node)
+                    .ToImmutableList()
+                : page.Rows.Select(row => (INode?)rdfTripleFactory.GetNode(row.Item)).ToImmutableList();
 
-            return new GetConnectionResponse(
-                new Connection<RelayEdge<INode>, INode>(edges, ToPageInfo(page, request.ConnectionArguments, edges.Select(e => e.Cursor))));
+            return ToConnectionResponse(page, nodes, request.ConnectionArguments);
         }
 
         public Task<GetConnectionResponse> GetConnectionByTypeAndPropertyNameAsync(
@@ -312,21 +311,60 @@ namespace GraphlessDB.Domain.Graph.Services
                 GetScanIndexForward(page, orderDesc),
                 cancellationToken);
 
-            var response = await TryGetNodesAsync(
-                new TryGetNodesRequest(rowPage.Rows.Select(row => row.Item.Subject).ToImmutableList(), consistentRead),
-                cancellationToken);
+            var nodes = await GetNodesOfRowsAsync(rowPage.Rows.Select(row => row.Item).ToImmutableList(), consistentRead, cancellationToken);
+            return ToConnectionResponse(rowPage, nodes, page);
+        }
 
-            // A node may have been deleted since its property was read from the index, so it is left out
-            var cursors = rowPage.Rows.Select(row => ToCursor(row.Item)).ToImmutableList();
-            var edges = response
-                .Nodes
+        // The node that each row of the index is for, or null if the node no longer has the row. The index can be out of
+        // date, and have the row for a property's old value, its new value, or both. IndexedReads.tla shows what can happen.
+        private async Task<ImmutableList<INode?>> GetNodesOfRowsAsync(ImmutableList<RDFTriple> rows, bool consistentRead, CancellationToken cancellationToken)
+        {
+            var nodesById = await GetNodesByIdAsync(rows.Select(row => row.Subject), consistentRead);
+            if (!consistentRead)
+            {
+                // Either could be the one that is out of date. A node is read again for all of its rows, or it could be found twice.
+                var doubtful = rows.Where(row => !HasRow(row)).Select(row => row.Subject).ToImmutableList();
+                nodesById = nodesById.SetItems(await GetNodesByIdAsync(doubtful, true));
+            }
+
+            // An earlier version of the library could store a value differently, and then the row is still in the table
+            var unknown = rows.Where(row => nodesById[row.Subject] != null && !HasRow(row)).Select(row => row.AsKey()).Distinct().ToImmutableList();
+            var stored = unknown.IsEmpty
+                ? []
+                : (await rdfTripleStore.GetRDFTriplesAsync(
+                    new GetRDFTriplesRequest(graphSettingsService.GetGraphSettings().TableName, unknown, true), cancellationToken))
+                    .Items
+                    .OfType<RDFTriple>()
+                    .Select(row => row.AsKey())
+                    .ToImmutableHashSet();
+
+            return rows.Select(row => HasRow(row) || stored.Contains(row.AsKey()) ? nodesById[row.Subject] : null).ToImmutableList();
+
+            bool HasRow(RDFTriple row)
+            {
+                return nodesById[row.Subject] is { } node && rdfTripleFactory.GetHasPropRDFTriples(node).Any(r => r.Predicate == row.Predicate);
+            }
+
+            async Task<ImmutableDictionary<string, INode?>> GetNodesByIdAsync(IEnumerable<string> nodeIds, bool consistent)
+            {
+                var ids = nodeIds.Distinct().ToImmutableList();
+                var response = await TryGetNodesAsync(new TryGetNodesRequest(ids, consistent), cancellationToken);
+                return ids.Zip(response.Nodes).ToImmutableDictionary(e => e.First, e => e.Second?.Node);
+            }
+        }
+
+        // Nodes that are null are left out, but the next page still follows the last row
+        private GetConnectionResponse ToConnectionResponse(RowPage page, ImmutableList<INode?> nodes, ConnectionArguments connectionArguments)
+        {
+            var cursors = page.Rows.Select(row => ToCursor(row.Item)).ToImmutableList();
+            var edges = nodes
                 .Zip(cursors)
                 .Where(e => e.First != null)
-                .Select(e => new RelayEdge<INode>(e.Second, e.First!.Node))
+                .Select(e => new RelayEdge<INode>(e.Second, e.First!))
                 .ToImmutableList();
 
             return new GetConnectionResponse(
-                new Connection<RelayEdge<INode>, INode>(edges, ToPageInfo(rowPage, page, cursors)));
+                new Connection<RelayEdge<INode>, INode>(edges, ToPageInfo(page, connectionArguments, cursors)));
         }
 
         // Every partition is read for every filter

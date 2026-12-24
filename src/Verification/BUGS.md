@@ -133,6 +133,11 @@ the numbers stable, because tests refer to them.
 | 125 | [Reads fail if an item is being written](#125-reads-fail-if-an-item-is-being-written) | Error when busy | Modelling for TLA+ | Fixed 2026-12-24 |
 | 126 | [Finishing a transaction sets its date back](#126-finishing-a-transaction-sets-its-date-back) | Transactions removed too soon | Modelling for TLA+ | Fixed 2026-12-24 |
 | 127 | [Write rolled back by another process is not retried](#127-write-rolled-back-by-another-process-is-not-retried) | Error when busy | Modelling for TLA+ | Fixed 2026-12-24 |
+| 128 | [Queries miss writes made in the same scope](#128-queries-miss-writes-made-in-the-same-scope) | Out of date results | Reading the code, confirmed by TLC | Fixed 2026-12-24 |
+| 129 | [Scopes go back in time on DynamoDB](#129-scopes-go-back-in-time-on-dynamodb) | Out of date results | Modelling for TLA+ | Fixed 2026-12-24 |
+| 130 | [Consistent query by type returns old nodes](#130-consistent-query-by-type-returns-old-nodes) | Out of date or deleted nodes | Reading the code, confirmed by TLC | Fixed 2026-12-24 |
+| 131 | [Queries by property trust an old index](#131-queries-by-property-trust-an-old-index) | Nodes that do not match, or found twice | TLC | Fixed 2026-12-24 |
+| 132 | [Events are handled out of order](#132-events-are-handled-out-of-order) | Handlers see changes in the wrong order | Modelling for TLA+ | Fixed 2026-12-24 |
 
 Bugs 1 to 8, 11 to 14, 19 and 21 to 47 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were
 reproduced in the C#, and 14 and 31 to 46 on DynamoDB Local as well as in memory, apart from 43. Bug 44 could be
@@ -163,6 +168,11 @@ Bugs 122 to 127 are about what callers are told, and whether they ever succeed, 
 write of more than 100 items, or one made while quick transactions are turned off. 122 to 126 were reproduced before they were
 fixed, by `TransactionProgressTests`. The test for 127 was written with the fix, and fails without it. `BusyTransactionTests` makes 13,500
 random writes to busy items, with crashes and housekeeping, and checks what each caller was told.
+
+Bugs 128 to 132 are about what a reader sees while DynamoDB catches up, and in what order. All were reproduced before they were fixed.
+128 and 129 need the scope cache, `ScopeCacheEnabled`, which is off by default. 128, 131 and 132 do not need DynamoDB, but 131 does need
+an index that lags. `Bug129ScopesNeverGoBackInTime` makes 2,000 random runs of concurrent calls in a scope, and
+`RandomGraphsAreReadCorrectly` compares queries with a list while the index lags.
 
 ## The fix for bugs 1, 2, 3, 4 and 7
 
@@ -1225,6 +1235,55 @@ graph, its caller got `TransactionRolledBackException`, which the graph does not
 - Fixed by: reporting it as `GraphlessDBConcurrencyException`, as for other conflicts.
 - Test: `Bug127WriteRolledBackByAnotherProcessCanBeRetried`.
 
+### 128. Queries miss writes made in the same scope
+
+With the scope cache, a query that was not consistent kept returning its first result, even after the scope had added or removed
+something. A query that began before a write, and finished after it, was remembered too. Bugs 58 to 60 were about this for items.
+
+- Fixed by: a write makes the scope forget its queries of what was written, its scans, and its queries by partition.
+- Specification: `NeverGoesBack` in `ScopeCache.tla`. `Bug128.cfg` shows the bug.
+- Tests: `Bug128QueriesSeeWritesInTheSameScope`, `Bug128SlowQueryDoesNotHideALaterWrite`.
+
+### 129. Scopes go back in time on DynamoDB
+
+A DynamoDB read that is not consistent can return an old value. After a write, the scope cache read the item again in that way, and so
+could return, and then keep, the value from before the write. Trying again after a conflict could fail for the same reason.
+`Cache.dfy` missed it because it assumed that every read is up to date. A slow read could also replace a newer one.
+
+- Fixed by: what a scope has read or written before is only read again consistently. If something else finished during a
+  read, the cache keeps neither value. `Cache.dfy` no longer makes that assumption, and proves the replacement.
+- Specification: `NeverGoesBack` in `ScopeCache.tla`. `Bug129.cfg` shows the bug.
+- Tests: `Bug129WritesAreSeenIfReadsLag`, `Bug129SlowReadDoesNotReplaceANewerOne`, `Bug129ScopesNeverGoBackInTime`.
+
+### 130. Consistent query by type returns old nodes
+
+A query for all nodes of a type took them from the index, even if asked for a consistent read, which the index cannot give. It
+returned old versions, and deleted nodes. The code had a note to fix this.
+
+- Fixed by: reading the nodes from the table, if the query is consistent.
+- Specification: `IsCurrent` in `IndexedReads.tla`. `Bug130.cfg` shows the bug.
+- Tests: `Bug130ConsistentQueryByTypeReturnsTheLatest`, `Bug130ConsistentQueryByTypeLeavesOutDeletedNodes`.
+
+### 131. Queries by property trust an old index
+
+After a property changes, the index can have the row for the old value, for the new value, or for both. A query for the old
+value returned the node with its new one. A query in order of the property could return the node twice.
+
+- Fixed by: leaving a node out if it no longer has the row that led to it. If the query is not consistent, the node is
+  first read again consistently. A row that is still in the table is used, because an earlier version of the library stored some
+  numbers differently (bug 82).
+- Specification: `IsWhatWasAskedFor` and `NotTwice` in `IndexedReads.tla`. `Bug131.cfg` and `Bug131Twice.cfg` show the bug.
+- Tests: `Bug131QueryByValueOnlyReturnsNodesThatHaveIt`, `Bug131NodeIsNotReturnedTwice`, `RandomGraphsAreReadCorrectly`.
+
+### 132. Events are handled out of order
+
+In the in-memory and file stores, two calls to process events at once could handle the changes to a node in the wrong order, and
+one could return while the other was still handling events from before it. So could a handler that asked for events to be processed.
+
+- Fixed by: `OneAtATime`. Calls take turns. One made by a handler returns at once, and the call that it is part of handles the events.
+- Specification: `Events.tla`. `Bug132.cfg` and `Bug132Returns.cfg` show the bug.
+- Tests: `Bug132EventsAreHandledInOrderByCallsAtOnce`, `Bug132HandlerCanAskForEventsToBeHandled`, for each store.
+
 ## Stored data affected by these fixes
 
 - **Numbers (82):** negative `float`, `double` and `decimal` values are stored differently, and so are `float` and
@@ -1261,6 +1320,23 @@ graph, its caller got `TransactionRolledBackException`, which the graph does not
   meanwhile. The next write to the items releases them once the transaction is 10 seconds old, and so does housekeeping, so it must be run.
 - Large writes and reads lock items in order of their keys, not in the order given.
 - Housekeeping still reports transactions that it cannot finish.
+
+## Changes in behaviour from bugs 128 to 132
+
+- Some queries read more from DynamoDB, which costs more. Consistent queries by type read each node. With the scope cache, reading again
+  what the scope has read or written is consistent, which costs twice as much as a read that is not.
+- A query can return fewer nodes than there were rows in the index. If the last of them are left out, the query can say that there is a next
+  page which turns out to be empty.
+- A handler that asks for events to be processed no longer waits for them. It must not wait for some other call that processes events,
+  because that call is waiting for the handler.
+
+## Known limits while DynamoDB catches up
+
+- A node that was just added, or whose property just changed, can be missing from queries by type or property until the index catches
+  up, even in the scope that wrote it, and even if the query is consistent. `ClearAsync` can miss it too. Reading by id, and the edges of a node, do not use the index.
+- A query by type that is not consistent can return an old version of a node, or one that has been deleted.
+- A query for edges reads their keys, and then the edges. If an edge changes in between, it may not match any more.
+- The library has no code for DynamoDB Streams, so handling its events is not covered. The in-memory and file stores make no event when a node is deleted.
 
 ## Known limits of transactions
 
@@ -1326,3 +1402,6 @@ Fixing bugs 109 and 111 meant changing two unit tests that required the old beha
 
 The mock request service in `AmazonDynamoDBWithTransactionsTests` said that every request had no items, so two tests stopped testing
 anything with the fix for bug 124. It now returns one for each item.
+
+DynamoDB Local does not lag, so bugs 129 to 131 cannot be shown on it. `InMemoryRDFTripleStoreOptions.WritesBehind` makes the in-memory
+store lag instead. It is off unless a test asks for it, and only holds back whole writes, so `OldRowsStore` imitates an index that has part of one.

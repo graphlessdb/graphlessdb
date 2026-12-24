@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -26,10 +26,40 @@ namespace GraphlessDB.Verification.Tests
     {
         private protected override IRDFTripleStore Store { get; } = Create(Table);
 
-        internal static InMemoryRDFTripleStore Create(string table)
+        // As DynamoDB can, so that the tests which use this show what would happen there
+        [TestMethod]
+        public async Task ReadsLagIfAskedTo()
+        {
+            var store = Create(Table, 2);
+            foreach (var predicate in new[] { "a1", "a2", "a3" })
+            {
+                await store.WriteRDFTriplesAsync(new WriteRDFTriplesRequest(predicate, false, [Add(predicate)]), Token);
+            }
+
+            var subject = KeyOf("a1").Subject;
+            foreach (var (consistentRead, expected) in new[] { (true, 3), (false, 1) })
+            {
+                var get = await store.GetRDFTriplesAsync(new GetRDFTriplesRequest(Table, [KeyOf("a1"), KeyOf("a2"), KeyOf("a3")], consistentRead), Token);
+                Assert.AreEqual(expected, get.Items.Count(item => item != null));
+                var query = await store.QueryRDFTriplesAsync(new QueryRDFTriplesRequest(Table, subject, "a", null, true, 10, consistentRead, false), Token);
+                Assert.AreEqual(expected, query.Items.Count);
+                var scan = await store.ScanRDFTriplesAsync(new ScanRDFTriplesRequest(Table, null, 10, consistentRead, false), Token);
+                Assert.AreEqual(expected, scan.Items.Count);
+
+                // The index lags, whatever was asked for
+                var byPartition = await store.QueryRDFTriplesByPartitionAndPredicateAsync(
+                    new QueryRDFTriplesByPartitionAndPredicateRequest(Table, subject, "a", null, true, 10, consistentRead, false), Token);
+                Assert.AreEqual(1, byPartition.Items.Count);
+            }
+        }
+
+        internal static InMemoryRDFTripleStore Create(string table, int writesBehind = 0)
         {
             var options = Options.Create(new GraphOptions { TableName = table, GraphName = "graph", PartitionCount = 1 });
-            return new InMemoryRDFTripleStore(options, new InMemoryRDFEventReader(options));
+            return new InMemoryRDFTripleStore(
+                options,
+                new InMemoryRDFEventReader(options),
+                Options.Create(new InMemoryRDFTripleStoreOptions { WritesBehind = writesBehind }));
         }
     }
 
@@ -186,6 +216,145 @@ namespace GraphlessDB.Verification.Tests
             await Store.GetRDFTriplesAsync(new GetRDFTriplesRequest(Table, [KeyOf("a")], consistentRead), Token);
 
             Assert.AreEqual(1, await CachedEdgesVersionAsync());
+        }
+
+        [TestMethod]
+        public async Task Bug128QueriesSeeWritesInTheSameScope()
+        {
+            Assert.AreEqual("0,0,0", await CountAsync());
+            await WriteAsync(Add("a"));
+            Assert.AreEqual("1,1,1", await CountAsync());
+            await WriteAsync(Add("ab"));
+            Assert.AreEqual("2,2,2", await CountAsync());
+        }
+
+        [TestMethod]
+        public async Task Bug128SlowQueryDoesNotHideALaterWrite()
+        {
+            _data.AfterRead = async () =>
+            {
+                _data.AfterRead = null;
+                await WriteAsync(Add("a"));
+            };
+            await CountAsync();
+            Assert.AreEqual("1,1,1", await CountAsync());
+        }
+
+        [TestMethod]
+        public async Task Bug129WritesAreSeenIfReadsLag()
+        {
+            var store = CreateLaggingStore(1);
+            var get = new GetRDFTriplesRequest(Table, [KeyOf("a")], false);
+            var query = new QueryRDFTriplesRequest(Table, KeyOf("a").Subject, "a", null, true, 10, false, false);
+            var scan = new ScanRDFTriplesRequest(Table, null, 10, false, false);
+            await store.WriteRDFTriplesAsync(new WriteRDFTriplesRequest("1", false, [Add("a")]), Token);
+            Assert.IsNotNull((await store.GetRDFTriplesAsync(get, Token)).Items.Single());
+            Assert.AreEqual(1, (await store.QueryRDFTriplesAsync(query, Token)).Items.Count);
+            Assert.AreEqual(1, (await store.ScanRDFTriplesAsync(scan, Token)).Items.Count);
+        }
+
+        [TestMethod]
+        public async Task Bug129SlowReadDoesNotReplaceANewerOne()
+        {
+            await WriteAsync(Add("a", version: new VersionDetail(1, 0)));
+
+            // Another process writes after the first read, and another call in the scope sees it before that one returns
+            _data.AfterRead = async () =>
+            {
+                _data.AfterRead = null;
+                await _data.WriteRDFTriplesAsync(new WriteRDFTriplesRequest("other", false, [Increment("a", VersionDetailCondition.None)]), Token);
+                await Store.GetRDFTriplesAsync(new GetRDFTriplesRequest(Table, [KeyOf("a")], true), Token);
+            };
+            await Store.GetRDFTriplesAsync(new GetRDFTriplesRequest(Table, [KeyOf("a")], true), Token);
+            Assert.AreEqual(1, await CachedEdgesVersionAsync());
+        }
+
+        // Several calls at once in a scope, while another process writes, in every order that the seeds lead to
+        [TestMethod]
+        [DynamicData(nameof(Seeds))]
+        public async Task Bug129ScopesNeverGoBackInTime(int seed)
+        {
+#pragma warning disable CA5394 // Not used for security
+            var random = new Random(seed);
+            for (var run = 0; run < 100; run++)
+            {
+                var waiting = new List<TaskCompletionSource>();
+                Task PauseAsync()
+                {
+                    waiting.Add(new TaskCompletionSource());
+                    return waiting[^1].Task;
+                }
+
+                var data = InMemoryStoreContractTests.Create(Table, random.Next(4));
+                var store = new CachedRDFTripleStore(new PausingStore(data) { AfterRead = PauseAsync, AfterWriteAsync = PauseAsync }, new ConcurrentMemoryCache());
+                var get = new GetRDFTriplesRequest(Table, [KeyOf("a")], true);
+                var query = new QueryRDFTriplesRequest(Table, KeyOf("a").Subject, "a", null, true, 10, true, false);
+                var increment = new WriteRDFTriplesRequest("1", false, [Increment("a", VersionDetailCondition.None)]);
+
+                // The newest that each kind of read must return
+                var (seenByGet, seenByQuery) = (-1, -1);
+                await data.WriteRDFTriplesAsync(new WriteRDFTriplesRequest("0", false, [Add("a", version: new VersionDetail(0, 0))]), Token);
+                async Task CallAsync()
+                {
+                    for (var call = 0; call < 6; call++)
+                    {
+                        var (getFloor, queryFloor, consistentRead) = (seenByGet, seenByQuery, random.Next(3) == 0);
+                        switch (random.Next(6))
+                        {
+                            case 0:
+                                await store.WriteRDFTriplesAsync(increment, Token);
+                                seenByGet = seenByQuery = EdgesVersion((await data.GetRDFTriplesAsync(get, Token)).Items);
+                                break;
+                            case 1:
+                                await data.WriteRDFTriplesAsync(increment, Token);
+                                break;
+                            case 2 or 3:
+                                var queried = EdgesVersion((await store.QueryRDFTriplesAsync(query with { ConsistentRead = consistentRead }, Token)).Items);
+                                Assert.IsTrue(queried >= queryFloor, $"Run {run}: a query found {queried} after {queryFloor}");
+                                seenByQuery = Math.Max(seenByQuery, queried);
+                                break;
+                            default:
+                                var read = EdgesVersion((await store.GetRDFTriplesAsync(get with { ConsistentRead = consistentRead }, Token)).Items);
+                                Assert.IsTrue(read >= getFloor, $"Run {run}: {read} was read after {getFloor}");
+                                seenByGet = Math.Max(seenByGet, read);
+                                break;
+                        }
+                    }
+                }
+
+                var calls = Task.WhenAll(CallAsync(), CallAsync(), CallAsync());
+                while (waiting.Count > 0)
+                {
+                    var next = waiting[random.Next(waiting.Count)];
+                    waiting.Remove(next);
+                    next.SetResult();
+                }
+
+                await calls;
+            }
+#pragma warning restore CA5394
+        }
+
+        private static int EdgesVersion(IEnumerable<RDFTriple?> items)
+        {
+            // It may not have been there yet
+            return items.SingleOrDefault()?.VersionDetail?.AllEdgesVersion ?? -1;
+        }
+
+        private static CachedRDFTripleStore CreateLaggingStore(int writesBehind)
+        {
+            return new CachedRDFTripleStore(InMemoryStoreContractTests.Create(Table, writesBehind), new ConcurrentMemoryCache());
+        }
+
+        // By subject, by partition, and in a scan
+        private async Task<string> CountAsync()
+        {
+            var subject = KeyOf("a").Subject;
+            var bySubject = await Store.QueryRDFTriplesAsync(new QueryRDFTriplesRequest(Table, subject, "a", null, true, 10, false, false), Token);
+            var byPartition = await Store.QueryRDFTriplesByPartitionAndPredicateAsync(
+                new QueryRDFTriplesByPartitionAndPredicateRequest(Table, subject, "a", null, true, 10, false, false), Token);
+            var scan = await Store.ScanRDFTriplesAsync(new ScanRDFTriplesRequest(Table, null, 10, false, false), Token);
+            return $"{bySubject.Items.Count},{byPartition.Items.Count},{scan.Items.Count}";
         }
 
         private async Task<int?> CachedEdgesVersionAsync()

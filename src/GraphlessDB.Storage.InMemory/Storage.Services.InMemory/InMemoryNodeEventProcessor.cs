@@ -22,7 +22,12 @@ namespace GraphlessDB.Storage.Services.InMemory
         IRDFTripleFactory rdfTripleFactory,
         IRDFTripleStore rdfTripleStore) : IInMemoryNodeEventProcessor
     {
-        public async Task ProcessInMemoryNodeEventsAsync(CancellationToken cancellationToken)
+        public Task ProcessInMemoryNodeEventsAsync(CancellationToken cancellationToken)
+        {
+            return rdfEventHandler.Turns.RunAsync(() => ProcessAsync(cancellationToken), cancellationToken);
+        }
+
+        private async Task ProcessAsync(CancellationToken cancellationToken)
         {
             var options = graphOptionsProvider.GetGraphSettings();
             while (true)
