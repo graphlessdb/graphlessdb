@@ -41,9 +41,8 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                 .Select(v => v.Subject)
                 .ToImmutableHashSet();
 
-            var rdfTriplesWithNoMatchingLiveInstance = rdfTriplesBySubject
-                .Where(v => HasPropsOrEdgesButNotLive(v.Value))
-                .SelectMany(v => v.Value.Where(vv => IsPropOrEdgePredicateType(vv.Predicate)))
+            var rdfTriplesWithNoMatchingLiveInstance = rdfTriples
+                .Where(v => IsPropOrEdgePredicateType(v.Predicate) && !liveSubjects.Contains(v.Subject))
                 .ToImmutableList();
 
             var rdfTriplesWithNoMatchingTargetLiveInstance = rdfTriplesBySubject
@@ -120,13 +119,9 @@ namespace GraphlessDB.Storage.Services.DynamoDB
 
         private static NodeIntegrity GetNodeIntegrity(ImmutableList<RDFTriple> nodeRdfTriples, GraphSchema graphSchema)
         {
-            var nodeSubject = nodeRdfTriples
-                .Select(v => v.Subject)
-                .First();
-
-            var nodeType = nodeRdfTriples
-                .Select(v => Predicate.ParseTypeName(v.Predicate))
-                .First();
+            // They are the same in all of them
+            var nodeSubject = nodeRdfTriples[0].Subject;
+            var nodeType = Predicate.ParseTypeName(nodeRdfTriples[0].Predicate);
 
             if (!graphSchema.NodesByType.Contains(nodeType))
             {
@@ -203,13 +198,6 @@ namespace GraphlessDB.Storage.Services.DynamoDB
             return false;
         }
 
-        private static bool HasPropsOrEdgesButNotLive(ImmutableList<RDFTriple> rdfTriples)
-        {
-            var hasType = rdfTriples.Any(v => HasType.IsPredicate(v.Predicate));
-            var hasPropOrEdge = rdfTriples.Any(v => IsPropOrEdgePredicateType(v.Predicate));
-            return !hasType && hasPropOrEdge;
-        }
-
         private static bool IsPropOrEdgePredicateType(string predicate)
         {
             return HasInEdge.IsPredicate(predicate) ||
@@ -244,17 +232,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                     ExclusiveStartKey = exclusiveStartKey,
                 };
 
-                if (exclusiveStartKey != null)
-                {
-                    Console.WriteLine($"ExclusiveStartKey={exclusiveStartKey[nameof(RDFTriple.Subject)].S}");
-                }
-
                 var response = await client.ScanAsync(request, cancellationToken);
-                if (response == null)
-                {
-                    break;
-                }
-
                 var newRdfTriples = response
                     .Items
                     .Where(item => !item.ContainsKey(ItemAttributeName.TRANSIENT.Value)) // A lock on an item that does not exist

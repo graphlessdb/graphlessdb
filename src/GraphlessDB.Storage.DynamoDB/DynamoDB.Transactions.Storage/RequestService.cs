@@ -213,12 +213,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 return item.Delete.ExpressionAttributeNames.ToImmutableDictionary();
             }
 
-            if (item.ConditionCheck != null)
-            {
-                return item.ConditionCheck.ExpressionAttributeNames.ToImmutableDictionary();
-            }
-
-            throw new NotSupportedException();
+            return item.ConditionCheck.ExpressionAttributeNames.ToImmutableDictionary();
         }
 
         private static ImmutableDictionary<string, ImmutableAttributeValue> GetExpressionAttributeValues(TransactWriteItem item)
@@ -238,12 +233,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 return item.Delete.ExpressionAttributeValues.ToImmutableDictionary(k => k.Key, v => ImmutableAttributeValue.Create(v.Value));
             }
 
-            if (item.ConditionCheck != null)
-            {
-                return item.ConditionCheck.ExpressionAttributeValues.ToImmutableDictionary(k => k.Key, v => ImmutableAttributeValue.Create(v.Value));
-            }
-
-            throw new NotSupportedException();
+            return item.ConditionCheck.ExpressionAttributeValues.ToImmutableDictionary(k => k.Key, v => ImmutableAttributeValue.Create(v.Value));
         }
 
         private async Task<ItemKey> GetItemKeyAsync(TransactWriteItem item, CancellationToken cancellationToken)

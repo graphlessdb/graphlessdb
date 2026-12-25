@@ -68,6 +68,12 @@ namespace GraphlessDB.Verification.Tests
                 : _scope.ServiceProvider.GetRequiredService<IIsolatedGetItemService<UnCommittedIsolationLevelServiceType>>();
         }
 
+        public T Part<T>()
+            where T : notnull
+        {
+            return _scope.ServiceProvider.GetRequiredService<T>();
+        }
+
         public ITransactionServiceEvents Events => _scope.ServiceProvider.GetRequiredService<ITransactionServiceEvents>();
 
         public async Task<TransactionState> StateAsync(TransactionId id, CancellationToken cancellationToken)

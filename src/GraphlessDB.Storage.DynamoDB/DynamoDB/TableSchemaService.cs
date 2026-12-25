@@ -20,7 +20,6 @@ namespace GraphlessDB.DynamoDB
         private readonly IAmazonDynamoDB _client = client;
         private readonly SemaphoreSlim _lock = new(1);
         private ImmutableDictionary<string, ImmutableList<KeySchemaElement>> _tableSchemaCache = ImmutableDictionary<string, ImmutableList<KeySchemaElement>>.Empty;
-        private bool _disposedValue;
 
         public async Task<ImmutableList<KeySchemaElement>> GetTableSchemaAsync(string tableName, CancellationToken cancellationToken)
         {
@@ -48,24 +47,9 @@ namespace GraphlessDB.DynamoDB
             }
         }
 
-        private void Dispose(bool disposing)
-        {
-            if (!_disposedValue)
-            {
-                if (disposing)
-                {
-                    // NOTE: This is being disposed before the above function finishes
-                    // _lock.Dispose();
-                }
-
-                _disposedValue = true;
-            }
-        }
-
         public void Dispose()
         {
-            Dispose(disposing: true);
-            GC.SuppressFinalize(this);
+            // NOTE: This is being disposed before the above function finishes, so the lock is not
         }
     }
 }

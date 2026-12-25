@@ -32,9 +32,15 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
 
         public static Task DelayAsync(int attempt, CancellationToken cancellationToken)
         {
-            // Differs between callers, so that they do not keep meeting
-            var milliseconds = (5 << attempt) * (0.5 + Random.Shared.NextDouble());
-            return Task.Delay(TimeSpan.FromMilliseconds(milliseconds), cancellationToken);
+            return Task.Delay(GetDelay(attempt, Random.Shared.NextDouble()), cancellationToken);
+        }
+
+        /// <summary>
+        /// Doubles each time, and differs between callers, so that they do not keep meeting.
+        /// </summary>
+        public static TimeSpan GetDelay(int attempt, double random)
+        {
+            return TimeSpan.FromMilliseconds((5 << attempt) * (0.5 + random));
         }
 
         public static async Task<TransactGetItemsResponse> TransactGetItemsWhenFreeAsync(

@@ -106,7 +106,8 @@ def run(tool, copy, project, names, faults, left, reached, jobs):
     reach = copy / f"{project}.reach.json"
     result = start(tool, copy, project, "reach", reach, names)
     print(f"{project}: {result.stdout.strip()} ({time.time() - begun:.0f}s)", flush=True)
-    if result.returncode or (names.startswith("~") and "fails without a fault" in result.stdout):
+    # A test that fails anyway notices nothing, so its faults would seem to be missed
+    if result.returncode or "fails without a fault" in result.stdout:
         sys.exit(1)
     tests = json.loads(reach.read_text())
     hits = {i for t in tests for i in t["Faults"]}

@@ -158,6 +158,7 @@ the numbers stable, because tests refer to them.
 | 150 | [A node is found by a value that it does not have](#150-a-node-is-found-by-a-value-that-it-does-not-have) | Wrong query result | Writing the specification | Fixed 2026-12-24 |
 | 151 | [Equal maps can be unequal](#151-equal-maps-can-be-unequal) | Values that are the same compare as different | Reading the code | Fixed 2026-12-24 |
 | 152 | [Generated code depends on the computer's language](#152-generated-code-depends-on-the-computers-language) | Builds that are not the same everywhere | Reading the code | Fixed 2026-12-24 |
+| 153 | [The log leaves out the versions of a refused write](#153-the-log-leaves-out-the-versions-of-a-refused-write) | Misleading log | Trying faults | Fixed 2026-12-24 |
 
 Bugs 1 to 8, 11 to 14, 19 and 21 to 47 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were
 reproduced in the C#, and 14 and 31 to 46 on DynamoDB Local as well as in memory, apart from 43. Bug 44 could be
@@ -204,6 +205,8 @@ Bugs 147 to 150 were reproduced on every store before they were fixed. For 149 a
 requests of the same call.
 
 Bugs 151 and 152 are in code that does not depend on the store. Their tests are in `ConversionTests` and `GeneratedCodeTests`, and failed before the fix.
+
+Bug 153 is only in the DynamoDB store, as the other stores do not log refused writes. Its test failed before the fix.
 
 ## The fix for bugs 1, 2, 3, 4 and 7
 
@@ -1497,6 +1500,14 @@ computers, for example if one is set to Danish, which sorts "Aa" last. The code 
 
 - Fixed by: sorting by the characters.
 - Test: `Bug152TheCodeIsTheSameInEveryLanguage`.
+
+### 153. The log leaves out the versions of a refused write
+
+When DynamoDB refuses a write, the store logs the write's key, condition, names and values. It took the text of each value, but versions are
+numbers, so the log said `:NodeVersion:` with nothing after it. The version that was expected is what somebody reading the log needs.
+
+- Fixed by: logging the number of a value that is not text.
+- Test: `Bug153EveryWriteThatWasRefusedIsLoggedWithItsVersion`.
 
 ## Stored data affected by these fixes
 

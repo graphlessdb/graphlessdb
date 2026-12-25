@@ -69,11 +69,6 @@ namespace GraphlessDB.Storage.Services
                 Remember(key, key, new RDFTripleCacheEntry(key, dataResponse.Items[i]), states[i], Equals);
             }
 
-            if (cacheEntriesByKey.IsEmpty)
-            {
-                return dataResponse;
-            }
-
             var nonCachedValuesByKey = dataResponse
                 .Items
                 .OfType<RDFTriple>()
@@ -181,7 +176,8 @@ namespace GraphlessDB.Storage.Services
         {
             lock (_locker)
             {
-                if (memoryCache.TryGetValue(cacheKey, out var cached) && cached is TValue cachedValue && isSame(cachedValue, value))
+                memoryCache.TryGetValue(cacheKey, out var cached);
+                if (cached is TValue cachedValue && isSame(cachedValue, value))
                 {
                     return;
                 }
@@ -221,7 +217,8 @@ namespace GraphlessDB.Storage.Services
 
         private RDFTripleCacheEntry? TryGet(RDFTripleKey key)
         {
-            return memoryCache.TryGetValue(key, out var value) ? value as RDFTripleCacheEntry : null;
+            memoryCache.TryGetValue(key, out var value);
+            return value as RDFTripleCacheEntry;
         }
     }
 }

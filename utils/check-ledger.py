@@ -28,8 +28,9 @@ BASELINE = SRC / "Verification" / "BASELINE.json"
 
 # From weak to strong. Trusted is apart, as it is only for files with nothing to verify.
 STRENGTH = {"Todo": 0, "Tested": 1, "Modelled": 2, "Proved": 3}
-# The groups of which every file must have been tried with faults
-FAULTY = ("Tested",)
+# The groups of which every file must have been tried with faults. A Proved file is generated, so run-verification.sh --check
+# notices any change to it.
+FAULTY = ("Modelled", "Tested")
 GROUPS = ("Proved", "Modelled", "Tested", "Trusted", "Todo")
 FIELDS = ["file", "group", "phase", "test"]
 

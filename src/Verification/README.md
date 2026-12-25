@@ -72,7 +72,7 @@ After changing the algorithm in `Transactions.tla`, run it with `--translate`.
 Run `utils/run-traces.sh` to record 2,400 runs of the C# and check them against every specification except `Progress.tla` and `IndexedReads.tla`, which takes a few minutes. It also needs .NET. If it says that a run is not
 allowed, either the C# or the specification is wrong. Give it a directory to keep the recordings in, and look at the line it names.
 
-Run `utils/run-faults.py --group Tested --record` after changing a tested file or its tests. It puts faults on every branch, and lists any that no test notices.
+Run `utils/run-faults.py --record FILE…` after changing a tested or modelled file, or its tests. `--group Modelled` does all of a group. It puts faults on every branch, and lists any that no test notices.
 
 ## Results
 
@@ -135,6 +135,10 @@ catches up" in `BUGS.md` says what can be missed. To test code against a store t
 `Graph.dfy` assumes that a caller has read the version of the node it updates, that ids are not used again, and that each
 write to an edge has a different random stamp. `KeyText.dfy` and `Numbers.dfy` are models of the C#, which is
 compared with them on random values.
+
+Deliberate faults are one small change at a time, such as a condition that is always true, a statement left out or a different number. That tests notice all of them does not
+mean that they would notice every bug. For a Modelled file any test in the solution may be the one that notices, not only the recorded runs. The generated C#
+is protected by `run-verification.sh --check`, not by the tests.
 
 `Queries.dfy` is a model of the C# engine, apart from the decisions. It assumes that the graph does not change between pages. `QueryCalls.tla` covers what happens if it does,
 for small graphs.

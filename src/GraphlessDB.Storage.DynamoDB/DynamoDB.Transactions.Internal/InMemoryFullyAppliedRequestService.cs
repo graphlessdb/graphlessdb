@@ -23,25 +23,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             _cache = [];
         }
 
-        public async Task<bool> IsFullyAppliedAsync(TransactionVersion key, CancellationToken cancellationToken)
+        public Task<bool> IsFullyAppliedAsync(TransactionVersion key, CancellationToken cancellationToken)
         {
-            await Task.CompletedTask;
-            return _cache.Contains(key);
+            return Task.FromResult(_cache.Contains(key));
         }
 
         public Task SetFullyAppliedAsync(TransactionVersion key, CancellationToken cancellationToken)
         {
-            if (_cache.Contains(key))
-            {
-                return Task.CompletedTask;
-            }
-
             lock (_lock)
             {
-                if (!_cache.Contains(key))
-                {
-                    _cache = _cache.Add(key);
-                }
+                _cache = _cache.Add(key);
             }
 
             return Task.CompletedTask;

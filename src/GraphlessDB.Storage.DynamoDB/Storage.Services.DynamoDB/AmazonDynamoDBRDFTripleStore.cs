@@ -36,11 +36,6 @@ namespace GraphlessDB.Storage.Services.DynamoDB
            GetRDFTriplesRequest request, CancellationToken cancellationToken)
         {
             request = request.ToWellFormed();
-            if (request.Keys.IsEmpty)
-            {
-                return new GetRDFTriplesResponse([], RDFTripleStoreConsumedCapacity.None());
-            }
-
             // DynamoDB does not allow a key to be repeated
             var responses = await Task.WhenAll(request
                 .Keys
@@ -98,12 +93,6 @@ namespace GraphlessDB.Storage.Services.DynamoDB
         private async Task<WriteRDFTriplesResponse> WriteRDFTriplesWithoutTransactionAsync(
             WriteRDFTriplesRequest request, CancellationToken cancellationToken)
         {
-            if (request.Items.IsEmpty)
-            {
-                return new WriteRDFTriplesResponse(
-                    RDFTripleStoreConsumedCapacity.None());
-            }
-
             var dynamoDbRequests = ToBatchWriteItemRequests(request);
             var consumedCapacities = await Task.WhenAll(dynamoDbRequests.Select(async dynamoDbRequest =>
             {
@@ -200,7 +189,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
             while (Verified.StoreDecision.__default.ReadOn(items.Count, limit, startKey?.Count > 0));
 
             rdfTripleStoreConsumedCapacity.AddConsumedCapacity(consumedCapacity);
-            return (items.Count > limit ? items.GetRange(0, limit) : items, items.Count > limit, consumedCapacity);
+            return ([.. items.Take(limit)], items.Count > limit, consumedCapacity);
         }
 
         // DynamoDB does not allow an empty prefix
@@ -303,13 +292,6 @@ namespace GraphlessDB.Storage.Services.DynamoDB
         {
             return $"{tableName}ByPredicate";
         }
-
-#pragma warning disable IDE0051 // Remove unused private members
-        private static string GetByIndexedObjectIndexName(string tableName)
-        {
-            return $"{tableName}ByIndexedObject";
-        }
-#pragma warning restore IDE0051 // Remove unused private members
 
         private (ImmutableList<RDFTriple> Items, RDFTripleStoreConsumedCapacity ConsumedCapacity) FromDynamoDBResponse(BatchGetItemResponse response)
         {
@@ -484,24 +466,21 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                 };
             }
 
-            if (value.CheckRDFTripleVersion != null)
+            // One with no operation has already been refused
+            var check = value.CheckRDFTripleVersion!;
+            return new TransactWriteItem
             {
-                return new TransactWriteItem
+                ConditionCheck = new ConditionCheck
                 {
-                    ConditionCheck = new ConditionCheck
-                    {
-                        TableName = value.CheckRDFTripleVersion.TableName,
-                        Key = dataModelMapper.ToAttributeMap(value.CheckRDFTripleVersion.Key),
-                        ConditionExpression = GetConditionExpression(true, value.CheckRDFTripleVersion.VersionDetailCondition),
-                        ExpressionAttributeNames = GetExpressionAttributeNames(value.CheckRDFTripleVersion.VersionDetailCondition)
-                            .ToDictionary(),
-                        ExpressionAttributeValues = GetExpressionAttributeValues(value.CheckRDFTripleVersion.VersionDetailCondition)
-                            .ToDictionary(),
-                    }
-                };
-            }
-
-            throw new NotSupportedException();
+                    TableName = check.TableName,
+                    Key = dataModelMapper.ToAttributeMap(check.Key),
+                    ConditionExpression = GetConditionExpression(true, check.VersionDetailCondition),
+                    ExpressionAttributeNames = GetExpressionAttributeNames(check.VersionDetailCondition)
+                        .ToDictionary(),
+                    ExpressionAttributeValues = GetExpressionAttributeValues(check.VersionDetailCondition)
+                        .ToDictionary(),
+                }
+            };
         }
 
         private static ImmutableDictionary<string, AttributeValue> GetExpressionAttributeValues(
@@ -548,7 +527,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
             return names;
         }
 
-        private static string? GetConditionExpression(bool exists, VersionDetailCondition versionDetailCondition)
+        private static string GetConditionExpression(bool exists, VersionDetailCondition versionDetailCondition)
         {
             var conditions = new List<string>();
             if (exists)
@@ -570,9 +549,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                 conditions.Add($"#{nameof(RDFTriple.VersionDetail)}.#{nameof(VersionDetail.AllEdgesVersion)} = :{nameof(VersionDetail.AllEdgesVersion)}");
             }
 
-            return conditions.Count == 0
-                ? null
-                : string.Join(" AND ", conditions);
+            return string.Join(" AND ", conditions);
         }
 
         private static string ToItemString(
@@ -593,12 +570,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                 return string.Join(" ", transactionItem.Delete.Key.Select(i => $"{i.Key}:{ToString(i.Value)}"));
             }
 
-            if (transactionItem.Update != null)
-            {
-                return string.Join(" ", transactionItem.Update.Key.Select(i => $"{i.Key}:{ToString(i.Value)}"));
-            }
-
-            throw new NotSupportedException("TransactionItem with no Put, Delete or Update not supported");
+            return string.Join(" ", transactionItem.Update.Key.Select(i => $"{i.Key}:{ToString(i.Value)}"));
         }
 
         private static string ToConditionExpressionString(
@@ -619,12 +591,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                 return transactionItem.Delete.ConditionExpression;
             }
 
-            if (transactionItem.Update != null)
-            {
-                return transactionItem.Update.ConditionExpression;
-            }
-
-            throw new NotSupportedException("TransactionItem with no Put, Delete or Update not supported");
+            return transactionItem.Update.ConditionExpression;
         }
 
         private static string ToConditionExpressionNamesString(
@@ -645,12 +612,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                 return string.Join(" ", transactionItem.Delete.ExpressionAttributeNames.Select(i => $"{i.Key}:{i.Value}"));
             }
 
-            if (transactionItem.Update != null)
-            {
-                return string.Join(" ", transactionItem.Update.ExpressionAttributeNames.Select(i => $"{i.Key}:{i.Value}"));
-            }
-
-            throw new NotSupportedException("TransactionItem with no Put, Delete or Update not supported");
+            return string.Join(" ", transactionItem.Update.ExpressionAttributeNames.Select(i => $"{i.Key}:{i.Value}"));
         }
 
         private static string ToConditionExpressionValuesString(
@@ -671,18 +633,13 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                 return string.Join(" ", transactionItem.Delete.ExpressionAttributeValues.Select(i => $"{i.Key}:{ToString(i.Value)}"));
             }
 
-            if (transactionItem.Update != null)
-            {
-                return string.Join(" ", transactionItem.Update.ExpressionAttributeValues.Select(i => $"{i.Key}:{ToString(i.Value)}"));
-            }
-
-            throw new NotSupportedException("TransactionItem with no Put, Delete or Update not supported");
+            return string.Join(" ", transactionItem.Update.ExpressionAttributeValues.Select(i => $"{i.Key}:{ToString(i.Value)}"));
         }
 
         private static string ToString(
             AttributeValue value)
         {
-            return value.S;
+            return value.S ?? value.N;
         }
 
         private ReturnConsumedCapacity GetReturnConsumedCapacity()

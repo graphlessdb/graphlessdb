@@ -191,8 +191,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             TransactionCanceledException ex)
         {
             var failedItems = ex
-                .CancellationReasons
-                .Take(itemRequestDetails.Count)
+                .CancellationReasons // The last is the check that the transaction is active, which has not failed
                 .Select((c, i) =>
                 {
                     if (c.Code == ConditionalCheckFailed)
@@ -317,11 +316,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                     .WhereNotNull()
                     .ToList()
             };
-
-            if (releaseLocksRequest.TransactItems.Count == 0)
-            {
-                return;
-            }
 
             await BatchedTransactWriteItemsAsync(releaseLocksRequest, cancellationToken);
         }
@@ -566,11 +560,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                     .ToList()
             };
 
-            if (transactGetItemsRequest.TransactItems.Count == 0)
-            {
-                return [];
-            }
-
             var transactGetItemsResponse = await BatchedTransactGetItemsAsync(
                 transactGetItemsRequest, cancellationToken);
 
@@ -758,7 +747,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
 
             if (unlockedItemsExist)
             {
-                await transactionStore.GetAsync(request.Transaction.GetId(), true, cancellationToken);
                 throw new InvalidOperationException("All items should be locked");
             }
 
@@ -860,31 +848,26 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 };
             }
 
-            if (item.Update != null)
+            var update = LockedExpression.Create(
+                state,
+                id,
+                item.Update.ConditionExpression,
+                item.Update.ExpressionAttributeNames,
+                item.Update.ExpressionAttributeValues,
+                item.Update.UpdateExpression);
+            return new TransactWriteItem
             {
-                var expression = LockedExpression.Create(
-                    state,
-                    id,
-                    item.Update.ConditionExpression,
-                    item.Update.ExpressionAttributeNames,
-                    item.Update.ExpressionAttributeValues,
-                    item.Update.UpdateExpression);
-                return new TransactWriteItem
+                Update = new Update
                 {
-                    Update = new Update
-                    {
-                        TableName = item.Update.TableName,
-                        Key = Copy(item.Update.Key),
-                        UpdateExpression = expression.AddApplied(item.Update.UpdateExpression),
-                        ConditionExpression = expression.Condition,
-                        ExpressionAttributeNames = expression.Names,
-                        ExpressionAttributeValues = expression.Values,
-                        ReturnValuesOnConditionCheckFailure = ReturnValuesOnConditionCheckFailure.ALL_OLD,
-                    }
-                };
-            }
-
-            throw new NotSupportedException();
+                    TableName = item.Update.TableName,
+                    Key = Copy(item.Update.Key),
+                    UpdateExpression = update.AddApplied(item.Update.UpdateExpression),
+                    ConditionExpression = update.Condition,
+                    ExpressionAttributeNames = update.Names,
+                    ExpressionAttributeValues = update.Values,
+                    ReturnValuesOnConditionCheckFailure = ReturnValuesOnConditionCheckFailure.ALL_OLD,
+                }
+            };
         }
 
         private static Decision._IApplication GetApplication(ItemTransactionState state, RequestAction action, string? conditionExpression)
@@ -929,11 +912,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         private static Dictionary<string, AttributeValue> GetAppliedItem(
             TransactionId id, ItemTransactionState state, Dictionary<string, AttributeValue> item)
         {
-            var date = state.LastUpdatedDate ?? DateTime.UtcNow;
             var appliedItem = Copy(item);
             appliedItem.Add(ItemAttributeName.TXID.Value, AttributeValueFactory.CreateS(id.Id));
             appliedItem.Add(ItemAttributeName.APPLIED.Value, AttributeValueFactory.CreateS(TransactionConstants.BooleanTrueAttrVal));
-            appliedItem.Add(ItemAttributeName.DATE.Value, AttributeValueFactory.CreateN(date.Ticks.ToString(CultureInfo.InvariantCulture)));
+            appliedItem.Add(ItemAttributeName.DATE.Value, AttributeValueFactory.CreateN(state.LastUpdatedDate!.Value.Ticks.ToString(CultureInfo.InvariantCulture)));
             if (state.IsTransient)
             {
                 appliedItem.Add(ItemAttributeName.TRANSIENT.Value, AttributeValueFactory.CreateS(TransactionConstants.BooleanTrueAttrVal));
@@ -1084,16 +1066,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             ItemTransactionState itemTransactionState,
             bool exists)
         {
-            if (string.IsNullOrWhiteSpace(itemTransactionState.TransactionId))
-            {
-                throw new ArgumentException("TransactionId must be specified", nameof(itemTransactionState));
-            }
-
-            if (!itemTransactionState.LastUpdatedDate.HasValue)
-            {
-                throw new ArgumentException("LastUpdatedDate must be specified", nameof(itemTransactionState));
-            }
-
             var itemExists = $"{string.Join(" AND ", GetKeyPlaceholders(itemTransactionState.Key).Select(k => $"attribute_exists({k})"))}";
             var itemNotExists = $"{string.Join(" AND ", GetKeyPlaceholders(itemTransactionState.Key).Select(k => $"attribute_not_exists({k})"))}";
             var itemLockedByUs = $"#{ItemAttributeName.TXID.Value} = :{ItemAttributeName.TXID.Value}";
@@ -1121,8 +1093,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                             itemTransactionState.Key, ItemAttributeName.Values.ToDictionary(k => $"#{k.Value}", v => v.Value)),
                         ExpressionAttributeValues = new Dictionary<string, AttributeValue>
                             {
-                                {$":{ItemAttributeName.TXID.Value}", AttributeValueFactory.CreateS(itemTransactionState.TransactionId)},
-                                {$":{ItemAttributeName.DATE.Value}", AttributeValueFactory.CreateN(itemTransactionState.LastUpdatedDate.Value.Ticks.ToString(CultureInfo.InvariantCulture))},
+                                {$":{ItemAttributeName.TXID.Value}", AttributeValueFactory.CreateS(itemTransactionState.TransactionId!)},
+                                {$":{ItemAttributeName.DATE.Value}", AttributeValueFactory.CreateN(itemTransactionState.LastUpdatedDate!.Value.Ticks.ToString(CultureInfo.InvariantCulture))},
                             },
                         ReturnValuesOnConditionCheckFailure = ReturnValuesOnConditionCheckFailure.ALL_OLD,
                     }
@@ -1138,8 +1110,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                         .Key.Key.Items
                         .Select(kv => new KeyValuePair<string, AttributeValue>(kv.Key, kv.Value.ToAttributeValue()))
                         .Concat([
-                            new KeyValuePair<string, AttributeValue>(ItemAttributeName.TXID.Value, AttributeValueFactory.CreateS(itemTransactionState.TransactionId)),
-                            new KeyValuePair<string, AttributeValue>(ItemAttributeName.DATE.Value, AttributeValueFactory.CreateN(itemTransactionState.LastUpdatedDate.Value.Ticks.ToString(CultureInfo.InvariantCulture))),
+                            new KeyValuePair<string, AttributeValue>(ItemAttributeName.TXID.Value, AttributeValueFactory.CreateS(itemTransactionState.TransactionId!)),
+                            new KeyValuePair<string, AttributeValue>(ItemAttributeName.DATE.Value, AttributeValueFactory.CreateN(itemTransactionState.LastUpdatedDate!.Value.Ticks.ToString(CultureInfo.InvariantCulture))),
                             new KeyValuePair<string, AttributeValue>(ItemAttributeName.TRANSIENT.Value, AttributeValueFactory.CreateS(TransactionConstants.BooleanTrueAttrVal)),
                         ])
                         .ToDictionary(k => k.Key, v => v.Value),
@@ -1171,7 +1143,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 Verified.LockDecision.Write_Skip => null,
                 Verified.LockDecision.Write_DeleteRow delete => ToReleaseLockDelete(id, itemKey, delete.dtor_ifTransient),
                 Verified.LockDecision.Write_Unlock unlock => ToReleaseLockUpdate(id, itemKey, unlock.dtor_ifNotApplied),
-                Verified.LockDecision.Write_RestoreImage when rollbackImage != null => ToReleaseLockPut(id, itemKey, rollbackImage),
+                Verified.LockDecision.Write_RestoreImage => ToReleaseLockPut(id, itemKey, rollbackImage!), // It is proved to have one
                 Verified.LockDecision.Write_Unsupported => throw new NotSupportedException("Rollback without backup image not supported"),
                 _ => throw new UnreachableException("GuardedRelease is proved not to return this"),
             };

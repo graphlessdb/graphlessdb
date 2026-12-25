@@ -9,6 +9,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
@@ -303,7 +304,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 Decision.Mark_Pending => StatePending,
                 Decision.Mark_Commit => StateCommitted,
                 Decision.Mark_Rollback => StateRolledBack,
-                _ => throw new NotSupportedException(),
+                _ => throw new UnreachableException(),
             };
         }
 
@@ -325,8 +326,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         private static TransactionState GetState(Dictionary<string, AttributeValue> item)
         {
             var isCompleted = item[TransactionAttributeName.FINALIZED.Value].S == IsCompletedToString(true);
-            var hasAttribute = item.TryGetValue(TransactionAttributeName.STATE.Value, out var attributeValue);
-            var transactionState = hasAttribute && attributeValue != null ? attributeValue.S : null;
+            var transactionState = item.GetValueOrDefault(TransactionAttributeName.STATE.Value)?.S;
             Decision._IMark mark = transactionState switch
             {
                 StatePending => Decision.Mark.create_Pending(),
@@ -351,27 +351,27 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
 
         private static DateTime GetLastUpdateDateTime(Dictionary<string, AttributeValue> item)
         {
-            var hasAttribute = item.TryGetValue(TransactionAttributeName.DATE.Value, out var attributeValue);
-            if (!hasAttribute || attributeValue == null || attributeValue?.N == null)
+            var text = item.GetValueOrDefault(TransactionAttributeName.DATE.Value)?.N;
+            if (text == null)
             {
                 throw new InvalidOperationException("Expected date attribute to be defined");
             }
 
             try
             {
-                var ticks = long.Parse(attributeValue.N, CultureInfo.InvariantCulture);
+                var ticks = long.Parse(text, CultureInfo.InvariantCulture);
                 return new DateTime(ticks);
             }
             catch (FormatException ex)
             {
-                throw new InvalidOperationException("Expected valid date attribute, was: " + attributeValue.N, ex);
+                throw new InvalidOperationException("Expected valid date attribute, was: " + text, ex);
             }
         }
 
         private ImmutableList<RequestRecord> GetRequests(Dictionary<string, AttributeValue> item)
         {
-            var hasAttribute = item.TryGetValue(TransactionAttributeName.REQUESTS.Value, out var attributeValue);
-            if (!hasAttribute || attributeValue == null)
+            var attributeValue = item.GetValueOrDefault(TransactionAttributeName.REQUESTS.Value);
+            if (attributeValue == null)
             {
                 return [];
             }

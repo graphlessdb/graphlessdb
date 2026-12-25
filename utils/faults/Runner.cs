@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Reflection.Emit;
 using System.Runtime.ExceptionServices;
 using System.Runtime.Loader;
 using System.Text.Json;
@@ -152,6 +153,40 @@ internal static class Runner
         return type != null && (type.Name == name || IsNamed(type.BaseType, name));
     }
 
+    private static Type? _contextType;
+
+    // MSTest's class is abstract, so this makes one that does nothing but hold a source of cancellation
+    private static object MakeContext(Type type)
+    {
+        lock (Initialized)
+        {
+            if (_contextType == null)
+            {
+                var made = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("Context"), AssemblyBuilderAccess.Run)
+                    .DefineDynamicModule("Context").DefineType("Context", TypeAttributes.Public, type);
+                foreach (var method in type.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Where(m => m.IsAbstract))
+                {
+                    var body = made.DefineMethod(
+                        method.Name, (method.Attributes & ~MethodAttributes.Abstract & ~MethodAttributes.NewSlot) | MethodAttributes.Virtual,
+                        method.ReturnType, [.. method.GetParameters().Select(p => p.ParameterType)]).GetILGenerator();
+                    if (method.ReturnType != typeof(void))
+                    {
+                        var result = body.DeclareLocal(method.ReturnType);
+                        body.Emit(OpCodes.Ldloc, result);
+                    }
+
+                    body.Emit(OpCodes.Ret);
+                }
+
+                _contextType = made.CreateType();
+            }
+        }
+
+        var context = Activator.CreateInstance(_contextType)!;
+        type.GetProperty("CancellationTokenSource")!.SetValue(context, new CancellationTokenSource());
+        return context;
+    }
+
     private static readonly HashSet<Type> Initialized = [];
 
     // Its error, or null if it passed. One that has not finished in time is left running.
@@ -179,6 +214,8 @@ internal static class Runner
         }
 
         var instance = Activator.CreateInstance(test.Type);
+        var context = test.Type.GetProperty("TestContext");
+        context?.SetValue(instance, MakeContext(context.PropertyType));
         var expected = test.Method.GetCustomAttributes(true).FirstOrDefault(a => a.GetType().Name == "ExpectedExceptionAttribute");
         try
         {

@@ -111,7 +111,7 @@ module TransactionDecision {
   // refused because of the caller's condition, and otherwise because the lock had gone or another process had applied it.
   predicate HasLock(ours: bool, applied: bool, wasApplied: bool) { ours && applied == wasApplied }
 
-  // Attempts are numbered from 1
+  // Attempts are numbered from 1. Where they are numbered from 0, the limit is how many more to make after the first.
   predicate TryAgain(attempt: nat, limit: nat) { attempt < limit }
 
   // How many items fit in a request that also checks the transaction

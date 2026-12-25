@@ -20,6 +20,11 @@ Every file that is not Trusted also has faults put in it on purpose, on every br
 a Tested file, those that the ledger names. `FAULTS.csv` has the totals, and which version of the file they are for. The few faults that change nothing are in
 `utils/faults/harmless.csv`, with the reason. `BASELINE.json` makes sure that none of this gets weaker.
 
+**2026-12-25:** 4,707 faults were tried in the 91 Tested and 49 Modelled files. 4,656 are caught, 51 are harmless and none are missed. For the Modelled files this
+found bug 153, and checks that could never change a result, which were removed. The one Proved file is generated, so `utils/run-verification.sh --check`
+refuses any change to it. That was shown with a fault in each of its 11 modules. The tests alone do not protect it: they notice 839 of 2,369 faults, and the others were
+not looked at one by one.
+
 The target is for no branching logic to be in the trusted group. A build check
 enforces it, and that a tested file makes no requests and names a test that exists, using `LEDGER.csv`, which assigns each source file to a group. Files not
 yet dealt with are marked `Todo`, with the phase that will do so.
