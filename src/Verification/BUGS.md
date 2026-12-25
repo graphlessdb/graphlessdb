@@ -159,6 +159,11 @@ the numbers stable, because tests refer to them.
 | 151 | [Equal maps can be unequal](#151-equal-maps-can-be-unequal) | Values that are the same compare as different | Reading the code | Fixed 2026-12-24 |
 | 152 | [Generated code depends on the computer's language](#152-generated-code-depends-on-the-computers-language) | Builds that are not the same everywhere | Reading the code | Fixed 2026-12-24 |
 | 153 | [The log leaves out the versions of a refused write](#153-the-log-leaves-out-the-versions-of-a-refused-write) | Misleading log | Trying faults | Fixed 2026-12-24 |
+| 154 | [Some values are stored in the computer's language, and out of order](#154-some-values-are-stored-in-the-computers-language-and-out-of-order) | Wrong order, and rows that differ between computers | Reading the code | Fixed 2026-12-25 |
+| 155 | [The history of an edge has its nodes swapped](#155-the-history-of-an-edge-has-its-nodes-swapped) | Wrong stored data, which nothing in the library reads | Reading the code | Fixed 2026-12-25 |
+| 156 | [Part of a connection says that there is no more](#156-part-of-a-connection-says-that-there-is-no-more) | Missing or wrong items for callers of these methods | Reading the code | Fixed 2026-12-25 |
+| 157 | [An edge key sorts before null](#157-an-edge-key-sorts-before-null) | Unlike everything else in .NET | Reading the code | Fixed 2026-12-25 |
+| 158 | [A cancelled mutation says that it failed](#158-a-cancelled-mutation-says-that-it-failed) | Cancelling looks like an error | Reading the code | Fixed 2026-12-25 |
 
 Bugs 1 to 8, 11 to 14, 19 and 21 to 47 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were
 reproduced in the C#, and 14 and 31 to 46 on DynamoDB Local as well as in memory, apart from 43. Bug 44 could be
@@ -205,6 +210,8 @@ Bugs 147 to 150 were reproduced on every store before they were fixed. For 149 a
 requests of the same call.
 
 Bugs 151 and 152 are in code that does not depend on the store. Their tests are in `ConversionTests` and `GeneratedCodeTests`, and failed before the fix.
+
+Bugs 154 to 158 are in code that every store shares, so they were the same on each. All were reproduced before they were fixed.
 
 Bug 153 is only in the DynamoDB store, as the other stores do not log refused writes. Its test failed before the fix.
 
@@ -1509,8 +1516,54 @@ numbers, so the log said `:NodeVersion:` with nothing after it. The version that
 - Fixed by: logging the number of a value that is not text.
 - Test: `Bug153EveryWriteThatWasRefusedIsLoggedWithItsVersion`.
 
+### 154. Some values are stored in the computer's language, and out of order
+
+The rows for a property hold its value as text, and queries sort by that text. `DateTime`, `short`, `int`, `long`, `float`, `double` and `decimal` have text
+that sorts, but any other type was written with `ToString()`. So 10 came before 9 for a `byte` or `uint`, and `DateTimeOffset`, `DateOnly` and `TimeOnly` were
+written as the computer's language writes them. Two computers could store the same value differently.
+
+- Fixed by: writing every kind of number, and `DateTimeOffset` and `TimeSpan` as ticks, as the other numbers are. `DateOnly` and `TimeOnly` are written
+  as in ISO 8601, and anything else that depends on a language is written in the invariant one. Text, enums, `bool`, `char` and `Guid` are as before.
+- Test: `Bug154EveryValueSortsInOrderInEveryLanguage`.
+
+### 155. The history of an edge has its nodes swapped
+
+Deleting an edge adds a `hadIn` and a `hadOut` row to say that it was there. The key of `hadOut` had the ids of the two nodes the other way round from `hadIn`,
+`in` and `out`, so `HadOutEdge.Parse` gave the wrong node for each.
+
+- Fixed by: writing them the same way round as the others.
+- Test: `EveryRowOfAnEntityIsMadeAndReadBack`, which expected the old order.
+
+### 156. Part of a connection says that there is no more
+
+`FromCursorInclusive`, `FromCursorExclusive`, `ToCursorInclusive` and `ToCursorExclusive` take part of a page, for callers of the library. They always said that
+there was no page before or after, even if they had just left items out or the page they were given had said so. `GetPagedConnection` included the item that it
+should start after. It also compared cursors as though they were in order. The library's are encoded, so with those it could return any of the items.
+
+- Fixed by: keeping what the page said and adding what was left out, as `Truncate` does, and by finding the cursor by its place. `GetPagedConnection` now throws
+  if the cursor is not there, as the others do.
+- Test: `EveryPartOfAConnectionIsTaken`.
+
+### 157. An edge key sorts before null
+
+`EdgeKey.CompareTo(null)` was -1, but in .NET everything sorts after null.
+
+- Fixed by: returning 1.
+- Test: `EveryPartOfAnEdgeKeyIsComparedInTurn`.
+
+### 158. A cancelled mutation says that it failed
+
+`MutateAsync` threw `GraphlessDBOperationException` if it was already cancelled, so code that handles cancelling as .NET does took it for a failure.
+
+- Fixed by: throwing `OperationCanceledException`, with the token. If it is cancelled after an error, it still throws that error.
+- Test: `MutateAsyncThrowsOperationCanceledExceptionWhenCancelledWithoutException`.
+
 ## Stored data affected by these fixes
 
+- **Other values (154):** properties of the types that the fix lists are stored differently. Those already stored are still found, but can be out of order until their
+  node or edge is next updated, which rewrites its rows.
+- **Deleted edges (155):** `hadOut` rows already stored keep the old order, and nothing rewrites them. In those the first id is the one that the row is stored
+  under, its `Subject`. In new ones it is the second.
 - **Backups left behind (133):** those already in the images table remain. A row can be deleted if its transaction, which is the part of its
   id before the last `_`, is not in the transactions table.
 - **Numbers (82):** negative `float`, `double` and `decimal` values are stored differently, and so are `float` and
@@ -1637,6 +1690,8 @@ with mocks. `GraphContractTests` covers what they were for on real stores: 7,200
 file store and DynamoDB Local. Five other tests that required the old behaviour were changed.
 
 Fixing bugs 109 and 111 meant changing two unit tests that required the old behaviour.
+
+Fixing bugs 155 to 158 meant changing seven tests that required the old behaviour.
 
 Fixing bugs 136 and 137 meant changing two tests that required the old behaviour. One expected a true condition to be reported as failed, and
 the other expected the locks of a committed transaction to be rolled back.

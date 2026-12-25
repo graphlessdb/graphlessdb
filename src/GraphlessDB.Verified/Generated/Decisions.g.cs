@@ -652,7 +652,7 @@ module QueryDecision {
       if hasFailed then
         ThrowLastError
       else
-        ThrowMutationFailed
+        ThrowCancelled
     else if time > maxTime then
       ThrowTimeout
     else
@@ -681,7 +681,7 @@ module QueryDecision {
 
   datatype ZipStep = TakeFrom(side: int) | FillSides | ZipDone
 
-  datatype MutationStep = TryMutation | ThrowLastError | ThrowMutationFailed | ThrowTimeout
+  datatype MutationStep = TryMutation | ThrowLastError | ThrowCancelled | ThrowTimeout
 }
 
 module CollectionDecision {
@@ -5104,7 +5104,7 @@ namespace GraphlessDB.Verified.QueryDecision {
         if (hasFailed) {
           return GraphlessDB.Verified.QueryDecision.MutationStep.create_ThrowLastError();
         } else {
-          return GraphlessDB.Verified.QueryDecision.MutationStep.create_ThrowMutationFailed();
+          return GraphlessDB.Verified.QueryDecision.MutationStep.create_ThrowCancelled();
         }
       } else if ((time) > (maxTime)) {
         return GraphlessDB.Verified.QueryDecision.MutationStep.create_ThrowTimeout();
@@ -5549,7 +5549,7 @@ namespace GraphlessDB.Verified.QueryDecision {
   public interface _IMutationStep {
     bool is_TryMutation { get; }
     bool is_ThrowLastError { get; }
-    bool is_ThrowMutationFailed { get; }
+    bool is_ThrowCancelled { get; }
     bool is_ThrowTimeout { get; }
     _IMutationStep DowncastClone();
   }
@@ -5570,21 +5570,21 @@ namespace GraphlessDB.Verified.QueryDecision {
     public static _IMutationStep create_ThrowLastError() {
       return new MutationStep_ThrowLastError();
     }
-    public static _IMutationStep create_ThrowMutationFailed() {
-      return new MutationStep_ThrowMutationFailed();
+    public static _IMutationStep create_ThrowCancelled() {
+      return new MutationStep_ThrowCancelled();
     }
     public static _IMutationStep create_ThrowTimeout() {
       return new MutationStep_ThrowTimeout();
     }
     public bool is_TryMutation { get { return this is MutationStep_TryMutation; } }
     public bool is_ThrowLastError { get { return this is MutationStep_ThrowLastError; } }
-    public bool is_ThrowMutationFailed { get { return this is MutationStep_ThrowMutationFailed; } }
+    public bool is_ThrowCancelled { get { return this is MutationStep_ThrowCancelled; } }
     public bool is_ThrowTimeout { get { return this is MutationStep_ThrowTimeout; } }
     public static System.Collections.Generic.IEnumerable<_IMutationStep> AllSingletonConstructors {
       get {
         yield return MutationStep.create_TryMutation();
         yield return MutationStep.create_ThrowLastError();
-        yield return MutationStep.create_ThrowMutationFailed();
+        yield return MutationStep.create_ThrowCancelled();
         yield return MutationStep.create_ThrowTimeout();
       }
     }
@@ -5632,15 +5632,15 @@ namespace GraphlessDB.Verified.QueryDecision {
       return s;
     }
   }
-  public class MutationStep_ThrowMutationFailed : MutationStep {
-    public MutationStep_ThrowMutationFailed() : base() {
+  public class MutationStep_ThrowCancelled : MutationStep {
+    public MutationStep_ThrowCancelled() : base() {
     }
     public override _IMutationStep DowncastClone() {
       if (this is _IMutationStep dt) { return dt; }
-      return new MutationStep_ThrowMutationFailed();
+      return new MutationStep_ThrowCancelled();
     }
     public override bool Equals(object other) {
-      var oth = other as GraphlessDB.Verified.QueryDecision.MutationStep_ThrowMutationFailed;
+      var oth = other as GraphlessDB.Verified.QueryDecision.MutationStep_ThrowCancelled;
       return oth != null;
     }
     public override int GetHashCode() {
@@ -5649,7 +5649,7 @@ namespace GraphlessDB.Verified.QueryDecision {
       return (int) hash;
     }
     public override string ToString() {
-      string s = "QueryDecision.MutationStep.ThrowMutationFailed";
+      string s = "QueryDecision.MutationStep.ThrowCancelled";
       return s;
     }
   }

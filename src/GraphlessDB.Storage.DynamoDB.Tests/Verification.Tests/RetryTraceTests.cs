@@ -14,7 +14,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using GraphlessDB.Domain.Graph;
 using GraphlessDB.Domain.Graph.Services;
-using GraphlessDB.Storage;
 using GraphlessDB.Tests;
 using GraphlessDB.Threading;
 using Microsoft.Extensions.DependencyInjection;
@@ -176,7 +175,8 @@ namespace GraphlessDB.Verification.Tests
                         var value = isMutation ? await MutateAsync(graph, hasValue) : await RetryAsync(hasValue);
                         Add("Ended", $"how |-> \"value\", number |-> {value ?? _number}");
                     }
-                    catch (OperationCanceledException)
+                    // A wait that is cancelled throws this, and otherwise nothing was tried
+                    catch (TaskCanceledException)
                     {
                         Add("Ended", "how |-> \"cancelled\"");
                         Add("Stopped");
@@ -185,7 +185,7 @@ namespace GraphlessDB.Verification.Tests
                     {
                         Add("Ended", "how |-> \"late\", number |-> 0");
                     }
-                    catch (GraphlessDBOperationException)
+                    catch (OperationCanceledException)
                     {
                         Add("Ended", "how |-> \"gaveUp\", number |-> 0");
                     }

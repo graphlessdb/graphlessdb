@@ -34,64 +34,41 @@ namespace GraphlessDB.Domain.Graph
                 connection.PageInfo);
         }
 
+        /// <summary>
+        /// The item with the cursor and those after it. This and the three like it are for a page that is in order, as read
+        /// with <see cref="ConnectionArguments.First"/>. What they leave out is on the previous or next page.
+        /// </summary>
         public static Connection<RelayEdge<T>, T> FromCursorInclusive<T>(this Connection<RelayEdge<T>, T> source, string cursor)
         {
-            if (source.Edges.Where(e => e.Cursor == cursor).Count() > 1)
-            {
-                throw new GraphlessDBOperationException("Should not be duplicate cursors");
-            }
-
-            var index = source.Edges.FindIndex(e => e.Cursor == cursor);
-            if (index < 0)
-            {
-                throw new GraphlessDBOperationException("Matching cursor not found");
-            }
-
-            var edges = source.Edges.Skip(index).ToImmutableList();
-            return new Connection<RelayEdge<T>, T>(
-                edges,
-                new PageInfo(false, false, edges.TryGetStartCursor() ?? string.Empty, edges.TryGetEndCursor() ?? string.Empty));
+            return From(source, IndexOf(source, cursor));
         }
 
+        /// <summary>
+        /// Those after the item with the cursor.
+        /// </summary>
         public static Connection<RelayEdge<T>, T> FromCursorExclusive<T>(this Connection<RelayEdge<T>, T> source, string cursor)
         {
-            if (source.Edges.Where(e => e.Cursor == cursor).Count() > 1)
-            {
-                throw new GraphlessDBOperationException("Should not be duplicate cursors");
-            }
-
-            var index = source.Edges.FindIndex(e => e.Cursor == cursor);
-            if (index < 0)
-            {
-                throw new GraphlessDBOperationException("Matching cursor not found");
-            }
-
-            var edges = source.Edges.Skip(index + 1).ToImmutableList();
-            return new Connection<RelayEdge<T>, T>(
-                edges,
-                new PageInfo(false, false, edges.TryGetStartCursor() ?? string.Empty, edges.TryGetEndCursor() ?? string.Empty));
+            return From(source, IndexOf(source, cursor) + 1);
         }
 
+        /// <summary>
+        /// The item with the cursor and those before it.
+        /// </summary>
         public static Connection<RelayEdge<T>, T> ToCursorInclusive<T>(this Connection<RelayEdge<T>, T> source, string cursor)
         {
-            if (source.Edges.Where(e => e.Cursor == cursor).Count() > 1)
-            {
-                throw new GraphlessDBOperationException("Should not be duplicate cursors");
-            }
-
-            var index = source.Edges.FindIndex(e => e.Cursor == cursor);
-            if (index < 0)
-            {
-                throw new GraphlessDBOperationException("Matching cursor not found");
-            }
-
-            var edges = source.Edges.Take(index + 1).ToImmutableList();
-            return new Connection<RelayEdge<T>, T>(
-                edges,
-                new PageInfo(false, false, edges.TryGetStartCursor() ?? string.Empty, edges.TryGetEndCursor() ?? string.Empty));
+            return To(source, IndexOf(source, cursor) + 1);
         }
 
+        /// <summary>
+        /// Those before the item with the cursor.
+        /// </summary>
         public static Connection<RelayEdge<T>, T> ToCursorExclusive<T>(this Connection<RelayEdge<T>, T> source, string cursor)
+        {
+            return To(source, IndexOf(source, cursor));
+        }
+
+        private static int IndexOf<TEdge, TNode>(Connection<TEdge, TNode> source, string cursor)
+            where TEdge : IRelayEdge<TNode>
         {
             if (source.Edges.Where(e => e.Cursor == cursor).Count() > 1)
             {
@@ -99,15 +76,34 @@ namespace GraphlessDB.Domain.Graph
             }
 
             var index = source.Edges.FindIndex(e => e.Cursor == cursor);
-            if (index < 0)
-            {
-                throw new GraphlessDBOperationException("Matching cursor not found");
-            }
+            return index < 0 ? throw new GraphlessDBOperationException("Matching cursor not found") : index;
+        }
 
-            var edges = source.Edges.Take(index).ToImmutableList();
-            return new Connection<RelayEdge<T>, T>(
+        private static Connection<TEdge, TNode> From<TEdge, TNode>(Connection<TEdge, TNode> source, int index)
+            where TEdge : IRelayEdge<TNode>
+        {
+            return ToPart(source, source.Edges.Skip(index).ToImmutableList(), false);
+        }
+
+        private static Connection<TEdge, TNode> To<TEdge, TNode>(Connection<TEdge, TNode> source, int count)
+            where TEdge : IRelayEdge<TNode>
+        {
+            return ToPart(source, source.Edges.Take(count).ToImmutableList(), true);
+        }
+
+        // Some of the edges, where any that were left out are on the next page or else the previous one
+        private static Connection<TEdge, TNode> ToPart<TEdge, TNode>(Connection<TEdge, TNode> source, ImmutableList<TEdge> edges, bool isNext)
+            where TEdge : IRelayEdge<TNode>
+        {
+            var more = GraphDecisions.AddMore(
+                More.create(source.PageInfo.HasNextPage, source.PageInfo.HasPreviousPage), isNext, edges.Count != source.Edges.Count);
+            return new Connection<TEdge, TNode>(
                 edges,
-                new PageInfo(false, false, edges.TryGetStartCursor() ?? string.Empty, edges.TryGetEndCursor() ?? string.Empty));
+                new PageInfo(
+                    more.dtor_next,
+                    more.dtor_previous,
+                    edges.Select(e => e.Cursor).FirstOrDefault() ?? string.Empty,
+                    edges.Select(e => e.Cursor).LastOrDefault() ?? string.Empty));
         }
 
 #pragma warning disable CA1720
@@ -180,21 +176,14 @@ namespace GraphlessDB.Domain.Graph
                 return source;
             }
 
-            var pagedEdges = source
-                .Edges
-                .Take(page.Count())
-                .ToImmutableList();
-
-            // What was left out is on the next page, in the direction being read
-            var more = GraphDecisions.AddMore(
-                More.create(source.PageInfo.HasNextPage, source.PageInfo.HasPreviousPage), page.First != null, true);
-            var startCursor = pagedEdges.Select(e => e.Cursor).FirstOrDefault() ?? string.Empty;
-            var endCursor = pagedEdges.Select(e => e.Cursor).LastOrDefault() ?? string.Empty;
-            return new Connection<TEdge, TNode>(
-                pagedEdges,
-                new PageInfo(more.dtor_next, more.dtor_previous, startCursor, endCursor));
+            // What is left out is on the next page, in the direction being read
+            return ToPart(source, source.Edges.Take(page.Count()).ToImmutableList(), page.First != null);
         }
 
+        /// <summary>
+        /// Those after the item with the cursor that the page starts after, or all of them if it has none. This does not
+        /// limit how many there are, which <see cref="Truncate"/> does.
+        /// </summary>
         public static Connection<TEdge, TNode> GetPagedConnection<TEdge, TNode>(this Connection<TEdge, TNode> source, ConnectionArguments? page)
             where TEdge : IRelayEdge<TNode>
             where TNode : class
@@ -209,18 +198,8 @@ namespace GraphlessDB.Domain.Graph
                 throw new NotSupportedException();
             }
 
-            var pagedEdges = source
-                .Edges
-                .Where(e => string.CompareOrdinal(e.Cursor, page.After) >= 0)
-                .ToImmutableList();
-
-            return new Connection<TEdge, TNode>(
-                pagedEdges,
-                source.PageInfo with
-                {
-                    StartCursor = pagedEdges.Select(e => e.Cursor).FirstOrDefault() ?? string.Empty,
-                    EndCursor = pagedEdges.Select(e => e.Cursor).LastOrDefault() ?? string.Empty
-                });
+            // Cursors are not in order, as they are encoded, so it is found by its place
+            return From(source, IndexOf(source, page.After!) + 1);
         }
 
         public static Connection<RelayEdge<T>, T> ToConnection<T>(this IEnumerable<RelayEdge<T>> source)

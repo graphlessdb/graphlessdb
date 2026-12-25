@@ -11,6 +11,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq;
+using System.Numerics;
 using GraphlessDB.Domain.Graph.Services;
 using GraphlessDB.Storage;
 using GraphlessDB.Tests;
@@ -184,7 +185,7 @@ namespace GraphlessDB.Domain.Graph.Tests
             EdgeKey? none = null;
             var key = keys[0];
             Assert.AreEqual("A#a#x", key.ToString());
-            Assert.AreEqual(-1, key.CompareTo(none));
+            Assert.AreEqual(1, key.CompareTo(none));
             Assert.AreEqual((false, false, false), (key.Equals(none), key.Equals((object?)none), key.Equals("A#a#x")));
             Assert.AreEqual((false, false, true), (key == none, none == key, none == default(EdgeKey)));
             Assert.AreEqual((true, true, false), (key != none, none != key, none != default(EdgeKey)));
@@ -284,10 +285,29 @@ namespace GraphlessDB.Domain.Graph.Tests
             Assert.AreEqual(Number("1.5", 0), service.GetPropertyAsString(1.5f));
             Assert.AreEqual(Number("1.5", 0), service.GetPropertyAsString(1.5));
             Assert.AreEqual(Number("1.50", 0), service.GetPropertyAsString(1.50m));
+            foreach (var twelve in new object[] { (sbyte)12, (byte)12, (ushort)12, 12u, 12ul, (Int128)12, (UInt128)12, new BigInteger(12) })
+            {
+                Assert.AreEqual(Number("12", 1), service.GetPropertyAsString(twelve), twelve.GetType().Name);
+            }
+
+            Assert.AreEqual(Number("1.5", 0), service.GetPropertyAsString((Half)1.5));
+            Assert.AreEqual(Number("600000000", 8), service.GetPropertyAsString(TimeSpan.FromMinutes(1)));
+            Assert.AreEqual(service.GetPropertyAsString(Day1), service.GetPropertyAsString(new DateTimeOffset(Day1.AddHours(2).Ticks, TimeSpan.FromHours(2))));
+            Assert.AreEqual("2024-01-02", service.GetPropertyAsString(new DateOnly(2024, 1, 2)));
+            Assert.AreEqual("13:04:05.0060000", service.GetPropertyAsString(new TimeOnly(13, 4, 5, 6)));
+            Assert.AreEqual("[1.5]", service.GetPropertyAsString(new Bracketed(1.5)));
+            Assert.AreEqual("a", service.GetPropertyAsString('a'));
+            Assert.AreEqual("00000000-0000-0000-0000-000000000000", service.GetPropertyAsString(Guid.Empty));
             Assert.AreEqual("text", service.GetPropertyAsString("text"));
             Assert.AreEqual("Friday", service.GetPropertyAsString(DayOfWeek.Friday));
             Assert.AreEqual("True", service.GetPropertyAsString(true));
             Assert.AreEqual(string.Empty, service.GetPropertyAsString(null));
+        }
+
+        // A type of the caller's own that is written differently in each language
+        private sealed record Bracketed(double Value) : IFormattable
+        {
+            public string ToString(string? format, IFormatProvider? formatProvider) => $"[{Value.ToString(format, formatProvider)}]";
         }
 
         // The exact text, for each layout: digits only, zeros added, a point among them or before them, and one digit before it
@@ -397,7 +417,6 @@ namespace GraphlessDB.Domain.Graph.Tests
             Assert.AreEqual(2, factory.GetHasEdgePropRDFTriples(UserLikesUserEdge.New(user, user)).Count);
             Assert.AreEqual(0, factory.GetHasEdgePropRDFTriples(UserLikesUserEdge.New(user, user) with { LikesUsername = null! }).Count);
 
-            // The ids in hadOut are the other way round from those in out. PLAN.md asks whether to change what is stored.
             var gone = edge with { DeletedAt = Day2 };
             var goneText = serializer.SerializeEdge(gone, typeof(UserOwnsCarEdge));
             const string times = "#2024-01-02 03:04:05.0000000Z#2024-01-02 03:04:05.0000001Z";
@@ -405,7 +424,7 @@ namespace GraphlessDB.Domain.Graph.Tests
                 new[]
                 {
                     new RDFTriple(u, $"app#hadIn#User#UserOwnsCarEdge#{u}#{car.Id}{times}", " ", goneText, p, null),
-                    new RDFTriple(car.Id, $"app#hadOut#Car#UserOwnsCarEdge#{car.Id}#{u}{times}", " ", goneText, "p-" + car.Id, null),
+                    new RDFTriple(car.Id, $"app#hadOut#Car#UserOwnsCarEdge#{u}#{car.Id}{times}", " ", goneText, "p-" + car.Id, null),
                 },
                 factory.GetHadEdgeRDFTriples(gone));
 
@@ -568,17 +587,26 @@ namespace GraphlessDB.Domain.Graph.Tests
         public void EveryPartOfAConnectionIsTaken()
         {
             var all = Letters("abcd");
-            Assert.AreEqual(("abcd a-d", "cd c-d", "d d-d"), (Show(all.FromCursorInclusive("a")), Show(all.FromCursorInclusive("c")), Show(all.FromCursorInclusive("d"))));
-            Assert.AreEqual(("bcd b-d", "d d-d", " -"), (Show(all.FromCursorExclusive("a")), Show(all.FromCursorExclusive("c")), Show(all.FromCursorExclusive("d"))));
-            Assert.AreEqual(("a a-a", "abc a-c", "abcd a-d"), (Show(all.ToCursorInclusive("a")), Show(all.ToCursorInclusive("c")), Show(all.ToCursorInclusive("d"))));
-            Assert.AreEqual((" -", "ab a-b", "abc a-c"), (Show(all.ToCursorExclusive("a")), Show(all.ToCursorExclusive("c")), Show(all.ToCursorExclusive("d"))));
+            Assert.AreEqual(("abcd a-d", "cd c-d previous", "d d-d previous"), (Show(all.FromCursorInclusive("a")), Show(all.FromCursorInclusive("c")), Show(all.FromCursorInclusive("d"))));
+            Assert.AreEqual(("bcd b-d previous", "d d-d previous", " - previous"), (Show(all.FromCursorExclusive("a")), Show(all.FromCursorExclusive("c")), Show(all.FromCursorExclusive("d"))));
+            Assert.AreEqual(("a a-a next", "abc a-c next", "abcd a-d"), (Show(all.ToCursorInclusive("a")), Show(all.ToCursorInclusive("c")), Show(all.ToCursorInclusive("d"))));
+            Assert.AreEqual((" - next", "ab a-b next", "abc a-c next"), (Show(all.ToCursorExclusive("a")), Show(all.ToCursorExclusive("c")), Show(all.ToCursorExclusive("d"))));
             foreach (var (page, cursor) in new[] { (all, "x"), (Letters("aba"), "a") })
             {
                 Assert.ThrowsException<GraphlessDBOperationException>(() => page.FromCursorInclusive(cursor));
                 Assert.ThrowsException<GraphlessDBOperationException>(() => page.FromCursorExclusive(cursor));
                 Assert.ThrowsException<GraphlessDBOperationException>(() => page.ToCursorInclusive(cursor));
                 Assert.ThrowsException<GraphlessDBOperationException>(() => page.ToCursorExclusive(cursor));
+                Assert.ThrowsException<GraphlessDBOperationException>(() => page.GetPagedConnection(ConnectionArguments.GetFirst(1, cursor)));
             }
+
+            // Its cursors can be those of rows whose nodes have been deleted, so they are kept if nothing is left out
+            var wider = Letters("ab") with { PageInfo = new PageInfo(true, false, "0", "z") };
+            Assert.AreSame(wider, wider.Truncate(ConnectionArguments.GetFirst(2)));
+            Assert.AreSame(wider, wider.Truncate(ConnectionArguments.GetFirst(3)));
+
+            // Cursors are not in order, as they are encoded
+            Assert.AreEqual("ac a-c previous", Show(Letters("dbac").GetPagedConnection(ConnectionArguments.GetFirst(1, "b"))));
 
             foreach (var (next, previous) in new[] { (false, false), (false, true), (true, false), (true, true) })
             {
@@ -609,13 +637,18 @@ namespace GraphlessDB.Domain.Graph.Tests
                 Assert.AreEqual("ab a-b" + flags, Show(two.GetPagedConnection(ConnectionArguments.GetFirst(1))));
                 Assert.AreEqual("ab a-b" + flags, Show(two.GetPagedConnection(ConnectionArguments.GetFirst(1, " "))));
                 Assert.AreEqual("ab a-b" + flags, Show(two.GetPagedConnection(ConnectionArguments.GetLast(1, " "))));
-                Assert.AreEqual("b b-b" + flags, Show(two.GetPagedConnection(ConnectionArguments.GetFirst(1, "b"))));
-                Assert.AreEqual(" -" + flags, Show(two.GetPagedConnection(ConnectionArguments.GetFirst(1, "c"))));
+                Assert.AreEqual("b b-b previous" + (next ? " next" : ""), Show(two.GetPagedConnection(ConnectionArguments.GetFirst(1, "a"))));
+                Assert.AreEqual(" - previous" + (next ? " next" : ""), Show(two.GetPagedConnection(ConnectionArguments.GetFirst(1, "b"))));
+
+                // What there was already is kept
+                Assert.AreEqual(("ab a-b" + flags, "ab a-b" + flags), (Show(two.FromCursorInclusive("a")), Show(two.ToCursorInclusive("b"))));
+                Assert.AreEqual("b b-b previous" + (next ? " next" : ""), Show(two.FromCursorExclusive("a")));
+                Assert.AreEqual("a a-a" + (previous ? " previous" : "") + " next", Show(two.ToCursorExclusive("b")));
                 Assert.ThrowsException<NotSupportedException>(() => two.GetPagedConnection(ConnectionArguments.GetLast(1, "b")));
             }
 
             var three = Letters("abc");
-            Assert.AreEqual(("ab a-b next", "bc b-c"), (Show(three.Truncate(ConnectionArguments.GetFirst(2))), Show(three.GetPagedConnection(ConnectionArguments.GetFirst(1, "b")))));
+            Assert.AreEqual(("ab a-b next", "c c-c previous"), (Show(three.Truncate(ConnectionArguments.GetFirst(2))), Show(three.GetPagedConnection(ConnectionArguments.GetFirst(1, "b")))));
             foreach (var page in new[] { ConnectionArguments.GetFirst(1), ConnectionArguments.GetFirst(1, " "), ConnectionArguments.GetLast(1), ConnectionArguments.GetLast(1, " ") })
             {
                 Assert.AreSame(three, three.GetPagedConnection(page));

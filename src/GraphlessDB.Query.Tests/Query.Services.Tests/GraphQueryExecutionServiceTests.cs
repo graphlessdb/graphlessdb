@@ -525,7 +525,7 @@ namespace GraphlessDB.Query.Services.Tests
         }
 
         [TestMethod]
-        public async Task MutateAsyncThrowsOperationExceptionWhenCancelledWithoutException()
+        public async Task MutateAsyncThrowsOperationCanceledExceptionWhenCancelledWithoutException()
         {
             var cancellationTokenSource = new CancellationTokenSource();
             var cancellationToken = cancellationTokenSource.Token;
@@ -556,14 +556,18 @@ namespace GraphlessDB.Query.Services.Tests
 
             cancellationTokenSource.Cancel();
 
-            await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(async () =>
+            // As .NET code expects, and with the token, so that a caller can tell that it was their own
+            var tries = 0;
+            var error = await Assert.ThrowsExceptionAsync<OperationCanceledException>(async () =>
             {
                 await executionService.MutateAsync(async () =>
                 {
+                    tries++;
                     await Task.CompletedTask;
                     return true;
                 }, cancellationToken);
             });
+            Assert.AreEqual((0, cancellationToken), (tries, error.CancellationToken));
         }
     }
 }

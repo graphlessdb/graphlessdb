@@ -74,10 +74,10 @@ module QueryDecision {
   predicate IsAbove(comparison: int) { comparison > 0 }
 
   // What is done before each try of a mutation, which has taken some time already
-  datatype MutationStep = TryMutation | ThrowLastError | ThrowMutationFailed | ThrowTimeout
+  datatype MutationStep = TryMutation | ThrowLastError | ThrowCancelled | ThrowTimeout
 
   function NextMutationStep(isCancelled: bool, hasFailed: bool, time: int, maxTime: int): MutationStep {
-    if isCancelled then (if hasFailed then ThrowLastError else ThrowMutationFailed)
+    if isCancelled then (if hasFailed then ThrowLastError else ThrowCancelled)
     else if time > maxTime then ThrowTimeout
     else TryMutation
   }
