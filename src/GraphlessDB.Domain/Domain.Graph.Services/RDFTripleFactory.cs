@@ -180,7 +180,7 @@ namespace GraphlessDB.Domain.Graph.Services
             var json = entitySerializer.SerializeEdge(edge, edge.GetType());
             return new RDFTriple(
                 edge.OutId,
-                new HadOutEdge(options.GraphName, GlobalId.Parse(edge.OutId).TypeName, edge.GetType().Name, edge.OutId, edge.InId, edge.CreatedAt, edge.DeletedAt).ToString(),
+                new HadOutEdge(options.GraphName, GlobalId.Parse(edge.OutId).TypeName, edge.GetType().Name, edge.InId, edge.OutId, edge.CreatedAt, edge.DeletedAt).ToString(),
                 " ",
                 json,
                 partitionMapper.GetPartition(edge.OutId),

@@ -24,8 +24,8 @@ GraphlessDB.Domain/Domain.Graph.Services/GraphCursorSerializationService.cs,f09f
 GraphlessDB.Domain/Domain.Graph.Services/GraphEntitySerializationService.cs,475cb6665b4c,2,0,0
 GraphlessDB.Domain/Domain.Graph.Services/GraphPartitionService.cs,f2edb270fcbe,16,0,0
 GraphlessDB.Domain/Domain.Graph.Services/GraphQueryServiceExtensions.cs,dd3d07153993,6,0,0
-GraphlessDB.Domain/Domain.Graph.Services/GraphSerializationService.cs,c569f5ae0687,9,0,0
-GraphlessDB.Domain/Domain.Graph.Services/RDFTripleFactory.cs,a5db142ba907,28,0,0
+GraphlessDB.Domain/Domain.Graph.Services/GraphSerializationService.cs,ddad7e3b524f,16,0,0
+GraphlessDB.Domain/Domain.Graph.Services/RDFTripleFactory.cs,3720bbe5b144,28,0,0
 GraphlessDB.Domain/Domain.Graph.Services/RDFTripleGraphQueryService.cs,6a6a27ff5af8,296,2,0
 GraphlessDB.Domain/Domain.Graph.Services/RowPages.cs,8060e81ed844,31,2,0
 GraphlessDB.Domain/Domain.Graph.Services/SortableDecimalString.cs,92ff93638878,0,0,0
@@ -37,9 +37,9 @@ GraphlessDB.Domain/Domain.Graph.Services/SortableNumber.cs,710646c69818,61,7,0
 GraphlessDB.Domain/Domain.Graph.Services/SortableSingleString.cs,bacd88e4f1b2,0,0,0
 GraphlessDB.Domain/Domain.Graph/ConnectionArguments.cs,5750fcc0064f,23,0,0
 GraphlessDB.Domain/Domain.Graph/ConnectionArgumentsExtensions.cs,3a6b05d41162,11,0,0
-GraphlessDB.Domain/Domain.Graph/ConnectionExtensions.cs,4800d024e8c5,118,0,0
+GraphlessDB.Domain/Domain.Graph/ConnectionExtensions.cs,6f03b093201b,44,0,0
 GraphlessDB.Domain/Domain.Graph/CursorExtensions.cs,747455b05c24,9,0,0
-GraphlessDB.Domain/Domain.Graph/EdgeKey.cs,03691e4ac5df,40,0,0
+GraphlessDB.Domain/Domain.Graph/EdgeKey.cs,c958646a522c,40,0,0
 GraphlessDB.Domain/Domain.Graph/EntityExtensions.cs,343415af3c07,3,0,0
 GraphlessDB.Domain/Domain.Graph/GlobalId.cs,4122d4547f69,6,0,0
 GraphlessDB.Domain/Domain.Graph/HadInEdge.cs,82f09b78093b,28,0,0
@@ -59,7 +59,7 @@ GraphlessDB.Query/Query.Services/GraphEdgeFilterService.cs,f0833dd94a5d,61,0,0
 GraphlessDB.Query/Query.Services/GraphExecutionContextExtensions.cs,c21b380c4d48,8,0,0
 GraphlessDB.Query/Query.Services/GraphHouseKeepingService.cs,ac900c2dab22,1,0,0
 GraphlessDB.Query/Query.Services/GraphNodeFilterService.cs,6b3bf853de8b,140,1,0
-GraphlessDB.Query/Query.Services/GraphQueryExecutionService.cs,8aeef1fbbf9d,92,2,0
+GraphlessDB.Query/Query.Services/GraphQueryExecutionService.cs,239eddd162b9,92,2,0
 GraphlessDB.Query/Query.Services/QuerySources.cs,5e06622ff269,189,2,0
 GraphlessDB.Query/Query.Services/QueryStart.cs,6e9895957cd2,4,0,0
 GraphlessDB.Query/Query.Services/ValueFilterItemExtensions.cs,2968321a1f60,7,0,0

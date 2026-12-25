@@ -24,7 +24,8 @@ namespace GraphlessDB.Domain.Graph
         {
             if (other == null)
             {
-                return -1;
+                // As everything in .NET sorts after null
+                return 1;
             }
 
             return TextDecisions.CompareInTurn(

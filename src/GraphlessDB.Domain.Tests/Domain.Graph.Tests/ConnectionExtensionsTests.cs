@@ -855,10 +855,9 @@ namespace GraphlessDB.Domain.Graph.Tests
 
             // Assert
             Assert.IsNotNull(result);
-            Assert.AreEqual(3, result.Edges.Count);
-            Assert.AreEqual("cursor1", result.Edges[0].Cursor);
-            Assert.AreEqual("cursor2", result.Edges[1].Cursor);
-            Assert.AreEqual("cursor3", result.Edges[2].Cursor);
+            Assert.AreEqual(2, result.Edges.Count);
+            Assert.AreEqual("cursor2", result.Edges[0].Cursor);
+            Assert.AreEqual("cursor3", result.Edges[1].Cursor);
         }
 
         [TestMethod]
@@ -911,7 +910,7 @@ namespace GraphlessDB.Domain.Graph.Tests
 
             // Assert
             Assert.IsNotNull(result);
-            Assert.AreEqual("cursor1", result.PageInfo.StartCursor);
+            Assert.AreEqual("cursor2", result.PageInfo.StartCursor);
             Assert.AreEqual("cursor3", result.PageInfo.EndCursor);
         }
 

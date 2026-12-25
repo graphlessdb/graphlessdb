@@ -10,6 +10,7 @@ using System;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq;
+using System.Numerics;
 using GraphlessDB.Domain.Graph.Services;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -108,6 +109,57 @@ namespace GraphlessDB.Domain.Graph.Tests
             CheckOrder(Create(() => new decimal(random.Next(), random.Next() >> random.Next(31), random.Next() >> random.Next(31), random.Next(2) == 0, (byte)random.Next(29))));
 
             static T[] Create<T>(Func<T> next) => Enumerable.Range(0, 5000).Select(_ => next()).Distinct().Order().ToArray();
+        }
+
+        // Each language writes some of these differently, and the same text must be stored whichever it is
+        [TestMethod]
+        [DataRow("en-US")]
+        [DataRow("de-DE")]
+        [DataRow("sv-SE")]
+        [DataRow("ar-SA")]
+        public void Bug154EveryValueSortsInOrderInEveryLanguage(string language)
+        {
+            var before = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = new CultureInfo(language);
+                var start = new DateTimeOffset(2024, 1, 31, 23, 0, 0, TimeSpan.Zero);
+                CheckText(start, start.AddHours(2).ToOffset(TimeSpan.FromHours(-8)), start.AddDays(300), start.AddYears(10));
+                CheckText(new DateOnly(2024, 1, 31), new DateOnly(2024, 2, 1), new DateOnly(2024, 11, 1), new DateOnly(2025, 1, 1));
+                CheckText(new TimeOnly(1, 30), new TimeOnly(9, 0), new TimeOnly(10, 0), new TimeOnly(13, 0), new TimeOnly(13, 0, 0, 1));
+                CheckText(TimeSpan.FromDays(-10), TimeSpan.FromDays(-9), TimeSpan.Zero, TimeSpan.FromHours(23), TimeSpan.FromDays(9), TimeSpan.FromDays(10));
+                CheckText<sbyte>(-100, -9, 0, 9, 10);
+                CheckText<byte>(0, 9, 10, 200);
+                CheckText<ushort>(0, 9, 10, 60000);
+                CheckText(0u, 9u, 10u, uint.MaxValue);
+                CheckText(0ul, 9ul, 10ul, ulong.MaxValue);
+                CheckText<Int128>(-10, -9, 0, 9, 10);
+                CheckText<UInt128>(0, 9, 10);
+                CheckText<BigInteger>(-10, -9, 0, 9, 10, BigInteger.Pow(10, 40));
+                CheckText((Half)(-1.5), (Half)(-1), (Half)0, (Half)0.5, (Half)9, (Half)10);
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = before;
+            }
+
+            static void CheckText<T>(params T[] values)
+            {
+                var service = new GraphSerializationService();
+                var stored = values.Select(v => service.GetPropertyAsString(v)).ToList();
+                CollectionAssert.AreEqual(stored.Distinct().Order(StringComparer.Ordinal).ToList(), stored, $"{typeof(T).Name}: {string.Join(", ", stored)}");
+                using var _ = new InvariantLanguage();
+                CollectionAssert.AreEqual(values.Select(v => service.GetPropertyAsString(v)).ToList(), stored, typeof(T).Name);
+            }
+        }
+
+        private sealed class InvariantLanguage : IDisposable
+        {
+            private readonly CultureInfo _before = CultureInfo.CurrentCulture;
+
+            public InvariantLanguage() => CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+
+            public void Dispose() => CultureInfo.CurrentCulture = _before;
         }
 
         // Changing how a number is stored means that rows already stored are not found

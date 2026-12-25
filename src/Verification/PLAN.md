@@ -20,7 +20,8 @@ Every file that is not Trusted also has faults put in it on purpose, on every br
 a Tested file, those that the ledger names. `FAULTS.csv` has the totals, and which version of the file they are for. The few faults that change nothing are in
 `utils/faults/harmless.csv`, with the reason. `BASELINE.json` makes sure that none of this gets weaker.
 
-**2026-12-25:** 4,707 faults were tried in the 91 Tested and 49 Modelled files. 4,656 are caught, 51 are harmless and none are missed. For the Modelled files this
+**2026-12-25:** 4,707 faults were tried in the 91 Tested and 49 Modelled files. 4,656 are caught, 51 are harmless and none are missed. There are 4,640 since bugs 154 to 158 were
+fixed, which made the code shorter, and still none are missed. For the Modelled files this
 found bug 153, and checks that could never change a result, which were removed. The one Proved file is generated, so `utils/run-verification.sh --check`
 refuses any change to it. That was shown with a fault in each of its 11 modules. The tests alone do not protect it: they notice 839 of 2,369 faults, and the others were
 not looked at one by one.
@@ -60,17 +61,7 @@ was generated. `utils/check-ledger.py` prints the current totals.
 
 ## Questions for the owner
 
-These need a change to stored data or the public API, so nothing was changed.
-
-1. **Deleted edges:** the `hadOut` row of a deleted edge has the ids of its two nodes the other way round from `out`, `in` and `hadIn`. Nothing in the
-   library reads these rows. Should new rows be written the right way round, although those already stored would differ?
-2. **Values as text:** `GraphSerializationService` writes some types, such as `DateTimeOffset`, `uint` and `byte`, with `ToString()`. That depends on the
-   computer's language settings and does not sort in order. Found by reading, not reproduced. Should they be written as sortable text, or refused?
-3. **Making connections from lists:** `ConnectionExtensions.FromCursor*` and `ToCursor*` say that there is no other page even when there is, and
-   `GetPagedConnection` includes the item that it should start after. Nothing in the library uses them, and existing tests expect it. Change or remove them?
-4. **Sorting edge keys:** `EdgeKey.CompareTo(null)` is -1, so that null sorts last. .NET expects null first. An existing test expects -1. Change it?
-5. **Cancelled mutations:** `MutateAsync` with a token that is already cancelled throws `GraphlessDBOperationException`, where .NET code would expect
-   `OperationCanceledException`. An existing test expects it. If it is cancelled after an error, it throws that error. Change it?
+None are open. The five asked before were answered on 2026-12-25, and are fixed as bugs 154 to 158 in `BUGS.md`.
 
 ## Goal 1: Dafny
 

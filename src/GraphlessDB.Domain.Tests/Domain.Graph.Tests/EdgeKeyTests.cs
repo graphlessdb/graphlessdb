@@ -42,10 +42,10 @@ namespace GraphlessDB.Domain.Graph.Tests
         #region CompareTo Tests
 
         [TestMethod]
-        public void CompareToReturnsNegativeOneWhenOtherIsNull()
+        public void CompareToReturnsOneWhenOtherIsNull()
         {
             var edgeKey = new EdgeKey("type1", "in1", "out1");
-            Assert.AreEqual(-1, edgeKey.CompareTo(null));
+            Assert.AreEqual(1, edgeKey.CompareTo(null));
         }
 
         [TestMethod]

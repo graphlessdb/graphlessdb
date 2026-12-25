@@ -17,7 +17,6 @@ using System.Threading.Tasks;
 using GraphlessDB.Collections;
 using GraphlessDB.Domain.Graph;
 using GraphlessDB.Domain.Graph.Services;
-using GraphlessDB.Storage;
 using GraphlessDB.Verified.QueryDecision;
 using Microsoft.Extensions.Logging;
 using QueryDecisions = GraphlessDB.Verified.QueryDecision.__default;
@@ -183,9 +182,9 @@ namespace GraphlessDB.Query.Services
                     throw lastException!;
                 }
 
-                if (step.is_ThrowMutationFailed)
+                if (step.is_ThrowCancelled)
                 {
-                    throw new GraphlessDBOperationException("Graph mutation failed");
+                    throw new OperationCanceledException(cancellationToken);
                 }
 
                 if (step.is_ThrowTimeout)
