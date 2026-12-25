@@ -18,7 +18,7 @@ namespace GraphlessDB.Storage.Services
     /// </summary>
     public sealed class OneAtATime : IDisposable
     {
-        private readonly SemaphoreSlim _semaphore = new(1, 1);
+        private readonly SemaphoreSlim _semaphore = new(1);
         private readonly AsyncLocal<object?> _caller = new();
         private volatile object? _running;
 

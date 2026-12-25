@@ -50,30 +50,35 @@ namespace GraphlessDB.Storage.Services.FileBased
         public Task<GetRDFTriplesResponse> GetRDFTriplesAsync(
             GetRDFTriplesRequest request, CancellationToken cancellationToken)
         {
+            request = request.ToWellFormed();
             return Task.FromResult(Load().Get(request));
         }
 
         public Task<ScanRDFTriplesResponse> ScanRDFTriplesAsync(
             ScanRDFTriplesRequest request, CancellationToken cancellationToken)
         {
+            request = request.ToWellFormed();
             return Task.FromResult(Load().Scan(request, cancellationToken));
         }
 
         public Task<QueryRDFTriplesResponse> QueryRDFTriplesAsync(
             QueryRDFTriplesRequest request, CancellationToken cancellationToken)
         {
+            request = request.ToWellFormed();
             return Task.FromResult(Load().Query(request, cancellationToken));
         }
 
         public Task<QueryRDFTriplesResponse> QueryRDFTriplesByPartitionAndPredicateAsync(
             QueryRDFTriplesByPartitionAndPredicateRequest request, CancellationToken cancellationToken)
         {
+            request = request.ToWellFormed();
             return Task.FromResult(Load().Query(request, cancellationToken));
         }
 
         public Task<WriteRDFTriplesResponse> WriteRDFTriplesAsync(
             WriteRDFTriplesRequest request, CancellationToken cancellationToken)
         {
+            request = request.ToWellFormed();
             lock (_locker)
             {
                 Save(Load().Write(request));

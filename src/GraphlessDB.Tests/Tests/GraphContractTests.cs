@@ -38,6 +38,9 @@ namespace GraphlessDB.Tests
         // What to do when a write has read what it needs
         private Action? _beforeWrite;
 
+        // What to do after each of the next reads of these types. The requests that it makes are not counted.
+        private ImmutableList<(Type Request, Func<Task> RunAsync)> _afterReads = [];
+
         // The most rows that a query for one node returns
         private int _pageLimit = int.MaxValue;
 
@@ -237,6 +240,38 @@ namespace GraphlessDB.Tests
                     new(nameof(User), Likes, Nodes(hub), null, new EdgeFilterArguments(nameof(UserLikesUserEdge.LikesUsername), propertyOperator, value), ConnectionArguments.GetFirst(50), true), Token));
                 Assert.AreEqual(expected.Length == 0 ? 0 : expected.Split(',').Length, edges.Connection.Edges.Count, $"Edges {propertyOperator} {value[120..]}");
             }
+        }
+
+        // It used to read on from the cursor, in the wrong direction
+        [TestMethod]
+        public async Task Bug147CursorForTheOtherDirectionIsRefused()
+        {
+            var services = CreateServices();
+            for (var i = 0; i < 5; i++)
+            {
+                await PutAsync(services, NewUser($"name{i}", $"id{i}"));
+            }
+
+            Task<string> ReadAsync(ConnectionArguments page) => RunAsync(
+                services, async g => Show((await g.GetConnectionByTypeAsync(new(nameof(User), page, true), Token)).Connection.Edges));
+            var cursor = (await RunAsync(services, g => g.GetConnectionByTypeAsync(new(nameof(User), ConnectionArguments.GetFirst(3), true), Token))).Connection.PageInfo.EndCursor;
+            Assert.AreEqual("name3,name4", await ReadAsync(new ConnectionArguments(first: 2, after: cursor)));
+            Assert.AreEqual("name1,name0", await ReadAsync(new ConnectionArguments(last: 2, before: cursor)));
+            Assert.AreEqual("name3,name4", await ReadAsync(new ConnectionArguments(first: int.MaxValue, after: cursor)));
+            Assert.AreEqual(string.Empty, await ReadAsync(ConnectionArguments.GetFirst(0)));
+            var wrong = new List<string>();
+            foreach (var page in new Func<ConnectionArguments>[] { () => new(first: 2, before: cursor), () => new(last: 2, after: cursor), () => new(first: -1), () => new(last: -2) })
+            {
+                try
+                {
+                    wrong.Add(await ReadAsync(page()));
+                }
+                catch (ArgumentException)
+                {
+                }
+            }
+
+            Assert.AreEqual(string.Empty, string.Join(" and ", wrong));
         }
 
         [TestMethod]
@@ -530,6 +565,51 @@ namespace GraphlessDB.Tests
             var edges = await RunAsync(services, g => g.GetInToEdgeConnectionAsync(
                 new(nameof(User), Likes, Nodes(a), null, new EdgeFilterArguments(nameof(UserLikesUserEdge.LikesUsername), PropertyOperator.Equals, "abc"), ConnectionArguments.GetFirst(5), true), Token));
             Assert.AreEqual(1, edges.Connection.Edges.Count);
+        }
+
+        // The edge is created after the call has found that it is not there, and before the call writes
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public async Task Bug149EdgeThatWasNotThereIsNotChanged(bool isDelete)
+        {
+            var services = CreateServices();
+            var (a, b) = (NewUser("a"), NewUser("b"));
+            var edge = UserLikesUserEdge.New(a, b);
+            await PutAsync(services, a, b);
+
+            var changed = edge with { LikedByUsername = "changed", UpdatedAt = edge.CreatedAt.AddSeconds(1) };
+            _afterReads = [(typeof(GetRDFTriplesRequest), () => PutWithoutChecksAsync(services, edge))];
+            await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(() =>
+                PutWithoutChecksAsync(services, isDelete ? changed with { DeletedAt = changed.UpdatedAt } : changed));
+
+            Assert.IsTrue(_afterReads.IsEmpty);
+            var rows = (await CurrentRowsAsync(services, a.Id)).Where(p => p.Contains($"#{nameof(UserLikesUserEdge.LikedByUsername)}#", StringComparison.Ordinal));
+            Assert.AreEqual("a", string.Join(",", rows.Select(p => HasInEdgeProp.Parse(p).PropertyValue)));
+        }
+
+        // The node is found by its old name, then has another, and then has the old one again. Its row is there both times.
+        [TestMethod]
+        public async Task Bug150NodeIsNotFoundByAValueThatItDoesNotHave()
+        {
+            var services = CreateServices();
+            var a = NewUser("a");
+            await PutAsync(services, a);
+            var other = a.Update() with { Username = "other" };
+            var again = other.Update() with { Username = "a" };
+
+            _afterReads =
+            [
+                (typeof(QueryRDFTriplesByPartitionAndPredicateRequest), () => PutAsync(services, other)),
+                (typeof(GetRDFTriplesRequest), () => PutAsync(services, again)),
+            ];
+            var response = await RunAsync(services, g => g.GetConnectionByTypePropertyNameAndValueAsync(
+                new(nameof(User), Username, PropertyOperator.Equals, "a", false, ConnectionArguments.GetFirst(10), true), Token));
+
+            Assert.IsTrue(_afterReads.IsEmpty);
+            var node = (User)response.Connection.Edges.Single().Node;
+            Assert.AreEqual("a", node.Username);
+            Assert.AreEqual(again.Version.NodeVersion, node.Version.NodeVersion);
         }
 
         [TestMethod]
@@ -848,9 +928,23 @@ namespace GraphlessDB.Tests
 
         private sealed class PausingStore(GraphContractTests tests, IRDFTripleStore store) : IRDFTripleStore
         {
+            private async Task<T> ThenAsync<T>(object request, Task<T> task)
+            {
+                var response = await task;
+                var after = tests._afterReads;
+                if (!after.IsEmpty && after[0].Request == request.GetType())
+                {
+                    tests._afterReads = [];
+                    await after[0].RunAsync();
+                    tests._afterReads = after.RemoveAt(0);
+                }
+
+                return response;
+            }
+
             public Task<GetRDFTriplesResponse> GetRDFTriplesAsync(GetRDFTriplesRequest request, CancellationToken cancellationToken)
             {
-                return store.GetRDFTriplesAsync(request, cancellationToken);
+                return ThenAsync(request, store.GetRDFTriplesAsync(request, cancellationToken));
             }
 
             public Task<ScanRDFTriplesResponse> ScanRDFTriplesAsync(ScanRDFTriplesRequest request, CancellationToken cancellationToken)
@@ -860,12 +954,12 @@ namespace GraphlessDB.Tests
 
             public Task<QueryRDFTriplesResponse> QueryRDFTriplesAsync(QueryRDFTriplesRequest request, CancellationToken cancellationToken)
             {
-                return store.QueryRDFTriplesAsync(request with { Limit = Math.Min(request.Limit, tests._pageLimit) }, cancellationToken);
+                return ThenAsync(request, store.QueryRDFTriplesAsync(request with { Limit = Math.Min(request.Limit, tests._pageLimit) }, cancellationToken));
             }
 
             public Task<QueryRDFTriplesResponse> QueryRDFTriplesByPartitionAndPredicateAsync(QueryRDFTriplesByPartitionAndPredicateRequest request, CancellationToken cancellationToken)
             {
-                return store.QueryRDFTriplesByPartitionAndPredicateAsync(request, cancellationToken);
+                return ThenAsync(request, store.QueryRDFTriplesByPartitionAndPredicateAsync(request, cancellationToken));
             }
 
             public Task RunHouseKeepingAsync(CancellationToken cancellationToken)

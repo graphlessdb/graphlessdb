@@ -8,7 +8,7 @@ REPO_ROOT="$(dirname "$SCRIPT_DIR")"
 BUILD_DIR="$(mktemp -d)"
 trap 'rm -rf "$BUILD_DIR"' EXIT
 
-SHIPPED=(LockDecision.dfy ReadDecision.dfy RequestDecision.dfy ExpressionDecision.dfy StoreDecision.dfy GraphDecision.dfy QueryDecision.dfy CollectionDecision.dfy TransactionDecision.dfy ProjectionDecision.dfy)
+SHIPPED=(LockDecision.dfy ReadDecision.dfy RequestDecision.dfy ExpressionDecision.dfy StoreDecision.dfy GraphDecision.dfy QueryDecision.dfy CollectionDecision.dfy TransactionDecision.dfy ProjectionDecision.dfy TextDecision.dfy)
 GENERATED=GraphlessDB.Verified/Generated/Decisions.g.cs
 TABLE=Verification/ReleaseDecisions.csv
 
@@ -17,7 +17,8 @@ export DOTNET_ROLL_FORWARD=Major
 
 cd "$REPO_ROOT/src"
 dotnet tool restore >/dev/null
-dotnet dafny verify Verification/*.dfy --verification-time-limit 60
+dotnet dafny verify Verification/*.dfy --verification-time-limit 60 | tee "$BUILD_DIR/verify.log"
+"$SCRIPT_DIR/check-ledger.py" --at-least proofs "$(sed -nE 's/.* ([0-9]+) verified, 0 errors.*/\1/p' "$BUILD_DIR/verify.log")"
 
 # The code that ships. The arguments, which Dafny records in it, are left out
 # because they include a temporary path.

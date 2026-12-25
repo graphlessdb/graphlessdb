@@ -8,6 +8,7 @@
 
 using System;
 using System.Globalization;
+using TextDecisions = GraphlessDB.Verified.TextDecision.__default;
 
 namespace GraphlessDB.Domain.Graph
 {
@@ -56,7 +57,7 @@ namespace GraphlessDB.Domain.Graph
         public static HasBlob Parse(string value)
         {
             var parts = value.Split('#');
-            if (parts.Length != 4 || parts[1] != Name)
+            if (!TextDecisions.HasParts(parts.Length, 4, false) || parts[1] != Name)
             {
                 throw new ArgumentException("Failed to parse predicate");
             }

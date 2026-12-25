@@ -73,6 +73,15 @@ module QueryDecision {
   predicate IsAtLeast(comparison: int) { comparison >= 0 }
   predicate IsAbove(comparison: int) { comparison > 0 }
 
+  // What is done before each try of a mutation, which has taken some time already
+  datatype MutationStep = TryMutation | ThrowLastError | ThrowMutationFailed | ThrowTimeout
+
+  function NextMutationStep(isCancelled: bool, hasFailed: bool, time: int, maxTime: int): MutationStep {
+    if isCancelled then (if hasFailed then ThrowLastError else ThrowMutationFailed)
+    else if time > maxTime then ThrowTimeout
+    else TryMutation
+  }
+
   // How much to ask for at once. A page of nodes from edges needs one more, to know whether there is another page.
   function ReadSize(size: int, needsOneMore: bool, max: int): int
     requires 1 <= max

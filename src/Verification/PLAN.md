@@ -12,9 +12,18 @@ is in exactly one of these groups, and none is unclassified**:
 | Group | Meaning | Evidence |
 | --- | --- | --- |
 | **Proved** | Logic written in Dafny, with the C# generated from it | Machine-checked proof of the code that ships |
-| **Modelled** | The order of I/O calls, proved on a model | Proof of the design, plus recorded runs of the C# checked against the model |
-| **Tested** | Conversions between formats, such as JSON and the types of the AWS SDK. No requests, and any decision has moved to Dafny | A test of every case, named in the ledger. This is not proof |
+| **Modelled** | The order of I/O calls, in any of the TLA+ specifications | The specification is checked, plus recorded runs of the C# are checked against that same specification |
+| **Tested** | Code that makes no requests, such as conversions between formats, keys and counters. Any real decision has moved to Dafny | A test of every case, named in the ledger. This is not proof |
 | **Trusted** | Wiring, data types, SDK calls, and the assumptions below | Listed by name, kept free of decisions, tested |
+
+Every file that is not Trusted also has faults put in it on purpose, on every branch, by `utils/run-faults.py`. Tests must notice each of them: for
+a Tested file, those that the ledger names. `FAULTS.csv` has the totals, and which version of the file they are for. The few faults that change nothing are in
+`utils/faults/harmless.csv`, with the reason. `BASELINE.json` makes sure that none of this gets weaker.
+
+**2026-12-25:** 4,707 faults were tried in the 91 Tested and 49 Modelled files. 4,656 are caught, 51 are harmless and none are missed. For the Modelled files this
+found bug 153, and checks that could never change a result, which were removed. The one Proved file is generated, so `utils/run-verification.sh --check`
+refuses any change to it. That was shown with a fault in each of its 11 modules. The tests alone do not protect it: they notice 839 of 2,369 faults, and the others were
+not looked at one by one.
 
 The target is for no branching logic to be in the trusted group. A build check
 enforces it, and that a tested file makes no requests and names a test that exists, using `LEDGER.csv`, which assigns each source file to a group. Files not
@@ -48,6 +57,20 @@ About 20,700 lines of code, without comments, blank lines and tests:
 
 Before Phase 0, one design was proved (locking of a single item), and no shipped C#
 was generated. `utils/check-ledger.py` prints the current totals.
+
+## Questions for the owner
+
+These need a change to stored data or the public API, so nothing was changed.
+
+1. **Deleted edges:** the `hadOut` row of a deleted edge has the ids of its two nodes the other way round from `out`, `in` and `hadIn`. Nothing in the
+   library reads these rows. Should new rows be written the right way round, although those already stored would differ?
+2. **Values as text:** `GraphSerializationService` writes some types, such as `DateTimeOffset`, `uint` and `byte`, with `ToString()`. That depends on the
+   computer's language settings and does not sort in order. Found by reading, not reproduced. Should they be written as sortable text, or refused?
+3. **Making connections from lists:** `ConnectionExtensions.FromCursor*` and `ToCursor*` say that there is no other page even when there is, and
+   `GetPagedConnection` includes the item that it should start after. Nothing in the library uses them, and existing tests expect it. Change or remove them?
+4. **Sorting edge keys:** `EdgeKey.CompareTo(null)` is -1, so that null sorts last. .NET expects null first. An existing test expects -1. Change it?
+5. **Cancelled mutations:** `MutateAsync` with a token that is already cancelled throws `GraphlessDBOperationException`, where .NET code would expect
+   `OperationCanceledException`. An existing test expects it. If it is cancelled after an error, it throws that error. Change it?
 
 ## Goal 1: Dafny
 
@@ -97,6 +120,10 @@ and 14).
 - What an item is held for, and how conditions and updates are rewritten, are proved code that ships.
 - **Not proved:** that stored records read back as they were written. It is tested, in both directions, so those files are `Tested`.
 - Recorded runs of the C# were first compared with the model in T4 below. The files that make the requests are `Modelled` since then.
+- The code under them, in `DynamoDB/`, was dealt with on 2026-12-24, and bugs 140 and 141 fixed. The three files that convert values and
+  requests are `Tested`. How long to wait for a busy table, and when to give up, are proved code that ships.
+- **Not done:** `AmazonDynamoDBClientExtensions`, `AmazonDynamoDBKeyService` and `TableSchemaService` stay `Todo`. They wait for requests that
+  are not in `Transactions.tla`, so they fit no group.
 
 - Prove: all or nothing across any number of items and requests, including quick
   transactions, batching, conflicts between transactions, and housekeeping.
@@ -116,7 +143,28 @@ and 14).
 - `Cache.dfy` proves that once a write has finished, the cache returns nothing older for its items. Since T3 it allows for reads that lag.
 - **Not done:** the C# around the decisions is tested, not proved, and so is that cached queries do not go back
   in time. DynamoDB applies its writes itself, so that it does so as `StoreDecision.dfy` says is tested against
-  DynamoDB Local. So the files stay `Todo` in the ledger.
+  DynamoDB Local. So the files stay `Todo` in the ledger, apart from those below.
+- **2026-12-24:** bugs 142 to 144 are fixed. The four files that only convert requests, items and predicates are `Tested`.
+- The in-memory table, the registration of its services, the consumed capacity and the keys are `Tested` too. They make no requests, and
+  `EveryCaseTests` and the `Bug144` tests cover every case. That the parts of a key are compared in order is still decided in C#.
+- `StoreTraceTests` records the cache, and the events of the in-memory and file stores, for `ScopeCache.tla` and `Events.tla`. Each line is one
+  step of the specification. 400 runs for each seed are allowed, and all of 30 deliberate faults in the C# are caught, 20 of them by TLC and the
+  others by the tests that record. The six files are `Modelled`.
+- **Limits of those recordings:** one item, or one node, with up to 3 calls at once. Calls to the cache go on one at a time, so two threads are never
+  inside it together. Queries by partition are made but not checked, as DynamoDB cannot read their index consistently.
+- `StoreCallTraceTests` records the three stores, the integrity checker and the lookup of a table's keys, for the new `StoreCalls.tla` and
+  `KeySchemas.tla`. 480 runs for each seed are allowed. 39 deliberate faults in the C# were tried, and all are caught: 32 by TLC, and 7 by the
+  tests that record. These eight files are `Modelled` as well, including the last three of Phase 2.
+- Writing `StoreCalls.tla` found bugs 145 and 146, in the integrity checker. How many edges a node can have is now decided in `GraphDecision.dfy`.
+- **Limits of those recordings:**
+  - DynamoDB is imitated. DynamoDB Local is used only by the tests of the store, and not for the integrity checker.
+  - The in-memory and file stores make no requests, so a recording has only when each call begins and ends. TLC looks for a moment between them
+    at which it could have been done.
+  - A transaction is one request here, as `Transactions.tla` describes it. Changes to the version of a node's edges are left out.
+  - The integrity checker reads a page at a time, so it can report rows that are written while it reads. Only its requests are modelled, not
+    what it makes of the rows, which its unit tests cover. `ClearAllDataAsync` ends only once nothing else is writing.
+  - `RunHouseKeepingAsync`, the consumed capacity and errors other than being busy are tested, but not recorded.
+- Nothing in this phase is left as `Todo`.
 
 - Write one specification of `IRDFTripleStore`, and show that the in-memory, file,
   DynamoDB and cached stores all meet it. The cache's staleness is part of it.
@@ -132,8 +180,21 @@ and 14).
 - `KeyText.dfy` proves that ids and predicates read back as written, and `Numbers.dfy` that numbers sort in order as text.
 - What to write for a node, which rows change, and where a page starts and ends are proved code that ships.
 - **Assumed:** a caller has read the node it updates, ids are not used again, and random 62-bit stamps never repeat.
-- **Not done:** the C# around the decisions, and the text it writes, are tested, not proved. So is reading cursors back, which
-  is left to the JSON serializer. So the files stay `Todo` in the ledger.
+- **2026-12-24:** the 33 files that make no requests are `Tested`. How text, keys and numbers are written and compared, which partition a node is in,
+  which page arguments go together and which properties have rows are now proved code that ships (`TextDecision.dfy` and `GraphDecision.dfy`).
+- **Not proved:** the text that the C# writes, and reading cursors back, which is left to the JSON serializer. How .NET writes a number is assumed.
+- **2026-12-24, requests:** `GraphCallTraceTests` records the graph for the new `GraphCalls.tla`: puts of several nodes and edges, pages of every kind of
+  query of nodes and edges, reads and clears, with up to 3 calls at once and an index that lags. 80 runs for each seed are allowed. The three files that make requests are `Modelled`.
+  - Writing the specification found bugs 149 and 150. Before the first was fixed, it rejected all of the 80 recorded runs that it was tried on.
+  - Which kind of put it is, what to do about a missing stamp, which rows are still those of a node, and when all rows of an edge have been read are now proved code that ships.
+  - 337 faults in the C# were tried. All are caught but 4 that change nothing. `EveryRequestTests` checks exactly which requests each call makes.
+  - TLC rejects recordings of all of 8 versions of the C# that make the wrong requests, or make them in the wrong order, such as reading an edge's rows before its stamp.
+- **Limits of those recordings:**
+  - The store is an imitation that answers each request at once, and can answer reads that are not consistent, and all queries of an index, with old rows. How a store
+    divides requests, and is busy, is in `StoreCalls.tla`.
+  - TLC checks the design itself for 2 callers, with 2 nodes and 1 edge. That rows are asked for 1,000 at a time is only in the recordings.
+  - How rows are made from nodes and edges, the text of cursors, and which exception is thrown if a put has several mistakes, are tested, but not in the specification.
+- Nothing in this phase is left as `Todo`.
 
 - Prove: a write keeps nodes, edges, properties and version counters consistent; no
   edge is left without its nodes; and a stale version is always rejected.
@@ -152,8 +213,13 @@ and 14).
 - One engine that follows the proof replaces the 38 files that ran queries. When a page is full, where to go on from a
   cursor, whose turn it is in a zip, and what comparisons mean are proved code that ships.
 - **Assumed:** the graph does not change between pages.
-- **Not done:** the C# around the decisions, and the filters other than their comparisons, are tested, not proved. So the files
-  stay `Todo` in the ledger.
+- **2026-12-24:** the 12 files that make no requests are `Tested`: how queries are built, changed and looked up, and the filters.
+- **Not proved:** in those files, only what comparisons mean is proved. The rest is tested for every kind of query, result and filter.
+- **2026-12-24:** the 17 files that make requests are `Modelled`. `tla/QueryCalls.tla` describes which requests a query of any shape makes, and in what
+  order, while others change the graph. TLC checks that an item that was there all along is given, that none is given twice, and that a page says rightly
+  whether there is more. The first request is only made when the query needs it. 80 recorded runs for each seed go through every one of these files.
+- **Limits of that:** TLC checks one query at a time, on a graph of 6 nodes and edges, with 2 changes. The specification says which requests are made for a
+  filter, but not what the filter means, which `Queries.dfy` and the tests cover.
 
 - Define what each query means on a plain in-memory graph, then prove that each
   executor and filter returns the same result.
@@ -163,19 +229,46 @@ and 14).
 ### Phase 6: The rest (size 1)
 
 **Status, 2026-12-24:** the helpers are proved and the generator's output is checked. The 13 bugs found are fixed (109 to 121 in
-`BUGS.md`). The ledger is not closed.
+`BUGS.md`), and so are 151 and 152. The ledger is closed: no file is `Todo`, and none that is `Trusted` has logic.
 
 - `Trees.dfy` proves that adding nodes, edges and whole trees leaves a tree with one root, that an edge is refused only if it has to
   be, that walks and searches are exact and end, that giving nodes new keys changes nothing else, and that batches lose nothing.
 - Which edges a tree accepts, and when a batch is full, are proved code that ships.
 - `GeneratedCodeTests` compiles the generated code for every kind of entity and property, and checks each class and method in it.
-- **Not done:** closing the ledger. The C# around the proved decisions, in every phase, is tested against the same specifications
-  but not proved. It fits none of the three groups, so it stays `Todo`.
+- **2026-12-24:** the 20 files that make no requests are `Tested`. The whole text of the generated code is compared with `GeneratedCode.txt`, so
+  no change to it goes unseen, and every kind of invalid schema has a test.
+- **Not proved:** how a schema is read, what code is generated from it, and when lists, dictionaries and graphs are equal. The generator runs inside the
+  compiler and does not use the proved code.
+- **2026-12-24:** `Retry` and `GraphDBExtensions` are `Modelled`. `tla/Retries.tla` says which errors are tried again, how long it waits, and when it gives
+  up. When a mutation gives up is proved code that ships, `NextMutationStep`.
 
 - Prove the collection and tree helpers in `GraphlessDB.Core`.
 - `GraphlessDB.Analyzers` generates code at build time. Proving a Roslyn generator is
   not practical, so check its output for each entity type instead.
 - Close the ledger: nothing unclassified, no branching logic in the trusted group.
+
+## Why files stay Tested or Trusted
+
+**2026-12-24:** every `Tested` file was read again, to see whether it could be `Proved` or `Modelled`. A `Proved` file is generated from Dafny and a
+`Modelled` file makes requests, so a file that is written by hand and makes no requests can only move if all of it can be written in Dafny. None could
+be, for these reasons. The review found bugs 151 and 152.
+
+| Files | Why they stay Tested |
+| --- | --- |
+| `Utf8Text`, `GraphPartitionService`, `RDFTripleFactory`, `SortableNumber`, `ConnectionArguments`, `ConnectionExtensions`, `EdgeKey`, `HasBlob`, `HasInEdge`, `HasInEdgeProp`, `HasOutEdge`, `HasOutEdgeProp`, `HasProp`, `HasType`, `DateTimeFilterExtensions`, `StringFilterExtensions`, `ItemProjection`, `LockedExpression`, `VerifiedTransactions`, `InMemoryRDFTripleStoreTable`, `RDFTripleKey`, `RDFTripleKeyWithPartition`, `ImmutableTreeExtensions`, `EnumerableExtensions` | Their decisions already are proved code that they call. What is left converts .NET values for it, and builds the result |
+| `HadInEdge`, `HadOutEdge`, `GlobalId`, `MutationId`, `VersionedNodeKey`, `Predicate`, `CursorExtensions`, `EntityExtensions`, `NodeExtensions`, `RelayEdgeExtensions`, `ConnectionArgumentsExtensions` | They put together, split or copy keys and values, and refuse those that are missing or empty. What may be in a key is proved in `TextDecision` |
+| `SortableDecimalString`, `SortableDoubleString`, `SortableInt16String`, `SortableInt32String`, `SortableInt64String`, `SortableSingleString`, `GraphSerializationService`, `GraphEntitySerializationService`, `GraphCursorSerializationService` | They depend on how .NET writes numbers, dates and JSON, which Dafny cannot see. How numbers sort is proved, and `SortableNumber` calls it |
+| `RequestRecord`, `RequestRecordSerializer`, `AttributeValueConverter`, `ImmutableAttributeValue`, `AmazonDynamoDBRequestExtensions`, `BatchWriteItemRequestExtensions`, `CancellationReasonExtensions`, `AttributeValueFactory`, `AmazonDynamoDBRDFTripleItemService`, `WellFormedExtensions`, `WriteRDFTriplesRequestExtensions` | They copy each field between the types of the AWS SDK and the library's own, or check that text is valid and not missing. A proof would need a copy of the SDK's types, and could not check that the copy is right |
+| `Transaction`, `TransactionAssertionException` | One check that an id is not empty, and the text of an error |
+| `FluentGraphQuery`, `GraphQueryExtensions`, `GraphQueryItemExtensions`, `GraphResultExtensions`, `GraphExecutionContextExtensions`, `NodeConnectionResultExtensions`, `PageInfoExtensions`, `QueryStart` | They build queries, or find a part of a query or of its result by its .NET type. What a query means is proved in `Queries.dfy` |
+| `EnumFilter`, `EnumFilterExtensions`, `IdFilterExtensions`, `ValueFilterItemExtensions` | They look for equal values, or find a property by its name with reflection. Comparisons that sort are proved |
+| `ImmutableDictionarySequence`, `ImmutableListExtensions`, `ImmutableListSequence`, `ImmutableListSequenceExtensions`, `ImmutableEdgeList`, `ImmutableNodeList`, `ImmutableGraphExtensions`, `ImmutableStructuralEqualityComparer` | Lists and dictionaries that are equal if what they hold is, which is up to the `Equals` of any .NET type |
+| `GeneratorLogging`, `GraphSchemaExtensions`, `GraphSchemaParser`, `GraphlessDBSchemaIncrementalSourceGenerator`, and the copies of the collections in `GraphlessDB.Analyzers` | They run inside the compiler, which cannot load the proved code. The whole of what they generate is compared with a file |
+| `FileBasedRDFTripleStoreConsumedCapacity`, `InMemoryRDFTripleStoreConsumedCapacity`, `ServiceCollectionExtensions` (3 files) | Counters that are added up, and which services are registered |
+
+Every `Trusted` file was read again too. Three had logic, `EnumFilter`, `PageInfoExtensions` and the `ServiceCollectionExtensions` of the file store. They are
+`Tested` now, and `check-ledger.py` finds logic like theirs. The other 310 have none: they are data types, interfaces, exceptions, calls that
+are only passed on, and the registration of services.
 
 ## Goal 2: TLA+
 
@@ -242,7 +335,7 @@ eventually happens.
   - A batch read at an isolation level is refused by `AmazonDynamoDBWithTransactions`, on purpose. The recordings make them with the service that
     it would use, `IIsolatedGetItemService`, which the library offers on its own.
   - The code around the requests, such as events, checks of arguments, and methods that only pass a request on, is tested but not recorded.
-  - Only `Transactions.tla` is compared with recordings, not the other specifications.
+  - `IndexedReads.tla` and `Progress.tla` are not compared with recordings. The other specifications are.
 - **Assumed:** a process that is still running is not mistaken for one that has crashed, for progress only.
 
 - Total size 3. T1 and T2 come first, since they cover what the Dafny proof

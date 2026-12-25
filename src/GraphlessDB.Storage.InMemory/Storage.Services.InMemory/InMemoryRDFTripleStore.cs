@@ -37,24 +37,28 @@ namespace GraphlessDB.Storage.Services.InMemory
         public Task<GetRDFTriplesResponse> GetRDFTriplesAsync(
             GetRDFTriplesRequest request, CancellationToken cancellationToken)
         {
+            request = request.ToWellFormed();
             return Task.FromResult(GetTable(request.ConsistentRead).Get(request));
         }
 
         public Task<ScanRDFTriplesResponse> ScanRDFTriplesAsync(
             ScanRDFTriplesRequest request, CancellationToken cancellationToken)
         {
+            request = request.ToWellFormed();
             return Task.FromResult(GetTable(request.ConsistentRead).Scan(request, cancellationToken));
         }
 
         public Task<QueryRDFTriplesResponse> QueryRDFTriplesAsync(
             QueryRDFTriplesRequest request, CancellationToken cancellationToken)
         {
+            request = request.ToWellFormed();
             return Task.FromResult(GetTable(request.ConsistentRead).Query(request, cancellationToken));
         }
 
         public Task<QueryRDFTriplesResponse> QueryRDFTriplesByPartitionAndPredicateAsync(
             QueryRDFTriplesByPartitionAndPredicateRequest request, CancellationToken cancellationToken)
         {
+            request = request.ToWellFormed();
             // DynamoDB cannot read this index consistently, whatever was asked for
             return Task.FromResult(GetTable(false).Query(request, cancellationToken));
         }
@@ -62,6 +66,7 @@ namespace GraphlessDB.Storage.Services.InMemory
         public Task<WriteRDFTriplesResponse> WriteRDFTriplesAsync(
             WriteRDFTriplesRequest request, CancellationToken cancellationToken)
         {
+            request = request.ToWellFormed();
             lock (_locker)
             {
                 var tables = _tables.Add(_tables[^1].Write(request));

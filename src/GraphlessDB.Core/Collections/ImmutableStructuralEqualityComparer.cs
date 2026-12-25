@@ -38,19 +38,9 @@ namespace GraphlessDB.Collections
             };
         }
 
-        private bool Equals(IList? x, IList? y)
+        private bool Equals(IList x, IList? y)
         {
-            if (x == null && y == null)
-            {
-                return true;
-            }
-
-            if (x == null || y == null)
-            {
-                return false;
-            }
-
-            if (x.Count != y.Count)
+            if (y == null || x.Count != y.Count)
             {
                 return false;
             }
@@ -66,19 +56,9 @@ namespace GraphlessDB.Collections
             return true;
         }
 
-        private bool Equals(IDictionary? x, IDictionary? y)
+        private bool Equals(IDictionary x, IDictionary? y)
         {
-            if (x == null && y == null)
-            {
-                return true;
-            }
-
-            if (x == null || y == null)
-            {
-                return false;
-            }
-
-            if (x.Count != y.Count)
+            if (y == null || x.Count != y.Count)
             {
                 return false;
             }
@@ -115,7 +95,7 @@ namespace GraphlessDB.Collections
             {
                 hashCode ^= HashCode.Combine(
                     GetHashCode(entry.Key),
-                    entry.Value != null ? GetHashCode(entry.Value) : 0);
+                    GetHashCode(entry.Value!));
             }
 
             return hashCode;

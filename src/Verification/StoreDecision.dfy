@@ -4,7 +4,7 @@ include "LockDecision.dfy"
 // are on a page, and when to ask DynamoDB for more.
 //
 // This is shipped code: utils/run-verification.sh generates C# from it, which
-// InMemoryRDFTripleStoreTable and AmazonDynamoDBRDFTripleStore call.
+// InMemoryRDFTripleStoreTable, AmazonDynamoDBRDFTripleStore and AmazonDynamoDBClientExtensions call.
 // StoreContract.dfy proves what follows from it.
 module StoreDecision {
   import opened LockDecision
@@ -81,4 +81,12 @@ module StoreDecision {
   // Whether to read on, having found some items. One more than the limit shows that
   // there is another page.
   predicate ReadOn(found: nat, limit: nat, mayHaveMore: bool) { mayHaveMore && found <= limit }
+
+  // DynamoDB can leave part of a batch undone, for example if it is busy. Whether to ask for the rest again, and
+  // how long to wait first. Retries are numbered from 0.
+  predicate RetryRest(retry: nat) { retry < 7 }
+
+  function RetryMilliseconds(retry: nat): nat {
+    if retry == 0 then 25 else 2 * RetryMilliseconds(retry - 1)
+  }
 }

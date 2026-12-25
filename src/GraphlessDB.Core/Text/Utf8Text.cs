@@ -9,6 +9,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using TextDecisions = GraphlessDB.Verified.TextDecision.__default;
 
 namespace GraphlessDB.Text
 {
@@ -19,7 +20,7 @@ namespace GraphlessDB.Text
     {
         /// <summary>
         /// Sorts as the UTF-8 bytes would. The usual ordinal comparison does not, for characters from U+10000, which .NET
-        /// writes as two units that are less than U+E000. src/Verification/KeyText.dfy proves that Rank puts them right.
+        /// writes as two units that are less than U+E000. src/Verification/KeyText.dfy proves that this puts them right.
         /// </summary>
         public static readonly IComparer<string> Comparer = Comparer<string>.Create(Compare);
 
@@ -38,9 +39,7 @@ namespace GraphlessDB.Text
         /// </summary>
         public static string Truncate(string value, int length)
         {
-            return value.Length <= length
-                ? value
-                : value[..(char.IsHighSurrogate(value[length - 1]) ? length - 1 : length)];
+            return value[..TextDecisions.CutAt(value.Length, length, value.Length >= length && char.IsHighSurrogate(value[length - 1]))];
         }
 
         private static int Compare(string? a, string? b)
@@ -51,12 +50,12 @@ namespace GraphlessDB.Text
             }
 
             var same = a.AsSpan().CommonPrefixLength(b);
-            return same == a.Length || same == b.Length ? a.Length - b.Length : Rank(a[same]) - Rank(b[same]);
+            return TextDecisions.CompareText(a.Length, b.Length, same, UnitAt(a, same), UnitAt(b, same));
         }
 
-        private static int Rank(char unit)
+        private static ushort UnitAt(string text, int index)
         {
-            return unit < 0xd800 ? unit : unit < 0xe000 ? unit + 0x2000 : unit - 0x800;
+            return index < text.Length ? text[index] : default;
         }
     }
 }

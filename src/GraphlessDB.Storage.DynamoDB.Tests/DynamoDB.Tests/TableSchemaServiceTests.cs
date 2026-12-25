@@ -8,6 +8,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Amazon.DynamoDBv2;
@@ -161,6 +162,32 @@ namespace GraphlessDB.DynamoDB.Tests
             Assert.AreEqual(KeyType.HASH, result[0].KeyType);
             Assert.AreEqual("SK", result[1].AttributeName);
             Assert.AreEqual(KeyType.RANGE, result[1].KeyType);
+        }
+
+        [TestMethod]
+        public async Task Bug141TableCanBeNamedByItsArn()
+        {
+            var calls = 0;
+            var service = CreateService(new MockAmazonDynamoDB
+            {
+                // It accepts either, and always returns the name
+                DescribeTableAsyncFunc = (request, ct) =>
+                {
+                    calls++;
+                    return Task.FromResult(new DescribeTableResponse
+                    {
+                        Table = new TableDescription { TableName = "TestTable", KeySchema = [new KeySchemaElement("PK", KeyType.HASH)] }
+                    });
+                }
+            });
+
+            const string Arn = "arn:aws:dynamodb:eu-west-1:123456789012:table/TestTable";
+            foreach (var name in new[] { Arn, "TestTable", Arn, "TestTable" })
+            {
+                Assert.AreEqual("PK", (await service.GetTableSchemaAsync(name, CancellationToken.None)).Single().AttributeName);
+            }
+
+            Assert.AreEqual(2, calls, "Once for each");
         }
 
         [TestMethod]

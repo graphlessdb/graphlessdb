@@ -39,6 +39,7 @@ namespace GraphlessDB.Storage.Services
         public async Task<GetRDFTriplesResponse> GetRDFTriplesAsync(
             GetRDFTriplesRequest request, CancellationToken cancellationToken)
         {
+            request = request.ToWellFormed();
             // Don't attempt to check for cached items if it is a ConsistentRead
             var cacheEntriesByKey = request.ConsistentRead
                 ? ImmutableDictionary<RDFTripleKey, RDFTripleCacheEntry>.Empty
@@ -68,11 +69,6 @@ namespace GraphlessDB.Storage.Services
                 Remember(key, key, new RDFTripleCacheEntry(key, dataResponse.Items[i]), states[i], Equals);
             }
 
-            if (cacheEntriesByKey.IsEmpty)
-            {
-                return dataResponse;
-            }
-
             var nonCachedValuesByKey = dataResponse
                 .Items
                 .OfType<RDFTriple>()
@@ -89,6 +85,7 @@ namespace GraphlessDB.Storage.Services
         public Task<QueryRDFTriplesResponse> QueryRDFTriplesAsync(
             QueryRDFTriplesRequest request, CancellationToken cancellationToken)
         {
+            request = request.ToWellFormed();
             return QueryAsync(
                 request with { ConsistentRead = false, DisableInconsistentCacheRead = false },
                 request.Subject,
@@ -101,6 +98,7 @@ namespace GraphlessDB.Storage.Services
         public Task<QueryRDFTriplesResponse> QueryRDFTriplesByPartitionAndPredicateAsync(
             QueryRDFTriplesByPartitionAndPredicateRequest request, CancellationToken cancellationToken)
         {
+            request = request.ToWellFormed();
             return QueryAsync(
                 request with { ConsistentRead = false, DisableInconsistentCacheRead = false },
                 Everything,
@@ -117,6 +115,7 @@ namespace GraphlessDB.Storage.Services
         public Task<ScanRDFTriplesResponse> ScanRDFTriplesAsync(
             ScanRDFTriplesRequest request, CancellationToken cancellationToken)
         {
+            request = request.ToWellFormed();
             return QueryAsync(
                 request with { ConsistentRead = false, DisableInconsistentCacheRead = false },
                 Everything,
@@ -128,6 +127,7 @@ namespace GraphlessDB.Storage.Services
         public async Task<WriteRDFTriplesResponse> WriteRDFTriplesAsync(
             WriteRDFTriplesRequest request, CancellationToken cancellationToken)
         {
+            request = request.ToWellFormed();
             var keys = request.Items.Select(item => item.GetTableNameAndKey().Key).ToImmutableList();
             try
             {
@@ -176,7 +176,8 @@ namespace GraphlessDB.Storage.Services
         {
             lock (_locker)
             {
-                if (memoryCache.TryGetValue(cacheKey, out var cached) && cached is TValue cachedValue && isSame(cachedValue, value))
+                memoryCache.TryGetValue(cacheKey, out var cached);
+                if (cached is TValue cachedValue && isSame(cachedValue, value))
                 {
                     return;
                 }
@@ -216,7 +217,8 @@ namespace GraphlessDB.Storage.Services
 
         private RDFTripleCacheEntry? TryGet(RDFTripleKey key)
         {
-            return memoryCache.TryGetValue(key, out var value) ? value as RDFTripleCacheEntry : null;
+            memoryCache.TryGetValue(key, out var value);
+            return value as RDFTripleCacheEntry;
         }
     }
 }

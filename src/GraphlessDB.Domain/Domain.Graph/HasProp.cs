@@ -8,6 +8,7 @@
 
 using System;
 using GraphlessDB.Storage;
+using TextDecisions = GraphlessDB.Verified.TextDecision.__default;
 
 namespace GraphlessDB.Domain.Graph
 {
@@ -63,13 +64,13 @@ namespace GraphlessDB.Domain.Graph
         public static bool IsPredicate(string value)
         {
             var parts = value.Split('#');
-            return parts.Length >= 6 && parts[1] == Name;
+            return TextDecisions.HasParts(parts.Length, 5, true) && parts[1] == Name;
         }
 
         public static HasProp Parse(string value)
         {
             var parts = value.Split('#');
-            if (parts.Length < 6 || parts[1] != Name)
+            if (!TextDecisions.HasParts(parts.Length, 5, true) || parts[1] != Name)
             {
                 throw new GraphlessDBOperationException("Invalid format");
             }

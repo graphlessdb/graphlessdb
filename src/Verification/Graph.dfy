@@ -597,4 +597,16 @@ module Graph {
     history := [s0, s1, s2] + [s3];
     assert e in s3.edges && id !in s3.nodes;
   }
+
+  // What each cardinality is called is what it allows
+  lemma EdgeCountsAreChecked(count: nat)
+    ensures CheckEdgeCount(ZeroOrOne, count).Allowed? <==> 0 <= count <= 1
+    ensures CheckEdgeCount(ZeroOrMany, count).Allowed?
+    ensures CheckEdgeCount(One, count).Allowed? <==> count == 1
+    ensures CheckEdgeCount(OneOrMany, count).Allowed? <==> 1 <= count
+    // One edge more, or fewer, is in the right direction
+    ensures forall c: Cardinality :: CheckEdgeCount(c, count).TooMany? ==> count > 1
+    ensures forall c: Cardinality :: CheckEdgeCount(c, count).TooFew? ==> count == 0
+  {
+  }
 }

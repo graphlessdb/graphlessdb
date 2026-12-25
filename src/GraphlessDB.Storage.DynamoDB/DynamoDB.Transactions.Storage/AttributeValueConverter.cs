@@ -49,10 +49,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                         break;
                     case JsonTokenType.PropertyName:
                         propertyName = reader.GetString();
-                        if (propertyName == null)
-                        {
-                            throw new JsonException();
-                        }
                         break;
                     case JsonTokenType.StartArray:
                         propertyValue = propertyName switch
@@ -69,7 +65,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                     case JsonTokenType.EndArray:
                         throw new JsonException();
                     case JsonTokenType.EndObject:
-                        if (propertyName == null || propertyValue == null)
+                        if (propertyValue == null)
                         {
                             throw new JsonException();
                         }

@@ -13,6 +13,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="GraphlessDB.Storage.DynamoDB" />
+    <InternalsVisibleTo Include="GraphlessDB.Storage.FileBased" />
+    <InternalsVisibleTo Include="GraphlessDB.Storage.InMemory" />
     <InternalsVisibleTo Include="GraphlessDB.Storage.Tests" />
   </ItemGroup>
 

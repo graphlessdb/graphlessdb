@@ -145,6 +145,20 @@ the numbers stable, because tests refer to them.
 | 137 | [Committed delete is undone](#137-committed-delete-is-undone) | Lost write | Reading the code to extend the TLA+ model | Fixed 2026-12-24 |
 | 138 | [A read without its lock returns uncommitted data](#138-a-read-without-its-lock-returns-uncommitted-data) | Wrong value | Reading the code to extend the TLA+ model | Fixed 2026-12-24 |
 | 139 | [A leftover lock is reported as a failed condition](#139-a-leftover-lock-is-reported-as-a-failed-condition) | Wrong error, although no condition was given | A recorded run that `Transactions.tla` does not allow | Fixed 2026-12-24 |
+| 140 | [Removing rows never gives up or waits](#140-removing-rows-never-gives-up-or-waits) | Endless loop, and more load on a busy table | Reading the code | Fixed 2026-12-24 |
+| 141 | [A table named by its ARN is refused](#141-a-table-named-by-its-arn-is-refused) | Error on every use | Reading the code | Fixed 2026-12-24 |
+| 142 | [Half characters break some requests in memory](#142-half-characters-break-some-requests-in-memory) | Error or missing results, unlike DynamoDB | Reading the code, confirmed on DynamoDB Local | Fixed 2026-12-24 |
+| 143 | [An item cannot be read by the key it was written with](#143-an-item-cannot-be-read-by-the-key-it-was-written-with) | Missing item, or an old value from the cache | Testing the fix for bug 142 | Fixed 2026-12-24 |
+| 144 | [Keys are not sorted as the stores sort them](#144-keys-are-not-sorted-as-the-stores-sort-them) | Wrong order for anyone who sorts or compares keys | Reading the code | Fixed 2026-12-24 |
+| 145 | [The integrity checker relies on reads that can be out of date](#145-the-integrity-checker-relies-on-reads-that-can-be-out-of-date) | Rows left behind, or good rows reported as errors | Writing the specification | Fixed 2026-12-24 |
+| 146 | [Clearing a busy table never gives up or waits](#146-clearing-a-busy-table-never-gives-up-or-waits) | Endless loop, and more load on a busy table | Writing the specification | Fixed 2026-12-24 |
+| 147 | [A cursor for the other direction is read from in the wrong direction](#147-a-cursor-for-the-other-direction-is-read-from-in-the-wrong-direction) | Wrong page | Moving the checks into Dafny | Fixed 2026-12-24 |
+| 148 | [A negative number of items gives an empty page](#148-a-negative-number-of-items-gives-an-empty-page) | Mistakes are hidden | Moving the checks into Dafny | Fixed 2026-12-24 |
+| 149 | [Changing an edge that is not there can damage a new one](#149-changing-an-edge-that-is-not-there-can-damage-a-new-one) | Wrong query results | Writing the specification | Fixed 2026-12-24 |
+| 150 | [A node is found by a value that it does not have](#150-a-node-is-found-by-a-value-that-it-does-not-have) | Wrong query result | Writing the specification | Fixed 2026-12-24 |
+| 151 | [Equal maps can be unequal](#151-equal-maps-can-be-unequal) | Values that are the same compare as different | Reading the code | Fixed 2026-12-24 |
+| 152 | [Generated code depends on the computer's language](#152-generated-code-depends-on-the-computers-language) | Builds that are not the same everywhere | Reading the code | Fixed 2026-12-24 |
+| 153 | [The log leaves out the versions of a refused write](#153-the-log-leaves-out-the-versions-of-a-refused-write) | Misleading log | Trying faults | Fixed 2026-12-24 |
 
 Bugs 1 to 8, 11 to 14, 19 and 21 to 47 are in `GraphlessDB.Storage.DynamoDB`. All but bug 7 were
 reproduced in the C#, and 14 and 31 to 46 on DynamoDB Local as well as in memory, apart from 43. Bug 44 could be
@@ -156,6 +170,12 @@ for 31 to 47 in `WholeTransactionTests`. Bug 7 was seen only in the model. Bugs 
 Bugs 20 and 48 to 64 are in the four stores. `StoreContractTests` runs the same tests on each store, and
 `StoreComparison` compares them on random requests. All were reproduced before they were fixed, except
 55, the unprocessed keys in 56, 61 and the empty value in 62, whose tests were written with the fix and fail if it is removed.
+
+Bugs 140 and 141 are in `GraphlessDB.Storage.DynamoDB`, in code that only DynamoDB needs, so the in-memory store has no equivalent. Their
+tests are in `BatchWriteItemTests` and `TableSchemaServiceTests`, and failed before the fix.
+
+Bugs 142 and 143 are in the stores, and their tests in `StoreContractTests`, which runs them on each store. Bug 144 is in
+`RDFTripleKeyTests` and `RDFTripleKeyWithPartitionTests`. All were reproduced before they were fixed.
 
 Bugs 65 to 89 are in the graph. `GraphContractTests` runs the same tests on the in-memory and file stores and on
 DynamoDB Local; the tests for 77 to 82 are in `GraphValuesTests`, and for 89 in the tests of each event processor. All were
@@ -180,6 +200,13 @@ Bugs 128 to 132 are about what a reader sees while DynamoDB catches up, and in w
 128 and 129 need the scope cache, `ScopeCacheEnabled`, which is off by default. 128, 131 and 132 do not need DynamoDB, but 131 does need
 an index that lags. `Bug129ScopesNeverGoBackInTime` makes 2,000 random runs of concurrent calls in a scope, and
 `RandomGraphsAreReadCorrectly` compares queries with a list while the index lags.
+
+Bugs 147 to 150 were reproduced on every store before they were fixed. For 149 and 150 the tests make another change between two
+requests of the same call.
+
+Bugs 151 and 152 are in code that does not depend on the store. Their tests are in `ConversionTests` and `GeneratedCodeTests`, and failed before the fix.
+
+Bug 153 is only in the DynamoDB store, as the other stores do not log refused writes. Its test failed before the fix.
 
 ## The fix for bugs 1, 2, 3, 4 and 7
 
@@ -1356,6 +1383,132 @@ it first, that request failed, and its exception went to the caller: a condition
 - Fixed by: trying again whether or not the release succeeds. If the item is still locked, the caller is told that.
 - Tests: `Bug139LeftoverLockReleasedByAnotherProcessIsNotAFailure`, and the recorded runs.
 
+### 140. Removing rows never gives up or waits
+
+`RemoveRdfTriplesAsync` and `BatchWriteItemAsync` ask DynamoDB again for what it left undone. The limit on attempts was compared with a
+count that never changed, and could not be set in any case. Neither could the waits, which were zero. So while a table was busy they
+sent requests without a pause, for ever.
+
+- Fixed by: waiting 25 ms, and twice as long each time, then failing with `GraphlessDBThroughputExceededException` after 7 retries, as the store
+  has since bug 55. Both now use the same decision, in `StoreDecision.dfy`. `StoreContract.dfy` proves that the waits grow and that they end.
+- Tests: `Bug140BusyDynamoDBIsGivenTimeBeforeEachRetry`, `Bug140RetriesEndIfDynamoDBStaysBusy`. The responses are simulated, as in 55.
+- `MaxAttempts`, `InitialBackoff`, `MaxBackoff` and `BackoffMultiplier` of `BatchWriteItemOptions` still cannot be set, and are not used.
+
+### 141. A table named by its ARN is refused
+
+DynamoDB accepts the ARN of a table in place of its name. The table's keys were kept under the name in the response, then looked up by what was
+asked for, which failed with `KeyNotFoundException`. Asking again also failed, as the name was already there.
+
+- Fixed by: keeping them under what was asked for.
+- Test: `Bug141TableCanBeNamedByItsArn`. The response is simulated.
+
+### 142. Half characters break some requests in memory
+
+.NET text can have half of a character, for example if it was cut in the middle of an emoji. DynamoDB is sent UTF-8, in which that becomes U+FFFD. The
+in-memory and file stores imitated this only for adds, updates, deletes and reads of an item. Changing the version of an item's edges failed with
+`KeyNotFoundException`, queries found nothing, partitions were not changed, and events had the text as it was sent. An item could also be
+written twice in one request, if its key was given in both forms.
+
+- Fixed by: `WellFormedExtensions`, which every store applies to a request before anything else.
+- Tests: the four that start with `Bug142`. DynamoDB Local passed those for queries, partitions and items written twice before the fix. The other
+  failed there because of bug 143.
+
+### 143. An item cannot be read by the key it was written with
+
+Items that DynamoDB returned were matched to the keys that were asked for, which can have half a character where the item has U+FFFD. The item was
+then said to be missing. The cache did the same, and also kept items under both forms of a key, so a write with one left the old value under the other.
+
+- Fixed by: the same change as bug 142, in the DynamoDB store and the cache.
+- Tests: `Bug143HalfACharacterIsReadAsItWasWritten`, and `Bug142HalfACharacterIsTheSameInEveryWrite` on DynamoDB Local.
+
+### 144. Keys are not sorted as the stores sort them
+
+`RDFTripleKey` and `RDFTripleKeyWithPartition` compared UTF-16, where the stores compare UTF-8. The two differ for characters from U+10000, such as
+emoji, compared with those from U+E000. The stores themselves did not use this order, so no page was wrong.
+
+- Fixed by: using the comparison that the in-memory store uses, on which `KeyText.dfy` has a proof.
+- Tests: `Bug144KeysAreSortedAsTheStoresSortThem`, for each kind of key.
+
+### 145. The integrity checker relies on reads that can be out of date
+
+`ClearAllDataAsync` stopped when a scan found nothing, but the scan was not consistent, so it could miss rows that were only just written and
+leave them. `CheckIntegrityAsync` scanned in the same way. It could miss a new node and report the edges to it as errors, and what it reports is
+meant to be given to `RemoveRdfTriplesAsync`, which deletes it.
+
+- Fixed by: reading consistently in both. They take twice as much read capacity.
+- Specification: `ClearedIsEmpty` in `StoreCalls.tla`. `Bug145.cfg` shows the bug.
+- Tests: `Bug145ClearingRemovesWhatWasOnlyJustWritten`, `Bug145AnEdgeToANodeThatWasOnlyJustWrittenIsNotAnError`. The lag is simulated.
+- **Limit:** the check reads a page at a time, so a node and its edge that are written while it runs can still be reported. Do not write to the
+  graph while checking it, or check again before removing anything.
+
+### 146. Clearing a busy table never gives up or waits
+
+`ClearAllDataAsync` ignored what DynamoDB left undone. It scanned again at once and found the same rows, without a pause and for ever.
+
+- Fixed by: deleting with the same retries as bug 140, which wait and then fail with `GraphlessDBThroughputExceededException`.
+- Specification: `CallsEnd` in `StoreCalls.tla`. `Bug146.cfg` shows the bug.
+- Test: `Bug146ClearingGivesUpIfDynamoDBStaysBusy`. The responses are simulated.
+
+### 147. A cursor for the other direction is read from in the wrong direction
+
+`new ConnectionArguments(first: 2, before: cursor)` was accepted. It gave the two items after the cursor, not those before it. In the same way,
+`last` with `after` gave those before it.
+
+- Fixed by: refusing it with an `ArgumentException`, as for other arguments that do not go together. `CheckPage` in `GraphDecision.dfy` decides.
+- Test: `Bug147CursorForTheOtherDirectionIsRefused`.
+
+### 148. A negative number of items gives an empty page
+
+`ConnectionArguments.GetFirst(-1)` was accepted, and in memory gave no items and no error.
+
+- Fixed by: refusing it with an `ArgumentException`. Zero is still allowed.
+- Test: `Bug147CursorForTheOtherDirectionIsRefused` and `EveryCombinationOfPageArgumentsIsKeptOrRefused`.
+
+### 149. Changing an edge that is not there can damage a new one
+
+To update or delete an edge, `PutAsync` first reads the stamps of its rows. If the edge was not there, it had no stamp to check, and wrote without
+one. The write should then fail, as the edge is not there. But if another caller created the edge in between, it succeeded, and the
+rows for the new edge's properties stayed as well. The edge was then found by values that it no longer had, or after it was deleted.
+
+- Fixed by: failing with `GraphlessDBConcurrencyException` as soon as the edge is found to be missing. `EdgeCondition` in `GraphDecision.dfy` decides.
+- Specification: `EdgeRowsMatch` in `GraphCalls.tla`. `Bug149.cfg` shows the bug. `Graph.dfy` had assumed that the edge is there.
+- Test: `Bug149EdgeThatWasNotThereIsNotChanged`.
+
+### 150. A node is found by a value that it does not have
+
+A query by a property's value reads the index, then the node, and then the row itself if the node does not seem to have it. If the node had another value when it was
+read, and got the old one back before the row was read, the query returned the node with the other value.
+
+- Fixed by: reading the node again after its row. It is returned only if it is still the same version, or now has the value. This is one more
+  read, and only for rows that the node does not seem to have but that are in the table.
+- Specification: `NodesAreRight` in `GraphCalls.tla`. `Bug150.cfg` shows the bug.
+- Test: `Bug150NodeIsNotFoundByAValueThatItDoesNotHave`.
+
+### 151. Equal maps can be unequal
+
+`ImmutableAttributeValue` sorts the names in a map, so that two maps with the same content are equal. It sorted them as the computer's language does,
+which can treat different names as the same, such as those that differ by a soft hyphen. Those stayed in the order they came in, so equal maps
+could be unequal. No case was found where this changes what the library returns.
+
+- Fixed by: sorting by the characters. Stored backups have the new order, but are read in any order.
+- Test: `Bug151EqualMapsAreEqualInAnyOrder`.
+
+### 152. Generated code depends on the computer's language
+
+The generator lists the types of a graph sorted by name, as the computer's language sorts them. The same schema could then give different code on two
+computers, for example if one is set to Danish, which sorts "Aa" last. The code did the same.
+
+- Fixed by: sorting by the characters.
+- Test: `Bug152TheCodeIsTheSameInEveryLanguage`.
+
+### 153. The log leaves out the versions of a refused write
+
+When DynamoDB refuses a write, the store logs the write's key, condition, names and values. It took the text of each value, but versions are
+numbers, so the log said `:NodeVersion:` with nothing after it. The version that was expected is what somebody reading the log needs.
+
+- Fixed by: logging the number of a value that is not text.
+- Test: `Bug153EveryWriteThatWasRefusedIsLoggedWithItsVersion`.
+
 ## Stored data affected by these fixes
 
 - **Backups left behind (133):** those already in the images table remain. A row can be deleted if its transaction, which is the part of its
@@ -1363,6 +1516,7 @@ it first, that request failed, and its exception went to the caller: a condition
 - **Numbers (82):** negative `float`, `double` and `decimal` values are stored differently, and so are `float` and
   `double` values below 0.0001 or from 1E+15. Until rewritten, those already stored can be out of order or not found.
   Updating a node or edge rewrites its rows. No other number changes: 20,000 random values of each kind were compared with the old code.
+- **Edges (149):** rows left behind by this bug stay until the edge is next updated or deleted.
 - **Edges (85):** an edge written by an earlier version has no stamp, so its first update is not protected.
 - **Rows left behind (75):** updating or deleting the node or edge removes them. Those of nodes already deleted remain.
 
@@ -1409,6 +1563,10 @@ it first, that request failed, and its exception went to the caller: a condition
 - Saving a backup is a `TransactWriteItems` request instead of a `PutItem`, so it costs twice as much, plus the check of the transaction. There is
   one for each request in a transaction. Quick writes save none.
 - The constructor of `DefaultItemImageStore` also takes an `ITransactionStore`. Nothing changes for those who use `AddDynamoDBTransactionsWithDefaultStorage`.
+
+## Changes in behaviour from bugs 147 and 148
+
+- `ConnectionArguments` refuses `first` with `before`, `last` with `after`, and negative numbers.
 
 ## Known limits while DynamoDB catches up
 

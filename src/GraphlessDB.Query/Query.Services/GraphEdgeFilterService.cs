@@ -85,7 +85,7 @@ namespace GraphlessDB.Query.Services
 
             var filterOld = filter.GetEdgeFilter();
 
-            if (filterOld == null || filterOld.ValueFilterItems.IsEmpty)
+            if (filterOld == null)
             {
                 return null;
             }
@@ -119,11 +119,6 @@ namespace GraphlessDB.Query.Services
 
         private static OrderArguments? TryGetOrderArguments(IEdgeOrder? order)
         {
-            if (order == null)
-            {
-                return null;
-            }
-
             var orderOld = AsOrder(order);
             if (orderOld.Item == null)
             {

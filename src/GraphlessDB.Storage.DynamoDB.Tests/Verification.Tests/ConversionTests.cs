@@ -17,9 +17,12 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
+using GraphlessDB.DynamoDB;
 using GraphlessDB.DynamoDB.Transactions;
 using GraphlessDB.DynamoDB.Transactions.Internal;
 using GraphlessDB.DynamoDB.Transactions.Storage;
+using GraphlessDB.Storage;
+using GraphlessDB.Storage.Services.DynamoDB;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
@@ -66,6 +69,116 @@ namespace GraphlessDB.Verification.Tests
         }
 
         [TestMethod]
+        public void EveryKindOfAttributeValueIsCreatedOrRefused()
+        {
+            var one = new AttributeValue("a");
+            var bytes = new MemoryStream([1, 2]);
+            Assert.AreEqual(Show(new AttributeValue { S = " " }), Show(AttributeValueFactory.CreateS(" ")));
+            Assert.AreEqual(Show(new AttributeValue { N = "-1.5" }), Show(AttributeValueFactory.CreateN("-1.5")));
+            Assert.AreEqual(Show(new AttributeValue { B = bytes }), Show(AttributeValueFactory.CreateB(bytes)));
+            Assert.AreEqual(Show(new AttributeValue { SS = ["a", "b"] }), Show(AttributeValueFactory.CreateSS(["a", "b"])));
+            Assert.AreEqual(Show(new AttributeValue { NS = ["1", "2"] }), Show(AttributeValueFactory.CreateNS(["1", "2"])));
+            Assert.AreEqual(Show(new AttributeValue { BS = [bytes] }), Show(AttributeValueFactory.CreateBS([bytes])));
+            Assert.AreEqual(Show(new AttributeValue { L = [one] }), Show(AttributeValueFactory.CreateL([one])));
+            Assert.AreEqual(Show(new AttributeValue { M = new() { ["k"] = one } }), Show(AttributeValueFactory.CreateM(new() { ["k"] = one })));
+            foreach (var value in Booleans)
+            {
+                Assert.AreEqual(Show(new AttributeValue { BOOL = value }), Show(AttributeValueFactory.CreateBOOL(value)));
+                Assert.AreEqual(value, AttributeValueFactory.CreateNULL(value).NULL);
+            }
+
+            Assert.ThrowsException<ArgumentException>(() => AttributeValueFactory.CreateS(null!));
+            Assert.ThrowsException<ArgumentException>(() => AttributeValueFactory.CreateS(""));
+            Assert.ThrowsException<ArgumentException>(() => AttributeValueFactory.CreateN(null!));
+            Assert.ThrowsException<ArgumentException>(() => AttributeValueFactory.CreateN(""));
+            Assert.ThrowsException<ArgumentException>(() => AttributeValueFactory.CreateN(" "));
+            Assert.ThrowsException<ArgumentNullException>(() => AttributeValueFactory.CreateB(null!));
+            Assert.ThrowsException<ArgumentNullException>(() => AttributeValueFactory.CreateSS(null!));
+            Assert.ThrowsException<ArgumentNullException>(() => AttributeValueFactory.CreateNS(null!));
+            Assert.ThrowsException<ArgumentNullException>(() => AttributeValueFactory.CreateBS(null!));
+            Assert.ThrowsException<ArgumentNullException>(() => AttributeValueFactory.CreateL(null!));
+            Assert.ThrowsException<ArgumentNullException>(() => AttributeValueFactory.CreateM(null!));
+            Assert.ThrowsException<ArgumentException>(() => AttributeValueFactory.CreateSS([]));
+            Assert.ThrowsException<ArgumentException>(() => AttributeValueFactory.CreateNS([]));
+            Assert.ThrowsException<ArgumentException>(() => AttributeValueFactory.CreateBS([]));
+            Assert.ThrowsException<ArgumentException>(() => AttributeValueFactory.CreateL([]));
+            Assert.ThrowsException<ArgumentException>(() => AttributeValueFactory.CreateM([]));
+        }
+
+        [TestMethod]
+        public void EveryRDFTripleSurvivesBeingStored()
+        {
+            var service = new AmazonDynamoDBRDFTripleItemService();
+            foreach (var version in new[] { null, new VersionDetail(0, 0), new VersionDetail(1, int.MaxValue), new VersionDetail(-1, 2) })
+            {
+                foreach (var text in Texts)
+                {
+                    var triple = new RDFTriple("s" + text, "p" + text, "i" + text, text, "q" + text, version);
+                    var item = service.ToAttributeMap(triple);
+                    Assert.IsTrue(service.IsRDFTriple(item));
+                    Assert.AreEqual(triple, service.ToRDFTriple(item));
+
+                    // Items without these can be read
+                    item.Remove("IndexedObject");
+                    item.Remove("VersionDetail");
+                    Assert.IsTrue(service.IsRDFTriple(item));
+                    Assert.AreEqual(triple with { IndexedObject = " ", VersionDetail = null }, service.ToRDFTriple(item));
+
+                    // But not without any of the others
+                    foreach (var name in item.Keys)
+                    {
+                        Assert.IsFalse(service.IsRDFTriple(item.Where(a => a.Key != name).ToDictionary()));
+                    }
+
+                    var key = new RDFTripleKeyWithPartition(triple.Subject, triple.Predicate, triple.Partition);
+                    Assert.AreEqual(
+                        Show(new AttributeValue { M = new() { ["Subject"] = new(key.Subject), ["Predicate"] = new(key.Predicate) } }),
+                        Show(new AttributeValue { M = service.ToAttributeMap(triple.AsKey()) }));
+                    Assert.AreEqual(
+                        Show(new AttributeValue { M = new() { ["Subject"] = new(key.Subject), ["Predicate"] = new(key.Predicate), ["Partition"] = new(key.Partition) } }),
+                        Show(new AttributeValue { M = service.ToAttributeMap(key) }));
+                }
+            }
+        }
+
+        [TestMethod]
+        public void EveryKindOfRequestGivesItsTableAndReturnValues()
+        {
+            var old = ReturnValue.ALL_OLD;
+            var put = new TransactWriteItem { Put = new Put { TableName = "t" } };
+            var update = new TransactWriteItem { Update = new Update { TableName = "t" } };
+            var delete = new TransactWriteItem { Delete = new Delete { TableName = "t" } };
+            var check = new TransactWriteItem { ConditionCheck = new ConditionCheck { TableName = "t" } };
+            foreach (var (request, returnValues) in new (AmazonDynamoDBRequest, ReturnValue?)[]
+            {
+                (new GetItemRequest { TableName = "t" }, null),
+                (new PutItemRequest { TableName = "t", ReturnValues = old }, old),
+                (new UpdateItemRequest { TableName = "t", ReturnValues = old }, old),
+                (new DeleteItemRequest { TableName = "t", ReturnValues = old }, old),
+                (new PutItemRequest { TableName = "t" }, null),
+                (new UpdateItemRequest { TableName = "t" }, null),
+                (new DeleteItemRequest { TableName = "t" }, null),
+                (new TransactWriteItemsRequest { TransactItems = [put] }, null),
+                (new TransactWriteItemsRequest { TransactItems = [update] }, null),
+                (new TransactWriteItemsRequest { TransactItems = [delete] }, null),
+                (new TransactWriteItemsRequest { TransactItems = [check] }, null),
+                (new TransactWriteItemsRequest { TransactItems = [put, update, delete, check] }, null),
+            })
+            {
+                Assert.AreEqual("t", request.GetTableName());
+                Assert.AreEqual(returnValues, request.GetReturnValues());
+            }
+
+            // More than one table, none, and no kind of write
+            var other = new TransactWriteItem { Put = new Put { TableName = "other" } };
+            Assert.ThrowsException<InvalidOperationException>(() => new TransactWriteItemsRequest { TransactItems = [put, other] }.GetTableName());
+            Assert.ThrowsException<InvalidOperationException>(() => new TransactWriteItemsRequest { TransactItems = [] }.GetTableName());
+            Assert.ThrowsException<NotSupportedException>(() => new TransactWriteItemsRequest { TransactItems = [new()] }.GetTableName());
+            Assert.ThrowsException<NotSupportedException>(() => new ScanRequest { TableName = "t" }.GetTableName());
+            Assert.IsNull(new ScanRequest { TableName = "t" }.GetReturnValues());
+        }
+
+        [TestMethod]
         public void EveryAttributeValueSurvivesBeingMadeImmutable()
         {
             foreach (var value in Values())
@@ -75,9 +188,28 @@ namespace GraphlessDB.Verification.Tests
                 Assert.AreEqual(copy, ImmutableAttributeValue.Create(copy.ToAttributeValue()), "Equal values are equal");
             }
 
+            // A set of one, which Values() only has of some kinds
+            foreach (var one in new[] { new AttributeValue { NS = ["1"] }, new AttributeValue { SS = ["a"] }, new AttributeValue { BS = [new MemoryStream([1])] } })
+            {
+                Assert.AreEqual(Show(one), Show(ImmutableAttributeValue.Create(one).ToAttributeValue()));
+            }
+
             var values = Values().Select(ImmutableAttributeValue.Create).ToImmutableList();
             Assert.AreEqual(values.Count, values.Distinct().Count(), "Different values are different");
             Assert.ThrowsException<InvalidOperationException>(() => ImmutableAttributeValue.Create(new AttributeValue()).ToAttributeValue());
+            Assert.AreEqual("S:a", Show(ImmutableAttributeValue.Create(new AttributeValue { S = "a", NS = null, SS = null, BS = null }).ToAttributeValue()));
+        }
+
+        [TestMethod]
+        public void Bug151EqualMapsAreEqualInAnyOrder()
+        {
+            // The second name has a soft hyphen, which most languages ignore when they sort
+            var names = new[] { "ab", "a\u00adb" };
+            var maps = new[] { names, names.Reverse() }
+                .Select(order => ImmutableAttributeValue.Create(new AttributeValue { M = order.ToDictionary(n => n, n => new AttributeValue(n)), IsMSet = true }))
+                .ToImmutableList();
+            Assert.AreEqual(maps[0], maps[1]);
+            Assert.AreEqual(maps[0].GetHashCode(), maps[1].GetHashCode());
         }
 
         [TestMethod]
@@ -96,6 +228,24 @@ namespace GraphlessDB.Verification.Tests
             // As written by earlier versions
             Assert.AreEqual("B:YWI=", Show(JsonSerializer.Deserialize<AttributeValue>("""{"B":"ab"}""", options)!));
             Assert.AreEqual("BS:[YWI=]", Show(JsonSerializer.Deserialize<AttributeValue>("""{"BS":["ab"]}""", options)!));
+
+            Assert.IsFalse(JsonSerializer.Deserialize<AttributeValue>("""{"NULL":false}""", options)!.NULL);
+
+            // The serializer writes null itself, and always has all of the text to read
+            var converter = new AttributeValueConverter();
+            using var stream = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(stream))
+            {
+                converter.Write(writer, null!, options);
+            }
+
+            Assert.AreEqual("null", Encoding.UTF8.GetString(stream.ToArray()));
+            Assert.ThrowsException<JsonException>(() =>
+            {
+                var reader = new Utf8JsonReader("""{"S":"""u8, false, default);
+                reader.Read();
+                converter.Read(ref reader, typeof(AttributeValue), options);
+            });
 
             // Every kind of token where it does not belong
             foreach (var json in new[]

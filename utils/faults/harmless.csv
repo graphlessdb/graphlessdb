@@ -1,0 +1,46 @@
+file,kind,code,reason
+GraphlessDB.Core/Text/Utf8Text.cs,never,"value.AsSpan().IndexOfAnyInRange('\ud800', '\udfff') < 0",Only makes ordinary text faster. Converting it gives the same text
+GraphlessDB.Core/Text/Utf8Text.cs,operator,value.Length >= length,"A text that is just as long as the limit is not cut, whatever it ends with"
+GraphlessDB.Domain/Domain.Graph.Services/SortableNumber.cs,operator,exponentAt < 0,A number cannot start with an exponent
+GraphlessDB.Domain/Domain.Graph.Services/SortableNumber.cs,operator,pointAt < 0,.NET never writes a number that starts with a point
+GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Storage/AttributeValueConverter.cs,arm left out,_ => throw new NotSupportedException(),"Cannot be reached, as other names are refused with their values. Both ways throw"
+GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Storage/VerifiedTransactions.cs,arm left out,_ => throw new NotSupportedException(),Cannot be reached as every state is listed. Both ways throw
+GraphlessDB.Storage.InMemory/Storage.Services.InMemory/InMemoryRDFTripleStoreTable.cs,arm left out,_ => throw new NotSupportedException(),Cannot be reached as other effects and requests are refused before. Both ways throw
+GraphlessDB.Storage.InMemory/Storage.Services.InMemory/InMemoryRDFTripleStoreTable.cs,operator,"index.KeyComparer.Compare(key, lowerBound) < 0",The key that is the lower bound itself matches too
+GraphlessDB.Domain/Domain.Graph.Services/SortableNumber.cs,literal,0 in exponentAt < 0,A number cannot start with an exponent
+GraphlessDB.Domain/Domain.Graph.Services/SortableNumber.cs,literal,0 in pointAt < 0,.NET never writes a number that starts with a point
+GraphlessDB.Domain/Domain.Graph.Services/SortableNumber.cs,literal,false in false,The size of zero is the same with either sign
+GraphlessDB.Storage.InMemory/Storage.Services.InMemory/InMemoryRDFTripleStoreTable.cs,literal,"0 in index.KeyComparer.Compare(key, lowerBound) < 0",The key that is the lower bound itself matches too
+GraphlessDB.Domain/Domain.Graph/MutationId.cs,literal,"$""{_index}-{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(_clientMutationId)))}"" in $""{_index}-{C",What is added at the end is cut off
+GraphlessDB.Query/Query/StringFilterExtensions.cs,always,source.Ge != null,Every text is at or after null
+GraphlessDB.Core/Collections/ImmutableStructuralEqualityComparer.cs,literal,0 in = 0,Where a hash code starts from does not matter
+GraphlessDB.Analyzers/Analyzers/GraphlessDBSchemaIncrementalSourceGenerator.cs,left out,"GeneratorLogging.LogMessage($""IsGraphlessDBAttribute"");",Nothing is logged unless a developer changes the code to set a path
+GraphlessDB.Analyzers/Analyzers/GraphlessDBSchemaIncrementalSourceGenerator.cs,literal,"$""IsGraphlessDBAttribute"" in $""IsGraphlessDBAttribute""",Nothing is logged unless a developer changes the code to set a path
+GraphlessDB.Analyzers/Analyzers/GraphlessDBSchemaIncrementalSourceGenerator.cs,left out,"GeneratorLogging.LogMessage($""GetGraphSchema"");",Nothing is logged unless a developer changes the code to set a path
+GraphlessDB.Analyzers/Analyzers/GraphlessDBSchemaIncrementalSourceGenerator.cs,literal,"$""GetGraphSchema"" in $""GetGraphSchema""",Nothing is logged unless a developer changes the code to set a path
+GraphlessDB.Analyzers/Analyzers/GraphlessDBSchemaIncrementalSourceGenerator.cs,left out,"GeneratorLogging.LogMessage($""GetGraphlessDBModels [{attributeList.Count} attributes]"");",Nothing is logged unless a developer changes the code to set a path
+GraphlessDB.Analyzers/Analyzers/GraphlessDBSchemaIncrementalSourceGenerator.cs,literal,"$""GetGraphlessDBModels [{attributeList.Count} attributes]"" in $""GetGraphlessDBModels [{attributeList.Count} attributes]""",Nothing is logged unless a developer changes the code to set a path
+GraphlessDB.Analyzers/Analyzers/GraphlessDBSchemaIncrementalSourceGenerator.cs,left out,"GeneratorLogging.LogMessage(ex.ToString(), LoggingLevel.Error);",Nothing is logged unless a developer changes the code to set a path
+GraphlessDB.Analyzers/Analyzers/GraphlessDBSchemaIncrementalSourceGenerator.cs,always,"attribute.AttributeClass?.Name == ""GraphlessDBSchemaAttribute""",The compiler gives only those with this name
+GraphlessDB.Analyzers/Analyzers/GraphSchemaParser.cs,literal,1 in line.Length - kind.Length - 1,Two would also cut off the space before the {
+GraphlessDB.Domain/Domain.Graph.Services/RDFTripleGraphQueryService.cs,arm left out,_ => throw new NotSupportedException(),Cannot be reached as every kind is listed. Both ways throw
+GraphlessDB.Domain/Domain.Graph.Services/RowPages.cs,operator,"Utf8Text.Comparer.Compare(cursorKey, query.KeyPrefix) < 0","A cursor that is the same as the beginning also begins with it, and then its order is not used"
+GraphlessDB.Domain/Domain.Graph.Services/RowPages.cs,literal,"0 in Utf8Text.Comparer.Compare(cursorKey, query.KeyPrefix) < 0","A cursor that is the same as the beginning also begins with it, and then its order is not used"
+GraphlessDB.Query/Query.Services/GraphQueryExecutionService.cs,literal,true in return true;,Only there because the other method has to return something. Nothing uses it
+GraphlessDB.Query/Query.Services/GraphQueryExecutionService.cs,never,Debugger.IsAttached,Only true for a developer who is debugging
+GraphlessDB.Query/Query.Services/QuerySources.cs,left out,await side.DisposeAsync();,What is left out holds nothing that has to be freed. It is called because every enumerator should be
+GraphlessDB.Query/Query.Services/QuerySources.cs,always,nodeFilterService.IsPostFilteringRequired(filter),Every node matches when there is no filter. Not asking only saves work
+GraphlessDB.Query/Query/FluentNodeConnectionQuery.cs,call,other.Query.Nodes.ByKey.Keys .Where(Query.Nodes.ByKey.ContainsKey),Giving every part a new key does no harm. Keys only have to differ
+GraphlessDB.Query/Query.Services/GraphNodeFilterService.cs,call,filter .ValueFilterItems .Where(v => v.Name == order.PropertyName && TryGetPropertyOperator(v.Value) != null) .FirstOrDefault(),"There is never more than one, as the names are those of the properties of one class"
+GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/AmazonDynamoDBWithTransactions.cs,operator,(transaction.LastUpdateDateTime + options.Value.TransactionStaleDuration) < DateTime.UtcNow,Only differs if the clock is read at that very instant
+GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Storage/TransactionServiceExtensions.cs,operator,transaction.LastUpdateDateTime + deleteIfAfterDuration > DateTime.UtcNow,Only differs if the clock is read at that very instant
+GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/AmazonDynamoDBWithTransactions.cs,always,TransactionState.RollingBack == transaction.State,"It always is, as only two states need tidying and the other commits. This is checked again in case that changes"
+GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/AmazonDynamoDBWithTransactions.cs,left out,"TransactionAssertionException.TxAssert(TransactionState.RollingBack == transaction.State, transaction.Id, ""Transaction state is not "" + TransactionState.RollingBack);","It never fails, as only two states need tidying and the other commits. This is checked again in case that changes"
+GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/CommittedIsolatedGetItemService.cs,call,images.FirstOrDefault(v => v.Key == read.Key),"There is never more than one, as a request cannot write an item twice"
+GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/CommittedIsolatedGetItemService.cs,arm left out,null => Verified.ReadDecision.Holder.create_Missing(),"It would be taken to have committed since the read, and in both cases the item is read again"
+GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/LockOrder.cs,literal,"$""{a.Key}={a.Value.S ?? a.Value.N ?? Convert.ToHexString([.. a.Value.B?.Items ?? []])}"" in a => $""{a.Key}={a.Value.S ?? a.Value.N ?? Convert.ToHexString([.. a.Value.B?.Items ?? []])}""","Any order will do, as long as it is the same for every process"
+GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Storage/TransactionStore.cs,arm left out,_ => throw new UnreachableException(),Cannot be reached as every mark is listed. Both ways throw
+GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Storage/VersionedItemStore.cs,arm left out,"_ => throw new UnreachableException(""GuardedRelease is proved not to return this"")",Cannot be reached as is proved. Both ways throw
+GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Storage/VersionedItemStore.cs,never,state.TransactionId == null,"It would be taken to be locked by another transaction, and in both cases nothing is written"
+GraphlessDB.Storage.FileBased/Storage.Services.FileBased/FileBasedRDFTripleStore.cs,left out,request = request.ToWellFormed();,Only for a scan. Half characters in the key it starts after sort as what replaces them does
+GraphlessDB.Storage.InMemory/Storage.Services.InMemory/InMemoryRDFTripleStore.cs,left out,request = request.ToWellFormed();,Only for a scan. Half characters in the key it starts after sort as what replaces them does

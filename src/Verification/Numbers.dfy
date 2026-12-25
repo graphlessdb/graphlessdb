@@ -11,7 +11,11 @@
 //
 // This is a model of SortableNumber in GraphlessDB.Domain. Bug82NumbersSortInOrder and
 // RandomNumbersSortInOrder compare the C# with it.
+include "TextDecision.dfy"
+
 module Numbers {
+  import opened TextDecision
+
   type Digit = d: int | 0 <= d <= 9
 
   // Digits after a point, or with one after the first p of them: d0.d1d2... times a power
@@ -82,8 +86,8 @@ module Numbers {
   // places(e) is where the point goes, which depends only on the size
   function Encode(n: Number, places: int -> nat): seq<int> {
     var text := Layout(n.digits, places(n.exponent));
-    if n.negative then [49, 32767 - n.exponent] + Invert(text) + [Tilde, Hash]
-    else [51, 32767 + n.exponent] + text + [Hash]
+    if n.negative then [49, SizeOf(true, n.exponent)] + Invert(text) + [Tilde, Hash]
+    else [51, SizeOf(false, n.exponent)] + text + [Hash]
   }
 
   predicate Before(a: seq<int>, b: seq<int>) {
@@ -297,4 +301,18 @@ module Numbers {
     assert (x + [Hash])[1..] == [60, 53, Hash] && (y + [Hash])[1..] == [Hash];
     assert (x + [Tilde, Hash])[1..] == [60, 53, Tilde, Hash] && (y + [Tilde, Hash])[1..] == [Tilde, Hash];
   }
+
+  // With the layout that ships, for each kind of number
+  lemma ShippedNumbersSortInOrder(kind: Kind, a: Number, b: Number, low: int, n: nat)
+    requires IsValid(a) && IsValid(b) && low <= a.exponent && low <= b.exponent && |a.digits| <= n && |b.digits| <= n
+    requires |a.digits| >= DigitsBeforePoint(kind, a.exponent) && |b.digits| >= DigitsBeforePoint(kind, b.exponent)
+    requires IsLess(a, b, low, n)
+    ensures var places := e => DigitsBeforePoint(kind, e); Before(Encode(a, places), Encode(b, places))
+  {
+    NumbersSortInOrder(a, b, low, n, e => DigitsBeforePoint(kind, e));
+  }
+
+  lemma ExponentReadsBack(isNegative: bool, exponent: int)
+    ensures ExponentOf(isNegative, SizeOf(isNegative, exponent)) == exponent
+  {}
 }

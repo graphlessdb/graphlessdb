@@ -628,14 +628,14 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
         private async Task ValidateAppendRequestAsync(Transaction transaction, AmazonDynamoDBRequest request, CancellationToken cancellationToken)
         {
             var held = (await requestService.GetItemRequestActionsAsync(transaction, cancellationToken))
-                .ToImmutableDictionary(k => k.Key, v => v.RequestAction);
+                .ToImmutableDictionary(k => k.Key, v => (RequestAction?)v.RequestAction);
             var requested = ImmutableHashSet<ItemKey>.Empty;
             foreach (var next in await requestService.GetItemRequestDetailsAsync(request, cancellationToken))
             {
                 // DynamoDB does not allow a request to have two operations on one item. It has to be refused before it is
                 // added to the transaction, which could otherwise be neither committed nor rolled back.
                 if (requested.Contains(next.Key)
-                    || RequestService.TryAdd(held.TryGetValue(next.Key, out var action) ? action : null, next.RequestAction) == null)
+                    || RequestService.TryAdd(held.GetValueOrDefault(next.Key), next.RequestAction) == null)
                 {
                     throw new DuplicateRequestException();
                 }
@@ -1162,7 +1162,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             // The brackets matter, as otherwise an OR in the condition would allow a write to a locked item
             return string.IsNullOrWhiteSpace(conditionExpression)
                 ? notLocked
-                : $"({conditionExpression.Trim()}) AND {notLocked}";
+                : $"({conditionExpression}) AND {notLocked}";
         }
 
         public Task<BatchExecuteStatementResponse> BatchExecuteStatementAsync(BatchExecuteStatementRequest request, CancellationToken cancellationToken = default)

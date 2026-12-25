@@ -8,6 +8,7 @@
 
 using System;
 using GraphlessDB.Storage;
+using TextDecisions = GraphlessDB.Verified.TextDecision.__default;
 
 namespace GraphlessDB.Domain.Graph
 {
@@ -78,13 +79,13 @@ namespace GraphlessDB.Domain.Graph
         public static bool IsPredicate(string value)
         {
             var parts = value.Split('#');
-            return parts.Length >= 8 && parts[1] == Name;
+            return TextDecisions.HasParts(parts.Length, 7, true) && parts[1] == Name;
         }
 
         public static HasInEdgeProp Parse(string value)
         {
             var parts = value.Split('#');
-            if (parts.Length < 8 || parts[1] != Name)
+            if (!TextDecisions.HasParts(parts.Length, 7, true) || parts[1] != Name)
             {
                 throw new ArgumentException("Failed to parse predicate");
             }

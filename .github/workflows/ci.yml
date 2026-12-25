@@ -37,10 +37,13 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # To see whether BASELINE.json was loosened
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
       - run: utils/check-ledger.py
+      - run: utils/test-check-ledger.py
       - run: pip install z3-solver==4.15.5.0
       - run: utils/run-verification.sh --check
 

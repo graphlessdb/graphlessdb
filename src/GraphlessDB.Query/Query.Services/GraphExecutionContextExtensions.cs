@@ -33,23 +33,15 @@ namespace GraphlessDB.Query.Services
         public static T? TryGetParentResult<T>(this GraphExecutionContext source, string key)
             where T : GraphResult
         {
-            if (source.Query.TryGetParentKey(key, out var parentKey) && parentKey != null)
-            {
-                return source.GetResult<T>(parentKey);
-            }
-
-            return default;
+            return source.Query.TryGetParentKey(key, out var parentKey)
+                ? source.GetResult<T>(parentKey!)
+                : null;
         }
 
         public static T? TryGetResult<T>(this GraphExecutionContext source, string key)
             where T : GraphResult
         {
-            if (source.ResultItems.TryGetValue(key, out var value))
-            {
-                return (T)value;
-            }
-
-            return default;
+            return (T?)source.ResultItems.GetValueOrDefault(key);
         }
 
         public static GraphResult GetParentResult<T>(this GraphExecutionContext source, string key)

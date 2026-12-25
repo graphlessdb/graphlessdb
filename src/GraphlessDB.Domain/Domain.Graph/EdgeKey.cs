@@ -8,6 +8,7 @@
 
 using System;
 using System.Diagnostics.CodeAnalysis;
+using TextDecisions = GraphlessDB.Verified.TextDecision.__default;
 
 namespace GraphlessDB.Domain.Graph
 {
@@ -26,19 +27,10 @@ namespace GraphlessDB.Domain.Graph
                 return -1;
             }
 
-            var comparison = string.CompareOrdinal(TypeName, other.TypeName);
-            if (comparison != 0)
-            {
-                return comparison;
-            }
-
-            comparison = string.CompareOrdinal(InId, other.InId);
-            if (comparison != 0)
-            {
-                return comparison;
-            }
-
-            return string.CompareOrdinal(OutId, other.OutId);
+            return TextDecisions.CompareInTurn(
+                string.CompareOrdinal(TypeName, other.TypeName),
+                string.CompareOrdinal(InId, other.InId),
+                string.CompareOrdinal(OutId, other.OutId));
         }
 
         public override bool Equals(object? obj)
@@ -66,32 +58,12 @@ namespace GraphlessDB.Domain.Graph
 
         public static bool operator ==([AllowNull] EdgeKey left, [AllowNull] EdgeKey right)
         {
-            if (left is null && right is null)
-            {
-                return true;
-            }
-
-            if (left is null || right is null)
-            {
-                return false;
-            }
-
-            return left.CompareTo(right) == 0;
+            return left is null ? right is null : left.CompareTo(right) == 0;
         }
 
         public static bool operator !=([AllowNull] EdgeKey left, [AllowNull] EdgeKey right)
         {
-            if (left is null && right is null)
-            {
-                return false;
-            }
-
-            if (left is null || right is null)
-            {
-                return true;
-            }
-
-            return left.CompareTo(right) != 0;
+            return !(left == right);
         }
 
         public static bool operator <(EdgeKey left, EdgeKey right)

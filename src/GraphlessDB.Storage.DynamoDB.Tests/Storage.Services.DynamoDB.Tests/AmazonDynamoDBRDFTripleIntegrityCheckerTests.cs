@@ -55,6 +55,50 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
         }
 
         [TestMethod]
+        public async Task Bug145ClearingRemovesWhatWasOnlyJustWritten()
+        {
+            var (checker, client) = CreateChecker([CreateRDFTriple("node1", "pred1", "obj1")]);
+            client.ScansThatLag = 1;
+
+            await checker.ClearAllDataAsync(CancellationToken.None);
+
+            Assert.AreEqual(0, client.ItemCount);
+        }
+
+        [TestMethod]
+        public async Task Bug145AnEdgeToANodeThatWasOnlyJustWrittenIsNotAnError()
+        {
+            var node = CreateRDFTriple("node2", new HasType("TestGraph", "TestNode", "node2").ToString(), "TestNode");
+            var (checker, client) = CreateChecker(
+            [
+                CreateRDFTriple("node1", new HasType("TestGraph", "TestNode", "node1").ToString(), "TestNode"),
+                CreateRDFTriple("node1", new HasInEdge("TestGraph", "TestNode", "TestEdge", "node1", "node2").ToString(), "node2"),
+                node,
+            ]);
+            client.ScansThatLag = 1;
+            client.IsHeldBack = item => item == node;
+
+            var report = await checker.CheckIntegrityAsync(CancellationToken.None);
+
+            // Whatever is reported can be given to RemoveRdfTriplesAsync
+            Assert.AreEqual(0, report.RdfTriplesWithNoMatchingTargetLiveInstance.Count);
+        }
+
+        [TestMethod]
+        [Timeout(30000)]
+        public async Task Bug146ClearingGivesUpIfDynamoDBStaysBusy()
+        {
+            // So that it fails, rather than hangs, if it does not
+            using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var (checker, client) = CreateChecker([CreateRDFTriple("node1", "pred1", "obj1")]);
+            client.IsBusy = true;
+
+            await Assert.ThrowsExceptionAsync<GraphlessDBThroughputExceededException>(() => checker.ClearAllDataAsync(cancellation.Token));
+
+            Assert.AreEqual(8, client.BatchWrites);
+        }
+
+        [TestMethod]
         public async Task CheckIntegrityAsyncIdentifiesOrphanedProperties()
         {
             var orphanedProp = CreateRDFTriple("node1", new HasProp("TestGraph", "TestNode", "prop1", "value1", "node1").ToString(), "value1");
@@ -1076,9 +1120,22 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
 
             public List<Dictionary<string, AttributeValue>> OtherRows { get; } = [];
 
+            // Scans that do not find what is held back, unless they are consistent
+            public int ScansThatLag { get; set; }
+
+            public Func<RDFTriple, bool> IsHeldBack { get; set; } = _ => true;
+
+            public bool IsBusy { get; set; }
+
+            public int BatchWrites { get; private set; }
+
             public Task<ScanResponse> ScanAsync(ScanRequest request, CancellationToken cancellationToken)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (!request.ConsistentRead && ScansThatLag-- > 0)
+                {
+                    return Task.FromResult(new ScanResponse { Items = [.. _items.Where(i => !IsHeldBack(i)).Select(ToAttributeMap)] });
+                }
 
                 var startIndex = 0;
                 if (request.ExclusiveStartKey != null && request.ExclusiveStartKey.Count > 0)
@@ -1121,6 +1178,13 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 BatchWriteItemRequest request,
                 CancellationToken cancellationToken = default)
             {
+                BatchWrites++;
+                if (IsBusy)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    return Task.FromResult(new BatchWriteItemResponse { UnprocessedItems = request.RequestItems });
+                }
+
                 foreach (var tableRequests in request.RequestItems)
                 {
                     foreach (var writeRequest in tableRequests.Value)

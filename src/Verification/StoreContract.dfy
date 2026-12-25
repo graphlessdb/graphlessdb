@@ -313,3 +313,51 @@ module StoreReads {
     ReadsEnough(rows, 0, limit, replies);
   }
 }
+
+// Asking DynamoDB again for what it left undone
+module StoreRetries {
+  import opened StoreDecision
+
+  // It never asks again at once, and waits longer each time
+  lemma EachWaitIsLonger(retry: nat)
+    ensures 25 <= RetryMilliseconds(retry) < RetryMilliseconds(retry + 1)
+  {
+    if retry > 0 { EachWaitIsLonger(retry - 1); }
+  }
+
+  function TotalMilliseconds(retries: nat): nat {
+    if retries == 0 then 0 else TotalMilliseconds(retries - 1) + RetryMilliseconds(retries - 1)
+  }
+
+  lemma Total(retries: nat)
+    ensures TotalMilliseconds(retries) == RetryMilliseconds(retries) - 25
+  {
+  }
+
+  // However long DynamoDB is busy, it gives up, having waited about 3 seconds
+  lemma RetriesEnd(retries: nat)
+    requires forall r: nat | r < retries :: RetryRest(r)
+    ensures retries <= 7 && TotalMilliseconds(retries) <= 3175
+  {
+    if retries > 7 { assert !RetryRest(7); }
+    Total(retries);
+    NeverShorter(retries, 7);
+    LastWait();
+  }
+
+  lemma NeverShorter(a: nat, b: nat)
+    requires a <= b
+    ensures RetryMilliseconds(a) <= RetryMilliseconds(b)
+    decreases b - a
+  {
+    if a < b { NeverShorter(a, b - 1); }
+  }
+
+  lemma LastWait()
+    ensures RetryMilliseconds(7) == 3200
+  {
+    assert RetryMilliseconds(1) == 50;
+    assert RetryMilliseconds(3) == 200;
+    assert RetryMilliseconds(5) == 800;
+  }
+}

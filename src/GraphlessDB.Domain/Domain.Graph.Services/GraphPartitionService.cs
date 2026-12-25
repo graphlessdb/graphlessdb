@@ -6,7 +6,8 @@
  *
  */
 
-using System;
+using System.Globalization;
+using TextDecisions = GraphlessDB.Verified.TextDecision.__default;
 
 namespace GraphlessDB.Domain.Graph.Services
 {
@@ -16,10 +17,7 @@ namespace GraphlessDB.Domain.Graph.Services
         {
             var hashcode = GetDeterministicHashCode(id);
             var partitionCount = optionsProvider.GetGraphSettings().PartitionCount;
-            var value = hashcode % partitionCount;
-            var absValue = Math.Abs(value);
-            var stringValue = $"{absValue}";
-            return stringValue;
+            return TextDecisions.PartitionOf(hashcode, partitionCount).ToString(CultureInfo.InvariantCulture);
         }
 
         private static int GetDeterministicHashCode(string value)

@@ -118,12 +118,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
         // The item without its transaction attributes. A placeholder, saved to lock an item that does not exist, is left out.
         private Dictionary<string, AttributeValue> GetItem(Dictionary<string, AttributeValue>? item)
         {
-            if (item == null || item.Count == 0)
-            {
-                return [];
-            }
-
-            var (itemRecord, transactionState) = versionedItemStore.GetItemRecordAndTransactionState(item);
+            var (itemRecord, transactionState) = versionedItemStore.GetItemRecordAndTransactionState(item ?? []);
             return Decision.__default.IsPlaceholder(transactionState.IsTransient, transactionState.IsApplied) ? [] : itemRecord;
         }
     }

@@ -8,6 +8,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -131,6 +132,71 @@ namespace GraphlessDB.Analyzers.Tests
             var second = $"edge {edge} {{\nin {inName}: {inNode}\nout {outName}: {outNode}\n}}";
             var (_, errors) = Generate(Source("namespace App {", Attribute(Small) + Graph("Graph", second), "}"));
             Assert.IsTrue(errors.Contains(expected, StringComparison.Ordinal), errors);
+        }
+
+        /// <summary>
+        /// All of the text, so that nothing changes without being seen. GeneratedCode.txt is what it should be.
+        /// </summary>
+        [TestMethod]
+        public void EveryLineIsAsExpected()
+        {
+            GeneratorLogging.SetLoggingLevel(LoggingLevel.Trace);
+            var (compilation, errors) = Generate(Source("namespace App {", Graph("Graph", AllKinds + "\nedge Car {\nin Drivers: User\nout Drives: Car\n}"), "}"));
+            Assert.AreEqual(string.Empty, errors);
+            Assert.AreEqual(LoggingLevel.Fatal, GeneratorLogging.GetLoggingLevel());
+            var actual = string.Concat(compilation.SyntaxTrees
+                .Skip(1)
+                .OrderBy(t => t.FilePath, StringComparer.Ordinal)
+                .Select(t => $"=== {Path.GetFileName(t.FilePath)}\n{t}\n"))
+                .ReplaceLineEndings("\n");
+
+            var assembly = typeof(GeneratedCodeTests).Assembly;
+            using var reader = new StreamReader(assembly.GetManifestResourceStream(assembly.GetManifestResourceNames().Single(n => n.EndsWith("GeneratedCode.txt", StringComparison.Ordinal)))!);
+            var expected = reader.ReadToEnd().ReplaceLineEndings("\n");
+            var path = Path.Combine(Path.GetTempPath(), "GeneratedCode.txt");
+            if (actual != expected)
+            {
+                File.WriteAllText(path, actual);
+            }
+
+            Assert.IsTrue(actual == expected, $"The generated code has changed. If it should have, replace GeneratedCode.txt with {path}");
+        }
+
+        [TestMethod]
+        [DoNotParallelize]
+        public void Bug152TheCodeIsTheSameInEveryLanguage()
+        {
+            const string Two = "node Aa {\nCreatedAt: DateTime\n}\nnode Az {\nCreatedAt: DateTime\n}";
+            string GenerateIn(string language)
+            {
+                var before = CultureInfo.CurrentCulture;
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(language);
+                try
+                {
+                    return string.Join("\n", Generate(Source("namespace App {", Graph("Graph", Two), "}")).Compilation.SyntaxTrees.Select(t => t.ToString()));
+                }
+                finally
+                {
+                    CultureInfo.CurrentCulture = before;
+                }
+            }
+
+            // Danish sorts "Aa" last
+            Assert.AreEqual(GenerateIn("en-GB"), GenerateIn("da-DK"));
+        }
+
+        [TestMethod]
+        public void EveryUseThatCannotWorkIsReported()
+        {
+            var graph = Graph("Graph", Small);
+            Assert.IsTrue(Generate($"using GraphlessDB; {graph}").Errors.Contains("Namespace missing", StringComparison.Ordinal));
+            Assert.IsTrue(Generate(Source("namespace App {", Graph("Graph", "node User {\nCreatedAt: DateTime\nName: Text\n}"), "}")).Errors.Contains("'Text' not supported", StringComparison.Ordinal));
+            Assert.IsTrue(Generate(Source("namespace App {", Graph("Graph", "node {"), "}")).Errors.Contains("Invalid schema format", StringComparison.Ordinal));
+
+            // The compiler says that it can only be on a class. No code is generated for it
+            var (compilation, errors) = Generate(Source("namespace App {", Attribute(Small) + "public enum Other { }", "}"));
+            Assert.IsTrue(errors.Contains("CS0592", StringComparison.Ordinal), errors);
+            Assert.AreEqual(2, compilation.SyntaxTrees.Count());
         }
 
         private static void Check(string schema)
