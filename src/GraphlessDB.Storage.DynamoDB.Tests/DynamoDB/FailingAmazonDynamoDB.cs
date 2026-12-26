@@ -239,7 +239,7 @@ namespace GraphlessDB.DynamoDB
             }
 
             var stubbedResults = options.Value.GetRequestsToStub.FirstOrDefault(r => AreEqual(r.Key, request)).Value;
-            if (stubbedResults != null && stubbedResults.Count > 0)
+            if (stubbedResults?.Count > 0)
             {
                 return stubbedResults.Dequeue();
             }

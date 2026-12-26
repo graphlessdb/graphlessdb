@@ -12,14 +12,13 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace GraphlessDB.Domain.Graph.Tests
 {
     [TestClass]
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1707:Identifiers should not contain underscores", Justification = "Test method names are more readable with underscores")]
     public sealed class ConnectionArgumentsTests
     {
         #region Constructor Validation Tests
 
         [TestMethod]
         [ExpectedException(typeof(ArgumentException))]
-        public void Constructor_BothFirstAndLastSpecified_ThrowsArgumentException()
+        public void ConstructorBothFirstAndLastSpecifiedThrowsArgumentException()
         {
             // Arrange & Act & Assert
             _ = new ConnectionArguments(first: 10, last: 10);
@@ -27,7 +26,7 @@ namespace GraphlessDB.Domain.Graph.Tests
 
         [TestMethod]
         [ExpectedException(typeof(ArgumentException))]
-        public void Constructor_NeitherFirstNorLastSpecified_ThrowsArgumentException()
+        public void ConstructorNeitherFirstNorLastSpecifiedThrowsArgumentException()
         {
             // Arrange & Act & Assert
             _ = new ConnectionArguments();
@@ -35,14 +34,14 @@ namespace GraphlessDB.Domain.Graph.Tests
 
         [TestMethod]
         [ExpectedException(typeof(ArgumentException))]
-        public void Constructor_BothAfterAndBeforeSpecified_ThrowsArgumentException()
+        public void ConstructorBothAfterAndBeforeSpecifiedThrowsArgumentException()
         {
             // Arrange & Act & Assert
             _ = new ConnectionArguments(first: 10, after: "cursor1", before: "cursor2");
         }
 
         [TestMethod]
-        public void Constructor_OnlyFirstParameter_CreatesValidInstance()
+        public void ConstructorOnlyFirstParameterCreatesValidInstance()
         {
             // Arrange & Act
             var args = new ConnectionArguments(first: 10);
@@ -55,7 +54,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void Constructor_OnlyLastParameter_CreatesValidInstance()
+        public void ConstructorOnlyLastParameterCreatesValidInstance()
         {
             // Arrange & Act
             var args = new ConnectionArguments(last: 10);
@@ -68,7 +67,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void Constructor_FirstAndAfterParameters_CreatesValidInstance()
+        public void ConstructorFirstAndAfterParametersCreatesValidInstance()
         {
             // Arrange & Act
             var args = new ConnectionArguments(first: 10, after: "cursor1");
@@ -81,7 +80,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void Constructor_LastAndBeforeParameters_CreatesValidInstance()
+        public void ConstructorLastAndBeforeParametersCreatesValidInstance()
         {
             // Arrange & Act
             var args = new ConnectionArguments(last: 10, before: "cursor1");
@@ -98,7 +97,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         #region Count() Method Tests
 
         [TestMethod]
-        public void Count_WhenFirstIsSet_ReturnsFirstValue()
+        public void CountWhenFirstIsSetReturnsFirstValue()
         {
             // Arrange
             var args = new ConnectionArguments(first: 25);
@@ -111,7 +110,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void Count_WhenLastIsSet_ReturnsLastValue()
+        public void CountWhenLastIsSetReturnsLastValue()
         {
             // Arrange
             var args = new ConnectionArguments(last: 30);
@@ -128,7 +127,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         #region Static Members Tests
 
         [TestMethod]
-        public void Default_IsInitializedWithCorrectValues()
+        public void DefaultIsInitializedWithCorrectValues()
         {
             // Arrange & Act
             var defaultArgs = ConnectionArguments.Default;
@@ -142,7 +141,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void FirstOne_IsInitializedWithCorrectValues()
+        public void FirstOneIsInitializedWithCorrectValues()
         {
             // Arrange & Act
             var firstOne = ConnectionArguments.FirstOne;
@@ -156,7 +155,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void FirstMax_IsInitializedWithCorrectValues()
+        public void FirstMaxIsInitializedWithCorrectValues()
         {
             // Arrange & Act
             var firstMax = ConnectionArguments.FirstMax;
@@ -174,7 +173,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         #region GetFirst() and GetLast() Tests
 
         [TestMethod]
-        public void GetFirst_WithValueOnly_CreatesValidInstance()
+        public void GetFirstWithValueOnlyCreatesValidInstance()
         {
             // Arrange & Act
             var args = ConnectionArguments.GetFirst(10);
@@ -187,7 +186,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void GetFirst_WithValueAndAfter_CreatesValidInstance()
+        public void GetFirstWithValueAndAfterCreatesValidInstance()
         {
             // Arrange & Act
             var args = ConnectionArguments.GetFirst(15, "cursor1");
@@ -200,7 +199,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void GetLast_WithValueOnly_CreatesValidInstance()
+        public void GetLastWithValueOnlyCreatesValidInstance()
         {
             // Arrange & Act
             var args = ConnectionArguments.GetLast(20);
@@ -213,7 +212,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void GetLast_WithValueAndBefore_CreatesValidInstance()
+        public void GetLastWithValueAndBeforeCreatesValidInstance()
         {
             // Arrange & Act
             var args = ConnectionArguments.GetLast(25, "cursor2");

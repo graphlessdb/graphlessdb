@@ -15,7 +15,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace GraphlessDB.DynamoDB.Tests
 {
     [TestClass]
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1707:Identifiers should not contain underscores", Justification = "Test method names are more readable with underscores")]
     public sealed class AttributeValueFactoryTests
     {
         #region CreateS Tests

@@ -1172,9 +1172,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 return AddAsyncFunc(cancellationToken);
             }
 
-            public Task<Transaction> GetAsync(TransactionId id, bool consistentRead, CancellationToken cancellationToken)
+            public Task<Transaction> GetAsync(TransactionId id, bool forceFetch, CancellationToken cancellationToken)
             {
-                return GetAsyncFunc(id, consistentRead, cancellationToken);
+                return GetAsyncFunc(id, forceFetch, cancellationToken);
             }
 
             public Task<Transaction> UpdateAsync(Transaction transaction, CancellationToken cancellationToken)
@@ -1251,9 +1251,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 return AcquireLocksAsyncFunc(transaction, request, cancellationToken);
             }
 
-            public Task ReleaseLocksAsync(TransactionId transactionId, TransactionId owningTransactionId, ImmutableList<ItemKey> itemKeys, bool rollback, ImmutableDictionary<ItemKey, ItemTransactionState> itemTransactionStatesByKey, ImmutableDictionary<ItemKey, ItemRecord> rollbackImagesByKey, CancellationToken cancellationToken)
+            public Task ReleaseLocksAsync(TransactionId id, TransactionId owningTransactionId, ImmutableList<ItemKey> itemKeys, bool rollback, ImmutableDictionary<ItemKey, ItemTransactionState> itemTransactionStatesByKey, ImmutableDictionary<ItemKey, ItemRecord> rollbackImagesByKey, CancellationToken cancellationToken)
             {
-                return ReleaseLocksAsyncFunc(transactionId, owningTransactionId, itemKeys, rollback, itemTransactionStatesByKey, rollbackImagesByKey, cancellationToken);
+                return ReleaseLocksAsyncFunc(id, owningTransactionId, itemKeys, rollback, itemTransactionStatesByKey, rollbackImagesByKey, cancellationToken);
             }
 
             public Task ReleaseLocksAsync(Transaction transaction, bool rollback, ImmutableDictionary<ItemKey, ItemRecord> rollbackImagesByKey, CancellationToken cancellationToken)
@@ -1291,9 +1291,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             public Func<TransactionVersion, Dictionary<string, AttributeValue>> GetKeyFunc { get; set; } = version => [];
             public Func<TransactionId, CancellationToken, Task<ImmutableList<TransactionVersion>>> GetTransactionVersionsFunc { get; set; } = (id, ct) => Task.FromResult(ImmutableList<TransactionVersion>.Empty);
 
-            public Task AddItemImagesAsync(TransactionVersion transactionVersion, ImmutableList<ItemRecord> itemsToBackup, CancellationToken cancellationToken)
+            public Task AddItemImagesAsync(TransactionVersion transactionVersion, ImmutableList<ItemRecord> items, CancellationToken cancellationToken)
             {
-                return AddItemImagesAsyncFunc(transactionVersion, itemsToBackup, cancellationToken);
+                return AddItemImagesAsyncFunc(transactionVersion, items, cancellationToken);
             }
 
             public Task<ImmutableList<ItemRecord>> GetItemImagesAsync(TransactionVersion transactionVersion, CancellationToken cancellationToken)
@@ -1356,14 +1356,14 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             public Func<TransactionVersion, CancellationToken, Task<bool>> IsFullyAppliedAsyncFunc { get; set; } = (version, ct) => Task.FromResult(true);
             public Func<TransactionVersion, CancellationToken, Task> SetFullyAppliedAsyncFunc { get; set; } = (version, ct) => Task.CompletedTask;
 
-            public Task<bool> IsFullyAppliedAsync(TransactionVersion transactionVersion, CancellationToken cancellationToken)
+            public Task<bool> IsFullyAppliedAsync(TransactionVersion key, CancellationToken cancellationToken)
             {
-                return IsFullyAppliedAsyncFunc(transactionVersion, cancellationToken);
+                return IsFullyAppliedAsyncFunc(key, cancellationToken);
             }
 
-            public Task SetFullyAppliedAsync(TransactionVersion transactionVersion, CancellationToken cancellationToken)
+            public Task SetFullyAppliedAsync(TransactionVersion key, CancellationToken cancellationToken)
             {
-                return SetFullyAppliedAsyncFunc(transactionVersion, cancellationToken);
+                return SetFullyAppliedAsyncFunc(key, cancellationToken);
             }
         }
 

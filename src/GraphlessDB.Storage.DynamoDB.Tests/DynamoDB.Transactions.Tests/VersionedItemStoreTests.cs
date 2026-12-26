@@ -1560,6 +1560,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             var transactWriteCount = 0;
             var amazonDynamoDB = new MockAmazonDynamoDB(
+                transactWriteItemsAsync: (req, _) =>
+                {
+                    transactWriteCount++;
+                    return Task.FromResult(new TransactWriteItemsResponse());
+                },
                 transactGetItemsAsync: (_, _) => Task.FromResult(new TransactGetItemsResponse
                 {
                     Responses =
@@ -1579,12 +1584,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             }
                         }
                     ]
-                }),
-                transactWriteItemsAsync: (req, _) =>
-                {
-                    transactWriteCount++;
-                    return Task.FromResult(new TransactWriteItemsResponse());
-                });
+                }));
 
             var store = CreateVersionedItemStore(
                 requestService: requestService,
@@ -1968,6 +1968,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                     new LockedItemRequestAction(itemKey, 0, RequestAction.Put))));
 
             var amazonDynamoDB = new MockAmazonDynamoDB(
+                transactWriteItemsAsync: (_, _) => Task.FromResult(new TransactWriteItemsResponse()),
                 transactGetItemsAsync: (_, _) => Task.FromResult(new TransactGetItemsResponse
                 {
                     Responses =
@@ -1981,8 +1982,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             }
                         }
                     ]
-                }),
-                transactWriteItemsAsync: (_, _) => Task.FromResult(new TransactWriteItemsResponse()));
+                }));
 
             var store = CreateVersionedItemStore(requestService: requestService, amazonDynamoDB: amazonDynamoDB);
             var rollbackImages = ImmutableDictionary<ItemKey, ItemRecord>.Empty.Add(itemKey, itemRecord);
@@ -2119,6 +2119,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                     new LockedItemRequestAction(itemKey, 0, RequestAction.Get))));
 
             var amazonDynamoDB = new MockAmazonDynamoDB(
+                transactWriteItemsAsync: (_, _) => Task.FromResult(new TransactWriteItemsResponse()),
                 transactGetItemsAsync: (_, _) => Task.FromResult(new TransactGetItemsResponse
                 {
                     Responses =
@@ -2132,8 +2133,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             }
                         }
                     ]
-                }),
-                transactWriteItemsAsync: (_, _) => Task.FromResult(new TransactWriteItemsResponse()));
+                }));
 
             var store = CreateVersionedItemStore(requestService: requestService, amazonDynamoDB: amazonDynamoDB);
             var rollbackImages = ImmutableDictionary<ItemKey, ItemRecord>.Empty;
@@ -2211,6 +2211,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                     new LockedItemRequestAction(itemKey, 0, RequestAction.Delete))));
 
             var amazonDynamoDB = new MockAmazonDynamoDB(
+                transactWriteItemsAsync: (_, _) => Task.FromResult(new TransactWriteItemsResponse()),
                 transactGetItemsAsync: (_, _) => Task.FromResult(new TransactGetItemsResponse
                 {
                     Responses =
@@ -2223,8 +2224,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             }
                         }
                     ]
-                }),
-                transactWriteItemsAsync: (_, _) => Task.FromResult(new TransactWriteItemsResponse()));
+                }));
 
             var store = CreateVersionedItemStore(requestService: requestService, amazonDynamoDB: amazonDynamoDB);
             var rollbackImages = ImmutableDictionary<ItemKey, ItemRecord>.Empty;
@@ -2367,6 +2367,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                     new LockedItemRequestAction(itemKey, 0, RequestAction.Delete))));
 
             var amazonDynamoDB = new MockAmazonDynamoDB(
+                transactWriteItemsAsync: (_, _) => Task.FromResult(new TransactWriteItemsResponse()),
                 transactGetItemsAsync: (_, _) => Task.FromResult(new TransactGetItemsResponse
                 {
                     Responses =
@@ -2380,8 +2381,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             }
                         }
                     ]
-                }),
-                transactWriteItemsAsync: (_, _) => Task.FromResult(new TransactWriteItemsResponse()));
+                }));
 
             var store = CreateVersionedItemStore(requestService: requestService, amazonDynamoDB: amazonDynamoDB);
             var rollbackImages = ImmutableDictionary<ItemKey, ItemRecord>.Empty;
@@ -2399,6 +2399,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                     new LockedItemRequestAction(itemKey, 0, RequestAction.Put))));
 
             var amazonDynamoDB = new MockAmazonDynamoDB(
+                transactWriteItemsAsync: (_, _) => Task.FromResult(new TransactWriteItemsResponse()),
                 transactGetItemsAsync: (_, _) => Task.FromResult(new TransactGetItemsResponse
                 {
                     Responses =
@@ -2410,8 +2411,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             }
                         }
                     ]
-                }),
-                transactWriteItemsAsync: (_, _) => Task.FromResult(new TransactWriteItemsResponse()));
+                }));
 
             var store = CreateVersionedItemStore(requestService: requestService, amazonDynamoDB: amazonDynamoDB);
             var rollbackImages = ImmutableDictionary<ItemKey, ItemRecord>.Empty;
@@ -3802,6 +3802,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 });
 
             var amazonDynamoDB = new MockAmazonDynamoDB(
+                transactWriteItemsAsync: (req, ct) => Task.FromResult(new TransactWriteItemsResponse()),
                 transactGetItemsAsync: (req, ct) =>
                 {
                     return Task.FromResult(new TransactGetItemsResponse
@@ -3819,8 +3820,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             }
                         ]
                     });
-                },
-                transactWriteItemsAsync: (req, ct) => Task.FromResult(new TransactWriteItemsResponse()));
+                });
 
             var store = CreateVersionedItemStore(requestService: requestService, amazonDynamoDB: amazonDynamoDB);
 
@@ -3845,6 +3845,12 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 });
 
             var amazonDynamoDB = new MockAmazonDynamoDB(
+                transactWriteItemsAsync: (req, ct) =>
+                {
+                    Assert.AreEqual(1, req.TransactItems.Count);
+                    Assert.IsNotNull(req.TransactItems[0].Delete);
+                    return Task.FromResult(new TransactWriteItemsResponse());
+                },
                 transactGetItemsAsync: (req, ct) =>
                 {
                     return Task.FromResult(new TransactGetItemsResponse
@@ -3861,12 +3867,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             }
                         ]
                     });
-                },
-                transactWriteItemsAsync: (req, ct) =>
-                {
-                    Assert.AreEqual(1, req.TransactItems.Count);
-                    Assert.IsNotNull(req.TransactItems[0].Delete);
-                    return Task.FromResult(new TransactWriteItemsResponse());
                 });
 
             var store = CreateVersionedItemStore(requestService: requestService, amazonDynamoDB: amazonDynamoDB);
@@ -3892,6 +3892,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 });
 
             var amazonDynamoDB = new MockAmazonDynamoDB(
+                transactWriteItemsAsync: (req, ct) =>
+                {
+                    Assert.AreEqual(0, req.TransactItems.Count);
+                    return Task.FromResult(new TransactWriteItemsResponse());
+                },
                 transactGetItemsAsync: (req, ct) =>
                 {
                     return Task.FromResult(new TransactGetItemsResponse
@@ -3906,11 +3911,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             }
                         ]
                     });
-                },
-                transactWriteItemsAsync: (req, ct) =>
-                {
-                    Assert.AreEqual(0, req.TransactItems.Count);
-                    return Task.FromResult(new TransactWriteItemsResponse());
                 });
 
             var store = CreateVersionedItemStore(requestService: requestService, amazonDynamoDB: amazonDynamoDB);
@@ -4705,6 +4705,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 getAsync: (_, _, _) => Task.FromResult(transaction));
 
             var amazonDynamoDB = new MockAmazonDynamoDB(
+                transactWriteItemsAsync: (req, _) =>
+                {
+                    dynamoDBCalled = true;
+                    return Task.FromResult(new TransactWriteItemsResponse());
+                },
                 transactGetItemsAsync: (req, _) =>
                 {
                     var response = new TransactGetItemsResponse
@@ -4717,11 +4722,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         ]
                     };
                     return Task.FromResult(response);
-                },
-                transactWriteItemsAsync: (req, _) =>
-                {
-                    dynamoDBCalled = true;
-                    return Task.FromResult(new TransactWriteItemsResponse());
                 });
 
             var store = CreateVersionedItemStore(

@@ -740,7 +740,7 @@ namespace GraphlessDB.DynamoDB.Tests
         }
 
         [TestMethod]
-        public void DisposeCanBeCalledWithoutCallingGetTableSchemaAsync()
+        public void DisposeCanBeCalledBeforeATableSchemaIsRead()
         {
             var service = CreateService();
             service.Dispose();

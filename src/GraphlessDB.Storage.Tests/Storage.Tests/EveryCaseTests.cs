@@ -319,7 +319,7 @@ namespace GraphlessDB.Storage.Tests
                             foreach (var start in predicates.Append("aa").Select(p => new RDFTripleKey(subject, p)).Append(null))
                             {
                                 var request = new QueryRDFTriplesRequest("t", subject, prefix, start, forward, limit, true, true);
-                                if (start != null && !start.Predicate.StartsWith(prefix, StringComparison.Ordinal))
+                                if (start?.Predicate.StartsWith(prefix, StringComparison.Ordinal) == false)
                                 {
                                     Assert.ThrowsException<GraphlessDBOperationException>(() => table.Query(request, CancellationToken.None));
                                     continue;
@@ -337,7 +337,7 @@ namespace GraphlessDB.Storage.Tests
                             foreach (var start in items.Select(i => new RDFTripleKeyWithPartition(i.Subject, i.Predicate, partition)).Append(null))
                             {
                                 var request = new QueryRDFTriplesByPartitionAndPredicateRequest("t", partition, prefix, start, forward, limit, true, true);
-                                if (start != null && !start.Predicate.StartsWith(prefix, StringComparison.Ordinal))
+                                if (start?.Predicate.StartsWith(prefix, StringComparison.Ordinal) == false)
                                 {
                                     Assert.ThrowsException<GraphlessDBOperationException>(() => table.Query(request, CancellationToken.None));
                                     continue;

@@ -777,15 +777,14 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 batchGetItemHandler: (request, ct) =>
                 {
                     var items = request.RequestItems[TableName].Keys
-                        .Select(key => new Dictionary<string, AttributeValue>
+                        .ConvertAll(key => new Dictionary<string, AttributeValue>
                         {
                             { "Subject", key["Subject"] },
                             { "Predicate", key["Predicate"] },
                             { "IndexedObject", AttributeValueFactory.CreateS("indexed") },
                             { "Object", AttributeValueFactory.CreateS("object") },
                             { "Partition", AttributeValueFactory.CreateS("partition") }
-                        })
-                        .ToList();
+                        });
 
                     var response = new BatchGetItemResponse
                     {

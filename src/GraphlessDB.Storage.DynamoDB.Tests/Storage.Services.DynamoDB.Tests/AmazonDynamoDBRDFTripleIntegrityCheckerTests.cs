@@ -1090,19 +1090,19 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
         {
             public Task<ImmutableDictionary<string, AttributeValue>> CreateKeyMapAsync(
                 string tableName,
-                ImmutableDictionary<string, AttributeValue> attributeMap,
+                ImmutableDictionary<string, AttributeValue> item,
                 CancellationToken cancellationToken)
             {
                 var key = new Dictionary<string, AttributeValue>();
-                if (attributeMap.TryGetValue("Subject", out var subjectValue))
+                if (item.TryGetValue("Subject", out var subjectValue))
                 {
                     key["Subject"] = subjectValue;
                 }
-                if (attributeMap.TryGetValue("Predicate", out var predicateValue))
+                if (item.TryGetValue("Predicate", out var predicateValue))
                 {
                     key["Predicate"] = predicateValue;
                 }
-                if (attributeMap.TryGetValue("Partition", out var partitionValue))
+                if (item.TryGetValue("Partition", out var partitionValue))
                 {
                     key["Partition"] = partitionValue;
                 }
@@ -1136,7 +1136,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 }
 
                 var startIndex = 0;
-                if (request.ExclusiveStartKey != null && request.ExclusiveStartKey.Count > 0)
+                if (request.ExclusiveStartKey?.Count > 0)
                 {
                     var startSubject = request.ExclusiveStartKey["Subject"].S;
                     startIndex = _items.FindIndex(i => i.Subject == startSubject) + 1;
@@ -1156,7 +1156,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 Dictionary<string, AttributeValue>? lastKey = null;
                 if (startIndex + limit < _items.Count)
                 {
-                    var lastItem = itemsToReturn.Last();
+                    var lastItem = itemsToReturn[^1];
                     lastKey = new Dictionary<string, AttributeValue>
                     {
                         { "Subject", new AttributeValue { S = lastItem.Subject } },
@@ -1637,18 +1637,18 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 };
             }
 
-            public Dictionary<string, AttributeValue> ToAttributeMap(RDFTriple triple)
+            public Dictionary<string, AttributeValue> ToAttributeMap(RDFTriple value)
             {
                 var map = new Dictionary<string, AttributeValue>
                 {
-                    { "Subject", new AttributeValue { S = triple.Subject } },
-                    { "Predicate", new AttributeValue { S = triple.Predicate } },
-                    { "Object", new AttributeValue { S = triple.Object ?? "" } },
-                    { "Partition", new AttributeValue { S = triple.Partition } }
+                    { "Subject", new AttributeValue { S = value.Subject } },
+                    { "Predicate", new AttributeValue { S = value.Predicate } },
+                    { "Object", new AttributeValue { S = value.Object ?? "" } },
+                    { "Partition", new AttributeValue { S = value.Partition } }
                 };
-                if (triple.IndexedObject != null)
+                if (value.IndexedObject != null)
                 {
-                    map["IndexedObject"] = new AttributeValue { S = triple.IndexedObject };
+                    map["IndexedObject"] = new AttributeValue { S = value.IndexedObject };
                 }
                 return map;
             }
@@ -1658,13 +1658,13 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 return value.ContainsKey("Subject") && value.ContainsKey("Predicate");
             }
 
-            public RDFTriple ToRDFTriple(Dictionary<string, AttributeValue> attributeMap)
+            public RDFTriple ToRDFTriple(Dictionary<string, AttributeValue> value)
             {
-                var subject = attributeMap["Subject"].S;
-                var predicate = attributeMap["Predicate"].S;
-                var obj = attributeMap.TryGetValue("Object", out var objAttr) ? objAttr.S : null;
-                var indexedObject = attributeMap.TryGetValue("IndexedObject", out var idxAttr) ? idxAttr.S : "";
-                var partition = attributeMap["Partition"].S;
+                var subject = value["Subject"].S;
+                var predicate = value["Predicate"].S;
+                var obj = value.TryGetValue("Object", out var objAttr) ? objAttr.S : null;
+                var indexedObject = value.TryGetValue("IndexedObject", out var idxAttr) ? idxAttr.S : "";
+                var partition = value["Partition"].S;
                 return new RDFTriple(subject, predicate, indexedObject ?? "", obj ?? "", partition, null);
             }
         }

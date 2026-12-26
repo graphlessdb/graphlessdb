@@ -50,11 +50,11 @@ namespace GraphlessDB.Verification.Tests
 
         public enum Kind
         {
-            DynamoDB,
-            IntegrityChecker,
-            InMemory,
-            InMemoryThatLags,
-            FileBased,
+            DynamoDB = 0,
+            IntegrityChecker = 1,
+            InMemory = 2,
+            InMemoryThatLags = 3,
+            FileBased = 4,
         }
 
         internal static int FirstSeed => Environment.GetEnvironmentVariable("GRAPHLESSDB_TRACE_SEED") is { Length: > 0 } text
@@ -151,7 +151,7 @@ namespace GraphlessDB.Verification.Tests
         /// <summary>
         /// Calls the handler with each request, which other requests can come between.
         /// </summary>
-#pragma warning disable CA1852 // DispatchProxy generates a subclass at run time
+#pragma warning disable CA1852 // Reason: DispatchProxy makes a subclass at run time.
         private class Client : DispatchProxy
 #pragma warning restore CA1852
         {
@@ -233,7 +233,6 @@ namespace GraphlessDB.Verification.Tests
 
             public Recording(int seed, Kind kind)
             {
-#pragma warning disable CA5394 // Not used for security
                 _random = new Random(seed);
                 _kind = kind;
                 _keyCount = GetKeyCount(kind);
@@ -709,7 +708,6 @@ namespace GraphlessDB.Verification.Tests
                     return [.. Enumerable.Range(1, _keyCount).OrderBy(_ => _random.Next()).Take(1 + _random.Next(most))];
                 }
             }
-#pragma warning restore CA5394
 
             // Items are in the same order by subject and then predicate, and by predicate alone
             private static int ToSubjectNumber(int key)
@@ -814,7 +812,6 @@ namespace GraphlessDB.Verification.Tests
 
             public KeyRecording(int seed)
             {
-#pragma warning disable CA5394 // Not used for security
                 _random = new Random(seed);
                 _schemas = new TableSchemaService(Client.Create(DescribeAsync));
                 _keys = new AmazonDynamoDBKeyService(_schemas);
@@ -890,7 +887,6 @@ namespace GraphlessDB.Verification.Tests
                     return _random.Next(count);
                 }
             }
-#pragma warning restore CA5394
 
             private void Add(string kind, string? fields = null)
             {

@@ -177,7 +177,6 @@ namespace GraphlessDB.Verification.Tests
 
             public Recording(int seed)
             {
-#pragma warning disable CA5394 // Not used for security
                 _random = new Random(seed);
                 _services = new ServiceCollection()
                     .AddLogging()
@@ -711,7 +710,8 @@ namespace GraphlessDB.Verification.Tests
             {
                 if (!_rows.TryGetValue(key, out var rows))
                 {
-                    rows = _rows[key] = [null];
+                    rows = [null];
+                    _rows[key] = rows;
                 }
 
                 rows.Add(row);
@@ -870,7 +870,6 @@ namespace GraphlessDB.Verification.Tests
                     return _random.Next(count);
                 }
             }
-#pragma warning restore CA5394
 
             private static string ToText(bool value)
             {

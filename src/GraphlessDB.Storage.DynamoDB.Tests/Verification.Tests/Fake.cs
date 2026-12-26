@@ -16,7 +16,7 @@ namespace GraphlessDB.Verification.Tests
     /// <summary>
     /// Answers every call to an interface with one function, which is given the name of the method and its arguments.
     /// </summary>
-#pragma warning disable CA1852 // DispatchProxy makes a subclass at run time
+#pragma warning disable CA1852 // Reason: DispatchProxy makes a subclass at run time.
     internal class Fake : DispatchProxy
 #pragma warning restore CA1852
     {

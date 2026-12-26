@@ -129,7 +129,7 @@ namespace GraphlessDB.Verification.Tests
                   {string.Join("  ", names.Select(id => $"{id} = {id}"))}  None = None  defaultInitValue = None
                   Clients = {ids.Insert(0, "{") + "}"}
                   Quick = {"{" + string.Join(", ", clients.Where(c => c.IsQuick).Select(c => c.Id)) + "}"}
-                  Housekeepers = {"{h1}"}
+                  Housekeepers = {string.Concat("{", "h1", "}")}
                   Batches <- RecordedBatches
                   Ops <- RecordedOps
                   Missing = {ToSet(scenario.Missing)}
@@ -177,18 +177,18 @@ namespace GraphlessDB.Verification.Tests
         // Those of requests, and then what happens to a call
         private enum Kind
         {
-            AddTransaction,
-            UpdateTransaction,
-            ReadTransaction,
-            RemoveTransaction,
-            Scan,
-            ReadItems,
-            WriteItems,
-            AddImage,
-            ReadImage,
-            RemoveImage,
-            Crash,
-            Return,
+            AddTransaction = 0,
+            UpdateTransaction = 1,
+            ReadTransaction = 2,
+            RemoveTransaction = 3,
+            Scan = 4,
+            ReadItems = 5,
+            WriteItems = 6,
+            AddImage = 7,
+            ReadImage = 8,
+            RemoveImage = 9,
+            Crash = 10,
+            Return = 11,
         }
 
         // What a request does to one item
@@ -287,7 +287,7 @@ namespace GraphlessDB.Verification.Tests
             {
             }
 
-            public CrashException() : base()
+            public CrashException()
             {
             }
         }

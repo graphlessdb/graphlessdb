@@ -137,7 +137,6 @@ namespace GraphlessDB.Tests
         [DataRow(4)]
         public async Task RandomGraphsAreReadCorrectly(int seed)
         {
-#pragma warning disable CA5394 // Not used for security
             var random = new Random(seed);
             var writesBehind = random.Next(1, 4);
             await using var services = CreateServices(writesBehind, keepsOldRows: seed % 2 == 0);
@@ -175,7 +174,6 @@ namespace GraphlessDB.Tests
                     Assert.IsTrue(expected.Where(n => n.ChangedAt <= step - writesBehind).All(n => actual.Any(a => a.Id == n.User.Id)), $"Step {step}");
                 }
             }
-#pragma warning restore CA5394
         }
 
         private static ConnectionArguments Page => ConnectionArguments.GetFirst(10);

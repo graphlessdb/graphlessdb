@@ -52,23 +52,17 @@ namespace GraphlessDB.Verification.Tests
         /// <summary>
         /// A caller who does several things in turn, with a clock that only goes on when it waits.
         /// </summary>
-        private sealed class Recording : TimeProvider
+        private sealed class Recording(int seed) : TimeProvider
         {
             private sealed record Waiting(long Milliseconds);
 
-            private readonly Random _random;
+            private readonly Random _random = new(seed);
             private readonly List<object> _waits = [];
             private long _now;
             private CancellationToken _token;
             private Action _cancel = () => { };
             private int _number;
             private bool _isSlow;
-
-            public Recording(int seed)
-            {
-#pragma warning disable CA5394 // Not used for security
-                _random = new Random(seed);
-            }
 
             public List<Func<string>> Lines { get; } = [];
 
@@ -110,7 +104,7 @@ namespace GraphlessDB.Verification.Tests
                     {
                         // What is registered last is called first, and by then it is cancelled
                         await Task.Delay(20);
-                        using var _ = token.Register(() => End(true));
+                        await using var _ = token.Register(() => End(true));
                         _cancel();
                         return;
                     }
@@ -291,7 +285,6 @@ namespace GraphlessDB.Verification.Tests
                 error.Data["number"] = number;
                 throw error;
             }
-#pragma warning restore CA5394
         }
     }
 }

@@ -274,7 +274,6 @@ namespace GraphlessDB.Verification.Tests
         [DynamicData(nameof(Seeds))]
         public async Task Bug129ScopesNeverGoBackInTime(int seed)
         {
-#pragma warning disable CA5394 // Not used for security
             var random = new Random(seed);
             for (var run = 0; run < 100; run++)
             {
@@ -303,7 +302,8 @@ namespace GraphlessDB.Verification.Tests
                         {
                             case 0:
                                 await store.WriteRDFTriplesAsync(increment, Token);
-                                seenByGet = seenByQuery = EdgesVersion((await data.GetRDFTriplesAsync(get, Token)).Items);
+                                seenByGet = EdgesVersion((await data.GetRDFTriplesAsync(get, Token)).Items);
+                                seenByQuery = seenByGet;
                                 break;
                             case 1:
                                 await data.WriteRDFTriplesAsync(increment, Token);
@@ -332,7 +332,6 @@ namespace GraphlessDB.Verification.Tests
 
                 await calls;
             }
-#pragma warning restore CA5394
         }
 
         private static int EdgesVersion(IEnumerable<RDFTriple?> items)

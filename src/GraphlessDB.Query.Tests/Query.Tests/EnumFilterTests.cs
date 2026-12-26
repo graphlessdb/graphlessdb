@@ -12,13 +12,12 @@ namespace GraphlessDB.Query.Tests
 {
     public enum TestStatus
     {
-        Value1,
-        Value2,
-        Value3
+        Value1 = 0,
+        Value2 = 1,
+        Value3 = 2
     }
 
     [TestClass]
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1707:Identifiers should not contain underscores", Justification = "Test method names are more readable with underscores")]
     public sealed class EnumFilterTests
     {
         #region EnumFilter<T> - GetValueFilter Tests

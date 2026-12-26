@@ -256,7 +256,7 @@ namespace GraphlessDB.Storage.Tests
             Assert.AreEqual(2, handled);
         }
 
-#pragma warning disable CA1852 // DispatchProxy makes a subclass at run time
+#pragma warning disable CA1852 // Reason: DispatchProxy makes a subclass at run time.
         private class Proxy : DispatchProxy
 #pragma warning restore CA1852
         {

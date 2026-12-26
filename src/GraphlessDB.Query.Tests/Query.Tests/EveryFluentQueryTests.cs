@@ -63,14 +63,14 @@ namespace GraphlessDB.Query.Tests
             }
         }
 
-        [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2075:DynamicallyAccessedMembersAttribute")]
+        [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "The tests are not trimmed.")]
         private static string Show(GraphQuery query)
         {
             return $"{query.GetType().Name}({string.Join(", ", query.GetType().GetProperties().OrderBy(p => p.Name).Select(p => (p.Name, Value: p.GetValue(query))).Select(p => $"{p.Name}={p.Value switch
             {
                 ConnectionArguments page => $"first {page.First} after {page.After} last {page.Last} before {page.Before}",
                 Delegate => "a function",
-                ImmutableTree<string, GraphQueryNode> tree => string.Join(" ", tree.Nodes.ByKey.Values.Select(n => n.Query.GetType().Name).OrderBy(n => n)),
+                ImmutableTree<string, GraphQueryNode> tree => string.Join(" ", tree.Nodes.ByKey.Values.Select(n => n.Query.GetType().Name).Order()),
                 _ => p.Value,
             }}"))})";
         }

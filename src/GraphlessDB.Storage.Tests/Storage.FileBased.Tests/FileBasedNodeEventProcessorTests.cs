@@ -56,12 +56,12 @@ namespace GraphlessDB.Storage.FileBased.Tests
 
             public OneAtATime Turns { get; } = new();
 
-            public void OnRDFTripleAdded(RDFTriple value)
+            public void OnRDFTripleAdded(RDFTriple rdfTriple)
             {
                 // Not used in these tests
             }
 
-            public void OnRDFTripleUpdated(RDFTriple value)
+            public void OnRDFTripleUpdated(RDFTriple rdfTriple)
             {
                 // Not used in these tests
             }
@@ -86,22 +86,22 @@ namespace GraphlessDB.Storage.FileBased.Tests
                 _nodes[triple] = node;
             }
 
-            public INode GetNode(RDFTriple rdfTriple)
+            public INode GetNode(RDFTriple item)
             {
-                if (_nodes.TryGetValue(rdfTriple, out var node))
+                if (_nodes.TryGetValue(item, out var node))
                 {
                     return node;
                 }
 
                 foreach (var kvp in _nodes)
                 {
-                    if (kvp.Key.Subject == rdfTriple.Subject && kvp.Key.Predicate == rdfTriple.Predicate)
+                    if (kvp.Key.Subject == item.Subject && kvp.Key.Predicate == item.Predicate)
                     {
                         return kvp.Value;
                     }
                 }
 
-                throw new InvalidOperationException($"Node not found for triple: {rdfTriple.Subject}, {rdfTriple.Predicate}");
+                throw new InvalidOperationException($"Node not found for triple: {item.Subject}, {item.Predicate}");
             }
 
             public IEdge GetEdge(RDFTriple item)
