@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -19,11 +19,10 @@ namespace GraphlessDB.Analyzers
         private static readonly List<string> s_logMessages = [];
         private static string? s_logFilePath;
         private static readonly object s_lock = new();
-        private static LoggingLevel s_loggingLevel = LoggingLevel.Info;
 
         public static void SetLoggingLevel(LoggingLevel level)
         {
-            s_loggingLevel = level;
+            CurrentLevel = level;
         }
 
         public static void SetLogFilePath(string path)
@@ -31,10 +30,7 @@ namespace GraphlessDB.Analyzers
             s_logFilePath = path;
         }
 
-        public static LoggingLevel GetLoggingLevel()
-        {
-            return s_loggingLevel;
-        }
+        public static LoggingLevel CurrentLevel { get; private set; } = LoggingLevel.Info;
 
         public static void LogMessage(string message, LoggingLevel messageLogLevel = LoggingLevel.Info)
         {
@@ -44,23 +40,23 @@ namespace GraphlessDB.Analyzers
                 {
                     return;
                 }
-                if (File.Exists(s_logFilePath) is false)
+                if (!File.Exists(s_logFilePath))
                 {
                     File.WriteAllText(s_logFilePath, string.Empty);
                 }
-                if (messageLogLevel < s_loggingLevel)
+                if (messageLogLevel < CurrentLevel)
                 {
                     return;
                 }
-                string _logMessage = message + "\n";
+                var logMessage = message + "\n";
                 if (messageLogLevel > LoggingLevel.Info)
                 {
-                    _logMessage = $"[{messageLogLevel} start]\n" + _logMessage + $"[{messageLogLevel} end]\n\n";
+                    logMessage = $"[{messageLogLevel} start]\n" + logMessage + $"[{messageLogLevel} end]\n\n";
                 }
-                if (!s_logMessages.Contains(_logMessage))
+                if (!s_logMessages.Contains(logMessage))
                 {
-                    File.AppendAllText(s_logFilePath, _logMessage);
-                    s_logMessages.Add(_logMessage);
+                    File.AppendAllText(s_logFilePath, logMessage);
+                    s_logMessages.Add(logMessage);
                 }
             }
         }
@@ -69,7 +65,7 @@ namespace GraphlessDB.Analyzers
         {
             if (File.Exists(s_logFilePath))
             {
-                File.AppendAllText(s_logFilePath!, $"[+] Logging ended at {GetDateTimeUtc()}\n");
+                File.AppendAllText(s_logFilePath, $"[+] Logging ended at {GetDateTimeUtc()}\n");
             }
         }
 

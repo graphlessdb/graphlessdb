@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -41,8 +41,8 @@ namespace GraphlessDB.Query.Services
 
             if (oldFilter?.NodeInFilter != null)
             {
-                var nodeIn = await graphDataQueryService.TryGetNodeAsync(edge.InId, consistentRead, cancellationToken);
-                if (nodeIn == null || !await nodeFilterService.IsFilterMatchAsync(nodeIn.Node, oldFilter.NodeInFilter, consistentRead, cancellationToken))
+                var nodeIn = await graphDataQueryService.TryGetNodeAsync(edge.InId, consistentRead, cancellationToken).ConfigureAwait(false);
+                if (nodeIn == null || !await nodeFilterService.IsFilterMatchAsync(nodeIn.Node, oldFilter.NodeInFilter, consistentRead, cancellationToken).ConfigureAwait(false))
                 {
                     return false;
                 }
@@ -50,8 +50,8 @@ namespace GraphlessDB.Query.Services
 
             if (oldFilter?.NodeOutFilter != null)
             {
-                var nodeOut = await graphDataQueryService.TryGetNodeAsync(edge.OutId, consistentRead, cancellationToken);
-                if (nodeOut == null || !await nodeFilterService.IsFilterMatchAsync(nodeOut.Node, oldFilter.NodeOutFilter, consistentRead, cancellationToken))
+                var nodeOut = await graphDataQueryService.TryGetNodeAsync(edge.OutId, consistentRead, cancellationToken).ConfigureAwait(false);
+                if (nodeOut == null || !await nodeFilterService.IsFilterMatchAsync(nodeOut.Node, oldFilter.NodeOutFilter, consistentRead, cancellationToken).ConfigureAwait(false))
                 {
                     return false;
                 }
@@ -99,8 +99,7 @@ namespace GraphlessDB.Query.Services
             {
                 var matchingValueFilter = filterOld
                     .ValueFilterItems
-                    .Where(v => v.Name == orderArguments.PropertyName)
-                    .SingleOrDefault();
+                    .SingleOrDefault(v => v.Name == orderArguments.PropertyName);
 
                 if (matchingValueFilter != null)
                 {

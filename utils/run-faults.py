@@ -65,6 +65,8 @@ def main():
         made = os.path.realpath(made)
         copy = pathlib.Path(made) / "src"
         subprocess.run(["rsync", "-a", "--exclude", "TestResults", "--exclude", "bin", "--exclude", "obj", f"{SRC}/", f"{copy}/"], check=True)
+        # The projects import it
+        subprocess.run(["rsync", "-a", "--exclude", ".git", f"{ROOT}/guardrails", f"{copy.parent}/"], check=True)
         for f in ("global.json", ".editorconfig"):
             if (ROOT / f).exists():
                 (copy.parent / f).write_bytes((ROOT / f).read_bytes())

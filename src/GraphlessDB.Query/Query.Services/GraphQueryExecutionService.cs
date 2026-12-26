@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -41,7 +41,7 @@ namespace GraphlessDB.Query.Services
             try
             {
                 var key = query.GetRootKey();
-                var result = await GetResultAsync(query, key, cancellationToken);
+                var result = await GetResultAsync(query, key, cancellationToken).ConfigureAwait(false);
                 return new GraphExecutionContext(this, query, ImmutableDictionary<string, GraphResult>.Empty.Add(key, result));
             }
             catch (Exception ex)
@@ -53,12 +53,12 @@ namespace GraphlessDB.Query.Services
 
         public async Task PutAsync(PutRequest request, CancellationToken cancellationToken)
         {
-            await graphDataQueryService.PutAsync(request, cancellationToken);
+            await graphDataQueryService.PutAsync(request, cancellationToken).ConfigureAwait(false);
         }
 
         public async Task ClearAsync(CancellationToken cancellationToken)
         {
-            await graphDataQueryService.ClearAsync(cancellationToken);
+            await graphDataQueryService.ClearAsync(cancellationToken).ConfigureAwait(false);
         }
 
         private async Task<GraphResult> GetResultAsync(
@@ -85,22 +85,22 @@ namespace GraphlessDB.Query.Services
                 var edges = sources.ReadEdgesAsync(key, start, forward, cancellationToken);
                 if (isConnection)
                 {
-                    var edgePage = await ReadPageAsync(edges, page.Count(), forward);
+                    var edgePage = await ReadPageAsync(edges, page.Count(), forward).ConfigureAwait(false);
                     return new EdgeConnectionResult(null, GetCursor(edgePage.Edges.LastOrDefault()), false, HasMore(edgePage.PageInfo), edgePage);
                 }
 
-                var edge = await TryReadOneAsync(edges);
+                var edge = await TryReadOneAsync(edges).ConfigureAwait(false);
                 return new EdgeResult(null, GetCursor(edge), false, false, edge);
             }
 
             var nodes = sources.ReadNodesAsync(key, start, forward, cancellationToken);
             if (isConnection)
             {
-                var nodePage = await ReadPageAsync(nodes, page.Count(), forward);
+                var nodePage = await ReadPageAsync(nodes, page.Count(), forward).ConfigureAwait(false);
                 return new NodeConnectionResult(null, GetCursor(nodePage.Edges.LastOrDefault()), false, HasMore(nodePage.PageInfo), nodePage);
             }
 
-            var node = await TryReadOneAsync(nodes);
+            var node = await TryReadOneAsync(nodes).ConfigureAwait(false);
             return new NodeResult(null, GetCursor(node), false, false, node);
         }
 
@@ -108,7 +108,7 @@ namespace GraphlessDB.Query.Services
             where T : class
         {
             var items = ImmutableList<RelayEdge<T>>.Empty;
-            await using var enumerator = batches.GetAsyncEnumerator();
+            await using var enumerator = batches.ConfigureAwait(false).GetAsyncEnumerator();
             _IPageStep step;
             do
             {
@@ -118,7 +118,7 @@ namespace GraphlessDB.Query.Services
             }
             while (step.is_ReadOn);
 
-            items = items.Take(size).ToImmutableList();
+            items = [.. items.Take(size)];
             return new Connection<RelayEdge<T>, T>(
                 items,
                 new PageInfo(
@@ -130,7 +130,7 @@ namespace GraphlessDB.Query.Services
 
         private static async Task<RelayEdge<T>?> TryReadOneAsync<T>(IAsyncEnumerable<QueryBatch<T>> batches)
         {
-            await foreach (var batch in batches)
+            await foreach (var batch in batches.ConfigureAwait(false))
             {
                 if (!batch.Items.IsEmpty)
                 {
@@ -157,9 +157,9 @@ namespace GraphlessDB.Query.Services
         {
             await MutateAsync(async () =>
             {
-                await operation();
+                await operation().ConfigureAwait(false);
                 return true;
-            }, cancellationToken);
+            }, cancellationToken).ConfigureAwait(false);
         }
 
         public async Task<T> MutateAsync<T>(
@@ -194,14 +194,14 @@ namespace GraphlessDB.Query.Services
 
                 try
                 {
-                    return await operation();
+                    return await operation().ConfigureAwait(false);
                 }
                 catch (GraphlessDBThroughputExceededException ex)
                 {
                     logger.ProvisionedThroughputExceededExceptionCaughtWillRetry(retryInterval.TotalSeconds);
                     // Wait and retry
                     lastException = ex;
-                    await Task.Delay(retryInterval, _time, cancellationToken);
+                    await Task.Delay(retryInterval, _time, cancellationToken).ConfigureAwait(false);
                     retryInterval *= _rnd.NextDouble() + 0.75d;
                 }
                 catch (GraphlessDBConcurrencyException ex)
@@ -209,7 +209,7 @@ namespace GraphlessDB.Query.Services
                     logger.GraphConcurrencyExceptionCaughtWillRetry(retryInterval.TotalSeconds);
                     // Wait and retry
                     lastException = ex;
-                    await Task.Delay(retryInterval, _time, cancellationToken);
+                    await Task.Delay(retryInterval, _time, cancellationToken).ConfigureAwait(false);
                     retryInterval *= _rnd.NextDouble() + 0.75d;
                 }
                 catch (HttpRequestException ex)
@@ -217,7 +217,7 @@ namespace GraphlessDB.Query.Services
                     logger.HttpRequestExceptionCaughtWillRetry(retryInterval.TotalSeconds);
                     // Wait and retry
                     lastException = ex;
-                    await Task.Delay(retryInterval, _time, cancellationToken);
+                    await Task.Delay(retryInterval, _time, cancellationToken).ConfigureAwait(false);
                     retryInterval *= _rnd.NextDouble() + 0.75d;
                 }
                 // NOTE This can occur when you search for nodes which have not been fully commited as a transaction

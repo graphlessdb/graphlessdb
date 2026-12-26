@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -20,7 +20,7 @@ namespace GraphlessDB
             // TODO Perhaps add a way to ensure only one Put operation can be used
             await source
                 .QueryExecutionService
-                .MutateAsync(operation, cancellationToken);
+                .MutateAsync(operation, cancellationToken).ConfigureAwait(false);
         }
 
         public static async Task<T> MutateAsync<T>(
@@ -29,7 +29,7 @@ namespace GraphlessDB
             // TODO Perhaps add a way to ensure only one Put operation can be used
             return await source
                 .QueryExecutionService
-                .MutateAsync(operation, cancellationToken);
+                .MutateAsync(operation, cancellationToken).ConfigureAwait(false);
         }
     }
 }

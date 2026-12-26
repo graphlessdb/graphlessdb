@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -33,13 +33,13 @@ namespace GraphlessDB.Linq
         public static IEnumerable<T> NotNull<T>(this IEnumerable<T?> source) where T : class
         {
             return source
-                .Select(a => a != null ? a! : throw new InvalidOperationException());
+                .Select(a => a ?? throw new InvalidOperationException());
         }
 
         public static IEnumerable<T> NotNull<T>(this IEnumerable<T?> source) where T : struct
         {
             return source
-                .Select(a => a.HasValue ? a!.Value : throw new InvalidOperationException());
+                .Select(a => a ?? throw new InvalidOperationException());
         }
 
         public static Dictionary<TKey, TValue> ToDictionary<TKey, TValue>(this ImmutableDictionary<TKey, TValue> source) where TKey : notnull

@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -22,7 +22,7 @@ namespace GraphlessDB.Domain.Graph
             where T : INode
         {
             return new Connection<RelayEdge<T>, T>(
-                connection.Edges.Select(e => e.AsType<T>()).ToImmutableList(),
+                [.. connection.Edges.Select(e => e.AsType<T>())],
                 connection.PageInfo);
         }
 
@@ -30,7 +30,7 @@ namespace GraphlessDB.Domain.Graph
             where T : IEdge
         {
             return new Connection<RelayEdge<T>, T>(
-                connection.Edges.Select(e => e.AsType<T>()).ToImmutableList(),
+                [.. connection.Edges.Select(e => e.AsType<T>())],
                 connection.PageInfo);
         }
 
@@ -70,7 +70,7 @@ namespace GraphlessDB.Domain.Graph
         private static int IndexOf<TEdge, TNode>(Connection<TEdge, TNode> source, string cursor)
             where TEdge : IRelayEdge<TNode>
         {
-            if (source.Edges.Where(e => e.Cursor == cursor).Count() > 1)
+            if (source.Edges.Count(e => e.Cursor == cursor) > 1)
             {
                 throw new GraphlessDBOperationException("Should not be duplicate cursors");
             }
@@ -82,13 +82,13 @@ namespace GraphlessDB.Domain.Graph
         private static Connection<TEdge, TNode> From<TEdge, TNode>(Connection<TEdge, TNode> source, int index)
             where TEdge : IRelayEdge<TNode>
         {
-            return ToPart(source, source.Edges.Skip(index).ToImmutableList(), false);
+            return ToPart(source, [.. source.Edges.Skip(index)], false);
         }
 
         private static Connection<TEdge, TNode> To<TEdge, TNode>(Connection<TEdge, TNode> source, int count)
             where TEdge : IRelayEdge<TNode>
         {
-            return ToPart(source, source.Edges.Take(count).ToImmutableList(), true);
+            return ToPart(source, [.. source.Edges.Take(count)], true);
         }
 
         // Some of the edges, where any that were left out are on the next page or else the previous one
@@ -135,7 +135,7 @@ namespace GraphlessDB.Domain.Graph
             where TNodeOut : class
         {
             return new Connection<RelayEdge<TNodeOut>, TNodeOut>(
-                source.Edges.Select(selector).ToImmutableList(),
+                [.. source.Edges.Select(selector)],
                 source.PageInfo);
         }
 
@@ -145,7 +145,7 @@ namespace GraphlessDB.Domain.Graph
             where TNodeOut : class
         {
             return new Connection<RelayEdge<TNodeOut>, TNodeOut>(
-                source.Edges.Select(selector).ToImmutableList(),
+                [.. source.Edges.Select(selector)],
                 source.PageInfo);
         }
 
@@ -177,7 +177,7 @@ namespace GraphlessDB.Domain.Graph
             }
 
             // What is left out is on the next page, in the direction being read
-            return ToPart(source, source.Edges.Take(page.Count()).ToImmutableList(), page.First != null);
+            return ToPart(source, [.. source.Edges.Take(page.Count())], page.First != null);
         }
 
         /// <summary>
@@ -219,7 +219,7 @@ namespace GraphlessDB.Domain.Graph
             this Connection<RelayEdge<TNode>, TNode> source)
         // where TNode : INode
         {
-            return source.Edges.Select(e => e.Node).ToImmutableList();
+            return [.. source.Edges.Select(e => e.Node)];
         }
     }
 }

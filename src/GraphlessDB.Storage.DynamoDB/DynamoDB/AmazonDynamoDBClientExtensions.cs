@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -27,7 +27,7 @@ namespace GraphlessDB.DynamoDB
             var batchedRequests = request.ToBatchedRequests(options.BatchSize);
             foreach (var batchedRequest in batchedRequests)
             {
-                await source.BatchWriteItemWithRetryAsync(batchedRequest, cancellationToken);
+                await source.BatchWriteItemWithRetryAsync(batchedRequest, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -36,10 +36,10 @@ namespace GraphlessDB.DynamoDB
             BatchWriteItemRequest request,
             CancellationToken cancellationToken)
         {
-            var response = await source.BatchWriteItemAsync(request, cancellationToken);
+            var response = await source.BatchWriteItemAsync(request, cancellationToken).ConfigureAwait(false);
             for (var retry = 0; response.UnprocessedItems?.Count > 0; retry++)
             {
-                await DelayRetryAsync(retry, cancellationToken);
+                await DelayRetryAsync(retry, cancellationToken).ConfigureAwait(false);
                 response = await source.BatchWriteItemAsync(
                     new BatchWriteItemRequest
                     {
@@ -47,7 +47,7 @@ namespace GraphlessDB.DynamoDB
                         ReturnConsumedCapacity = request.ReturnConsumedCapacity,
                         ReturnItemCollectionMetrics = request.ReturnItemCollectionMetrics,
                     },
-                    cancellationToken);
+                    cancellationToken).ConfigureAwait(false);
             }
         }
 

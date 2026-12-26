@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -243,7 +243,7 @@ namespace GraphlessDB.Query
         {
             return new FluentPut(
                 GraphQueryService,
-                new PutQuery(entities.Cast<IEntity>().ToImmutableList(), [], [], [], false));
+                new PutQuery([.. entities.Cast<IEntity>()], [], [], [], false));
         }
 
         public FluentClear Clear()

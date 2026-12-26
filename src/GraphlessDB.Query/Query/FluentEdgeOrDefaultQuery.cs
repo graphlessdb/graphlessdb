@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -27,7 +27,7 @@ namespace GraphlessDB.Query
         public async Task<TEdge?> GetAsync(
             bool useConsistentRead, CancellationToken cancellationToken)
         {
-            return await GetAsync(c => c.WithConsistentRead(useConsistentRead), cancellationToken);
+            return await GetAsync(c => c.WithConsistentRead(useConsistentRead), cancellationToken).ConfigureAwait(false);
         }
 
         public async Task<TEdge?> GetAsync(
@@ -39,7 +39,7 @@ namespace GraphlessDB.Query
             return await GetAsync(c => c
                 .WithConsistentRead(useConsistentRead)
                 .WithIntermediateConnectionSize(intermediateConnectionSize)
-                .WithPreFilteredConnectionSize(preFilteredConnectionSize), cancellationToken);
+                .WithPreFilteredConnectionSize(preFilteredConnectionSize), cancellationToken).ConfigureAwait(false);
         }
 
         public async Task<TEdge?> GetAsync(
@@ -47,7 +47,7 @@ namespace GraphlessDB.Query
             CancellationToken cancellationToken)
         {
             var updatedQuery = configure(Query);
-            var result = await GraphQueryService.GetAsync(updatedQuery, cancellationToken);
+            var result = await GraphQueryService.GetAsync(updatedQuery, cancellationToken).ConfigureAwait(false);
             return (TEdge?)result.GetRootResult<EdgeResult>().Edge?.Node;
         }
     }

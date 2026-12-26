@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -26,7 +26,7 @@ namespace GraphlessDB.Query
                     source.Query.EdgeByPropChecks,
                     source.Query.NoEdgeChecksForNodeIds,
                     source.Query.WithoutNodeEdgeChecks),
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
         }
 
         public static async Task ExecuteAsync(this FluentPut source, MutationId mutationId, CancellationToken cancellationToken)
@@ -39,7 +39,7 @@ namespace GraphlessDB.Query
                     source.Query.EdgeByPropChecks,
                     source.Query.NoEdgeChecksForNodeIds,
                     source.Query.WithoutNodeEdgeChecks),
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
         }
 
         public static FluentPut WithAllEdgesCheckForNodes(this FluentPut source, params INode[] nodes)

@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -31,7 +31,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         public const string StateRolledBack = "R";
 
         private readonly GraphlessDB.Threading.Lock _locker = new();
-        private ImmutableDictionary<TransactionId, Transaction> _transactionsById = ImmutableDictionary<TransactionId, Transaction>.Empty;
+        private ImmutableDictionary<TransactionId, Transaction> _transactionsById = [];
 
         public async Task<ImmutableList<Transaction>> ListAsync(int limit, Func<Transaction, bool> predicate, CancellationToken cancellationToken)
         {
@@ -45,13 +45,13 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             var transactions = ImmutableList<Transaction>.Empty;
             do
             {
-                var response = await client.ScanAsync(request, cancellationToken);
+                var response = await client.ScanAsync(request, cancellationToken).ConfigureAwait(false);
                 transactions = transactions.AddRange(response.Items.Select(GetTransaction).Where(predicate));
                 request.ExclusiveStartKey = response.LastEvaluatedKey;
             }
             while (transactions.Count < limit && request.ExclusiveStartKey?.Count > 0);
 
-            return transactions.Take(limit).ToImmutableList();
+            return [.. transactions.Take(limit)];
         }
 
         public Dictionary<string, AttributeValue> GetKey(TransactionId id)
@@ -89,7 +89,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 ConsistentRead = true,
             };
 
-            var getItemResponse = await client.GetItemAsync(getItemRequest, cancellationToken);
+            var getItemResponse = await client.GetItemAsync(getItemRequest, cancellationToken).ConfigureAwait(false);
 
             return getItemResponse.IsItemSet;
         }
@@ -111,7 +111,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                     ReturnValues = ReturnValue.NONE,
                 };
 
-                await client.PutItemAsync(putItemRequest, cancellationToken);
+                await client.PutItemAsync(putItemRequest, cancellationToken).ConfigureAwait(false);
 
                 lock (_locker)
                 {
@@ -120,7 +120,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             }
             catch (ConditionalCheckFailedException ex)
             {
-                transaction = await GetAsync(transaction.GetId(), true, cancellationToken);
+                transaction = await GetAsync(transaction.GetId(), true, cancellationToken).ConfigureAwait(false);
                 throw transaction.ToRefusal("Failed to add transaction", ex);
             }
         }
@@ -142,7 +142,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 ConsistentRead = true,
             };
 
-            var getItemResponse = await client.GetItemAsync(getItemRequest, cancellationToken);
+            var getItemResponse = await client.GetItemAsync(getItemRequest, cancellationToken).ConfigureAwait(false);
             if (!getItemResponse.IsItemSet)
             {
                 throw new TransactionNotFoundException(id.Id);
@@ -184,7 +184,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                     ReturnValues = ReturnValue.NONE,
                 };
 
-                await client.UpdateItemAsync(updateItemRequest, cancellationToken);
+                await client.UpdateItemAsync(updateItemRequest, cancellationToken).ConfigureAwait(false);
 
                 lock (_locker)
                 {
@@ -195,7 +195,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             }
             catch (ConditionalCheckFailedException ex)
             {
-                transaction = await GetAsync(transaction.GetId(), true, cancellationToken);
+                transaction = await GetAsync(transaction.GetId(), true, cancellationToken).ConfigureAwait(false);
                 throw transaction.ToRefusal("Failed to update transaction", ex);
             }
         }
@@ -239,7 +239,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                     ReturnValues = ReturnValue.NONE,
                 };
 
-                await client.UpdateItemAsync(updateItemRequest, cancellationToken);
+                await client.UpdateItemAsync(updateItemRequest, cancellationToken).ConfigureAwait(false);
 
                 lock (_locker)
                 {
@@ -250,7 +250,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             }
             catch (ConditionalCheckFailedException ex)
             {
-                transaction = await GetAsync(transaction.GetId(), true, cancellationToken);
+                transaction = await GetAsync(transaction.GetId(), true, cancellationToken).ConfigureAwait(false);
                 throw transaction.ToRefusal("Failed to add request to transaction", ex);
             }
         }
@@ -284,11 +284,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                     }}
                 };
 
-                await client.DeleteItemAsync(request, cancellationToken);
+                await client.DeleteItemAsync(request, cancellationToken).ConfigureAwait(false);
             }
             catch (ConditionalCheckFailedException ex)
             {
-                if (!await ContainsAsync(id, cancellationToken))
+                if (!await ContainsAsync(id, cancellationToken).ConfigureAwait(false))
                 {
                     throw new TransactionNotFoundException(id.Id);
                 }
@@ -327,7 +327,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         {
             var isCompleted = item[TransactionAttributeName.FINALIZED.Value].S == IsCompletedToString(true);
             var transactionState = item.GetValueOrDefault(TransactionAttributeName.STATE.Value)?.S;
-            Decision._IMark mark = transactionState switch
+            var mark = transactionState switch
             {
                 StatePending => Decision.Mark.create_Pending(),
                 StateCommitted => Decision.Mark.create_Commit(),
@@ -351,12 +351,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
 
         private static DateTime GetLastUpdateDateTime(Dictionary<string, AttributeValue> item)
         {
-            var text = item.GetValueOrDefault(TransactionAttributeName.DATE.Value)?.N;
-            if (text == null)
-            {
-                throw new InvalidOperationException("Expected date attribute to be defined");
-            }
-
+            var text = item.GetValueOrDefault(TransactionAttributeName.DATE.Value)?.N
+                ?? throw new InvalidOperationException("Expected date attribute to be defined");
             try
             {
                 var ticks = long.Parse(text, CultureInfo.InvariantCulture);
@@ -376,11 +372,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 return [];
             }
 
-            return attributeValue
+            return [.. attributeValue
                 .BS
                 .Select(b => requestSerializerService.Deserialize(b.ToArray()))
-                .OrderBy(r => r.Id) // A set has no order
-                .ToImmutableList();
+                .OrderBy(r => r.Id)]; // A set has no order
         }
 
         private Transaction GetTransaction(Dictionary<string, AttributeValue> item)

@@ -143,7 +143,7 @@ namespace GraphlessDB.Analyzers.Tests
             GeneratorLogging.SetLoggingLevel(LoggingLevel.Trace);
             var (compilation, errors) = Generate(Source("namespace App {", Graph("Graph", AllKinds + "\nedge Car {\nin Drivers: User\nout Drives: Car\n}"), "}"));
             Assert.AreEqual(string.Empty, errors);
-            Assert.AreEqual(LoggingLevel.Fatal, GeneratorLogging.GetLoggingLevel());
+            Assert.AreEqual(LoggingLevel.Fatal, GeneratorLogging.CurrentLevel);
             var actual = string.Concat(compilation.SyntaxTrees
                 .Skip(1)
                 .OrderBy(t => t.FilePath, StringComparer.Ordinal)

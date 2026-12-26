@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -17,21 +17,19 @@ namespace GraphlessDB.Collections
         public static ImmutableList<TKey> GetRootKeys<TNode, TEdge, TKey>(this ImmutableGraph<TNode, TEdge, TKey> source)
             where TKey : notnull
         {
-            return source
+            return [.. source
                 .Nodes
                 .ByKey
                 .Where(kv => !source.Edges.ByInKey.ContainsKey(kv.Key))
-                .Select(kv => kv.Key)
-                .ToImmutableList();
+                .Select(kv => kv.Key)];
         }
 
         public static ImmutableList<TNode> GetRootNodes<TNode, TEdge, TKey>(this ImmutableGraph<TNode, TEdge, TKey> source)
             where TKey : notnull
         {
-            return source
+            return [.. source
                 .GetRootKeys()
-                .Select(k => source.Nodes.ByKey[k])
-                .ToImmutableList();
+                .Select(k => source.Nodes.ByKey[k])];
         }
 
         public static ImmutableGraph<TNode, TEdge, TKey> AddNode<TNode, TEdge, TKey>(this ImmutableGraph<TNode, TEdge, TKey> source, TKey key, TNode node)

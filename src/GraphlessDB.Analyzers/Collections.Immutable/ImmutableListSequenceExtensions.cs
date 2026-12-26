@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -31,7 +31,7 @@ namespace GraphlessDB.Collections.Immutable
 
         public static ImmutableListSequence<T> ReplaceSingle<T>(ImmutableListSequence<T> source, Func<T, bool> selector, Func<T, T> updater)
         {
-            var item = source.Items.Where(selector).Single();
+            var item = source.Items.Single(selector);
             var updatedItem = updater(item);
             return source.Items.Replace(item, updatedItem).ToImmutableListSequence();
         }

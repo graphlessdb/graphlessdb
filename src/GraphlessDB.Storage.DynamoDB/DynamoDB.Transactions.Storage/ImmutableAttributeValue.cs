@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -79,7 +79,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
 
             if (L != null)
             {
-                return new AttributeValue { L = L.Items.Select(v => v.ToAttributeValue()).ToList(), IsLSet = true };
+                return new AttributeValue { L = [.. L.Items.Select(v => v.ToAttributeValue())], IsLSet = true };
             }
 
             if (NS != null)
@@ -94,7 +94,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
 
             if (BS != null)
             {
-                return new AttributeValue { BS = BS.Items.Select(b => new MemoryStream([.. b.Items])).ToList() };
+                return new AttributeValue { BS = [.. BS.Items.Select(b => new MemoryStream([.. b.Items]))] };
             }
 
             throw new InvalidOperationException();

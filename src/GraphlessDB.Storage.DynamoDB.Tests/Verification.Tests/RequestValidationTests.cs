@@ -9,6 +9,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Linq;
 using System.Threading.Tasks;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
@@ -122,6 +123,29 @@ namespace GraphlessDB.Verification.Tests
         {
             Assert.AreEqual("", await SendAsync(new TransactGetItemsRequest { TransactItems = null }));
             Assert.AreEqual("", await SendAsync(new TransactWriteItemsRequest { TransactItems = null }));
+        }
+
+        [TestMethod]
+        public async Task OneItemOfManyIsEnoughToRefuse()
+        {
+            var valid = Valid();
+            foreach (var (parts, expected) in new[]
+            {
+                (valid, ""),
+                (valid with { Table = " " }, NoTable),
+                (valid with { Key = [] }, NoKey),
+                (valid with { Names = new() { ["#v"] = Lock } }, Reserved),
+            })
+            {
+                foreach (var kind in new[] { "TransactGet", "TransactCheck", "TransactUpdate", "TransactDelete" })
+                {
+                    var other = valid with { Key = new() { ["id"] = new("b") } };
+                    AmazonDynamoDBRequest request = kind == "TransactGet"
+                        ? new TransactGetItemsRequest { TransactItems = [.. new[] { other, parts }.SelectMany(p => ((TransactGetItemsRequest)Kinds[kind](p)).TransactItems)] }
+                        : new TransactWriteItemsRequest { TransactItems = [.. new[] { other, parts }.SelectMany(p => ((TransactWriteItemsRequest)Kinds[kind](p)).TransactItems)] };
+                    Assert.AreEqual(expected, await SendAsync(request), $"{kind}: {expected}");
+                }
+            }
         }
 
         [TestMethod]

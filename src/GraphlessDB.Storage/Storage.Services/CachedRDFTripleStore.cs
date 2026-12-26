@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -25,7 +25,7 @@ namespace GraphlessDB.Storage.Services
         IMemoryCache memoryCache) : IRDFTripleStore<StoreType.Cached>
     {
         // The state of a query of everything, which any write changes
-        private static readonly object Everything = new();
+        private static readonly object s_everything = new();
 
         private readonly Lock _locker = new();
 
@@ -42,7 +42,7 @@ namespace GraphlessDB.Storage.Services
             request = request.ToWellFormed();
             // Don't attempt to check for cached items if it is a ConsistentRead
             var cacheEntriesByKey = request.ConsistentRead
-                ? ImmutableDictionary<RDFTripleKey, RDFTripleCacheEntry>.Empty
+                ? []
                 : request
                     .Keys
                     .Select(TryGet)
@@ -61,7 +61,7 @@ namespace GraphlessDB.Storage.Services
                     Keys = keysWithNoCachedValue,
                     ConsistentRead = request.ConsistentRead || states.Any(state => state != null),
                 },
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
 
             for (var i = 0; i < keysWithNoCachedValue.Count; i++)
             {
@@ -75,10 +75,9 @@ namespace GraphlessDB.Storage.Services
                 .ToImmutableDictionary(item => item.AsKey());
 
             return new GetRDFTriplesResponse(
-                request
+                [.. request
                     .Keys
-                    .Select(key => cacheEntriesByKey.TryGetValue(key, out var cached) ? cached.Value : nonCachedValuesByKey.GetValueOrDefault(key))
-                    .ToImmutableList(),
+                    .Select(key => cacheEntriesByKey.TryGetValue(key, out var cached) ? cached.Value : nonCachedValuesByKey.GetValueOrDefault(key))],
                 dataResponse.ConsumedCapacity);
         }
 
@@ -101,7 +100,7 @@ namespace GraphlessDB.Storage.Services
             request = request.ToWellFormed();
             return QueryAsync(
                 request with { ConsistentRead = false, DisableInconsistentCacheRead = false },
-                Everything,
+                s_everything,
                 !request.ConsistentRead && !request.DisableInconsistentCacheRead,
                 _ => rdfTripleStoreData.QueryRDFTriplesByPartitionAndPredicateAsync(request, cancellationToken),
                 (a, b) => a.HasNextPage == b.HasNextPage && a.Items.SequenceEqual(b.Items));
@@ -109,7 +108,7 @@ namespace GraphlessDB.Storage.Services
 
         public async Task RunHouseKeepingAsync(CancellationToken cancellationToken)
         {
-            await rdfTripleStoreData.RunHouseKeepingAsync(cancellationToken);
+            await rdfTripleStoreData.RunHouseKeepingAsync(cancellationToken).ConfigureAwait(false);
         }
 
         public Task<ScanRDFTriplesResponse> ScanRDFTriplesAsync(
@@ -118,7 +117,7 @@ namespace GraphlessDB.Storage.Services
             request = request.ToWellFormed();
             return QueryAsync(
                 request with { ConsistentRead = false, DisableInconsistentCacheRead = false },
-                Everything,
+                s_everything,
                 !request.ConsistentRead && !request.DisableInconsistentCacheRead,
                 hasState => rdfTripleStoreData.ScanRDFTriplesAsync(request with { ConsistentRead = request.ConsistentRead || hasState }, cancellationToken),
                 (a, b) => a.HasNextPage == b.HasNextPage && a.Items.SequenceEqual(b.Items));
@@ -131,7 +130,7 @@ namespace GraphlessDB.Storage.Services
             var keys = request.Items.Select(item => item.GetTableNameAndKey().Key).ToImmutableList();
             try
             {
-                return await rdfTripleStoreData.WriteRDFTriplesAsync(request, cancellationToken);
+                return await rdfTripleStoreData.WriteRDFTriplesAsync(request, cancellationToken).ConfigureAwait(false);
             }
             finally
             {
@@ -155,7 +154,7 @@ namespace GraphlessDB.Storage.Services
             }
 
             var state = GetState(cacheKey, source);
-            var response = await readAsync(state != null);
+            var response = await readAsync(state != null).ConfigureAwait(false);
             Remember(cacheKey, source, response, state, isSame);
             return response;
         }
@@ -200,7 +199,7 @@ namespace GraphlessDB.Storage.Services
             lock (_locker)
             {
                 var state = new object();
-                var sources = keys.Cast<object>().Concat(keys.Select(key => key.Subject)).Append(Everything).ToHashSet();
+                var sources = keys.Cast<object>().Concat(keys.Select(key => key.Subject)).Append(s_everything).ToHashSet();
                 foreach (var source in sources)
                 {
                     _writes[source] = state;

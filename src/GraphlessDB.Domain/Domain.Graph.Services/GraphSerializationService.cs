@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -22,6 +22,7 @@ namespace GraphlessDB.Domain.Graph.Services
         {
             return value switch
             {
+                null => string.Empty,
                 DateTime dateValue => SortableInt64String.ToString(dateValue.Ticks),
                 // Those at the same instant are equal, wherever they are
                 DateTimeOffset dateValue => SortableInt64String.ToString(dateValue.UtcTicks),
@@ -36,10 +37,13 @@ namespace GraphlessDB.Domain.Graph.Services
                 sbyte or byte or ushort or uint or ulong or Int128 or UInt128 or BigInteger => SortableNumber.Encode(Format(null), NumberKind.Integer),
                 Half => SortableNumber.Encode(Format(null), NumberKind.FloatingPoint),
                 IFormattable => Format(null),
-                _ => value?.ToString() ?? string.Empty
+                _ => value.ToString() ?? string.Empty
             };
 
-            string Format(string? format) => ((IFormattable)value).ToString(format, CultureInfo.InvariantCulture);
+            string Format(string? format)
+            {
+                return ((IFormattable)value).ToString(format, CultureInfo.InvariantCulture);
+            }
         }
     }
 }

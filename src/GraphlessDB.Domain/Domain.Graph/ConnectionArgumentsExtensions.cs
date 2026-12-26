@@ -3,7 +3,7 @@
 using GraphlessDB.Storage;
 
 
-/**
+/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -22,7 +22,7 @@ namespace GraphlessDB.Domain.Graph
         public static string? CursorOrDefault(this ConnectionArguments source)
         {
             var value = source.First.HasValue ? source.After : source.Before;
-            if (value == string.Empty)
+            if (value is { Length: 0 })
             {
                 throw new GraphlessDBOperationException("Empty cursor string not expected");
             }

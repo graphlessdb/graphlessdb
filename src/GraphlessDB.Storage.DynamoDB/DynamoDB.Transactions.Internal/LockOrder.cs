@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -29,11 +29,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
         public static async Task<ImmutableList<int>> GetAsync(
             IRequestService requestService, AmazonDynamoDBRequest request, CancellationToken cancellationToken)
         {
-            return (await requestService.GetItemRequestDetailsAsync(request, cancellationToken))
+            return [.. (await requestService.GetItemRequestDetailsAsync(request, cancellationToken).ConfigureAwait(false))
                 .Select((detail, index) => (Text: ToText(detail.Key), Index: index))
                 .OrderBy(i => i.Text, StringComparer.Ordinal)
-                .Select(i => i.Index)
-                .ToImmutableList();
+                .Select(i => i.Index)];
         }
 
         // Only has to differ between items, and to be the same for every process

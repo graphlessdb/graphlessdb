@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -110,6 +110,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                             _ => throw new JsonException()
                         };
                         break;
+                    case JsonTokenType.None:
+                    case JsonTokenType.Comment:
+                    case JsonTokenType.Number:
+                    case JsonTokenType.Null:
                     default:
                         throw new JsonException();
                 }

@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -70,14 +70,14 @@ namespace GraphlessDB.Query.Services
 
             var edgeMatches = await Task.WhenAll(filterOld
                 .EdgeFilterItems
-                .Select(edgeFilter => IsEdgeFilterMatchAsync(node, edgeFilter, consistentRead, cancellationToken)));
+                .Select(edgeFilter => IsEdgeFilterMatchAsync(node, edgeFilter, consistentRead, cancellationToken))).ConfigureAwait(false);
 
             if (edgeMatches.Any(m => !m))
             {
                 return false;
             }
 
-            if (filter != null && await nodeFilterDataLayerService.IsNodeExcludedAsync(node, filter, cancellationToken))
+            if (filter != null && await nodeFilterDataLayerService.IsNodeExcludedAsync(node, filter, cancellationToken).ConfigureAwait(false))
             {
                 return false;
             }
@@ -101,8 +101,7 @@ namespace GraphlessDB.Query.Services
             // If there is no order then use a filter if available
             var queryableFilterItem = filter
                 .ValueFilterItems
-                .Where(v => IsFilterPushdownSupported(type, v))
-                .FirstOrDefault();
+                .FirstOrDefault(v => IsFilterPushdownSupported(type, v));
 
             return queryableFilterItem != null
                 ? new OrderArguments(queryableFilterItem.Name, OrderDirection.Asc)
@@ -114,8 +113,7 @@ namespace GraphlessDB.Query.Services
             // Return a matching filter if there is one and if the operator and value are supported at the database level
             var matchingValueFilter = filter
                 .ValueFilterItems
-                .Where(v => v.Name == order.PropertyName && TryGetPropertyOperator(v.Value) != null)
-                .FirstOrDefault();
+                .FirstOrDefault(v => v.Name == order.PropertyName && TryGetPropertyOperator(v.Value) != null);
 
             if (matchingValueFilter == null)
             {
@@ -183,10 +181,9 @@ namespace GraphlessDB.Query.Services
 
             if (filter.BeginsWithAny != null)
             {
-                return filter
+                return [.. filter
                     .BeginsWithAny
-                    .Select(entityValueSerializer.GetPropertyAsString)
-                    .ToImmutableList();
+                    .Select(entityValueSerializer.GetPropertyAsString)];
             }
 
             return [];
@@ -282,13 +279,13 @@ namespace GraphlessDB.Query.Services
             }
 
             if (filter.NodeInFilter != null && !await AreAllMatchesAsync(
-                node, filter.NodeOutTypeName, filter.EdgeTypeName, graphDataQueryService.GetOutToEdgeConnectionAsync, e => e.InId, filter.NodeInFilter, consistentRead, cancellationToken))
+                node, filter.NodeOutTypeName, filter.EdgeTypeName, graphDataQueryService.GetOutToEdgeConnectionAsync, e => e.InId, filter.NodeInFilter, consistentRead, cancellationToken).ConfigureAwait(false))
             {
                 return false;
             }
 
             return filter.NodeOutFilter == null || await AreAllMatchesAsync(
-                node, filter.NodeInTypeName, filter.EdgeTypeName, graphDataQueryService.GetInToEdgeConnectionAsync, e => e.OutId, filter.NodeOutFilter, consistentRead, cancellationToken);
+                node, filter.NodeInTypeName, filter.EdgeTypeName, graphDataQueryService.GetInToEdgeConnectionAsync, e => e.OutId, filter.NodeOutFilter, consistentRead, cancellationToken).ConfigureAwait(false);
         }
 
         // Is there a node at the other end of the edges, and do all of them match?
@@ -309,16 +306,16 @@ namespace GraphlessDB.Query.Services
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var edges = (await getEdgesAsync(
-                    new ToEdgeQueryRequest(nodeTypeName, edgeTypeName, nodes, null, null, page, consistentRead), cancellationToken)).Connection;
+                    new ToEdgeQueryRequest(nodeTypeName, edgeTypeName, nodes, null, null, page, consistentRead), cancellationToken).ConfigureAwait(false)).Connection;
 
                 // A node may be missing, as when following the edges
                 var others = (await graphDataQueryService.TryGetNodesAsync(
-                        new TryGetNodesRequest(edges.Edges.Select(e => getOtherId(e.Node)).ToImmutableList(), consistentRead), cancellationToken))
+                        new TryGetNodesRequest([.. edges.Edges.Select(e => getOtherId(e.Node))], consistentRead), cancellationToken).ConfigureAwait(false))
                     .Nodes
                     .WhereNotNull()
                     .ToImmutableList();
 
-                var matches = await Task.WhenAll(others.Select(other => IsFilterMatchAsync(other.Node, filter, consistentRead, cancellationToken)));
+                var matches = await Task.WhenAll(others.Select(other => IsFilterMatchAsync(other.Node, filter, consistentRead, cancellationToken))).ConfigureAwait(false);
                 if (matches.Contains(false))
                 {
                     return false;

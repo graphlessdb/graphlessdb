@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -47,7 +47,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 Key = GetKey(transactionVersion)
             };
 
-            var itemResponse = await amazonDynamoDB.GetItemAsync(getItemRequest, cancellationToken);
+            var itemResponse = await amazonDynamoDB.GetItemAsync(getItemRequest, cancellationToken).ConfigureAwait(false);
             if (!itemResponse.IsItemSet)
             {
                 return [];
@@ -81,7 +81,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         {
             if (transactionServiceEvents.OnBackupItemImagesAsync != null)
             {
-                await transactionServiceEvents.OnBackupItemImagesAsync(transactionVersion.GetId(), cancellationToken);
+                await transactionServiceEvents.OnBackupItemImagesAsync(transactionVersion.GetId(), cancellationToken).ConfigureAwait(false);
             }
 
             if (items.IsEmpty)
@@ -119,7 +119,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             {
                 try
                 {
-                    await amazonDynamoDB.TransactWriteItemsAsync(request, cancellationToken);
+                    await amazonDynamoDB.TransactWriteItemsAsync(request, cancellationToken).ConfigureAwait(false);
                     return;
                 }
                 catch (TransactionCanceledException ex) when (ex.CancellationReasons?.Any(r => r.Code == ConditionalCheckFailed) == true)
@@ -132,7 +132,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 catch (TransactionCanceledException ex) when (
                     Verified.TransactionDecision.__default.TryAgain(attempt, BusyItems.MaxAttempts) && BusyItems.IsCause(ex))
                 {
-                    await BusyItems.DelayAsync(attempt, cancellationToken);
+                    await BusyItems.DelayAsync(attempt, cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -149,7 +149,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 }
             };
 
-            await amazonDynamoDB.DeleteItemAsync(deleteItemRequest, cancellationToken);
+            await amazonDynamoDB.DeleteItemAsync(deleteItemRequest, cancellationToken).ConfigureAwait(false);
         }
 
         private static string GetImageIdValue(TransactionVersion transactionVersion)

@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -18,7 +18,7 @@ namespace GraphlessDB.DynamoDB
     {
         public static ImmutableList<BatchWriteItemRequest> ToBatchedRequests(this BatchWriteItemRequest source, int batchSize)
         {
-            return source
+            return [.. source
                 .RequestItems
                 .SelectMany(kv => kv.Value.Select(request => new Tuple<string, WriteRequest>(kv.Key, request)))
                 .ToImmutableListBatches(batchSize)
@@ -29,8 +29,7 @@ namespace GraphlessDB.DynamoDB
                         .ToDictionary(k => k.Key, v => v.ToList()),
                     ReturnConsumedCapacity = source.ReturnConsumedCapacity,
                     ReturnItemCollectionMetrics = source.ReturnItemCollectionMetrics,
-                })
-                .ToImmutableList();
+                })];
         }
     }
 }

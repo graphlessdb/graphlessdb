@@ -222,6 +222,13 @@ namespace GraphlessDB.Verification.Tests
                 Assert.AreEqual(Show(value), Show(JsonSerializer.Deserialize<AttributeValue>(json, options)!), json);
             }
 
+            // A set of one, which Values() only has of some kinds
+            foreach (var one in new[] { new AttributeValue { NS = ["1"] }, new AttributeValue { SS = ["a"] }, new AttributeValue { BS = [new MemoryStream([1])] } })
+            {
+                var json = JsonSerializer.Serialize(one, options);
+                Assert.AreEqual(Show(one), Show(JsonSerializer.Deserialize<AttributeValue>(json, options)!), json);
+            }
+
             Assert.AreEqual("null", JsonSerializer.Serialize<AttributeValue?>(null, options));
             Assert.ThrowsException<NotSupportedException>(() => JsonSerializer.Serialize(new AttributeValue(), options));
 
@@ -250,7 +257,7 @@ namespace GraphlessDB.Verification.Tests
             // Every kind of token where it does not belong
             foreach (var json in new[]
             {
-                "1", "\"a\"", "[]", "{}", "{\"S\":1}", "{\"S\":null}", "{\"S\":true}", "{\"S\":false}", "{\"S\":{}}",
+                "1", "\"a\"", "[]", "[[]]", "{}", "{\"S\":1}", "{\"S\":null}", "{\"S\":true}", "{\"S\":false}", "{\"S\":{}}",
                 "{\"BOOL\":\"a\"}", "{\"M\":\"a\"}", "{\"Other\":\"a\"}", "{\"S\":",
             })
             {
@@ -407,7 +414,14 @@ namespace GraphlessDB.Verification.Tests
                         StringAssert.Contains(expression.Condition, "#_TxId = :_TxId AND attribute_not_exists(#_TxA)", message);
                         Assert.AreEqual("tx", expression.Values[":_TxId"].S);
                         Assert.IsFalse(isTransient && Regex.IsMatch(expression.Condition, @"\bid\b|#k\b"), message);
-                        Assert.IsTrue(isTransient || string.IsNullOrWhiteSpace(condition) || expression.Condition.Contains(condition), message);
+                        if (string.IsNullOrWhiteSpace(condition))
+                        {
+                            Assert.AreEqual("#_TxId = :_TxId AND attribute_not_exists(#_TxA)", expression.Condition, message);
+                        }
+                        else if (!isTransient || !Regex.IsMatch(condition, @"\bid\b|#k\b"))
+                        {
+                            StringAssert.Contains(expression.Condition, condition, message, StringComparison.Ordinal);
+                        }
                     }
                 }
             }
@@ -455,10 +469,13 @@ namespace GraphlessDB.Verification.Tests
             // The key is asked for as well, unless it already is, and then removed
             var isAll = string.IsNullOrWhiteSpace(expression);
             var isKeyAdded = !isAll && !expression!.Contains("id", StringComparison.Ordinal);
-            Assert.AreEqual(isAll, projection.RequestExpression == null);
-            Assert.AreEqual(isKeyAdded, projection.RequestExpression?.EndsWith(", #_Key0", StringComparison.Ordinal) ?? false);
+            var ours = ItemAttributeName.Values.Select(v => $"#{v.Value}").ToImmutableList();
+            Assert.AreEqual(isAll ? null : string.Join(", ", [.. ours, expression, .. isKeyAdded ? new[] { "#_Key0" } : []]), projection.RequestExpression);
+            Assert.IsTrue(isAll || ItemAttributeName.Values.All(v => projection.RequestNames.GetValueOrDefault($"#{v.Value}") == v.Value));
             Assert.AreEqual(isKeyAdded, projection.RequestNames.TryGetValue("#_Key0", out var name) && name == "id");
-            Assert.AreEqual(!isKeyAdded, projection.RemoveAdded(item).ContainsKey("id"));
+            var left = projection.RemoveAdded(item);
+            CollectionAssert.AreEquivalent(item.Keys.Where(k => !isKeyAdded || k != "id").ToList(), left.Keys);
+            Assert.AreEqual(!isKeyAdded, ReferenceEquals(item, left), "Nothing is copied unless something has to be removed");
             Assert.AreEqual(isAll ? 0 : 5 + (isKeyAdded ? 1 : 0), projection.RequestNames.Count);
             Assert.IsFalse(new ItemProjection(expression, names).RequestNames.ContainsKey("#_Key0"));
         }

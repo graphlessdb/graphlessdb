@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -16,7 +16,7 @@ namespace GraphlessDB.Query.Services
     {
         public async Task RunHouseKeepingAsync(CancellationToken cancellationToken)
         {
-            await rdfTripleStore.RunHouseKeepingAsync(cancellationToken);
+            await rdfTripleStore.RunHouseKeepingAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 }

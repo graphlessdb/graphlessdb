@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -31,7 +31,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
     {
         public async Task<RDFTripleIntegrityReport> CheckIntegrityAsync(CancellationToken cancellationToken)
         {
-            var rdfTriples = await GetRdfTriplesAsync(cancellationToken);
+            var rdfTriples = await GetRdfTriplesAsync(cancellationToken).ConfigureAwait(false);
             var rdfTriplesBySubject = rdfTriples
                 .GroupBy(k => k.Subject)
                 .ToImmutableDictionary(k => k.Key, v => v.ToImmutableList());
@@ -51,7 +51,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                 .ToImmutableList();
 
             // NOTE Probably should check matching in and out edges also
-            var graphSchema = await graphSchemaService.GetGraphSchemaAsync(cancellationToken);
+            var graphSchema = await graphSchemaService.GetGraphSchemaAsync(cancellationToken).ConfigureAwait(false);
 
             var nodeIntegrityErrors = liveSubjects
                 .Select(v => GetNodeIntegrity(rdfTriplesBySubject[v], graphSchema))
@@ -75,7 +75,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
 
                 // A scan that is not consistent can find nothing when there is something
                 var scanRequest = new ScanRequest { TableName = options.TableName, Limit = 25, ConsistentRead = true };
-                var scanResponse = await client.ScanAsync(scanRequest, cancellationToken);
+                var scanResponse = await client.ScanAsync(scanRequest, cancellationToken).ConfigureAwait(false);
                 if (scanResponse.Items.Count == 0)
                 {
                     return;
@@ -88,9 +88,9 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                         {
                             DeleteRequest = new DeleteRequest
                             {
-                                Key = (await keyService.CreateKeyMapAsync(scanRequest.TableName, item.ToImmutableDictionary(), cancellationToken)).ToDictionary(k => k.Key, v => v.Value)
+                                Key = (await keyService.CreateKeyMapAsync(scanRequest.TableName, item.ToImmutableDictionary(), cancellationToken).ConfigureAwait(false)).ToDictionary(k => k.Key, v => v.Value)
                             }
-                        }));
+                        })).ConfigureAwait(false);
 
                 await client.BatchWriteItemAsync(
                     new BatchWriteItemRequest
@@ -101,7 +101,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                         }
                     },
                     BatchWriteItemOptions.Default,
-                    cancellationToken);
+                    cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -114,7 +114,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                     options.TableName, values.Select(item => new WriteRequest(new DeleteRequest(dataModelMapper.ToAttributeMap(item.AsKey())))).ToList()
                 }}),
                 BatchWriteItemOptions.Default,
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
         }
 
         private static NodeIntegrity GetNodeIntegrity(ImmutableList<RDFTriple> nodeRdfTriples, GraphSchema graphSchema)
@@ -232,7 +232,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                     ExclusiveStartKey = exclusiveStartKey,
                 };
 
-                var response = await client.ScanAsync(request, cancellationToken);
+                var response = await client.ScanAsync(request, cancellationToken).ConfigureAwait(false);
                 var newRdfTriples = response
                     .Items
                     .Where(item => !item.ContainsKey(ItemAttributeName.TRANSIENT.Value)) // A lock on an item that does not exist

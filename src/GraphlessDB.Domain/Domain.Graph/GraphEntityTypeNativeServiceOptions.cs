@@ -4,7 +4,7 @@ using System;
 using System.Collections.Generic;
 
 
-/**
+/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -17,7 +17,7 @@ namespace GraphlessDB.Domain.Graph
     {
         public GraphEntityTypeNativeServiceOptions()
         {
-            TypeMappings = new Dictionary<string, Type>();
+            TypeMappings = [];
         }
 
         public Dictionary<string, Type> TypeMappings { get; }

@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -9,6 +9,6 @@ namespace GraphlessDB.Query
 {
     public interface INodeFilter
     {
-        public DateTimeFilter? CreatedAt { get; set; }
+        DateTimeFilter? CreatedAt { get; set; }
     }
 }

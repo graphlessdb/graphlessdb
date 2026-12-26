@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -53,20 +53,18 @@ namespace GraphlessDB.Query.Services
 
         public static ImmutableList<GraphResult> GetChildResults(this GraphExecutionContext source, string key)
         {
-            return source
+            return [.. source
                 .Query
                 .GetChildNodeKeys(key)
-                .Select(n => source.ResultItems[n])
-                .ToImmutableList();
+                .Select(n => source.ResultItems[n])];
         }
 
         public static ImmutableList<GraphResult?> TryGetChildResults(this GraphExecutionContext source, string key)
         {
-            return source
+            return [.. source
                 .Query
                 .GetChildNodeKeys(key)
-                .Select(source.TryGetResult<GraphResult>)
-                .ToImmutableList();
+                .Select(source.TryGetResult<GraphResult>)];
         }
 
         public static T GetSingleChildResult<T>(this GraphExecutionContext source, string key)

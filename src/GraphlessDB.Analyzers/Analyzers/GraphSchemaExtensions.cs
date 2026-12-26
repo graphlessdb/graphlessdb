@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -53,7 +53,7 @@ namespace GraphlessDB.Analyzers
                      new Tuple<string, string, string>(e.Out.NodeName, e.In.FriendlyName, e.Name) })
                 .GroupBy(v => $"{v.Item1}.{v.Item2}")
                 .Where(v => v.Count() > 1)
-                .Select(v => new Tuple<string, List<string>>(v.Key, v.Select(vv => vv.Item3).ToList()))
+                .Select(v => new Tuple<string, List<string>>(v.Key, [.. v.Select(vv => vv.Item3)]))
                 .FirstOrDefault();
 
             if (duplicateEdgeFriendlyName != null)

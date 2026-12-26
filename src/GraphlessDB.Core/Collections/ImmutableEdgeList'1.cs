@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -18,14 +18,14 @@ namespace GraphlessDB.Collections
         where TKey : notnull
     {
         public static readonly ImmutableEdgeList<TEdge, TKey> Empty = new(
-            ImmutableDictionary<TKey, ImmutableList<TEdge>>.Empty,
-            ImmutableDictionary<TKey, ImmutableList<TEdge>>.Empty);
+            [],
+            []);
 
         public bool Equals(object? other, IEqualityComparer comparer)
         {
             return other switch
             {
-                ImmutableEdgeList<TEdge, TKey> otherEdgeList => comparer.Equals(ByInKey, otherEdgeList?.ByInKey) && comparer.Equals(ByOutKey, otherEdgeList?.ByOutKey),
+                ImmutableEdgeList<TEdge, TKey> otherEdgeList => comparer.Equals(ByInKey, otherEdgeList.ByInKey) && comparer.Equals(ByOutKey, otherEdgeList.ByOutKey),
                 _ => false,
             };
         }
