@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -9,12 +9,13 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.IO;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
@@ -28,13 +29,13 @@ namespace GraphlessDB.Verification.Tests
         ImmutableDictionary<string, string> keyNamesByTable,
         ImmutableDictionary<string, string>? indexKeyNamesByTable = null)
     {
-        private readonly object _lock = new();
+        private readonly Lock _lock = new();
         private readonly Dictionary<(string Table, string Key), Dictionary<string, AttributeValue>> _rows = [];
 
         public ImmutableDictionary<string, string> KeyNamesByTable { get; } = keyNamesByTable;
 
         // A string attribute which is the key of an index, for tables that have one
-        public ImmutableDictionary<string, string> IndexKeyNamesByTable { get; } = indexKeyNamesByTable ?? ImmutableDictionary<string, string>.Empty;
+        public ImmutableDictionary<string, string> IndexKeyNamesByTable { get; } = indexKeyNamesByTable ?? [];
 
         public Dictionary<string, AttributeValue> Read(string table, Dictionary<string, AttributeValue> key)
         {
@@ -48,7 +49,7 @@ namespace GraphlessDB.Verification.Tests
         {
             lock (_lock)
             {
-                return _rows.Where(r => r.Key.Table == table).Select(r => Clone(r.Value)).ToList();
+                return [.. _rows.Where(r => r.Key.Table == table).Select(r => Clone(r.Value))];
             }
         }
 
@@ -288,13 +289,17 @@ namespace GraphlessDB.Verification.Tests
             var response = new BatchGetItemResponse { Responses = r.RequestItems.ToDictionary(t => t.Key, _ => new List<Dictionary<string, AttributeValue>>()), UnprocessedKeys = [] };
             foreach (var (table, items) in r.RequestItems)
             {
-                KeysAndAttributes With(List<Dictionary<string, AttributeValue>> keys) => new()
+                KeysAndAttributes With(List<Dictionary<string, AttributeValue>> keys)
                 {
-                    Keys = keys,
-                    ConsistentRead = items.ConsistentRead,
-                    ProjectionExpression = items.ProjectionExpression,
-                    ExpressionAttributeNames = items.ExpressionAttributeNames,
-                };
+                    return new()
+                    {
+                        Keys = keys,
+                        ConsistentRead = items.ConsistentRead,
+                        ProjectionExpression = items.ProjectionExpression,
+                        ExpressionAttributeNames = items.ExpressionAttributeNames,
+                    };
+                }
+
                 var unprocessed = new List<Dictionary<string, AttributeValue>>();
                 foreach (var key in items.Keys)
                 {
@@ -396,15 +401,14 @@ namespace GraphlessDB.Verification.Tests
                 .OrderBy(row => row[keyName].S, StringComparer.Ordinal)
                 .Where(row => after == null || string.CompareOrdinal(row[keyName].S, after) > 0)
                 .ToList();
-            var page = r.IsLimitSet ? rows.Take(r.Limit).ToList() : rows;
+            var page = r.IsLimitSet ? [.. rows.Take(r.Limit)] : rows;
             return new ScanResponse
             {
                 LastEvaluatedKey = r.IsLimitSet && page.Count == r.Limit ? _tables.KeyOf(r.TableName, page[^1]) : [],
-                Items = page
+                Items = [.. page
                     .Select(row => row
                         .Where(a => r.AttributesToGet == null || r.AttributesToGet.Count == 0 || r.AttributesToGet.Contains(a.Key))
-                        .ToDictionary(a => a.Key, a => a.Value))
-                    .ToList()
+                        .ToDictionary(a => a.Key, a => a.Value))]
             };
         }
 
@@ -412,7 +416,7 @@ namespace GraphlessDB.Verification.Tests
         {
             return new TransactGetItemsResponse
             {
-                Responses = r.TransactItems
+                Responses = [.. r.TransactItems
                     .Select(i =>
                     {
                         CheckNames(i.Get.ExpressionAttributeNames, null, i.Get.ProjectionExpression);
@@ -420,8 +424,7 @@ namespace GraphlessDB.Verification.Tests
                         {
                             Item = Project(_tables.Read(i.Get.TableName, i.Get.Key), i.Get.ProjectionExpression, i.Get.ExpressionAttributeNames)
                         };
-                    })
-                    .ToList()
+                    })]
             };
         }
 
@@ -443,7 +446,7 @@ namespace GraphlessDB.Verification.Tests
             {
                 throw new TransactionCanceledException("Transaction cancelled")
                 {
-                    CancellationReasons = results
+                    CancellationReasons = [.. results
                         .Zip(writes, (result, write) => new CancellationReason
                         {
                             Code = result.Error switch
@@ -455,8 +458,7 @@ namespace GraphlessDB.Verification.Tests
                             Message = result.Error,
                             // Only returned if asked for
                             Item = result.Error == InMemoryTables.ConditionalCheckFailed && write.ReturnsFailedRow ? result.Old : [],
-                        })
-                        .ToList()
+                        })]
                 };
             }
 
@@ -505,11 +507,12 @@ namespace GraphlessDB.Verification.Tests
         }
 
         // Some of the words that DynamoDB does not allow as names in expressions
-        private static readonly HashSet<string> ReservedWords = new(StringComparer.OrdinalIgnoreCase)
-        {
+        private static readonly HashSet<string> s_reservedWords =
+        [
+            with(StringComparer.OrdinalIgnoreCase),
             "data", "date", "hash", "index", "key", "name", "names", "order", "other", "owner", "range", "role", "state", "status",
             "text", "time", "timestamp", "ttl", "type", "user", "uuid", "value", "values", "year",
-        };
+        ];
 
         // Every name and value must be used, and every one used must be given
         private static void CheckNames(
@@ -520,7 +523,7 @@ namespace GraphlessDB.Verification.Tests
                 .ToHashSet();
             var reserved = expressions
                 .SelectMany(e => Regex.Matches(e ?? string.Empty, @"(?<![#:\w])[A-Za-z]\w*").Select(m => m.Value))
-                .FirstOrDefault(ReservedWords.Contains);
+                .FirstOrDefault(s_reservedWords.Contains);
             if (reserved != null)
             {
                 throw ValidationException($"Attribute name is a reserved keyword; reserved keyword: {reserved}");
@@ -546,7 +549,7 @@ namespace GraphlessDB.Verification.Tests
                 table,
                 _tables.KeyOf(table, item),
                 row => Condition(row, condition, names, values),
-                _ => new Dictionary<string, AttributeValue>(item));
+                _ => [with(item)]);
         }
 
         private static RowWrite UpdateWrite(
@@ -694,7 +697,7 @@ namespace GraphlessDB.Verification.Tests
 
         private static string Name(string token, Dictionary<string, string> names)
         {
-            return token.StartsWith('#') ? names[token] : token;
+            return token.StartsWith('#', StringComparison.Ordinal) ? names[token] : token;
         }
 
         private static bool AreEqual(AttributeValue? a, AttributeValue b)

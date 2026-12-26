@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -24,7 +24,7 @@ namespace GraphlessDB.Tests
 #pragma warning disable CA5394 // Not used for security
     public abstract partial class GraphContractTests
     {
-        private static readonly string[] Kinds = ["In", "Out", "InAndOut"];
+        private static readonly string[] s_kinds = ["In", "Out", "InAndOut"];
 
         private sealed record Model(ImmutableList<User> Users, ImmutableList<UserLikesUserEdge> Edges);
 
@@ -150,7 +150,7 @@ namespace GraphlessDB.Tests
                     var edges = RandomEdges(random, model, depth - 1);
                     var kind = random.Next(3);
                     return new(
-                        $"{edges.Text}.{Kinds[kind]}",
+                        $"{edges.Text}.{s_kinds[kind]}",
                         g => kind switch
                         {
                             0 => edges.Build(g).InFromEdges(),
@@ -192,17 +192,29 @@ namespace GraphlessDB.Tests
             string text;
             bool ordered;
             var (hasRepeats, hasZip) = (false, false);
-            UserLikesUserEdgeOrder? order() => direction == null ? null : byLikes ? new() { LikesUsername = direction } : new() { LikedByUsername = direction };
-            UserLikesUserEdgeFilter? edgeFilter() => filter == null ? null : filterLikes ? new() { LikesUsername = filter.Value.Filter() } : new() { LikedByUsername = filter.Value.Filter() };
+            UserLikesUserEdgeOrder? Order()
+            {
+                return direction == null ? null : byLikes ? new() { LikesUsername = direction } : new() { LikedByUsername = direction };
+            }
+
+            UserLikesUserEdgeFilter? EdgeFilter()
+            {
+                return filter == null ? null : filterLikes ? new() { LikesUsername = filter.Value.Filter() } : new() { LikedByUsername = filter.Value.Filter() };
+            }
+
             if (!model.Users.IsEmpty && random.Next(3) == 0)
             {
                 var user = model.Users[random.Next(model.Users.Count)];
-                var node = (FluentGraphQuery<TestGraph> g) => g.User(user.Id);
+                FluentNodeQuery<TestGraph, User> Node(FluentGraphQuery<TestGraph> g)
+                {
+                    return g.User(user.Id);
+                }
+
                 build = g => kind switch
                 {
-                    0 => node(g).InToEdges<UserLikesUserEdge, User>(c => c with { Order = order(), Filter = edgeFilter() }),
-                    1 => node(g).OutToEdges<UserLikesUserEdge, User>(c => c with { Order = order(), Filter = edgeFilter() }),
-                    _ => node(g).InAndOutToEdges<UserLikesUserEdge>(c => c with { Order = order(), Filter = edgeFilter() }),
+                    0 => Node(g).InToEdges<UserLikesUserEdge, User>(c => c with { Order = Order(), Filter = EdgeFilter() }),
+                    1 => Node(g).OutToEdges<UserLikesUserEdge, User>(c => c with { Order = Order(), Filter = EdgeFilter() }),
+                    _ => Node(g).InAndOutToEdges<UserLikesUserEdge>(c => c with { Order = Order(), Filter = EdgeFilter() }),
                 };
                 parents = m => [user];
                 text = $"User({user.Id})";
@@ -214,12 +226,12 @@ namespace GraphlessDB.Tests
                 var first = nodes.Ordered && random.Next(4) == 0;
                 build = g => (kind, first) switch
                 {
-                    (0, false) => nodes.Build(g).InToEdges<UserLikesUserEdge, User>(c => c with { Order = order(), Filter = edgeFilter() }),
-                    (1, false) => nodes.Build(g).OutToEdges<UserLikesUserEdge, User>(c => c with { Order = order(), Filter = edgeFilter() }),
-                    (_, false) => nodes.Build(g).InAndOutToEdges<UserLikesUserEdge>(c => c with { Order = order(), Filter = edgeFilter() }),
-                    (0, true) => nodes.Build(g).FirstOrDefault().InToEdges<UserLikesUserEdge, User>(c => c with { Order = order(), Filter = edgeFilter() }),
-                    (1, true) => nodes.Build(g).FirstOrDefault().OutToEdges<UserLikesUserEdge, User>(c => c with { Order = order(), Filter = edgeFilter() }),
-                    (_, true) => nodes.Build(g).FirstOrDefault().InAndOutToEdges<UserLikesUserEdge>(c => c with { Order = order(), Filter = edgeFilter() }),
+                    (0, false) => nodes.Build(g).InToEdges<UserLikesUserEdge, User>(c => c with { Order = Order(), Filter = EdgeFilter() }),
+                    (1, false) => nodes.Build(g).OutToEdges<UserLikesUserEdge, User>(c => c with { Order = Order(), Filter = EdgeFilter() }),
+                    (_, false) => nodes.Build(g).InAndOutToEdges<UserLikesUserEdge>(c => c with { Order = Order(), Filter = EdgeFilter() }),
+                    (0, true) => nodes.Build(g).FirstOrDefault().InToEdges<UserLikesUserEdge, User>(c => c with { Order = Order(), Filter = EdgeFilter() }),
+                    (1, true) => nodes.Build(g).FirstOrDefault().OutToEdges<UserLikesUserEdge, User>(c => c with { Order = Order(), Filter = EdgeFilter() }),
+                    (_, true) => nodes.Build(g).FirstOrDefault().InAndOutToEdges<UserLikesUserEdge>(c => c with { Order = Order(), Filter = EdgeFilter() }),
                 };
                 parents = m => first ? nodes.Expected(m).Take(1) : nodes.Expected(m);
                 text = first ? $"{nodes.Text}.FirstOrDefault" : nodes.Text;
@@ -228,7 +240,7 @@ namespace GraphlessDB.Tests
             }
 
             return new(
-                $"{text}.{Kinds[kind]}ToEdges({(direction == null ? "" : byLikes ? "Likes " : "LikedBy ")}{direction},{(filter == null ? "" : filterLikes ? "Likes " : "LikedBy ")}{filter?.Text})",
+                $"{text}.{s_kinds[kind]}ToEdges({(direction == null ? "" : byLikes ? "Likes " : "LikedBy ")}{direction},{(filter == null ? "" : filterLikes ? "Likes " : "LikedBy ")}{filter?.Text})",
                 build,
                 m => parents(m).SelectMany(p => Sort(
                     m.Edges
@@ -287,14 +299,20 @@ namespace GraphlessDB.Tests
             var forward = use != 5 || (nodes?.HasZip ?? edges!.HasZip);
             var expected = nodes != null
                 ? nodes.Expected(model).Select(Describe).ToList()
-                : edges!.Expected(model).Select(Describe).ToList();
+                : [.. edges!.Expected(model).Select(Describe)];
             var actual = new List<string>();
-            string Different(string what) => $"{what}: {string.Join(",", actual)} but expected {string.Join(",", expected)}";
+            string Different(string what)
+            {
+                return $"{what}: {string.Join(",", actual)} but expected {string.Join(",", expected)}";
+            }
 
-            ImmutableTree<string, GraphQueryNode> Configure(ImmutableTree<string, GraphQueryNode> query) => query
+            ImmutableTree<string, GraphQueryNode> Configure(ImmutableTree<string, GraphQueryNode> query)
+            {
+                return query
                 .WithConsistentRead(true)
                 .WithIntermediateConnectionSize(intermediateSize)
                 .WithPreFilteredConnectionSize(filteredSize);
+            }
 
             async Task<T> RunQueryAsync<T>(Func<FluentGraphQuery<TestGraph>, Task<T>> run)
             {
@@ -307,7 +325,7 @@ namespace GraphlessDB.Tests
                 if (use == 0)
                 {
                     var any = await RunQueryAsync(g => nodes != null ? nodes.Build(g).AnyAsync(true, cancel.Token) : edges!.Build(g).AnyAsync(true, cancel.Token));
-                    return any == expected.Count > 0 ? null : Different($"Any is {any}");
+                    return any == (expected.Count > 0) ? null : Different($"Any is {any}");
                 }
 
                 if (use == 1)
@@ -383,7 +401,7 @@ namespace GraphlessDB.Tests
             ordered &= forward || !hasRepeats;
             if (hasRepeats)
             {
-                (expected, var distinct) = (expected.Distinct().ToList(), actual.Distinct().ToList());
+                (expected, var distinct) = ([.. expected.Distinct()], actual.Distinct().ToList());
                 return (ordered ? expected.SequenceEqual(distinct) : expected.ToHashSet().SetEquals(distinct)) ? null : Different("Items");
             }
 

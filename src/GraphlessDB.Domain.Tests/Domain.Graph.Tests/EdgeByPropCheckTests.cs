@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -6,6 +6,7 @@
  *
  */
 
+using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Domain.Graph.Tests
@@ -114,7 +115,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         public void EqualsReturnsFalseWhenComparedWithNull()
         {
             var check = new EdgeByPropCheck("edgeType1", "in1", "propName", "propValue", true);
-            Assert.IsFalse(check.Equals((EdgeByPropCheck?)null));
+            Assert.IsFalse(check.Equals(null));
         }
 
         [TestMethod]
@@ -167,11 +168,11 @@ namespace GraphlessDB.Domain.Graph.Tests
         {
             var check = new EdgeByPropCheck("edgeType1", "in1", "propName", "propValue", true);
             var result = check.ToString();
-            Assert.IsTrue(result.Contains("edgeType1"));
-            Assert.IsTrue(result.Contains("in1"));
-            Assert.IsTrue(result.Contains("propName"));
-            Assert.IsTrue(result.Contains("propValue"));
-            Assert.IsTrue(result.Contains("True"));
+            Assert.IsTrue(result.Contains("edgeType1", StringComparison.Ordinal));
+            Assert.IsTrue(result.Contains("in1", StringComparison.Ordinal));
+            Assert.IsTrue(result.Contains("propName", StringComparison.Ordinal));
+            Assert.IsTrue(result.Contains("propValue", StringComparison.Ordinal));
+            Assert.IsTrue(result.Contains("True", StringComparison.Ordinal));
         }
 
         [TestMethod]
@@ -180,7 +181,7 @@ namespace GraphlessDB.Domain.Graph.Tests
             var check = new EdgeByPropCheck("", "", "", "", false);
             var result = check.ToString();
             Assert.IsNotNull(result);
-            Assert.IsTrue(result.Contains("False"));
+            Assert.IsTrue(result.Contains("False", StringComparison.Ordinal));
         }
 
         #endregion
@@ -199,14 +200,14 @@ namespace GraphlessDB.Domain.Graph.Tests
         public void EqualityOperatorReturnsFalseWhenLeftNull()
         {
             EdgeByPropCheck? left = null;
-            EdgeByPropCheck? right = new EdgeByPropCheck("edgeType1", "in1", "propName", "propValue", true);
+            var right = new EdgeByPropCheck("edgeType1", "in1", "propName", "propValue", true);
             Assert.IsFalse(left == right);
         }
 
         [TestMethod]
         public void EqualityOperatorReturnsFalseWhenRightNull()
         {
-            EdgeByPropCheck? left = new EdgeByPropCheck("edgeType1", "in1", "propName", "propValue", true);
+            var left = new EdgeByPropCheck("edgeType1", "in1", "propName", "propValue", true);
             EdgeByPropCheck? right = null;
             Assert.IsFalse(left == right);
         }
@@ -243,14 +244,14 @@ namespace GraphlessDB.Domain.Graph.Tests
         public void InequalityOperatorReturnsTrueWhenLeftNull()
         {
             EdgeByPropCheck? left = null;
-            EdgeByPropCheck? right = new EdgeByPropCheck("edgeType1", "in1", "propName", "propValue", true);
+            var right = new EdgeByPropCheck("edgeType1", "in1", "propName", "propValue", true);
             Assert.IsTrue(left != right);
         }
 
         [TestMethod]
         public void InequalityOperatorReturnsTrueWhenRightNull()
         {
-            EdgeByPropCheck? left = new EdgeByPropCheck("edgeType1", "in1", "propName", "propValue", true);
+            var left = new EdgeByPropCheck("edgeType1", "in1", "propName", "propValue", true);
             EdgeByPropCheck? right = null;
             Assert.IsTrue(left != right);
         }

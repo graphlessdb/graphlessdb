@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -117,7 +117,7 @@ namespace GraphlessDB.DynamoDB.Tests
         [TestMethod]
         public void CreateBReturnsAttributeValueWithBinarySet()
         {
-            using var memoryStream = new MemoryStream(new byte[] { 1, 2, 3 });
+            using var memoryStream = new MemoryStream([1, 2, 3]);
             var result = AttributeValueFactory.CreateB(memoryStream);
             Assert.IsNotNull(result);
             Assert.AreSame(memoryStream, result.B);
@@ -136,8 +136,8 @@ namespace GraphlessDB.DynamoDB.Tests
         [TestMethod]
         public void CreateBSReturnsAttributeValueWithBinarySetSet()
         {
-            using var ms1 = new MemoryStream(new byte[] { 1, 2, 3 });
-            using var ms2 = new MemoryStream(new byte[] { 4, 5, 6 });
+            using var ms1 = new MemoryStream([1, 2, 3]);
+            using var ms2 = new MemoryStream([4, 5, 6]);
             var list = new List<MemoryStream> { ms1, ms2 };
             var result = AttributeValueFactory.CreateBS(list);
             Assert.IsNotNull(result);
@@ -218,8 +218,8 @@ namespace GraphlessDB.DynamoDB.Tests
         {
             var list = new List<AttributeValue>
             {
-                new AttributeValue { S = "test" },
-                new AttributeValue { N = "123" }
+                new() { S = "test" },
+                new() { N = "123" }
             };
             var result = AttributeValueFactory.CreateL(list);
             Assert.IsNotNull(result);

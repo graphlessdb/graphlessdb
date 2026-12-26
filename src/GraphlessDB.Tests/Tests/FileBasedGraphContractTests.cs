@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -21,25 +21,25 @@ namespace GraphlessDB.Tests
         // This store is slower
         protected override int RandomGraphCount => 20;
 
-        private static string? _testStoragePath;
+        private static string? s_testStoragePath;
 
         [ClassInitialize]
-        public static void ClassInitialize(TestContext context)
+        public static void ClassInitialize(TestContext _)
         {
-            _testStoragePath = Path.Combine(Path.GetTempPath(), "GraphlessDB.Tests", Guid.NewGuid().ToString());
-            Directory.CreateDirectory(_testStoragePath);
+            s_testStoragePath = Path.Combine(Path.GetTempPath(), "GraphlessDB.Tests", Guid.NewGuid().ToString());
+            Directory.CreateDirectory(s_testStoragePath);
         }
 
         [ClassCleanup]
         public static void ClassCleanup()
         {
-            if (_testStoragePath != null && Directory.Exists(_testStoragePath))
+            if (s_testStoragePath != null && Directory.Exists(s_testStoragePath))
             {
                 try
                 {
-                    Directory.Delete(_testStoragePath, true);
+                    Directory.Delete(s_testStoragePath, true);
                 }
-                catch
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
                     // Ignore cleanup errors
                 }
@@ -49,16 +49,16 @@ namespace GraphlessDB.Tests
         [TestCleanup]
         public void TestCleanup()
         {
-            if (_testStoragePath != null && Directory.Exists(_testStoragePath))
+            if (s_testStoragePath != null && Directory.Exists(s_testStoragePath))
             {
-                var files = Directory.GetFiles(_testStoragePath, "*", SearchOption.AllDirectories);
+                var files = Directory.GetFiles(s_testStoragePath, "*", SearchOption.AllDirectories);
                 foreach (var file in files)
                 {
                     try
                     {
                         File.Delete(file);
                     }
-                    catch
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
                         // Ignore cleanup errors
                     }
@@ -68,7 +68,7 @@ namespace GraphlessDB.Tests
 
         protected override IServiceCollection ConfigureGraphDBServices(IServiceCollection services)
         {
-            if (_testStoragePath == null)
+            if (s_testStoragePath == null)
             {
                 throw new InvalidOperationException("Test storage path not initialized");
             }
@@ -76,7 +76,7 @@ namespace GraphlessDB.Tests
             services
                 .AddFileBasedRDFTripleStoreOptions(o =>
                 {
-                    o.StoragePath = _testStoragePath;
+                    o.StoragePath = s_testStoragePath;
                 })
                 .AddGraphlessDBWithFileBasedDB()
                 .AddSingleton<IGraphSettingsService, GraphDBSettingsService>()

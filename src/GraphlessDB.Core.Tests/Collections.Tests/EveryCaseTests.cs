@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -95,9 +95,15 @@ namespace GraphlessDB.Collections.Tests
         // The keys have the same hash code, so that the order they are added in is the order they are read in
         private sealed class SameHash : IEqualityComparer<string>
         {
-            public bool Equals(string? x, string? y) => x == y;
+            public bool Equals(string? x, string? y)
+            {
+                return x == y;
+            }
 
-            public int GetHashCode(string obj) => 1;
+            public int GetHashCode(string obj)
+            {
+                return 1;
+            }
         }
 
         private static ImmutableDictionary<string, string?> Reverse(ImmutableDictionary<string, string?> source)
@@ -128,9 +134,15 @@ namespace GraphlessDB.Collections.Tests
 
         private sealed record Structure(int Value) : IStructuralEquatable
         {
-            public bool Equals(object? other, IEqualityComparer comparer) => other is Structure s && s.Value % 10 == Value % 10;
+            public bool Equals(object? other, IEqualityComparer comparer)
+            {
+                return other is Structure s && s.Value % 10 == Value % 10;
+            }
 
-            public int GetHashCode(IEqualityComparer comparer) => Value % 10;
+            public int GetHashCode(IEqualityComparer comparer)
+            {
+                return Value % 10;
+            }
         }
 
         [TestMethod]
@@ -209,8 +221,8 @@ namespace GraphlessDB.Collections.Tests
             Assert.AreNotEqual(none.Nodes.GetHashCode(), nodes.Nodes.GetHashCode());
             Assert.AreNotEqual(nodes.AddEdge('a', 'b', "ab").Edges.GetHashCode(), nodes.AddEdge('a', 'c', "ab").Edges.GetHashCode());
             Assert.IsFalse(graph.Nodes.Equals(null) || graph.Edges.Equals(null));
-            Assert.IsFalse(((IStructuralEquatable)graph.Nodes).Equals("x", ImmutableStructuralEqualityComparer.Default));
-            Assert.IsFalse(((IStructuralEquatable)graph.Edges).Equals("x", ImmutableStructuralEqualityComparer.Default));
+            Assert.IsFalse(graph.Nodes.Equals("x", ImmutableStructuralEqualityComparer.Default));
+            Assert.IsFalse(graph.Edges.Equals("x", ImmutableStructuralEqualityComparer.Default));
         }
 
         // Each node and its children in order, from the root. Fails if an edge is not known from both of its ends
@@ -314,7 +326,10 @@ namespace GraphlessDB.Collections.Tests
 
             Assert.AreEqual(("aB", "Ba"), (Order(false), Order(true)));
             Assert.AreEqual(("Ba", "aB"), (Order(false, StringComparer.Ordinal), Order(true, StringComparer.Ordinal)));
-            string Order(bool descending, StringComparer? comparer = null) => string.Concat(ImmutableList.Create("B", "a").OrderByDirection(t => t, descending, comparer ?? StringComparer.OrdinalIgnoreCase));
+            static string Order(bool descending, StringComparer? comparer = null)
+            {
+                return string.Concat(ImmutableList.Create("B", "a").OrderByDirection(t => t, descending, comparer ?? StringComparer.OrdinalIgnoreCase));
+            }
 
             var dictionary = EnumerableExtensions.ToDictionary(ImmutableDictionary<string, int>.Empty.Add("a", 1).Add("b", 2));
             Assert.AreEqual((2, 1, 2), (dictionary.Count, dictionary["a"], dictionary["b"]));

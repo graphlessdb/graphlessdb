@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -30,17 +30,23 @@ namespace GraphlessDB.Verification.Tests
         private const string NoKey = "The request key cannot be empty";
         private const string Legacy = "Legacy attributes on requests are not supported";
 
-        private static readonly string Lock = ItemAttributeName.TXID.Value;
+        private static readonly string s_lock = ItemAttributeName.TXID.Value;
 
         // The parts that requests have in common
         private sealed record Parts(
             string Table, Dictionary<string, AttributeValue> Key, string? Condition, string? Expression, Dictionary<string, string>? Names);
 
-        private static Parts Valid() => new("items", new() { ["id"] = new("a") }, null, null, null);
+        private static Parts Valid()
+        {
+            return new("items", new() { ["id"] = new("a") }, null, null, null);
+        }
 
-        private static TransactWriteItemsRequest Write(TransactWriteItem item) => new() { TransactItems = [item] };
+        private static TransactWriteItemsRequest Write(TransactWriteItem item)
+        {
+            return new() { TransactItems = [item] };
+        }
 
-        private static readonly Dictionary<string, Func<Parts, AmazonDynamoDBRequest>> Kinds = new()
+        private static readonly Dictionary<string, Func<Parts, AmazonDynamoDBRequest>> s_kinds = new()
         {
             ["Get"] = p => new GetItemRequest { TableName = p.Table, Key = p.Key, ProjectionExpression = p.Expression, ExpressionAttributeNames = p.Names },
             ["Put"] = p => new PutItemRequest { TableName = p.Table, Item = p.Key, ConditionExpression = p.Condition, ExpressionAttributeNames = p.Names },
@@ -94,7 +100,7 @@ namespace GraphlessDB.Verification.Tests
         [TestMethod]
         public async Task EveryPartOfEveryKindOfRequestIsChecked()
         {
-            foreach (var (kind, create) in Kinds)
+            foreach (var (kind, create) in s_kinds)
             {
                 var isPut = kind.EndsWith("Put", StringComparison.Ordinal);
                 var hasCondition = !kind.EndsWith("Get", StringComparison.Ordinal);
@@ -107,10 +113,10 @@ namespace GraphlessDB.Verification.Tests
                     ("expressions", valid with { Condition = "#v = :v", Expression = "#v", Names = new() { ["#v"] = "v" } }, ""),
                     ("no table", valid with { Table = " " }, NoTable),
                     ("no key", valid with { Key = [] }, isPut ? "" : NoKey),
-                    ("reserved key", valid with { Key = new() { ["id"] = new("a"), [Lock] = new("b") } }, Reserved),
-                    ("reserved condition", valid with { Condition = $"{Lock} = :v" }, hasCondition ? Reserved : ""),
-                    ("reserved expression", valid with { Expression = $"id, {Lock}" }, hasExpression ? Reserved : ""),
-                    ("reserved name", valid with { Names = new() { ["#v"] = "v", ["#w"] = Lock } }, Reserved),
+                    ("reserved key", valid with { Key = new() { ["id"] = new("a"), [s_lock] = new("b") } }, Reserved),
+                    ("reserved condition", valid with { Condition = $"{s_lock} = :v" }, hasCondition ? Reserved : ""),
+                    ("reserved expression", valid with { Expression = $"id, {s_lock}" }, hasExpression ? Reserved : ""),
+                    ("reserved name", valid with { Names = new() { ["#v"] = "v", ["#w"] = s_lock } }, Reserved),
                 })
                 {
                     Assert.AreEqual(expected, await SendAsync(create(parts)), $"{kind} with {name}");
@@ -134,15 +140,15 @@ namespace GraphlessDB.Verification.Tests
                 (valid, ""),
                 (valid with { Table = " " }, NoTable),
                 (valid with { Key = [] }, NoKey),
-                (valid with { Names = new() { ["#v"] = Lock } }, Reserved),
+                (valid with { Names = new() { ["#v"] = s_lock } }, Reserved),
             })
             {
                 foreach (var kind in new[] { "TransactGet", "TransactCheck", "TransactUpdate", "TransactDelete" })
                 {
                     var other = valid with { Key = new() { ["id"] = new("b") } };
                     AmazonDynamoDBRequest request = kind == "TransactGet"
-                        ? new TransactGetItemsRequest { TransactItems = [.. new[] { other, parts }.SelectMany(p => ((TransactGetItemsRequest)Kinds[kind](p)).TransactItems)] }
-                        : new TransactWriteItemsRequest { TransactItems = [.. new[] { other, parts }.SelectMany(p => ((TransactWriteItemsRequest)Kinds[kind](p)).TransactItems)] };
+                        ? new TransactGetItemsRequest { TransactItems = [.. new[] { other, parts }.SelectMany(p => ((TransactGetItemsRequest)s_kinds[kind](p)).TransactItems)] }
+                        : new TransactWriteItemsRequest { TransactItems = [.. new[] { other, parts }.SelectMany(p => ((TransactWriteItemsRequest)s_kinds[kind](p)).TransactItems)] };
                     Assert.AreEqual(expected, await SendAsync(request), $"{kind}: {expected}");
                 }
             }
@@ -154,11 +160,11 @@ namespace GraphlessDB.Verification.Tests
             using var client = new TransactionClient(new InMemoryTables(ImmutableDictionary<string, string>.Empty.Add("items", "id")));
             foreach (var level in new[] { IsolationLevel.Committed, IsolationLevel.UnCommitted })
             {
-                var parts = Valid() with { Expression = Lock };
+                var parts = Valid() with { Expression = s_lock };
                 foreach (var send in new Func<Task>[]
                 {
-                    () => client.Db.GetItemAsync(level, (GetItemRequest)Kinds["Get"](parts), default),
-                    () => client.Db.TransactGetItemsAsync(level, (TransactGetItemsRequest)Kinds["TransactGet"](parts), default),
+                    () => client.Db.GetItemAsync(level, (GetItemRequest)s_kinds["Get"](parts), default),
+                    () => client.Db.TransactGetItemsAsync(level, (TransactGetItemsRequest)s_kinds["TransactGet"](parts), default),
                 })
                 {
                     Assert.AreEqual(Reserved, (await Assert.ThrowsExceptionAsync<InvalidOperationException>(send)).Message);
@@ -180,10 +186,10 @@ namespace GraphlessDB.Verification.Tests
             })
             {
                 var refusal = $"ReturnValues {value} is not supported";
-                var putRequest = (PutItemRequest)Kinds["Put"](Valid());
+                var putRequest = (PutItemRequest)s_kinds["Put"](Valid());
                 putRequest.ReturnValues = value;
                 Assert.AreEqual(put ? "" : refusal, await SendAsync(putRequest));
-                var updateRequest = (UpdateItemRequest)Kinds["Update"](Valid());
+                var updateRequest = (UpdateItemRequest)s_kinds["Update"](Valid());
                 updateRequest.ReturnValues = value;
                 Assert.AreEqual(update ? "" : refusal, await SendAsync(updateRequest));
             }

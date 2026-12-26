@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -39,7 +39,7 @@ namespace GraphlessDB.Linq.Tests
         [TestMethod]
         public void GetValueFilterReturnsEnumFilterWithInArray()
         {
-            var filter = new EnumFilter<TestStatus> { In = new[] { TestStatus.Value1, TestStatus.Value2 } };
+            var filter = new EnumFilter<TestStatus> { In = [TestStatus.Value1, TestStatus.Value2] };
             var result = filter.GetValueFilter();
 
             Assert.IsNotNull(result);

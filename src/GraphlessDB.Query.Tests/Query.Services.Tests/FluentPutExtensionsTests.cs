@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -8,7 +8,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Threading;
 using System.Threading.Tasks;
 using GraphlessDB.Collections;
@@ -67,10 +66,10 @@ namespace GraphlessDB.Query.Services.Tests
         private static FluentPut CreateFluentPutWithEntities(MockGraphQueryExecutionService service, params IEntity[] entities)
         {
             return new FluentPut(service, new PutQuery(
-                entities.ToImmutableList(),
-                ImmutableList<INode>.Empty,
-                ImmutableList<EdgeByPropCheck>.Empty,
-                ImmutableList<string>.Empty,
+                [.. entities],
+                [],
+                [],
+                [],
                 false));
         }
 
@@ -155,10 +154,10 @@ namespace GraphlessDB.Query.Services.Tests
             var service = new MockGraphQueryExecutionService();
             var user = CreateTestUser("testuser");
             var fluentPut = new FluentPut(service, new PutQuery(
-                ImmutableList<IEntity>.Empty,
+                [],
                 [user],
-                ImmutableList<EdgeByPropCheck>.Empty,
-                ImmutableList<string>.Empty,
+                [],
+                [],
                 false));
             var cancellationToken = CancellationToken.None;
 
@@ -178,10 +177,10 @@ namespace GraphlessDB.Query.Services.Tests
             var service = new MockGraphQueryExecutionService();
             var check = new EdgeByPropCheck("EdgeType", "inId", "propName", "propValue", true);
             var fluentPut = new FluentPut(service, new PutQuery(
-                ImmutableList<IEntity>.Empty,
-                ImmutableList<INode>.Empty,
+                [],
+                [],
                 [check],
-                ImmutableList<string>.Empty,
+                [],
                 false));
             var cancellationToken = CancellationToken.None;
 
@@ -201,9 +200,9 @@ namespace GraphlessDB.Query.Services.Tests
             var service = new MockGraphQueryExecutionService();
             var nodeId = "node-id-1";
             var fluentPut = new FluentPut(service, new PutQuery(
-                ImmutableList<IEntity>.Empty,
-                ImmutableList<INode>.Empty,
-                ImmutableList<EdgeByPropCheck>.Empty,
+                [],
+                [],
+                [],
                 [nodeId],
                 false));
             var cancellationToken = CancellationToken.None;
@@ -223,10 +222,10 @@ namespace GraphlessDB.Query.Services.Tests
             // Arrange
             var service = new MockGraphQueryExecutionService();
             var fluentPut = new FluentPut(service, new PutQuery(
-                ImmutableList<IEntity>.Empty,
-                ImmutableList<INode>.Empty,
-                ImmutableList<EdgeByPropCheck>.Empty,
-                ImmutableList<string>.Empty,
+                [],
+                [],
+                [],
+                [],
                 true));
             var cancellationToken = CancellationToken.None;
 
@@ -268,7 +267,7 @@ namespace GraphlessDB.Query.Services.Tests
             var service = new MockGraphQueryExecutionService();
             var user1 = CreateTestUser("user1");
             var user2 = CreateTestUser("user2");
-            IEnumerable<INode> nodes = new[] { user1, user2 };
+            IEnumerable<INode> nodes = [user1, user2];
             var fluentPut = CreateFluentPut(service);
 
             // Act
@@ -290,10 +289,10 @@ namespace GraphlessDB.Query.Services.Tests
             var user2 = CreateTestUser("user2");
             var user3 = CreateTestUser("user3");
             var fluentPut = new FluentPut(service, new PutQuery(
-                ImmutableList<IEntity>.Empty,
+                [],
                 [user1],
-                ImmutableList<EdgeByPropCheck>.Empty,
-                ImmutableList<string>.Empty,
+                [],
+                [],
                 false));
 
             // Act
@@ -318,7 +317,7 @@ namespace GraphlessDB.Query.Services.Tests
             var nodeId = "node-id";
             var fluentPut = new FluentPut(service, new PutQuery(
                 [entity],
-                ImmutableList<INode>.Empty,
+                [],
                 [check],
                 [nodeId],
                 true));
@@ -366,7 +365,7 @@ namespace GraphlessDB.Query.Services.Tests
             var service = new MockGraphQueryExecutionService();
             var check1 = new EdgeByPropCheck("EdgeType1", "inId1", "prop1", "value1", true);
             var check2 = new EdgeByPropCheck("EdgeType2", "inId2", "prop2", "value2", false);
-            IEnumerable<EdgeByPropCheck> checks = new[] { check1, check2 };
+            IEnumerable<EdgeByPropCheck> checks = [check1, check2];
             var fluentPut = CreateFluentPut(service);
 
             // Act
@@ -388,10 +387,10 @@ namespace GraphlessDB.Query.Services.Tests
             var check2 = new EdgeByPropCheck("EdgeType2", "inId2", "prop2", "value2", false);
             var check3 = new EdgeByPropCheck("EdgeType3", "inId3", "prop3", "value3", true);
             var fluentPut = new FluentPut(service, new PutQuery(
-                ImmutableList<IEntity>.Empty,
-                ImmutableList<INode>.Empty,
+                [],
+                [],
                 [check1],
-                ImmutableList<string>.Empty,
+                [],
                 false));
 
             // Act
@@ -417,7 +416,7 @@ namespace GraphlessDB.Query.Services.Tests
             var fluentPut = new FluentPut(service, new PutQuery(
                 [entity],
                 [node],
-                ImmutableList<EdgeByPropCheck>.Empty,
+                [],
                 [nodeId],
                 true));
 
@@ -464,7 +463,7 @@ namespace GraphlessDB.Query.Services.Tests
             var service = new MockGraphQueryExecutionService();
             var nodeId1 = "node-id-1";
             var nodeId2 = "node-id-2";
-            IEnumerable<string> nodeIds = new[] { nodeId1, nodeId2 };
+            IEnumerable<string> nodeIds = [nodeId1, nodeId2];
             var fluentPut = CreateFluentPut(service);
 
             // Act
@@ -486,9 +485,9 @@ namespace GraphlessDB.Query.Services.Tests
             var nodeId2 = "node-id-2";
             var nodeId3 = "node-id-3";
             var fluentPut = new FluentPut(service, new PutQuery(
-                ImmutableList<IEntity>.Empty,
-                ImmutableList<INode>.Empty,
-                ImmutableList<EdgeByPropCheck>.Empty,
+                [],
+                [],
+                [],
                 [nodeId1],
                 false));
 
@@ -516,7 +515,7 @@ namespace GraphlessDB.Query.Services.Tests
                 [entity],
                 [node],
                 [check],
-                ImmutableList<string>.Empty,
+                [],
                 true));
 
             // Act
@@ -588,10 +587,10 @@ namespace GraphlessDB.Query.Services.Tests
             // Arrange
             var service = new MockGraphQueryExecutionService();
             var fluentPut = new FluentPut(service, new PutQuery(
-                ImmutableList<IEntity>.Empty,
-                ImmutableList<INode>.Empty,
-                ImmutableList<EdgeByPropCheck>.Empty,
-                ImmutableList<string>.Empty,
+                [],
+                [],
+                [],
+                [],
                 false));
 
             // Act
@@ -711,11 +710,11 @@ namespace GraphlessDB.Query.Services.Tests
 
             // Act & Assert
             Assert.AreSame(service, fluentPut.WithAllEdgesCheckForNodes(user).GraphQueryService);
-            Assert.AreSame(service, fluentPut.WithAllEdgesCheckForNodes((IEnumerable<INode>)new[] { user }).GraphQueryService);
+            Assert.AreSame(service, fluentPut.WithAllEdgesCheckForNodes((IEnumerable<INode>)[user]).GraphQueryService);
             Assert.AreSame(service, fluentPut.WithEdgeByPropCheckForNodes(check).GraphQueryService);
-            Assert.AreSame(service, fluentPut.WithEdgeByPropCheckForNodes((IEnumerable<EdgeByPropCheck>)new[] { check }).GraphQueryService);
+            Assert.AreSame(service, fluentPut.WithEdgeByPropCheckForNodes((IEnumerable<EdgeByPropCheck>)[check]).GraphQueryService);
             Assert.AreSame(service, fluentPut.WithNoEdgesChecksForNodeIds(nodeId).GraphQueryService);
-            Assert.AreSame(service, fluentPut.WithNoEdgesChecksForNodeIds((IEnumerable<string>)new[] { nodeId }).GraphQueryService);
+            Assert.AreSame(service, fluentPut.WithNoEdgesChecksForNodeIds((IEnumerable<string>)[nodeId]).GraphQueryService);
             Assert.AreSame(service, fluentPut.WithNoEdgeChecksForAllNodes().GraphQueryService);
         }
 

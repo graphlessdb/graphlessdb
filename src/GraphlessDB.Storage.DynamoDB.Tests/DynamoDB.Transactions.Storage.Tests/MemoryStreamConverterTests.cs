@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -28,7 +28,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage.Tests
         [TestMethod]
         public void WriteSerializesMemoryStreamAsBase64String()
         {
-            var converter = new MemoryStreamConverter();
+            _ = new MemoryStreamConverter();
             var data = new byte[] { 1, 2, 3, 4, 5 };
             var memoryStream = new MemoryStream(data);
             var options = GetOptionsWithConverter();
@@ -94,7 +94,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage.Tests
         public void WriteHandlesLargeMemoryStream()
         {
             var largeData = new byte[10000];
-            for (int i = 0; i < largeData.Length; i++)
+            for (var i = 0; i < largeData.Length; i++)
             {
                 largeData[i] = (byte)(i % 256);
             }
@@ -112,8 +112,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage.Tests
         public void WriteHandlesMemoryStreamWithNonZeroPosition()
         {
             var data = new byte[] { 1, 2, 3, 4, 5 };
-            var memoryStream = new MemoryStream(data);
-            memoryStream.Position = 3;
+            var memoryStream = new MemoryStream(data)
+            {
+                Position = 3
+            };
             var options = GetOptionsWithConverter();
 
             var json = JsonSerializer.Serialize(memoryStream, options);

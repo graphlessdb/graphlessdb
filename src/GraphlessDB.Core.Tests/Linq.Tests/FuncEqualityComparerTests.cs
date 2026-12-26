@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -19,10 +19,17 @@ namespace GraphlessDB.Linq.Tests
         [TestMethod]
         public void ConstructorWithBothParametersStoresComparerAndHash()
         {
-            Func<string?, string?, bool> comparer = (x, y) => x == y;
-            Func<string, int> hash = x => x?.GetHashCode() ?? 0;
+            static bool Comparer(string? x, string? y)
+            {
+                return x == y;
+            }
 
-            var equalityComparer = new FuncEqualityComparer<string>(comparer, hash);
+            static int Hash(string x)
+            {
+                return x?.GetHashCode(StringComparison.Ordinal) ?? 0;
+            }
+
+            var equalityComparer = new FuncEqualityComparer<string>(Comparer, Hash);
 
             Assert.IsNotNull(equalityComparer);
         }
@@ -30,9 +37,12 @@ namespace GraphlessDB.Linq.Tests
         [TestMethod]
         public void ConstructorWithOnlyComparerUsesDefaultHash()
         {
-            Func<string?, string?, bool> comparer = (x, y) => x == y;
+            static bool Comparer(string? x, string? y)
+            {
+                return x == y;
+            }
 
-            var equalityComparer = new FuncEqualityComparer<string>(comparer);
+            var equalityComparer = new FuncEqualityComparer<string>(Comparer);
 
             Assert.IsNotNull(equalityComparer);
         }
@@ -40,8 +50,12 @@ namespace GraphlessDB.Linq.Tests
         [TestMethod]
         public void EqualsReturnsTrueWhenComparerReturnsTrue()
         {
-            Func<string?, string?, bool> comparer = (x, y) => x == y;
-            var equalityComparer = new FuncEqualityComparer<string>(comparer);
+            static bool Comparer(string? x, string? y)
+            {
+                return x == y;
+            }
+
+            var equalityComparer = new FuncEqualityComparer<string>(Comparer);
 
             var result = equalityComparer.Equals("test", "test");
 
@@ -51,8 +65,12 @@ namespace GraphlessDB.Linq.Tests
         [TestMethod]
         public void EqualsReturnsFalseWhenComparerReturnsFalse()
         {
-            Func<string?, string?, bool> comparer = (x, y) => x == y;
-            var equalityComparer = new FuncEqualityComparer<string>(comparer);
+            static bool Comparer(string? x, string? y)
+            {
+                return x == y;
+            }
+
+            var equalityComparer = new FuncEqualityComparer<string>(Comparer);
 
             var result = equalityComparer.Equals("test", "different");
 
@@ -62,9 +80,17 @@ namespace GraphlessDB.Linq.Tests
         [TestMethod]
         public void GetHashCodeReturnsHashFromProvidedFunction()
         {
-            Func<string?, string?, bool> comparer = (x, y) => x == y;
-            Func<string, int> hash = x => x.Length * 2;
-            var equalityComparer = new FuncEqualityComparer<string>(comparer, hash);
+            static bool Comparer(string? x, string? y)
+            {
+                return x == y;
+            }
+
+            static int Hash(string x)
+            {
+                return x.Length * 2;
+            }
+
+            var equalityComparer = new FuncEqualityComparer<string>(Comparer, Hash);
 
             var result = equalityComparer.GetHashCode("test");
 
@@ -74,8 +100,12 @@ namespace GraphlessDB.Linq.Tests
         [TestMethod]
         public void GetHashCodeReturnsZeroWhenUsingConstructorWithoutHash()
         {
-            Func<string?, string?, bool> comparer = (x, y) => x == y;
-            var equalityComparer = new FuncEqualityComparer<string>(comparer);
+            static bool Comparer(string? x, string? y)
+            {
+                return x == y;
+            }
+
+            var equalityComparer = new FuncEqualityComparer<string>(Comparer);
 
             var result = equalityComparer.GetHashCode("test");
 
@@ -85,8 +115,12 @@ namespace GraphlessDB.Linq.Tests
         [TestMethod]
         public void EqualsWorksWithNullValues()
         {
-            Func<string?, string?, bool> comparer = (x, y) => x == y;
-            var equalityComparer = new FuncEqualityComparer<string?>(comparer);
+            static bool Comparer(string? x, string? y)
+            {
+                return x == y;
+            }
+
+            var equalityComparer = new FuncEqualityComparer<string?>(Comparer);
 
             var resultBothNull = equalityComparer.Equals(null, null);
             var resultOneNull = equalityComparer.Equals(null, "test");
@@ -100,9 +134,12 @@ namespace GraphlessDB.Linq.Tests
         [TestMethod]
         public void EqualsUsesCustomComparerLogic()
         {
-            Func<string?, string?, bool> comparer = (x, y) =>
-                string.Equals(x, y, StringComparison.OrdinalIgnoreCase);
-            var equalityComparer = new FuncEqualityComparer<string?>(comparer);
+            static bool Comparer(string? x, string? y)
+            {
+                return string.Equals(x, y, StringComparison.OrdinalIgnoreCase);
+            }
+
+            var equalityComparer = new FuncEqualityComparer<string?>(Comparer);
 
             var result = equalityComparer.Equals("TEST", "test");
 

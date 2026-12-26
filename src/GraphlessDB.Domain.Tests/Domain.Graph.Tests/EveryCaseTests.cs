@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -8,7 +8,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq;
 using System.Numerics;
@@ -27,12 +26,12 @@ namespace GraphlessDB.Domain.Graph.Tests
     [TestClass]
     public sealed class EveryCaseTests
     {
-        private static readonly DateTime Day1 = new(2024, 1, 2, 3, 4, 5, DateTimeKind.Utc);
-        private static readonly DateTime Day2 = Day1.AddTicks(1);
+        private static readonly DateTime s_day1 = new(2024, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        private static readonly DateTime s_day2 = s_day1.AddTicks(1);
 
         // --- Predicates ---
 
-        private static readonly string[] Bad = [null!, "", "  ", "a#b"];
+        private static readonly string[] s_bad = [null!, "", "  ", "a#b"];
 
         [TestMethod]
         public void EveryPredicateIsWrittenAndReadBack()
@@ -55,11 +54,11 @@ namespace GraphlessDB.Domain.Graph.Tests
             Assert.AreEqual(12, HasBlob.Parse("app#blob#User#12").Version);
             Assert.ThrowsException<FormatException>(() => HasBlob.Parse("app#blob#User#x"));
 
-            const string times = "#2024-01-02 03:04:05.0000000Z#2024-01-02 03:04:05.0000001Z";
-            CheckPredicate(["app", "User", "Likes", "in", "out"], p => new HadInEdge(p[0], p[1], p[2], p[3], p[4], Day1, Day2), "app#hadIn#User#Likes#in#out" + times,
-                null, null, v => [v.GraphName, v.NodeInTypeName, v.EdgeTypeName, v.NodeInId, v.NodeOutId, $"{v.CreatedAt.Ticks} {v.DeletedAt.Ticks}"], -1, $"{Day1.Ticks} {Day2.Ticks}");
-            CheckPredicate(["app", "User", "Likes", "in", "out"], p => new HadOutEdge(p[0], p[1], p[2], p[3], p[4], Day1, Day2), "app#hadOut#User#Likes#in#out" + times,
-                null, null, v => [v.GraphName, v.NodeOutTypeName, v.EdgeTypeName, v.NodeInId, v.NodeOutId, $"{v.CreatedAt.Ticks} {v.DeletedAt.Ticks}"], -1, $"{Day1.Ticks} {Day2.Ticks}");
+            const string Times = "#2024-01-02 03:04:05.0000000Z#2024-01-02 03:04:05.0000001Z";
+            CheckPredicate(["app", "User", "Likes", "in", "out"], p => new HadInEdge(p[0], p[1], p[2], p[3], p[4], s_day1, s_day2), "app#hadIn#User#Likes#in#out" + Times,
+                null, null, v => [v.GraphName, v.NodeInTypeName, v.EdgeTypeName, v.NodeInId, v.NodeOutId, $"{v.CreatedAt.Ticks} {v.DeletedAt.Ticks}"], -1, $"{s_day1.Ticks} {s_day2.Ticks}");
+            CheckPredicate(["app", "User", "Likes", "in", "out"], p => new HadOutEdge(p[0], p[1], p[2], p[3], p[4], s_day1, s_day2), "app#hadOut#User#Likes#in#out" + Times,
+                null, null, v => [v.GraphName, v.NodeOutTypeName, v.EdgeTypeName, v.NodeInId, v.NodeOutId, $"{v.CreatedAt.Ticks} {v.DeletedAt.Ticks}"], -1, $"{s_day1.Ticks} {s_day2.Ticks}");
         }
 
         // value: which part is the value of a property, and can be anything
@@ -71,7 +70,7 @@ namespace GraphlessDB.Domain.Graph.Tests
             CollectionAssert.AreEqual(parts.Concat(others).ToArray(), read(create(parts)), text);
             for (var i = 0; i < parts.Length; i++)
             {
-                foreach (var bad in Bad)
+                foreach (var bad in s_bad)
                 {
                     var changed = parts.ToArray();
                     changed[i] = bad;
@@ -187,8 +186,8 @@ namespace GraphlessDB.Domain.Graph.Tests
             Assert.AreEqual("A#a#x", key.ToString());
             Assert.AreEqual(1, key.CompareTo(none));
             Assert.AreEqual((false, false, false), (key.Equals(none), key.Equals((object?)none), key.Equals("A#a#x")));
-            Assert.AreEqual((false, false, true), (key == none, none == key, none == default(EdgeKey)));
-            Assert.AreEqual((true, true, false), (key != none, none != key, none != default(EdgeKey)));
+            Assert.AreEqual((false, false, true), (key == none, none == key, none == default));
+            Assert.AreEqual((true, true, false), (key != none, none != key, none != default));
         }
 
         [TestMethod]
@@ -200,7 +199,7 @@ namespace GraphlessDB.Domain.Graph.Tests
             Assert.ThrowsException<NotSupportedException>(() => new OtherEntity().ToKey());
         }
 
-        private sealed record OtherEntity() : IEntity(Day1, Day1, Day1);
+        private sealed record OtherEntity() : IEntity(s_day1, s_day1, s_day1);
 
         [TestMethod]
         public void EveryVersionedKeyIsKeptOrRefused()
@@ -242,7 +241,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void EveryChangeToANodeRaisesItsVersion()
         {
-            var node = NewUser("a") with { Version = new VersionDetail(4, 7), UpdatedAt = Day1 };
+            var node = NewUser("a") with { Version = new VersionDetail(4, 7), UpdatedAt = s_day1 };
             var before = DateTime.UtcNow;
             var updated = node.Update();
             Assert.IsTrue(updated.UpdatedAt >= before && updated.UpdatedAt <= DateTime.UtcNow);
@@ -277,8 +276,12 @@ namespace GraphlessDB.Domain.Graph.Tests
         public void EveryTypeOfValueIsWritten()
         {
             var service = new GraphSerializationService();
-            static string Number(string text, int exponent, char sign = '3') => $"{sign}{(char)(32767 + exponent)}{text}";
-            Assert.AreEqual(Number(Day1.Ticks.ToString(CultureInfo.InvariantCulture), 17), service.GetPropertyAsString(Day1));
+            static string Number(string text, int exponent, char sign = '3')
+            {
+                return $"{sign}{(char)(32767 + exponent)}{text}";
+            }
+
+            Assert.AreEqual(Number(s_day1.Ticks.ToString(CultureInfo.InvariantCulture), 17), service.GetPropertyAsString(s_day1));
             Assert.AreEqual(Number("12", 1), service.GetPropertyAsString((short)12));
             Assert.AreEqual(Number("12", 1), service.GetPropertyAsString(12));
             Assert.AreEqual(Number("12", 1), service.GetPropertyAsString(12L));
@@ -292,7 +295,7 @@ namespace GraphlessDB.Domain.Graph.Tests
 
             Assert.AreEqual(Number("1.5", 0), service.GetPropertyAsString((Half)1.5));
             Assert.AreEqual(Number("600000000", 8), service.GetPropertyAsString(TimeSpan.FromMinutes(1)));
-            Assert.AreEqual(service.GetPropertyAsString(Day1), service.GetPropertyAsString(new DateTimeOffset(Day1.AddHours(2).Ticks, TimeSpan.FromHours(2))));
+            Assert.AreEqual(service.GetPropertyAsString(s_day1), service.GetPropertyAsString(new DateTimeOffset(s_day1.AddHours(2).Ticks, TimeSpan.FromHours(2))));
             Assert.AreEqual("2024-01-02", service.GetPropertyAsString(new DateOnly(2024, 1, 2)));
             Assert.AreEqual("13:04:05.0060000", service.GetPropertyAsString(new TimeOnly(13, 4, 5, 6)));
             Assert.AreEqual("[1.5]", service.GetPropertyAsString(new Bracketed(1.5)));
@@ -307,14 +310,21 @@ namespace GraphlessDB.Domain.Graph.Tests
         // A type of the caller's own that is written differently in each language
         private sealed record Bracketed(double Value) : IFormattable
         {
-            public string ToString(string? format, IFormatProvider? formatProvider) => $"[{Value.ToString(format, formatProvider)}]";
+            public string ToString(string? format, IFormatProvider? formatProvider)
+            {
+                return $"[{Value.ToString(format, formatProvider)}]";
+            }
         }
 
         // The exact text, for each layout: digits only, zeros added, a point among them or before them, and one digit before it
         [TestMethod]
         public void EveryLayoutOfANumberIsWrittenAndReadBack()
         {
-            static string Negative(string text) => string.Concat(text.Select(c => (char)('0' + '9' + 1 - c)));
+            static string Negative(string text)
+            {
+                return string.Concat(text.Select(c => (char)('0' + '9' + 1 - c)));
+            }
+
             foreach (var (value, exponent, digits) in new (double, int, string)[]
             {
                 (7, 0, "7"), (100, 2, "100"), (12.25, 1, "12.25"), (0.5, -1, "0.5"), (0.0125, -2, "0.0125"), (0.0001, -4, "0.0001"),
@@ -336,9 +346,9 @@ namespace GraphlessDB.Domain.Graph.Tests
             Assert.AreEqual((-120, int.MinValue, long.MaxValue), (SortableInt16String.ToInt16(SortableInt16String.ToString(-120)), SortableInt32String.ToInt32(SortableInt32String.ToString(int.MinValue)), SortableInt64String.ToInt64(SortableInt64String.ToString(long.MaxValue))));
             Assert.AreEqual((-2.5e15f, 0.0000012m), (SortableSingleString.ToSingle(SortableSingleString.ToString(-2.5e15f)), SortableDecimalString.ToDecimal(SortableDecimalString.ToString(0.0000012m))));
 
-            const string zero = "2\u7fff0";
-            Assert.AreEqual((zero, zero, zero, zero, zero, zero, zero), (SortableInt16String.ToString(0), SortableInt32String.ToString(0), SortableInt64String.ToString(0), SortableSingleString.ToString(0), SortableDoubleString.ToString(-0.0), SortableDecimalString.ToString(0.00m), SortableDecimalString.ToString(-0m)));
-            Assert.AreEqual((0, 0, 0L, 0f, 0.0, 0m), (SortableInt16String.ToInt16(zero), SortableInt32String.ToInt32(zero), SortableInt64String.ToInt64(zero), SortableSingleString.ToSingle(zero), SortableDoubleString.ToDouble(zero), SortableDecimalString.ToDecimal(zero)));
+            const string Zero = "2\u7fff0";
+            Assert.AreEqual((Zero, Zero, Zero, Zero, Zero, Zero, Zero), (SortableInt16String.ToString(0), SortableInt32String.ToString(0), SortableInt64String.ToString(0), SortableSingleString.ToString(0), SortableDoubleString.ToString(-0.0), SortableDecimalString.ToString(0.00m), SortableDecimalString.ToString(-0m)));
+            Assert.AreEqual((0, 0, 0L, 0f, 0.0, 0m), (SortableInt16String.ToInt16(Zero), SortableInt32String.ToInt32(Zero), SortableInt64String.ToInt64(Zero), SortableSingleString.ToSingle(Zero), SortableDoubleString.ToDouble(Zero), SortableDecimalString.ToDecimal(Zero)));
             foreach (var value in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity })
             {
                 Assert.ThrowsException<ArgumentException>(() => SortableDoubleString.ToString(value));
@@ -381,8 +391,8 @@ namespace GraphlessDB.Domain.Graph.Tests
             var queryable = new HashSet<string>();
             var factory = new RDFTripleFactory(new Settings(1), new PartitionOfSubject(), new Types(), new Queryable(queryable), serializer, new GraphSerializationService());
 
-            var car = new Car(GlobalId.Get<Car>("c"), VersionDetail.New, Day1, Day1, DateTime.MinValue, "m");
-            var user = NewUser("a") with { Version = new VersionDetail(3, 5), CreatedAt = Day1, UpdatedAt = Day2 };
+            var car = new Car(GlobalId.Get<Car>("c"), VersionDetail.New, s_day1, s_day1, DateTime.MinValue, "m");
+            var user = NewUser("a") with { Version = new VersionDetail(3, 5), CreatedAt = s_day1, UpdatedAt = s_day2 };
             var json = serializer.SerializeNode(user, typeof(User));
             var (u, p) = (user.Id, "p-" + user.Id);
             var typeRow = new RDFTriple(u, $"app#type#User#{u}", " ", json, p, new VersionDetail(3, 5));
@@ -400,7 +410,7 @@ namespace GraphlessDB.Domain.Graph.Tests
             Assert.AreEqual("CreatedAt,Id,Username", string.Join(",", factory.GetHasPropRDFTriples(user).Select(r => HasProp.Parse(r.Predicate).PropertyName).Order(StringComparer.Ordinal)));
             Assert.AreEqual(2, factory.GetHasPropRDFTriples(user with { Username = null! }).Count);
 
-            var edge = new UserOwnsCarEdge(Day1, Day2, DateTime.MinValue, u, car.Id);
+            var edge = new UserOwnsCarEdge(s_day1, s_day2, DateTime.MinValue, u, car.Id);
             var link = serializer.SerializeEdge(edge, typeof(UserOwnsCarEdge));
             var inRow = new RDFTriple(u, $"app#in#User#UserOwnsCarEdge#{u}#{car.Id}", " ", link, p, null);
             var outRow = new RDFTriple(car.Id, $"app#out#Car#UserOwnsCarEdge#{u}#{car.Id}", " ", link, "p-" + car.Id, null);
@@ -411,20 +421,20 @@ namespace GraphlessDB.Domain.Graph.Tests
             Assert.AreEqual(0, factory.GetHasEdgePropRDFTriples(edge).Count);
             queryable.UnionWith(["UserOwnsCarEdge.CreatedAt", "UserOwnsCarEdge.DeletedAt", "UserOwnsCarEdge.InId", "UserOwnsCarEdge.OutId"]);
             CollectionAssert.AreEqual(
-                new[] { factory.HasInEdgeProp(edge, "CreatedAt", SortableInt64String.ToString(Day1.Ticks)), factory.HasOutEdgeProp(edge, "CreatedAt", SortableInt64String.ToString(Day1.Ticks)) },
+                new[] { factory.HasInEdgeProp(edge, "CreatedAt", SortableInt64String.ToString(s_day1.Ticks)), factory.HasOutEdgeProp(edge, "CreatedAt", SortableInt64String.ToString(s_day1.Ticks)) },
                 factory.GetHasEdgePropRDFTriples(edge));
             queryable.UnionWith(["UserLikesUserEdge.LikesUsername"]);
             Assert.AreEqual(2, factory.GetHasEdgePropRDFTriples(UserLikesUserEdge.New(user, user)).Count);
             Assert.AreEqual(0, factory.GetHasEdgePropRDFTriples(UserLikesUserEdge.New(user, user) with { LikesUsername = null! }).Count);
 
-            var gone = edge with { DeletedAt = Day2 };
+            var gone = edge with { DeletedAt = s_day2 };
             var goneText = serializer.SerializeEdge(gone, typeof(UserOwnsCarEdge));
-            const string times = "#2024-01-02 03:04:05.0000000Z#2024-01-02 03:04:05.0000001Z";
+            const string Times = "#2024-01-02 03:04:05.0000000Z#2024-01-02 03:04:05.0000001Z";
             CollectionAssert.AreEqual(
                 new[]
                 {
-                    new RDFTriple(u, $"app#hadIn#User#UserOwnsCarEdge#{u}#{car.Id}{times}", " ", goneText, p, null),
-                    new RDFTriple(car.Id, $"app#hadOut#Car#UserOwnsCarEdge#{u}#{car.Id}{times}", " ", goneText, "p-" + car.Id, null),
+                    new RDFTriple(u, $"app#hadIn#User#UserOwnsCarEdge#{u}#{car.Id}{Times}", " ", goneText, p, null),
+                    new RDFTriple(car.Id, $"app#hadOut#Car#UserOwnsCarEdge#{u}#{car.Id}{Times}", " ", goneText, "p-" + car.Id, null),
                 },
                 factory.GetHadEdgeRDFTriples(gone));
 
@@ -492,9 +502,15 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void EveryPartOfACursorIsKeptAsItGrows()
         {
-            static CursorNode Node(string id) => CursorNode.Empty with { EndOfData = id };
-            static string Names(Cursor cursor, string key) =>
-                $"{cursor.GetSubTree(key).GetRootNode().EndOfData}({string.Join(",", cursor.GetChildNodeKeys(key).Select(k => Names(cursor, k)))})";
+            static CursorNode Node(string id)
+            {
+                return CursorNode.Empty with { EndOfData = id };
+            }
+
+            static string Names(Cursor cursor, string key)
+            {
+                return $"{cursor.GetSubTree(key).GetRootNode().EndOfData}({string.Join(",", cursor.GetChildNodeKeys(key).Select(k => Names(cursor, k)))})";
+            }
 
             var cursor = Cursor.Create(Node("r"));
             Assert.AreEqual((1, "[0]", "r", "r"), (cursor.GetNodeCount(), cursor.GetRootKey(), cursor.GetRootNode().EndOfData, cursor.GetRootNodeOrDefault()?.EndOfData));
@@ -529,7 +545,7 @@ namespace GraphlessDB.Domain.Graph.Tests
                     {
                         foreach (var before in new[] { null, "b" })
                         {
-                            var isRight = (first, last, after, before) is (>= 0, null, _, null) or (null, >= 0, null, _);
+                            var isRight = (first, last, after, before) is ( >= 0, null, _, null) or (null, >= 0, null, _);
                             if (!isRight)
                             {
                                 Assert.ThrowsException<ArgumentException>(() => new ConnectionArguments(first, after, last, before));
@@ -543,7 +559,7 @@ namespace GraphlessDB.Domain.Graph.Tests
                             Assert.AreEqual((cursor, cursor != null), (page.CursorOrDefault(), page.HasCursor()));
                             if (cursor == null)
                             {
-                                Assert.ThrowsException<GraphlessDBOperationException>(() => page.Cursor());
+                                Assert.ThrowsException<GraphlessDBOperationException>(page.Cursor);
                             }
                             else
                             {
@@ -554,7 +570,7 @@ namespace GraphlessDB.Domain.Graph.Tests
                             Assert.AreEqual((first, first != null ? "c" : null, last, last != null ? "c" : null), (moved.First, moved.After, moved.Last, moved.Before));
                             Assert.IsNull(page.WithCursor(null).CursorOrDefault());
                             var resized = page.WithCount(9);
-                            Assert.AreEqual((first != null ? 9 : (int?)null, after, last != null ? 9 : (int?)null, before), (resized.First, resized.After, resized.Last, resized.Before));
+                            Assert.AreEqual((first != null ? 9 : null, after, last != null ? 9 : null, before), (resized.First, resized.After, resized.Last, resized.Before));
                         }
                     }
                 }
@@ -562,7 +578,7 @@ namespace GraphlessDB.Domain.Graph.Tests
 
             foreach (var page in new[] { ConnectionArguments.GetFirst(1, ""), ConnectionArguments.GetLast(1, "") })
             {
-                Assert.ThrowsException<GraphlessDBOperationException>(() => page.CursorOrDefault());
+                Assert.ThrowsException<GraphlessDBOperationException>(page.CursorOrDefault);
             }
 
             Assert.AreEqual((25, 1, int.MaxValue), (ConnectionArguments.Default.First, ConnectionArguments.FirstOne.First, ConnectionArguments.FirstMax.First));
@@ -573,7 +589,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         private static Connection<RelayEdge<string>, string> Letters(string letters, bool next = false, bool previous = false)
         {
             return new Connection<RelayEdge<string>, string>(
-                letters.Select(l => new RelayEdge<string>($"{l}", $"{l}!")).ToImmutableList(),
+                [.. letters.Select(l => new RelayEdge<string>($"{l}", $"{l}!"))],
                 new PageInfo(next, previous, letters.Length == 0 ? "" : letters[..1], letters.Length == 0 ? "" : letters[^1..]));
         }
 
@@ -666,8 +682,8 @@ namespace GraphlessDB.Domain.Graph.Tests
             var (node, edge) = (new RelayEdge<INode>("c", a), new RelayEdge<IEdge>("d", link));
             Assert.AreEqual(("c", a), (node.AsType<User>().Cursor, node.AsType<User>().Node));
             Assert.AreEqual(("d", link), (edge.AsType<UserLikesUserEdge>().Cursor, edge.AsType<UserLikesUserEdge>().Node));
-            Assert.ThrowsException<InvalidCastException>(() => node.AsType<Car>());
-            Assert.ThrowsException<InvalidCastException>(() => edge.AsType<UserOwnsCarEdge>());
+            Assert.ThrowsException<InvalidCastException>(node.AsType<Car>);
+            Assert.ThrowsException<InvalidCastException>(edge.AsType<UserOwnsCarEdge>);
 
             var info = new PageInfo(true, false, "x", "y");
             var nodes = new Connection<RelayEdge<INode>, INode>([node], info).AsType<User>();
@@ -689,22 +705,34 @@ namespace GraphlessDB.Domain.Graph.Tests
 
         private sealed class Settings(int partitionCount) : IGraphSettingsService
         {
-            public GraphSettings GetGraphSettings() => new("Table", "app", partitionCount, "byPred", "byObj");
+            public GraphSettings GetGraphSettings()
+            {
+                return new("Table", "app", partitionCount, "byPred", "byObj");
+            }
         }
 
         private sealed class PartitionOfSubject : IGraphPartitionService
         {
-            public string GetPartition(string id) => "p-" + id;
+            public string GetPartition(string id)
+            {
+                return "p-" + id;
+            }
         }
 
         private sealed class Types : IGraphEntityTypeService
         {
-            public Type GetEntityType(string typeName) => new[] { typeof(User), typeof(Car), typeof(UserOwnsCarEdge), typeof(UserLikesUserEdge) }.Single(t => t.Name == typeName);
+            public Type GetEntityType(string typeName)
+            {
+                return new[] { typeof(User), typeof(Car), typeof(UserOwnsCarEdge), typeof(UserLikesUserEdge) }.Single(t => t.Name == typeName);
+            }
         }
 
         private sealed class Queryable(HashSet<string> names) : IGraphQueryablePropertyService
         {
-            public bool IsQueryableProperty(string typeName, string propertyName) => names.Contains($"{typeName}.{propertyName}");
+            public bool IsQueryableProperty(string typeName, string propertyName)
+            {
+                return names.Contains($"{typeName}.{propertyName}");
+            }
         }
     }
 }

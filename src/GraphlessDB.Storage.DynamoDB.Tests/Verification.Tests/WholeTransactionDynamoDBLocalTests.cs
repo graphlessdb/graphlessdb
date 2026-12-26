@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -19,9 +19,9 @@ namespace GraphlessDB.Verification.Tests
     [TestClass]
     public sealed class WholeTransactionDynamoDBLocalTests : WholeTransactionTests
     {
-        private static readonly string Prefix = $"whole-{Guid.NewGuid():N}-";
+        private static readonly string s_prefix = $"whole-{Guid.NewGuid():N}-";
 
-        private static readonly (string Name, string Key)[] Tables =
+        private static readonly (string Name, string Key)[] s_tables =
         [
             ("items", "id"),
             ("named", "name"),
@@ -30,32 +30,32 @@ namespace GraphlessDB.Verification.Tests
             ("images", ImageAttributeName.ImageId.Value),
         ];
 
-        private static AmazonDynamoDBClient? _client;
+        private static AmazonDynamoDBClient? s_client;
 
-        protected override string TablePrefix => Prefix;
+        protected override string TablePrefix => s_prefix;
 
         protected override IAmazonDynamoDB DynamoDB
         {
             get
             {
-                if (_client == null)
+                if (s_client == null)
                 {
                     Assert.Inconclusive(DynamoDBLocalGraphTable.SkipReason);
                 }
 
-                return _client;
+                return s_client;
             }
         }
 
         [ClassInitialize]
-        public static async Task ClassInitializeAsync(TestContext context)
+        public static async Task ClassInitializeAsync(TestContext _)
         {
-            _client = DynamoDBLocalGraphTable.TryCreateClient();
-            foreach (var (name, key) in _client == null ? [] : Tables)
+            s_client = DynamoDBLocalGraphTable.TryCreateClient();
+            foreach (var (name, key) in s_client == null ? [] : s_tables)
             {
-                await _client!.CreateTableAsync(new CreateTableRequest
+                await s_client!.CreateTableAsync(new CreateTableRequest
                 {
-                    TableName = Prefix + name,
+                    TableName = s_prefix + name,
                     KeySchema = [new KeySchemaElement(key, KeyType.HASH)],
                     AttributeDefinitions = [new AttributeDefinition(key, ScalarAttributeType.S)],
                     BillingMode = BillingMode.PAY_PER_REQUEST,
@@ -66,12 +66,12 @@ namespace GraphlessDB.Verification.Tests
         [ClassCleanup]
         public static async Task ClassCleanupAsync()
         {
-            foreach (var (name, _) in _client == null ? [] : Tables)
+            foreach (var (name, _) in s_client == null ? [] : s_tables)
             {
-                await _client!.DeleteTableAsync(Prefix + name);
+                await s_client!.DeleteTableAsync(s_prefix + name);
             }
 
-            _client?.Dispose();
+            s_client?.Dispose();
         }
 
         internal override TransactionClient CreateClient()

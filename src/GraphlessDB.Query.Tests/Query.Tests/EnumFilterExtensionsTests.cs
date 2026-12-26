@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -33,14 +33,14 @@ namespace GraphlessDB.Query.Tests
         [TestMethod]
         public void IsMatchGenericReturnsTrueWhenInContainsValue()
         {
-            var filter = new EnumFilter<TestStatus> { In = new[] { TestStatus.Value1, TestStatus.Value2 } };
+            var filter = new EnumFilter<TestStatus> { In = [TestStatus.Value1, TestStatus.Value2] };
             Assert.IsTrue(filter.IsMatch(TestStatus.Value1));
         }
 
         [TestMethod]
         public void IsMatchGenericReturnsFalseWhenInDoesNotContainValue()
         {
-            var filter = new EnumFilter<TestStatus> { In = new[] { TestStatus.Value1, TestStatus.Value2 } };
+            var filter = new EnumFilter<TestStatus> { In = [TestStatus.Value1, TestStatus.Value2] };
             Assert.IsFalse(filter.IsMatch(TestStatus.Value3));
         }
 
@@ -86,21 +86,21 @@ namespace GraphlessDB.Query.Tests
         [TestMethod]
         public void IsMatchReturnsTrueWhenInContainsValue()
         {
-            var filter = new EnumFilter { In = new object[] { TestStatus.Value1, TestStatus.Value2 } };
+            var filter = new EnumFilter { In = [TestStatus.Value1, TestStatus.Value2] };
             Assert.IsTrue(filter.IsMatch(TestStatus.Value1));
         }
 
         [TestMethod]
         public void IsMatchReturnsFalseWhenInDoesNotContainValue()
         {
-            var filter = new EnumFilter { In = new object[] { TestStatus.Value1, TestStatus.Value2 } };
+            var filter = new EnumFilter { In = [TestStatus.Value1, TestStatus.Value2] };
             Assert.IsFalse(filter.IsMatch(TestStatus.Value3));
         }
 
         [TestMethod]
         public void IsMatchReturnsFalseWhenInDoesNotContainNull()
         {
-            var filter = new EnumFilter { In = new object[] { TestStatus.Value1, TestStatus.Value2 } };
+            var filter = new EnumFilter { In = [TestStatus.Value1, TestStatus.Value2] };
             Assert.IsFalse(filter.IsMatch(null));
         }
 

@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -36,28 +36,38 @@ namespace GraphlessDB.Verification.Tests
 
         private TransactionClient Client(int? batchSize = null, bool quick = true, TimeSpan? stale = null)
         {
-            var client = new TransactionClient(_tables, stale, batchSize, quick);
-            client.BeforeRequest = r =>
+            var client = new TransactionClient(_tables, stale, batchSize, quick)
             {
-                _log.Add(Show(r));
-                return Task.CompletedTask;
+                BeforeRequest = r =>
+                {
+                    _log.Add(Show(r));
+                    return Task.CompletedTask;
+                }
             };
             return client;
         }
 
-        private static string Text(AttributeValue v) => v.S ?? (v.N?.Length > 15 ? "now" : v.N) ?? (v.B != null ? "bytes" : v.IsMSet ? $"{{{Row(v.M)}}}" : "?");
+        private static string Text(AttributeValue v)
+        {
+            return v.S ?? (v.N?.Length > 15 ? "now" : v.N) ?? (v.B != null ? "bytes" : v.IsMSet ? $"{{{Row(v.M)}}}" : "?");
+        }
 
-        private static string Row(Dictionary<string, AttributeValue>? row) => string.Join(",", (row ?? []).OrderBy(a => a.Key, StringComparer.Ordinal).Select(a => $"{a.Key}={Text(a.Value)}"));
+        private static string Row(Dictionary<string, AttributeValue>? row)
+        {
+            return string.Join(",", (row ?? []).OrderBy(a => a.Key, StringComparer.Ordinal).Select(a => $"{a.Key}={Text(a.Value)}"));
+        }
 
         // The expression with its names and values in place, so every one of them has to be there and be right
         private static string With(string? expression, Dictionary<string, string>? names, Dictionary<string, AttributeValue>? values)
-            => Regex.Replace(expression ?? "", "[#:][A-Za-z0-9_]+", m => m.Value[0] == '#' ? names?.GetValueOrDefault(m.Value) ?? m.Value : $"'{(values?.GetValueOrDefault(m.Value) is { } v ? Text(v) : m.Value)}'");
+        {
+            return Regex.Replace(expression ?? "", "[#:][A-Za-z0-9_]+", m => m.Value[0] == '#' ? names?.GetValueOrDefault(m.Value) ?? m.Value : $"'{(values?.GetValueOrDefault(m.Value) is { } v ? Text(v) : m.Value)}'");
+        }
 
         private static string Show(object request)
         {
             var text = request switch
             {
-                GetItemRequest r => $"get {r.TableName} {Row(r.Key)} [{With(r.ProjectionExpression, r.ExpressionAttributeNames, null)}] {(r.ConsistentRead == true ? "consistent" : "eventual")}",
+                GetItemRequest r => $"get {r.TableName} {Row(r.Key)} [{With(r.ProjectionExpression, r.ExpressionAttributeNames, null)}] {(r.ConsistentRead ? "consistent" : "eventual")}",
                 PutItemRequest r => $"put {r.TableName} {Row(r.Item)} if {With(r.ConditionExpression, r.ExpressionAttributeNames, r.ExpressionAttributeValues)} {r.ReturnValuesOnConditionCheckFailure}",
                 UpdateItemRequest r => $"update {r.TableName} {Row(r.Key)} {With(r.UpdateExpression, r.ExpressionAttributeNames, r.ExpressionAttributeValues)} if {With(r.ConditionExpression, r.ExpressionAttributeNames, r.ExpressionAttributeValues)} {r.ReturnValues} {r.ReturnValuesOnConditionCheckFailure}",
                 DeleteItemRequest r => $"delete {r.TableName} {Row(r.Key)}",
@@ -81,18 +91,27 @@ namespace GraphlessDB.Verification.Tests
         }
 
         // Locks are released in no particular order
-        private static string InAnyOrder(IEnumerable<string> items) => string.Join("; ", items.Order(StringComparer.Ordinal));
-
-        private static string Show(TransactGetItem i) => $"{i.Get.TableName} {Row(i.Get.Key)} [{With(i.Get.ProjectionExpression, i.Get.ExpressionAttributeNames, null)}]";
-
-        private static string Show(TransactWriteItem item) => item switch
+        private static string InAnyOrder(IEnumerable<string> items)
         {
-            { Put: { } r } => $"put {r.TableName} {Row(r.Item)} if {With(r.ConditionExpression, r.ExpressionAttributeNames, r.ExpressionAttributeValues)} {r.ReturnValuesOnConditionCheckFailure}",
-            { Update: { } r } => $"update {r.TableName} {Row(r.Key)} {With(r.UpdateExpression, r.ExpressionAttributeNames, r.ExpressionAttributeValues)} if {With(r.ConditionExpression, r.ExpressionAttributeNames, r.ExpressionAttributeValues)} {r.ReturnValuesOnConditionCheckFailure}",
-            { Delete: { } r } => $"delete {r.TableName} {Row(r.Key)} if {With(r.ConditionExpression, r.ExpressionAttributeNames, r.ExpressionAttributeValues)} {r.ReturnValuesOnConditionCheckFailure}",
-            { ConditionCheck: { } r } => $"check {r.TableName} {Row(r.Key)} if {With(r.ConditionExpression, r.ExpressionAttributeNames, r.ExpressionAttributeValues)} {r.ReturnValuesOnConditionCheckFailure}",
-            _ => throw new NotSupportedException(),
-        };
+            return string.Join("; ", items.Order(StringComparer.Ordinal));
+        }
+
+        private static string Show(TransactGetItem i)
+        {
+            return $"{i.Get.TableName} {Row(i.Get.Key)} [{With(i.Get.ProjectionExpression, i.Get.ExpressionAttributeNames, null)}]";
+        }
+
+        private static string Show(TransactWriteItem item)
+        {
+            return item switch
+            {
+                { Put: { } r } => $"put {r.TableName} {Row(r.Item)} if {With(r.ConditionExpression, r.ExpressionAttributeNames, r.ExpressionAttributeValues)} {r.ReturnValuesOnConditionCheckFailure}",
+                { Update: { } r } => $"update {r.TableName} {Row(r.Key)} {With(r.UpdateExpression, r.ExpressionAttributeNames, r.ExpressionAttributeValues)} if {With(r.ConditionExpression, r.ExpressionAttributeNames, r.ExpressionAttributeValues)} {r.ReturnValuesOnConditionCheckFailure}",
+                { Delete: { } r } => $"delete {r.TableName} {Row(r.Key)} if {With(r.ConditionExpression, r.ExpressionAttributeNames, r.ExpressionAttributeValues)} {r.ReturnValuesOnConditionCheckFailure}",
+                { ConditionCheck: { } r } => $"check {r.TableName} {Row(r.Key)} if {With(r.ConditionExpression, r.ExpressionAttributeNames, r.ExpressionAttributeValues)} {r.ReturnValuesOnConditionCheckFailure}",
+                _ => throw new NotSupportedException(),
+            };
+        }
 
         private void Set(string id, params (string Name, string Value)[] attributes)
         {
@@ -105,12 +124,18 @@ namespace GraphlessDB.Verification.Tests
             _tables.Write([new RowWrite("items", new() { ["id"] = new(id) }, _ => true, _ => row)]);
         }
 
-        private static Dictionary<string, AttributeValue> Key(string id) => new() { ["id"] = new(id) };
-
-        private static TransactWriteItem Update(string id, string? condition = null) => new()
+        private static Dictionary<string, AttributeValue> Key(string id)
         {
-            Update = new() { TableName = "items", Key = Key(id), UpdateExpression = "SET v = :v", ConditionExpression = condition, ExpressionAttributeValues = new() { [":v"] = new("new") } }
-        };
+            return new() { ["id"] = new(id) };
+        }
+
+        private static TransactWriteItem Update(string id, string? condition = null)
+        {
+            return new()
+            {
+                Update = new() { TableName = "items", Key = Key(id), UpdateExpression = "SET v = :v", ConditionExpression = condition, ExpressionAttributeValues = new() { [":v"] = new("new") } }
+            };
+        }
 
         private void AssertLog(string expected)
         {
@@ -118,37 +143,65 @@ namespace GraphlessDB.Verification.Tests
             _log.Clear();
         }
 
-        private static TransactWriteItemsRequest Write(params TransactWriteItem[] items) => new() { TransactItems = [.. items] };
+        private static TransactWriteItemsRequest Write(params TransactWriteItem[] items)
+        {
+            return new() { TransactItems = [.. items] };
+        }
 
         private static TransactGetItemsRequest Read(params string[] ids)
-            => new() { TransactItems = [.. ids.Select(i => new TransactGetItem { Get = new Get { TableName = "items", Key = Key(i) } })] };
-
-        private static TransactWriteItem Put(string id, string? condition = null) => new()
         {
-            Put = new() { TableName = "items", Item = new() { ["id"] = new(id), ["v"] = new("new") }, ConditionExpression = condition }
-        };
+            return new() { TransactItems = [.. ids.Select(i => new TransactGetItem { Get = new Get { TableName = "items", Key = Key(i) } })] };
+        }
 
-        private static TransactWriteItem Delete(string id, string? condition = null) => new()
+        private static TransactWriteItem Put(string id, string? condition = null)
         {
-            Delete = new() { TableName = "items", Key = Key(id), ConditionExpression = condition }
-        };
+            return new()
+            {
+                Put = new() { TableName = "items", Item = new() { ["id"] = new(id), ["v"] = new("new") }, ConditionExpression = condition }
+            };
+        }
 
-        private static TransactWriteItem Check(string id, string condition) => new()
+        private static TransactWriteItem Delete(string id, string? condition = null)
         {
-            ConditionCheck = new() { TableName = "items", Key = Key(id), ConditionExpression = condition }
-        };
+            return new()
+            {
+                Delete = new() { TableName = "items", Key = Key(id), ConditionExpression = condition }
+            };
+        }
 
-        private static UpdateItemRequest UpdateOne(string id) => new()
+        private static TransactWriteItem Check(string id, string condition)
         {
-            TableName = "items", Key = Key(id), UpdateExpression = "SET v = :v", ExpressionAttributeValues = new() { [":v"] = new("new") }
-        };
+            return new()
+            {
+                ConditionCheck = new() { TableName = "items", Key = Key(id), ConditionExpression = condition }
+            };
+        }
 
-        private static GetItemRequest Get(string id) => new() { TableName = "items", Key = Key(id) };
+        private static UpdateItemRequest UpdateOne(string id)
+        {
+            return new()
+            {
+                TableName = "items",
+                Key = Key(id),
+                UpdateExpression = "SET v = :v",
+                ExpressionAttributeValues = new() { [":v"] = new("new") }
+            };
+        }
 
-        private string V(string id) => _tables.Read("items", Key(id)).GetValueOrDefault("v")?.S ?? "-";
+        private static GetItemRequest Get(string id)
+        {
+            return new() { TableName = "items", Key = Key(id) };
+        }
+
+        private string V(string id)
+        {
+            return _tables.Read("items", Key(id)).GetValueOrDefault("v")?.S ?? "-";
+        }
 
         private static string Reasons(TransactionCanceledException ex)
-            => string.Join(" ", ex.CancellationReasons.Select(r => r.Code == "None" ? "-" : r.Item?.Count > 0 ? $"{r.Code}:{Row(r.Item)}" : r.Code));
+        {
+            return string.Join(" ", ex.CancellationReasons.Select(r => r.Code == "None" ? "-" : r.Item?.Count > 0 ? $"{r.Code}:{Row(r.Item)}" : r.Code));
+        }
 
         private int Count(string start)
         {
@@ -171,7 +224,10 @@ namespace GraphlessDB.Verification.Tests
             };
         }
 
-        private static bool IsUpdateOf(object request, string table) => request is UpdateItemRequest update && update.TableName == table;
+        private static bool IsUpdateOf(object request, string table)
+        {
+            return request is UpdateItemRequest update && update.TableName == table;
+        }
 
         [TestInitialize]
         public void AddItems()
@@ -504,14 +560,18 @@ namespace GraphlessDB.Verification.Tests
                 return Task.CompletedTask;
             };
             _log.Clear();
-            Func<Task> action = () => client.Db.UpdateItemAsync(id, UpdateOne("a"), default);
+            Task Action()
+            {
+                return client.Db.UpdateItemAsync(id, UpdateOne("a"), default);
+            }
+
             if (commits)
             {
-                await Assert.ThrowsExceptionAsync<TransactionCommittedException>(action);
+                await Assert.ThrowsExceptionAsync<TransactionCommittedException>(Action);
             }
             else
             {
-                await Assert.ThrowsExceptionAsync<TransactionRolledBackException>(action);
+                await Assert.ThrowsExceptionAsync<TransactionRolledBackException>(Action);
             }
 
             AssertLog(commits ? """
@@ -583,7 +643,9 @@ namespace GraphlessDB.Verification.Tests
         }
 
         private static TransactionCanceledException Cancelled(params string[] codes)
-            => new("Cancelled") { CancellationReasons = [.. codes.Select(c => new CancellationReason { Code = c })] };
+        {
+            return new("Cancelled") { CancellationReasons = [.. codes.Select(c => new CancellationReason { Code = c })] };
+        }
 
         [TestMethod]
         public async Task AnEmptyTransactionNeedsNoItems()
@@ -787,14 +849,18 @@ namespace GraphlessDB.Verification.Tests
                 };
 
                 // The guess that it is there is wrong, so there are two
-                Func<Task> action = () => client.Db.UpdateItemAsync(id, UpdateOne("x"), default);
+                Task Action()
+                {
+                    return client.Db.UpdateItemAsync(id, UpdateOne("x"), default);
+                }
+
                 if (state == "C")
                 {
-                    Assert.IsInstanceOfType<TransactionCanceledException>((await Assert.ThrowsExceptionAsync<TransactionCommittedException>(action)).InnerException);
+                    Assert.IsInstanceOfType<TransactionCanceledException>((await Assert.ThrowsExceptionAsync<TransactionCommittedException>(Action)).InnerException);
                 }
                 else
                 {
-                    Assert.IsInstanceOfType<TransactionCanceledException>((await Assert.ThrowsExceptionAsync<TransactionRolledBackException>(action)).InnerException);
+                    Assert.IsInstanceOfType<TransactionCanceledException>((await Assert.ThrowsExceptionAsync<TransactionRolledBackException>(Action)).InnerException);
                 }
 
                 Assert.AreEqual(attempt, attempts);
@@ -810,7 +876,7 @@ namespace GraphlessDB.Verification.Tests
             await client.Db.UpdateItemAsync(id, UpdateOne("a"), default);
             var transaction = await client.GetAsync(id, default);
             await Assert.ThrowsExceptionAsync<NotSupportedException>(() => client.Part<IVersionedItemStore>().ReleaseLocksAsync(
-                transaction, true, ImmutableDictionary<ItemKey, ItemRecord>.Empty, default));
+                transaction, true, [], default));
         }
 
         [TestMethod]
@@ -836,7 +902,11 @@ namespace GraphlessDB.Verification.Tests
             });
             using var client = new TransactionClient(database, "");
             var id = await client.Db.BeginTransactionAsync(default);
-            Dictionary<string, AttributeValue> Both() => new() { ["id"] = new("a"), ["sort"] = new("b") };
+            static Dictionary<string, AttributeValue> Both()
+            {
+                return new() { ["id"] = new("a"), ["sort"] = new("b") };
+            }
+
             await Assert.ThrowsExceptionAsync<NotSupportedException>(() => client.Db.PutItemAsync(id, new PutItemRequest { TableName = "items", Item = Both() }, default));
             id = await client.Db.BeginTransactionAsync(default);
             await Assert.ThrowsExceptionAsync<NotSupportedException>(() => client.Db.UpdateItemAsync(id, new UpdateItemRequest { TableName = "items", Key = Both(), UpdateExpression = "REMOVE v" }, default));

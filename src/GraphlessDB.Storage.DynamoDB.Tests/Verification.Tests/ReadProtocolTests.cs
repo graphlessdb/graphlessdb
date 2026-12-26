@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -234,58 +234,70 @@ namespace GraphlessDB.Verification.Tests
                 ("delete", "", (c, t, i) => c.Db.DeleteItemAsync(t, new DeleteItemRequest { TableName = "items", Key = Key(i) }, Token)),
             };
             var schedules = 0;
-            foreach (var first in operations)
-            foreach (var second in operations)
-            foreach (var commit in new[] { false, true })
-            foreach (var lockSecondLater in new[] { false, true })
-            foreach (var stopEarly in new[] { false, true })
+            foreach (var (name, written, runAsync) in operations)
             {
-                var interrupted = true;
-                for (var interruptAt = 1; interrupted; interruptAt++)
+                foreach (var (secondName, secondWritten, runSecondAsync) in operations)
                 {
-                    // Replaces the items, and with them any locks left by the last schedule
-                    AddItems();
-                    interrupted = false;
-                    using var client = new TransactionClient(_tables);
-                    using var reader = new TransactionClient(_tables);
-                    var id = await client.Db.BeginTransactionAsync(Token);
-                    await first.RunAsync(client, id, "a");
-                    if (!lockSecondLater)
+                    foreach (var commit in new[] { false, true })
                     {
-                        await second.RunAsync(client, id, "b");
-                    }
-
-                    async Task FinishAsync()
-                    {
-                        if (lockSecondLater)
+                        foreach (var lockSecondLater in new[] { false, true })
                         {
-                            await second.RunAsync(client, id, "b");
-                        }
+                            foreach (var stopEarly in new[] { false, true })
+                            {
+                                var interrupted = true;
+                                for (var interruptAt = 1; interrupted; interruptAt++)
+                                {
+                                    // Replaces the items, and with them any locks left by the last schedule
+                                    AddItems();
+                                    interrupted = false;
+                                    using var client = new TransactionClient(_tables);
+                                    using var reader = new TransactionClient(_tables);
+                                    var id = await client.Db.BeginTransactionAsync(Token);
+                                    await runAsync(client, id, "a");
+                                    if (!lockSecondLater)
+                                    {
+                                        await runSecondAsync(client, id, "b");
+                                    }
 
-                        // Leaves the locks in place
-                        client.Events.OnDoCommitBeginAsync = (_, _) => Task.FromResult(stopEarly);
-                        await (commit ? client.Db.CommitTransactionAsync(id, Token) : client.Db.RollbackTransactionAsync(id, Token));
+                                    async Task FinishAsync()
+                                    {
+                                        if (lockSecondLater)
+                                        {
+                                            await runSecondAsync(client, id, "b");
+                                        }
+
+                                        // Leaves the locks in place
+                                        client.Events.OnDoCommitBeginAsync = (_, _) => Task.FromResult(stopEarly);
+                                        await (commit ? client.Db.CommitTransactionAsync(id, Token) : client.Db.RollbackTransactionAsync(id, Token));
+                                    }
+
+                                    var count = 0;
+                                    var at = interruptAt;
+                                    reader.BeforeRequest = async _ =>
+                                    {
+                                        if (++count == at)
+                                        {
+                                            interrupted = true;
+                                            await FinishAsync();
+                                        }
+                                    };
+
+                                    var actual = await TransactReadAsync(reader, IsolationLevel.Committed);
+                                    static string Expected(string a, string b)
+                                    {
+                                        return $"{(string.IsNullOrEmpty(a) ? "" : $"a={a}")},{(string.IsNullOrEmpty(b) ? "" : $"b={b}")}";
+                                    }
+
+                                    var before = Expected("old", "old");
+                                    var after = commit ? Expected(written, secondWritten) : before;
+                                    Assert.IsTrue(
+                                        actual == after || (actual == before && interruptAt > 1),
+                                        $"{name}, {secondName}, commit {commit}, second later {lockSecondLater}, stop early {stopEarly}, before request {interruptAt}: {actual}");
+                                    schedules++;
+                                }
+                            }
+                        }
                     }
-
-                    var count = 0;
-                    var at = interruptAt;
-                    reader.BeforeRequest = async _ =>
-                    {
-                        if (++count == at)
-                        {
-                            interrupted = true;
-                            await FinishAsync();
-                        }
-                    };
-
-                    var actual = await TransactReadAsync(reader, IsolationLevel.Committed);
-                    static string Expected(string a, string b) => $"{(a == "" ? "" : $"a={a}")},{(b == "" ? "" : $"b={b}")}";
-                    var before = Expected("old", "old");
-                    var after = commit ? Expected(first.After, second.After) : before;
-                    Assert.IsTrue(
-                        actual == after || (actual == before && interruptAt > 1),
-                        $"{first.Name}, {second.Name}, commit {commit}, second later {lockSecondLater}, stop early {stopEarly}, before request {interruptAt}: {actual}");
-                    schedules++;
                 }
             }
 
@@ -358,7 +370,7 @@ namespace GraphlessDB.Verification.Tests
                 {
                     ["items"] = new KeysAndAttributes
                     {
-                        Keys = ids.Select(Key).ToList(),
+                        Keys = [.. ids.Select(Key)],
                         ProjectionExpression = projection,
                         ExpressionAttributeNames = projection == null ? [] : new() { ["#v"] = "value" },
                     }

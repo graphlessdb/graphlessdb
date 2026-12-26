@@ -38,37 +38,28 @@ indent_size = 2
 # Dotnet code style settings:
 [*.{cs,vb}]
 
-# IDE0130: Namespace does not match folder structure
-dotnet_diagnostic.IDE0130.severity = warning
-
-# IDE0055: Fix formatting
-dotnet_diagnostic.IDE0055.severity = none
-
-# IDE0052: Remove unread private member
-dotnet_diagnostic.IDE0052.severity = warning
-
 # Sort using and Import directives with System.* appearing first
 dotnet_sort_system_directives_first = true
 dotnet_separate_import_directive_groups = false
 # Avoid "this." and "Me." if not necessary
-dotnet_style_qualification_for_field = false:refactoring
-dotnet_style_qualification_for_property = false:refactoring
-dotnet_style_qualification_for_method = false:refactoring
-dotnet_style_qualification_for_event = false:refactoring
+dotnet_style_qualification_for_field = false
+dotnet_style_qualification_for_property = false
+dotnet_style_qualification_for_method = false
+dotnet_style_qualification_for_event = false
 
 # Use language keywords instead of framework type names for type references
-dotnet_style_predefined_type_for_locals_parameters_members = true:suggestion
-dotnet_style_predefined_type_for_member_access = true:suggestion
+dotnet_style_predefined_type_for_locals_parameters_members = true
+dotnet_style_predefined_type_for_member_access = true
 
 # Suggest more modern language features when available
-dotnet_style_object_initializer = true:suggestion
-dotnet_style_collection_initializer = true:suggestion
-dotnet_style_coalesce_expression = true:suggestion
-dotnet_style_null_propagation = true:suggestion
-dotnet_style_explicit_tuple_names = true:suggestion
+dotnet_style_object_initializer = true
+dotnet_style_collection_initializer = true
+dotnet_style_coalesce_expression = true
+dotnet_style_null_propagation = true
+dotnet_style_explicit_tuple_names = true
 
 # Non-private static fields are PascalCase
-dotnet_naming_rule.non_private_static_fields_should_be_pascal_case.severity = suggestion
+dotnet_naming_rule.non_private_static_fields_should_be_pascal_case.severity = warning
 dotnet_naming_rule.non_private_static_fields_should_be_pascal_case.symbols = non_private_static_fields
 dotnet_naming_rule.non_private_static_fields_should_be_pascal_case.style = non_private_static_field_style
 
@@ -79,7 +70,7 @@ dotnet_naming_symbols.non_private_static_fields.required_modifiers = static
 dotnet_naming_style.non_private_static_field_style.capitalization = pascal_case
 
 # Non-private readonly fields are PascalCase
-dotnet_naming_rule.non_private_readonly_fields_should_be_pascal_case.severity = suggestion
+dotnet_naming_rule.non_private_readonly_fields_should_be_pascal_case.severity = warning
 dotnet_naming_rule.non_private_readonly_fields_should_be_pascal_case.symbols = non_private_readonly_fields
 dotnet_naming_rule.non_private_readonly_fields_should_be_pascal_case.style = non_private_readonly_field_style
 
@@ -90,7 +81,7 @@ dotnet_naming_symbols.non_private_readonly_fields.required_modifiers = readonly
 dotnet_naming_style.non_private_readonly_field_style.capitalization = pascal_case
 
 # Constants are PascalCase
-dotnet_naming_rule.constants_should_be_pascal_case.severity = suggestion
+dotnet_naming_rule.constants_should_be_pascal_case.severity = warning
 dotnet_naming_rule.constants_should_be_pascal_case.symbols = constants
 dotnet_naming_rule.constants_should_be_pascal_case.style = constant_style
 
@@ -100,7 +91,7 @@ dotnet_naming_symbols.constants.required_modifiers = const
 dotnet_naming_style.constant_style.capitalization = pascal_case
 
 # Static fields are camelCase and start with s_
-dotnet_naming_rule.static_fields_should_be_camel_case.severity = suggestion
+dotnet_naming_rule.static_fields_should_be_camel_case.severity = warning
 dotnet_naming_rule.static_fields_should_be_camel_case.symbols = static_fields
 dotnet_naming_rule.static_fields_should_be_camel_case.style = static_field_style
 
@@ -111,7 +102,7 @@ dotnet_naming_style.static_field_style.capitalization = camel_case
 dotnet_naming_style.static_field_style.required_prefix = s_
 
 # Instance fields are camelCase and start with _
-dotnet_naming_rule.instance_fields_should_be_camel_case.severity = suggestion
+dotnet_naming_rule.instance_fields_should_be_camel_case.severity = warning
 dotnet_naming_rule.instance_fields_should_be_camel_case.symbols = instance_fields
 dotnet_naming_rule.instance_fields_should_be_camel_case.style = instance_field_style
 
@@ -121,7 +112,7 @@ dotnet_naming_style.instance_field_style.capitalization = camel_case
 dotnet_naming_style.instance_field_style.required_prefix = _
 
 # Locals and parameters are camelCase
-dotnet_naming_rule.locals_should_be_camel_case.severity = suggestion
+dotnet_naming_rule.locals_should_be_camel_case.severity = warning
 dotnet_naming_rule.locals_should_be_camel_case.symbols = locals_and_parameters
 dotnet_naming_rule.locals_should_be_camel_case.style = camel_case_style
 
@@ -130,7 +121,7 @@ dotnet_naming_symbols.locals_and_parameters.applicable_kinds = parameter, local
 dotnet_naming_style.camel_case_style.capitalization = camel_case
 
 # Local functions are PascalCase
-dotnet_naming_rule.local_functions_should_be_pascal_case.severity = suggestion
+dotnet_naming_rule.local_functions_should_be_pascal_case.severity = warning
 dotnet_naming_rule.local_functions_should_be_pascal_case.symbols = local_functions
 dotnet_naming_rule.local_functions_should_be_pascal_case.style = local_function_style
 
@@ -139,7 +130,7 @@ dotnet_naming_symbols.local_functions.applicable_kinds = local_function
 dotnet_naming_style.local_function_style.capitalization = pascal_case
 
 # By default, name items with PascalCase
-dotnet_naming_rule.members_should_be_pascal_case.severity = suggestion
+dotnet_naming_rule.members_should_be_pascal_case.severity = warning
 dotnet_naming_rule.members_should_be_pascal_case.symbols = all_members
 dotnet_naming_rule.members_should_be_pascal_case.style = pascal_case_style
 
@@ -147,36 +138,10 @@ dotnet_naming_symbols.all_members.applicable_kinds = *
 
 dotnet_naming_style.pascal_case_style.capitalization = pascal_case
 
-# error RS2008: Enable analyzer release tracking for the analyzer project containing rule '{0}'
-dotnet_diagnostic.RS2008.severity = none
-
-# IDE0073: File header
-# dotnet_diagnostic.IDE0073.severity = warning
-# file_header_template = Licensed to the .NET Foundation under one or more agreements.\nThe .NET Foundation licenses this file to you under the MIT license.\nSee the LICENSE file in the project root for more information.
-
-# IDE0035: Remove unreachable code
-dotnet_diagnostic.IDE0035.severity = warning
-
-# IDE0036: Order modifiers
-dotnet_diagnostic.IDE0036.severity = warning
-
-# IDE0043: Format string contains invalid placeholder
-dotnet_diagnostic.IDE0043.severity = warning
-
-# IDE0044: Make field readonly
-dotnet_diagnostic.IDE0044.severity = warning
-
 # RS0016: Only enable if API files are present
 dotnet_public_api_analyzer.require_api_files = true
 
-# https://stackoverflow.com/questions/68227746/can-i-force-a-non-exhaustive-c-sharp-switch-expression-to-cause-a-compile-error
-dotnet_diagnostic.CS8509.severity = error
-dotnet_diagnostic.CS8524.severity = none
-
 # CSharp code style settings:
-
-# IDE0046: Convert to conditional expression
-dotnet_diagnostic.IDE0046.severity = suggestion
 
 [*.cs]
 # Newline settings
@@ -197,26 +162,26 @@ csharp_indent_switch_labels = true
 csharp_indent_labels = flush_left
 
 # Prefer "var" everywhere
-csharp_style_var_for_built_in_types = true:suggestion
-csharp_style_var_when_type_is_apparent = true:suggestion
-csharp_style_var_elsewhere = true:suggestion
+csharp_style_var_for_built_in_types = true
+csharp_style_var_when_type_is_apparent = true
+csharp_style_var_elsewhere = true
 
 # Prefer method-like constructs to have a block body
-csharp_style_expression_bodied_methods = false:none
-csharp_style_expression_bodied_constructors = false:none
-csharp_style_expression_bodied_operators = false:none
+csharp_style_expression_bodied_methods = false
+csharp_style_expression_bodied_constructors = false
+csharp_style_expression_bodied_operators = false
 
 # Prefer property-like constructs to have an expression-body
-csharp_style_expression_bodied_properties = true:none
-csharp_style_expression_bodied_indexers = true:none
-csharp_style_expression_bodied_accessors = true:none
+csharp_style_expression_bodied_properties = true
+csharp_style_expression_bodied_indexers = true
+csharp_style_expression_bodied_accessors = true
 
 # Suggest more modern language features when available
-csharp_style_pattern_matching_over_is_with_cast_check = true:suggestion
-csharp_style_pattern_matching_over_as_with_null_check = true:suggestion
-csharp_style_inlined_variable_declaration = true:suggestion
-csharp_style_throw_expression = true:suggestion
-csharp_style_conditional_delegate_call = true:suggestion
+csharp_style_pattern_matching_over_is_with_cast_check = true
+csharp_style_pattern_matching_over_as_with_null_check = true
+csharp_style_inlined_variable_declaration = true
+csharp_style_throw_expression = true
+csharp_style_conditional_delegate_call = true
 
 # Space preferences
 csharp_space_after_cast = false
@@ -243,67 +208,72 @@ csharp_space_between_parentheses = false
 csharp_space_between_square_brackets = false
 
 # Blocks are allowed
-csharp_prefer_braces = true:silent
+csharp_prefer_braces = true
 csharp_preserve_single_line_blocks = true
 csharp_preserve_single_line_statements = true
 
-dotnet_diagnostic.IDE0005.severity = warning
+# Reason: exceptions here need an id. A constructor with only a message would hide the one with only an id, and lose the id.
+dotnet_diagnostic.CA1032.severity = none
+dotnet_diagnostic.RCS1194.severity = none
 
-[src/CodeStyle/**.{cs,vb}]
-# warning RS0005: Do not use generic CodeAction.Create to create CodeAction
-dotnet_diagnostic.RS0005.severity = none
+# Reason: one early return or throw for each case is easier to read, and to compare with the proofs, than nested conditional expressions.
+dotnet_diagnostic.IDE0045.severity = none
+dotnet_diagnostic.IDE0046.severity = none
 
-[src/{Analyzers,CodeStyle,Features,Workspaces,EditorFeatures,VisualStudio}/**/*.{cs,vb}]
+# Exceptions for single files
 
-# IDE0011: Add braces
-csharp_prefer_braces = when_multiline:warning
-# NOTE: We need the below severity entry for Add Braces due to https://github.com/dotnet/roslyn/issues/44201
-dotnet_diagnostic.IDE0011.severity = warning
+[src/GraphlessDB.Query/Query/{IEdgeOrder,IGraph,IQuery,IQueryCursor,IValueFilter}.cs]
+# Reason: these have no members because they are only used to constrain type parameters and to recognise types.
+dotnet_diagnostic.CA1040.severity = none
 
-# IDE0040: Add accessibility modifiers
-dotnet_diagnostic.IDE0040.severity = warning
+[src/GraphlessDB.Query/Query/{EnumFilter,IdFilter,StringFilter}.cs]
+# Reason: callers set these arrays, so another type would break every caller.
+dotnet_diagnostic.CA1819.severity = none
 
-# CONSIDER: Are IDE0051 and IDE0052 too noisy to be warnings for IDE editing scenarios? Should they be made build-only warnings?
-# IDE0051: Remove unused private member
-dotnet_diagnostic.IDE0051.severity = warning
+[src/GraphlessDB.Query/Query/StringFilterExtensions.cs]
+# Reason: values are stored in lower case, so filters have to be changed to lower case to match them.
+dotnet_diagnostic.CA1308.severity = none
 
-# IDE0052: Remove unread private member
-dotnet_diagnostic.IDE0052.severity = warning
+[src/{GraphlessDB.Query/Query.Services/GraphQueryExecutionService,GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Internal/BusyItems}.cs]
+# Reason: the random numbers only spread out retries, and are not used for security.
+dotnet_diagnostic.CA5394.severity = none
 
-# IDE0059: Unnecessary assignment to a value
-dotnet_diagnostic.IDE0059.severity = warning
+[src/GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions{.Storage/RequestRecord,.Storage/TransactionRecord,/TransactionVersion}.cs]
+# Reason: these methods are public, so making them properties would break callers. As properties they would also be serialized and compared.
+dotnet_diagnostic.CA1024.severity = none
+dotnet_diagnostic.CA1721.severity = none
 
-# IDE0060: Remove unused parameter
-dotnet_diagnostic.IDE0060.severity = warning
+[src/GraphlessDB.Storage.DynamoDB/DynamoDB/AttributeValueFactory.cs]
+# Reason: the AWS SDK's AttributeValue takes these as List, so another type would have to be copied.
+dotnet_diagnostic.CA1002.severity = none
 
-# CA1012: Abstract types should not have public constructors
-dotnet_diagnostic.CA1012.severity = warning
+[src/GraphlessDB.Storage.DynamoDB/DynamoDB/TableSchemaService.cs]
+# Reason: the client belongs to the caller, and the lock can still be in use when this is disposed. The lock holds nothing that has to be released.
+dotnet_diagnostic.CA2213.severity = none
 
-# CA1822: Make member static
-dotnet_diagnostic.CA1822.severity = warning
+[src/GraphlessDB.Storage/Storage/GraphEntitySerializationServiceOptions.cs]
+# Reason: callers set this property on the options, so removing the setter would break them.
+dotnet_diagnostic.CA2227.severity = none
 
-# Prefer "var" everywhere
-dotnet_diagnostic.IDE0007.severity = warning
-csharp_style_var_for_built_in_types = true:warning
-csharp_style_var_when_type_is_apparent = true:warning
-csharp_style_var_elsewhere = true:warning
+[src/GraphlessDB.Storage/Storage/StoreType.cs]
+# Reason: these are the only kinds of StoreType, and are public, so moving or renaming them would break callers.
+dotnet_diagnostic.CA1034.severity = none
+dotnet_diagnostic.CA1724.severity = none
 
+# Exceptions for tests
 
-[src/{VisualStudio}/**/*.{cs,vb}]
-# CA1822: Make member static
-# Not enforced as a build 'warning' for 'VisualStudio' layer due to large number of false positives from https://github.com/dotnet/roslyn-analyzers/issues/3857 and https://github.com/dotnet/roslyn-analyzers/issues/3858
-# Additionally, there is a risk of accidentally breaking an internal API that partners rely on though IVT.
-dotnet_diagnostic.CA1822.severity = suggestion
+[src/*.Tests/**.cs]
+# Reason: tests check equality and conditions that the analyzer can work out from the types, which is what makes them always true or false.
+dotnet_diagnostic.CA1508.severity = none
 
-[**/*Tests/**/*.{cs,vb}]
-dotnet_diagnostic.CA1305.severity = suggestion
+[src/GraphlessDB.Storage.DynamoDB.Tests/Verification.Tests/{BusyTransactionTests,TraceTests}.cs]
+# Reason: any exception is an answer to the caller, which these tests record and compare with the specification.
+dotnet_diagnostic.CA1031.severity = none
 
-[**/*.{cs,vb}]
-dotnet_diagnostic.CS1570.severity = none
-dotnet_diagnostic.CS1571.severity = none
-dotnet_diagnostic.CS1572.severity = none
-dotnet_diagnostic.CS1573.severity = none
-dotnet_diagnostic.CS1574.severity = none
-dotnet_diagnostic.CS1587.severity = none
-dotnet_diagnostic.CS1591.severity = none
+[src/{GraphlessDB.Query.Tests/Query.Services.Tests/{FilterCaseTests,QueryRequestTests},GraphlessDB.Storage.Tests/Storage.Tests/LocalStoreTests,GraphlessDB.Storage.DynamoDB.Tests/DynamoDB.Tests/BatchWriteItemTests}.cs]
+# Reason: these classes are created by DispatchProxy or dependency injection, which the analyzer cannot see.
+dotnet_diagnostic.CA1812.severity = none
 
+[src/GraphlessDB.Storage.DynamoDB.Tests/Verification.Tests/{Fake,GraphCallTraceTests,InMemoryDynamoDB,QueryCallTraceTests,StoreCallTraceTests,StoreTraceTests}.cs]
+# Reason: these classes are created by DispatchProxy or dependency injection, which the analyzer cannot see.
+dotnet_diagnostic.CA1812.severity = none

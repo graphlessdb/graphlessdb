@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -256,21 +256,21 @@ namespace GraphlessDB.Query.Tests
         [TestMethod]
         public void IsMatchReturnsTrueWhenValueBeginsWithAnyPrefix()
         {
-            var filter = new StringFilter { BeginsWithAny = new[] { "xyz", "te", "abc" } };
+            var filter = new StringFilter { BeginsWithAny = ["xyz", "te", "abc"] };
             Assert.IsTrue(filter.IsMatch("test"));
         }
 
         [TestMethod]
         public void IsMatchReturnsFalseWhenValueDoesNotBeginWithAnyPrefix()
         {
-            var filter = new StringFilter { BeginsWithAny = new[] { "xyz", "abc", "def" } };
+            var filter = new StringFilter { BeginsWithAny = ["xyz", "abc", "def"] };
             Assert.IsFalse(filter.IsMatch("test"));
         }
 
         [TestMethod]
         public void IsMatchReturnsTrueWhenBeginsWithAnyIsSetButValueIsNull()
         {
-            var filter = new StringFilter { BeginsWithAny = new[] { "test" } };
+            var filter = new StringFilter { BeginsWithAny = ["test"] };
             Assert.IsTrue(filter.IsMatch(null));
         }
 
@@ -281,21 +281,21 @@ namespace GraphlessDB.Query.Tests
         [TestMethod]
         public void IsMatchReturnsTrueWhenValueIsInArray()
         {
-            var filter = new StringFilter { In = new[] { "abc", "test", "xyz" } };
+            var filter = new StringFilter { In = ["abc", "test", "xyz"] };
             Assert.IsTrue(filter.IsMatch("test"));
         }
 
         [TestMethod]
         public void IsMatchReturnsFalseWhenValueIsNotInArray()
         {
-            var filter = new StringFilter { In = new[] { "abc", "xyz" } };
+            var filter = new StringFilter { In = ["abc", "xyz"] };
             Assert.IsFalse(filter.IsMatch("test"));
         }
 
         [TestMethod]
         public void IsMatchReturnsTrueWhenNullValueIsInArray()
         {
-            var filter = new StringFilter { In = new[] { "abc", "xyz" } };
+            var filter = new StringFilter { In = ["abc", "xyz"] };
             Assert.IsFalse(filter.IsMatch(null));
         }
 
@@ -425,7 +425,7 @@ namespace GraphlessDB.Query.Tests
         [TestMethod]
         public void ToLowerCaseConvertsBeginsWithAnyToLowerCase()
         {
-            var filter = new StringFilter { BeginsWithAny = new[] { "ABC", "TEST", "XYZ" } };
+            var filter = new StringFilter { BeginsWithAny = ["ABC", "TEST", "XYZ"] };
             var result = filter.ToLowerCase();
             Assert.IsNotNull(result);
             Assert.IsNotNull(result.BeginsWithAny);
@@ -447,7 +447,7 @@ namespace GraphlessDB.Query.Tests
         [TestMethod]
         public void ToLowerCaseConvertsInToLowerCase()
         {
-            var filter = new StringFilter { In = new[] { "ABC", "TEST", "XYZ" } };
+            var filter = new StringFilter { In = ["ABC", "TEST", "XYZ"] };
             var result = filter.ToLowerCase();
             Assert.IsNotNull(result);
             Assert.IsNotNull(result.In);

@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -35,7 +35,10 @@ namespace GraphlessDB.Storage.Services.Tests
             _cache = new CachedRDFTripleStore(_store, new ConcurrentMemoryCache());
         }
 
-        private static RDFTriple Item(string subject, string predicate, string value = "") => new(subject, predicate, "", value, "0", null);
+        private static RDFTriple Item(string subject, string predicate, string value = "")
+        {
+            return new(subject, predicate, "", value, "0", null);
+        }
 
         private async Task<string> GetAsync(string keys, bool isConsistent = false)
         {
@@ -64,7 +67,9 @@ namespace GraphlessDB.Storage.Services.Tests
         }
 
         private Task<WriteRDFTriplesResponse> PutAsync(string subject, string predicate, string value)
-            => _cache.WriteRDFTriplesAsync(new WriteRDFTriplesRequest("", false, [WriteRDFTriple.Create(new AddRDFTriple(Table, Item(subject, predicate, value)))]), default);
+        {
+            return _cache.WriteRDFTriplesAsync(new WriteRDFTriplesRequest("", false, [WriteRDFTriple.Create(new AddRDFTriple(Table, Item(subject, predicate, value)))]), default);
+        }
 
         // The requests that reached the store since the last time
         private void AssertRequests(params string[] expected)
@@ -223,16 +228,22 @@ namespace GraphlessDB.Storage.Services.Tests
         // Answers with what there was when it was asked, but those that are held only when they are let go
         private sealed class Store : IRDFTripleStore<StoreType.Data>
         {
-            private readonly SortedDictionary<string, RDFTriple> _items = new(StringComparer.Ordinal);
+            private readonly SortedDictionary<string, RDFTriple> _items = [with(StringComparer.Ordinal)];
             private TaskCompletionSource? _held;
 
             public List<string> Requests { get; } = [];
 
             public bool FailWrites { get; set; }
 
-            public TaskCompletionSource Hold() => _held = new TaskCompletionSource();
+            public TaskCompletionSource Hold()
+            {
+                return _held = new TaskCompletionSource();
+            }
 
-            public void LetOthersGo() => _held = null;
+            public void LetOthersGo()
+            {
+                _held = null;
+            }
 
             public Task PutAsync(string subject, string predicate, string value)
             {
@@ -254,24 +265,34 @@ namespace GraphlessDB.Storage.Services.Tests
             }
 
             public Task<GetRDFTriplesResponse> GetRDFTriplesAsync(GetRDFTriplesRequest request, CancellationToken cancellationToken)
-                => AnswerAsync($"get {string.Join(" ", request.Keys.Select(k => k.Subject + k.Predicate))}", request.ConsistentRead, false,
-                    new GetRDFTriplesResponse([.. request.Keys.Select(k => _items.GetValueOrDefault(k.Subject + k.Predicate))], RDFTripleStoreConsumedCapacity.None()));
+            {
+                return AnswerAsync($"get {string.Join(" ", request.Keys.Select(k => k.Subject + k.Predicate))}", request.ConsistentRead, false,
+                                new GetRDFTriplesResponse([.. request.Keys.Select(k => _items.GetValueOrDefault(k.Subject + k.Predicate))], RDFTripleStoreConsumedCapacity.None()));
+            }
 
             private QueryRDFTriplesResponse Query(Func<RDFTriple, bool> predicate)
-                => new([.. _items.Values.Where(predicate)], false, RDFTripleStoreConsumedCapacity.None());
+            {
+                return new([.. _items.Values.Where(predicate)], false, RDFTripleStoreConsumedCapacity.None());
+            }
 
             public Task<QueryRDFTriplesResponse> QueryRDFTriplesAsync(QueryRDFTriplesRequest request, CancellationToken cancellationToken)
-                => AnswerAsync($"query {request.Subject} {request.PredicateBeginsWith} {request.ExclusiveStartKey?.Subject}{request.ExclusiveStartKey?.Predicate}".Trim(),
-                    request.ConsistentRead, request.DisableInconsistentCacheRead, Query(i => i.Subject == request.Subject));
+            {
+                return AnswerAsync($"query {request.Subject} {request.PredicateBeginsWith} {request.ExclusiveStartKey?.Subject}{request.ExclusiveStartKey?.Predicate}".Trim(),
+                                request.ConsistentRead, request.DisableInconsistentCacheRead, Query(i => i.Subject == request.Subject));
+            }
 
             public Task<QueryRDFTriplesResponse> QueryRDFTriplesByPartitionAndPredicateAsync(
                 QueryRDFTriplesByPartitionAndPredicateRequest request, CancellationToken cancellationToken)
-                => AnswerAsync($"partition {request.Partition} {request.PredicateBeginsWith} {request.ExclusiveStartKey?.Subject}{request.ExclusiveStartKey?.Predicate}{request.ExclusiveStartKey?.Partition}".Trim(),
-                    request.ConsistentRead, false, Query(i => i.Partition == request.Partition));
+            {
+                return AnswerAsync($"partition {request.Partition} {request.PredicateBeginsWith} {request.ExclusiveStartKey?.Subject}{request.ExclusiveStartKey?.Predicate}{request.ExclusiveStartKey?.Partition}".Trim(),
+                                request.ConsistentRead, false, Query(i => i.Partition == request.Partition));
+            }
 
             public Task<ScanRDFTriplesResponse> ScanRDFTriplesAsync(ScanRDFTriplesRequest request, CancellationToken cancellationToken)
-                => AnswerAsync($"scan {request.ExclusiveStartKey?.Subject}{request.ExclusiveStartKey?.Predicate}".Trim(), request.ConsistentRead, false,
-                    new ScanRDFTriplesResponse([.. _items.Values], false, RDFTripleStoreConsumedCapacity.None()));
+            {
+                return AnswerAsync($"scan {request.ExclusiveStartKey?.Subject}{request.ExclusiveStartKey?.Predicate}".Trim(), request.ConsistentRead, false,
+                                new ScanRDFTriplesResponse([.. _items.Values], false, RDFTripleStoreConsumedCapacity.None()));
+            }
 
             public Task RunHouseKeepingAsync(CancellationToken cancellationToken)
             {
@@ -322,11 +343,14 @@ namespace GraphlessDB.Storage.Services.Tests
         {
             using var turns = new OneAtATime();
             var (ended, log) = (new TaskCompletionSource(), new List<string>());
-            Task Add(string name) => turns.RunAsync(() =>
+            Task Add(string name)
+            {
+                return turns.RunAsync(() =>
             {
                 log.Add(name);
                 return Task.CompletedTask;
             }, default);
+            }
 
             // It goes on after the action has ended, and by then can have a turn of its own
             Task? later = null;

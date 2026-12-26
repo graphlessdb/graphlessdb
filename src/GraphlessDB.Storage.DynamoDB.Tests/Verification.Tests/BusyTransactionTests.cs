@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -28,7 +28,7 @@ namespace GraphlessDB.Verification.Tests
     [TestClass]
     public sealed class BusyTransactionTests
     {
-        private static readonly string[] Items = ["a", "b", "c", "d"];
+        private static readonly string[] s_items = ["a", "b", "c", "d"];
 
         public TestContext TestContext { get; set; } = null!;
 
@@ -69,7 +69,7 @@ namespace GraphlessDB.Verification.Tests
             var random = new Random(seed);
             var writes = Enumerable
                 .Range(0, 9)
-                .Select(i => new WriteAttempt(1 << i, [.. Items.OrderBy(_ => random.Next()).Take(random.Next(2, 5))], random.Next()))
+                .Select(i => new WriteAttempt(1 << i, [.. s_items.OrderBy(_ => random.Next()).Take(random.Next(2, 5))], random.Next()))
                 .ToList();
 
             var finished = false;
@@ -140,7 +140,7 @@ namespace GraphlessDB.Verification.Tests
                 await client.Db.TransactWriteItemsAsync(
                     new TransactWriteItemsRequest
                     {
-                        TransactItems = write.Items
+                        TransactItems = [.. write.Items
                             .Select(id => new TransactWriteItem
                             {
                                 Update = new Update
@@ -150,8 +150,7 @@ namespace GraphlessDB.Verification.Tests
                                     UpdateExpression = "ADD n :n",
                                     ExpressionAttributeValues = new() { [":n"] = new() { N = write.Amount.ToString(CultureInfo.InvariantCulture) } },
                                 }
-                            })
-                            .ToList()
+                            })]
                     },
                     Token);
                 write.Succeeded = true;
@@ -182,6 +181,17 @@ namespace GraphlessDB.Verification.Tests
 
         private sealed class CrashException : Exception
         {
+            public CrashException(string message) : base(message)
+            {
+            }
+
+            public CrashException(string message, Exception innerException) : base(message, innerException)
+            {
+            }
+
+            public CrashException() : base()
+            {
+            }
         }
     }
 }

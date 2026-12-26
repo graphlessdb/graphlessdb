@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -178,7 +178,7 @@ namespace GraphlessDB.Verification.Tests
             var id = await client.Db.BeginTransactionAsync(Token);
             await client.Db.TransactWriteItemsAsync(id, new TransactWriteItemsRequest
             {
-                TransactItems = Enumerable
+                TransactItems = [.. Enumerable
                     .Range(0, 100)
                     .Select(i => new TransactWriteItem
                     {
@@ -189,8 +189,7 @@ namespace GraphlessDB.Verification.Tests
                             ExpressionAttributeNames = [],
                             ExpressionAttributeValues = [],
                         }
-                    })
-                    .ToList()
+                    })]
             }, Token);
             await client.Db.CommitTransactionAsync(id, Token);
 

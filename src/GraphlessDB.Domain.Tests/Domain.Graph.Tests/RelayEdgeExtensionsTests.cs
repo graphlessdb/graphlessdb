@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -94,9 +94,9 @@ namespace GraphlessDB.Domain.Graph.Tests
             var user3 = User.New("user3");
             var edges = new List<RelayEdge<User>>
             {
-                new RelayEdge<User>("cursor1", user1),
-                new RelayEdge<User>("cursor2", user2),
-                new RelayEdge<User>("cursor3", user3)
+                new("cursor1", user1),
+                new("cursor2", user2),
+                new("cursor3", user3)
             };
 
             var result = edges.TryGetStartCursor();
@@ -122,9 +122,9 @@ namespace GraphlessDB.Domain.Graph.Tests
             var user3 = User.New("user3");
             var edges = new List<RelayEdge<User>>
             {
-                new RelayEdge<User>("cursor1", user1),
-                new RelayEdge<User>("cursor2", user2),
-                new RelayEdge<User>("cursor3", user3)
+                new("cursor1", user1),
+                new("cursor2", user2),
+                new("cursor3", user3)
             };
 
             var result = edges.TryGetEndCursor();
@@ -148,7 +148,7 @@ namespace GraphlessDB.Domain.Graph.Tests
             var user = User.New("user");
             var edges = new List<RelayEdge<User>>
             {
-                new RelayEdge<User>("cursor1", user)
+                new("cursor1", user)
             };
 
             var result = edges.TryGetStartCursor();
@@ -162,7 +162,7 @@ namespace GraphlessDB.Domain.Graph.Tests
             var user = User.New("user");
             var edges = new List<RelayEdge<User>>
             {
-                new RelayEdge<User>("cursor1", user)
+                new("cursor1", user)
             };
 
             var result = edges.TryGetEndCursor();

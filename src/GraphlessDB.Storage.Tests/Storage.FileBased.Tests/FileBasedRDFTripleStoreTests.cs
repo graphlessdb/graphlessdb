@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -114,7 +114,7 @@ namespace GraphlessDB.Storage.FileBased.Tests
         [TestMethod]
         public void ConstructorInitializesStorageDirectory()
         {
-            var store = CreateStore();
+            _ = CreateStore();
 
             var dataDir = Path.Combine(_tempDirectory!, "data");
 
@@ -149,7 +149,7 @@ namespace GraphlessDB.Storage.FileBased.Tests
         public async Task GetRDFTriplesAsyncReturnsEmptyForEmptyKeys()
         {
             var store = CreateStore();
-            var request = new GetRDFTriplesRequest(TableName, ImmutableList<RDFTripleKey>.Empty, false);
+            var request = new GetRDFTriplesRequest(TableName, [], false);
 
             var response = await store.GetRDFTriplesAsync(request, CancellationToken.None);
 

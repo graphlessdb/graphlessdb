@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -16,7 +16,6 @@ using System.Runtime.Loader;
 using GraphlessDB.Domain.Graph;
 using GraphlessDB.Domain.Graph.Services;
 using GraphlessDB.Query;
-using GraphlessDB.Query.Services;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -167,7 +166,7 @@ namespace GraphlessDB.Analyzers.Tests
         public void Bug152TheCodeIsTheSameInEveryLanguage()
         {
             const string Two = "node Aa {\nCreatedAt: DateTime\n}\nnode Az {\nCreatedAt: DateTime\n}";
-            string GenerateIn(string language)
+            static string GenerateIn(string language)
             {
                 var before = CultureInfo.CurrentCulture;
                 CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(language);
@@ -257,8 +256,15 @@ namespace GraphlessDB.Analyzers.Tests
         private static void CheckAll(Assembly assembly, string space, string name, string schemaText)
         {
             var schema = GraphSchemaParser.Default.Parse(space, name, schemaText);
-            Type Type(string type) => assembly.GetType($"{space}.{type}", throwOnError: true)!;
-            string ClassName(Entity e) => e is Edge ? e.Name + "Edge" : e.Name;
+            Type Type(string type)
+            {
+                return assembly.GetType($"{space}.{type}", throwOnError: true)!;
+            }
+
+            string ClassName(Entity e)
+            {
+                return e is Edge ? e.Name + "Edge" : e.Name;
+            }
 
             var queryable = (IGraphQueryablePropertyService)Activator.CreateInstance(Type($"{name}GraphQueryablePropertyService"))!;
             var options = new GraphEntityTypeNativeServiceOptions();
@@ -299,14 +305,17 @@ namespace GraphlessDB.Analyzers.Tests
 
             Assert.IsFalse(queryable.IsQueryableProperty("Other", "Name"));
 
-            Type FilterType(string type) => type switch
+            Type FilterType(string type)
             {
-                "Id" => typeof(IdFilter),
-                "String" => typeof(StringFilter),
-                "DateTime" => typeof(DateTimeFilter),
-                "Int" => typeof(IntFilter),
-                _ => typeof(EnumFilter<>).MakeGenericType(Type(type)),
-            };
+                return type switch
+                {
+                    "Id" => typeof(IdFilter),
+                    "String" => typeof(StringFilter),
+                    "DateTime" => typeof(DateTimeFilter),
+                    "Int" => typeof(IntFilter),
+                    _ => typeof(EnumFilter<>).MakeGenericType(Type(type)),
+                };
+            }
 
             // Calls the generated extension method for this graph, and returns the last part of the query it makes
             object? Call(string extensions, string method, Type sourceType, params object?[] arguments)
@@ -340,7 +349,10 @@ namespace GraphlessDB.Analyzers.Tests
                 foreach (var source in new[] { typeof(FluentNodeQuery<,>), typeof(FluentNodeOrDefaultQuery<,>), typeof(FluentNodeConnectionQuery<,>) })
                 {
                     var extensions = source.Name.Split('`')[0] + "Extensions";
-                    Type From(string node) => source.MakeGenericType(Type(name), Type(node));
+                    Type From(string node)
+                    {
+                        return source.MakeGenericType(Type(name), Type(node));
+                    }
 
                     var outwards = (InToEdgeConnectionQuery)Last(Call(extensions, e.Out.FriendlyName + "Edges", From(e.In.NodeName), order, filter));
                     Assert.AreEqual((e.Name + "Edge", e.In.NodeName, e.Out.NodeName), (outwards.EdgeTypeName, outwards.NodeInTypeName, outwards.NodeOutTypeName));
@@ -392,7 +404,7 @@ namespace GraphlessDB.Analyzers.Tests
 
         private static List<(string, Type)> Properties(Type type)
         {
-            return type.GetProperties().Select(p => (p.Name, p.PropertyType)).ToList();
+            return [.. type.GetProperties().Select(p => (p.Name, p.PropertyType))];
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -6,7 +6,6 @@
  *
  */
 
-using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.DynamoDB.Tests
@@ -78,21 +77,21 @@ namespace GraphlessDB.DynamoDB.Tests
         public void InitialBackoffIsDefaultByDefault()
         {
             var options = new BatchWriteItemOptions(25);
-            Assert.AreEqual(default(TimeSpan), options.InitialBackoff);
+            Assert.AreEqual(default, options.InitialBackoff);
         }
 
         [TestMethod]
         public void MaxBackoffIsDefaultByDefault()
         {
             var options = new BatchWriteItemOptions(25);
-            Assert.AreEqual(default(TimeSpan), options.MaxBackoff);
+            Assert.AreEqual(default, options.MaxBackoff);
         }
 
         [TestMethod]
         public void BackoffMultiplierIsDefaultByDefault()
         {
             var options = new BatchWriteItemOptions(25);
-            Assert.AreEqual(default(double), options.BackoffMultiplier);
+            Assert.AreEqual(default, options.BackoffMultiplier);
         }
 
         #endregion

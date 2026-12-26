@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -52,7 +52,7 @@ namespace GraphlessDB.Storage.InMemory.Tests
         public async Task GetRDFTriplesAsyncReturnsEmptyForEmptyKeys()
         {
             var store = CreateStore();
-            var request = new GetRDFTriplesRequest(TableName, ImmutableList<RDFTripleKey>.Empty, false);
+            var request = new GetRDFTriplesRequest(TableName, [], false);
 
             var response = await store.GetRDFTriplesAsync(request, CancellationToken.None);
 
@@ -1051,7 +1051,7 @@ namespace GraphlessDB.Storage.InMemory.Tests
                 new WriteRDFTriplesRequest(
                     Guid.NewGuid().ToString(),
                     false,
-                    triples.Select(t => WriteRDFTriple.Create(new AddRDFTriple(TableName, t))).ToImmutableList()),
+                    [.. triples.Select(t => WriteRDFTriple.Create(new AddRDFTriple(TableName, t)))]),
                 CancellationToken.None);
         }
 
@@ -1454,7 +1454,7 @@ namespace GraphlessDB.Storage.InMemory.Tests
         {
             var store = CreateStore();
             // Add many items to increase chance of catching cancellation
-            for (int i = 0; i < 100; i++)
+            for (var i = 0; i < 100; i++)
             {
                 var triple = CreateTriple("subject1", $"predicate:{i:D3}");
                 var addRequest = new WriteRDFTriplesRequest(
@@ -1465,7 +1465,7 @@ namespace GraphlessDB.Storage.InMemory.Tests
             }
 
             var cts = new CancellationTokenSource();
-            cts.Cancel();
+            await cts.CancelAsync();
 
             var queryRequest = new QueryRDFTriplesRequest(
                 TableName,
@@ -1488,7 +1488,7 @@ namespace GraphlessDB.Storage.InMemory.Tests
         {
             var store = CreateStore();
             // Add many items to increase chance of catching cancellation
-            for (int i = 0; i < 100; i++)
+            for (var i = 0; i < 100; i++)
             {
                 var triple = CreateTriple($"subject{i}", $"predicate:{i:D3}", partition: "partition1");
                 var addRequest = new WriteRDFTriplesRequest(
@@ -1499,7 +1499,7 @@ namespace GraphlessDB.Storage.InMemory.Tests
             }
 
             var cts = new CancellationTokenSource();
-            cts.Cancel();
+            await cts.CancelAsync();
 
             var queryRequest = new QueryRDFTriplesByPartitionAndPredicateRequest(
                 TableName,

@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -35,18 +35,24 @@ namespace GraphlessDB.Verification.Tests
         private const string Conflict = "TransactionConflict";
         private const string Failed = "ConditionalCheckFailed";
 
-        private static readonly TransactionId Id = new("tx");
+        private static readonly TransactionId s_id = new("tx");
 
-        private static AttributeValue S(string value) => new() { S = value };
-
-        private static Dictionary<string, AttributeValue> Row(string id, string state = "P", string finalized = "0", string version = "1", long ticks = 7) => new()
+        private static AttributeValue S(string value)
         {
-            [TransactionAttributeName.TXID.Value] = S(id),
-            [TransactionAttributeName.STATE.Value] = S(state),
-            [TransactionAttributeName.FINALIZED.Value] = S(finalized),
-            [TransactionAttributeName.VERSION.Value] = new() { N = version },
-            [TransactionAttributeName.DATE.Value] = new() { N = ticks.ToString(CultureInfo.InvariantCulture) },
-        };
+            return new() { S = value };
+        }
+
+        private static Dictionary<string, AttributeValue> Row(string id, string state = "P", string finalized = "0", string version = "1", long ticks = 7)
+        {
+            return new()
+            {
+                [TransactionAttributeName.TXID.Value] = S(id),
+                [TransactionAttributeName.STATE.Value] = S(state),
+                [TransactionAttributeName.FINALIZED.Value] = S(finalized),
+                [TransactionAttributeName.VERSION.Value] = new() { N = version },
+                [TransactionAttributeName.DATE.Value] = new() { N = ticks.ToString(CultureInfo.InvariantCulture) },
+            };
+        }
 
         private static DefaultTransactionStore Transactions(Func<object, object> answer)
         {
@@ -58,13 +64,19 @@ namespace GraphlessDB.Verification.Tests
                 UpdateItemRequest r => Answer<UpdateItemResponse>(r),
                 _ => throw new NotSupportedException(),
             });
-            Task<T> Answer<T>(object request) => answer(request) is Exception ex ? Task.FromException<T>(ex) : Task.FromResult((T)answer(request));
+            Task<T> Answer<T>(object request)
+            {
+                return answer(request) is Exception ex ? Task.FromException<T>(ex) : Task.FromResult((T)answer(request));
+            }
+
             var serializer = Fake.Of<IRequestRecordSerializer>((name, args) => name == "Serialize" ? new byte[] { 1 } : throw new NotSupportedException());
             return new DefaultTransactionStore(Fake.Options(new TransactionStoreOptions { TransactionTableName = "transactions" }), client, serializer);
         }
 
         private static TransactionCanceledException Cancelled(params string[] codes)
-            => new("Cancelled") { CancellationReasons = codes.Length == 0 ? null : [.. codes.Select(c => new CancellationReason { Code = c })] };
+        {
+            return new("Cancelled") { CancellationReasons = codes.Length == 0 ? null : [.. codes.Select(c => new CancellationReason { Code = c })] };
+        }
 
         [TestMethod]
         [DataRow(1, "a", 1)]
@@ -112,7 +124,7 @@ namespace GraphlessDB.Verification.Tests
                 isRefused = true;
                 return new ConditionalCheckFailedException(Failed);
             });
-            var transaction = await store.GetAsync(Id, false, default);
+            var transaction = await store.GetAsync(s_id, false, default);
             Assert.AreEqual(TransactionState.Active, transaction.State);
             Func<Task> action = write switch
             {
@@ -136,7 +148,7 @@ namespace GraphlessDB.Verification.Tests
                 Fake.Options(new TransactionStoreOptions { TransactionTableName = "transactions" }),
                 Fake.Of<IAmazonDynamoDB>((_, _) => Task.FromResult(new GetItemResponse { Item = row, IsItemSet = true })),
                 Fake.Of<IRequestRecordSerializer>((_, args) => RequestRecord.Create(((byte[])args[0]!)[0], new GetItemRequest())));
-            Assert.AreEqual("1 2 3", string.Join(" ", (await store.GetAsync(Id, true, default)).Requests.Select(r => r.Id)));
+            Assert.AreEqual("1 2 3", string.Join(" ", (await store.GetAsync(s_id, true, default)).Requests.Select(r => r.Id)));
         }
 
         [TestMethod]
@@ -152,7 +164,7 @@ namespace GraphlessDB.Verification.Tests
                 {
                     Responses = [new() { Item = Locked("a", "x", "tx", false) }, new() { Item = Locked("b", "x", "other", false) }, new() { Item = Locked("c", "x", "tx", true) }],
                 })));
-            var items = await versioned.GetItemsToBackupAsync(Id, new TransactWriteItemsRequest(), default);
+            var items = await versioned.GetItemsToBackupAsync(s_id, new TransactWriteItemsRequest(), default);
             Assert.AreEqual(Key("a"), items.Single().Key);
         }
 
@@ -167,9 +179,9 @@ namespace GraphlessDB.Verification.Tests
                 requests.Add($"{get.TableName} {get.Key.Single().Key}={get.Key.Single().Value.S} {string.Join(",", get.AttributesToGet)} {get.ConsistentRead}");
                 return new GetItemResponse { Item = isThere ? Row("tx") : [], IsItemSet = isThere };
             });
-            Assert.IsFalse(await store.ContainsAsync(Id, default));
+            Assert.IsFalse(await store.ContainsAsync(s_id, default));
             isThere = true;
-            Assert.IsTrue(await store.ContainsAsync(Id, default));
+            Assert.IsTrue(await store.ContainsAsync(s_id, default));
             Assert.AreEqual("transactions _TxId=tx _TxId True", requests.Distinct().Single());
         }
 
@@ -193,19 +205,19 @@ namespace GraphlessDB.Verification.Tests
                         return new UpdateItemResponse();
                 }
             });
-            var transaction = await store.GetAsync(Id, false, default);
+            var transaction = await store.GetAsync(s_id, false, default);
             var isReadTwice = reads;
-            Assert.AreEqual(transaction, await store.GetAsync(Id, false, default));
+            Assert.AreEqual(transaction, await store.GetAsync(s_id, false, default));
             Assert.AreEqual(isReadTwice, reads);
 
             var appended = await store.AppendRequestAsync(transaction, new GetItemRequest(), default);
             Assert.AreEqual(2, appended.Version);
-            Assert.AreSame(appended, await store.GetAsync(Id, false, default));
+            Assert.AreSame(appended, await store.GetAsync(s_id, false, default));
 
             var before = DateTime.UtcNow;
             var updated = await store.UpdateAsync(appended with { State = TransactionState.Committed, Version = 3 }, default);
             Assert.IsTrue(updated.LastUpdateDateTime >= before);
-            Assert.AreSame(updated, await store.GetAsync(Id, false, default));
+            Assert.AreSame(updated, await store.GetAsync(s_id, false, default));
             Assert.AreEqual(isReadTwice, reads);
             Assert.AreEqual("1", written[^1][$":{TransactionAttributeName.FINALIZED.Value}"].S);
             Assert.AreEqual(updated.LastUpdateDateTime.Ticks, long.Parse(written[^1][$":{TransactionAttributeName.DATE.Value}"].N, CultureInfo.InvariantCulture));
@@ -221,7 +233,7 @@ namespace GraphlessDB.Verification.Tests
             {
                 var row = Row("tx");
                 damage(row);
-                return await Transactions(_ => new GetItemResponse { Item = row, IsItemSet = true }).GetAsync(Id, true, default);
+                return await Transactions(_ => new GetItemResponse { Item = row, IsItemSet = true }).GetAsync(s_id, true, default);
             }
 
             var (state, date, requests) = (TransactionAttributeName.STATE.Value, TransactionAttributeName.DATE.Value, TransactionAttributeName.REQUESTS.Value);
@@ -259,30 +271,30 @@ namespace GraphlessDB.Verification.Tests
             var log = new List<string>();
             var store = Fake.Of<ITransactionStore>((name, args) =>
             {
-                Assert.AreEqual(Id, args[0]);
+                Assert.AreEqual(s_id, args[0]);
                 if (name == "GetAsync")
                 {
                     Assert.AreEqual(true, args[1]);
                     return state == null
-                        ? Task.FromException<Transaction>(new TransactionNotFoundException(Id.Id))
-                        : Task.FromResult(new Transaction(Id.Id, (TransactionState)state, 1, DateTime.UtcNow.AddMinutes(-30), []));
+                        ? Task.FromException<Transaction>(new TransactionNotFoundException(s_id.Id))
+                        : Task.FromResult(new Transaction(s_id.Id, (TransactionState)state, 1, DateTime.UtcNow.AddMinutes(-30), []));
                 }
 
                 log.Add("remove");
                 return removal switch
                 {
-                    "missing" => Task.FromException(new TransactionNotFoundException(Id.Id)),
+                    "missing" => Task.FromException(new TransactionNotFoundException(s_id.Id)),
                     "refused" => Task.FromException(new ConditionalCheckFailedException(Failed)),
                     _ => Task.CompletedTask,
                 };
             });
             try
             {
-                log.Add($"{await store.TryRemoveAsync(Id, TimeSpan.FromMinutes(minutes), default)}");
+                log.Add($"{await store.TryRemoveAsync(s_id, TimeSpan.FromMinutes(minutes), default)}");
             }
             catch (TransactionException ex)
             {
-                Assert.AreEqual(Id.Id, ex.TxId);
+                Assert.AreEqual(s_id.Id, ex.TxId);
                 Assert.AreEqual(removal == "refused" ? "Transaction was completed but could not be deleted" : "You can only delete a transaction that is committed or rolledback", ex.Message);
                 log.Add("error");
             }
@@ -304,7 +316,7 @@ namespace GraphlessDB.Verification.Tests
                 deleted.Add((TransactionVersion)args[0]!);
                 return Task.CompletedTask;
             });
-            await store.DeleteItemImagesAsync(Id, default);
+            await store.DeleteItemImagesAsync(s_id, default);
             Assert.AreEqual("1 4", string.Join(" ", deleted.Select(v => v.Version)));
 
             deleted.Clear();
@@ -347,8 +359,14 @@ namespace GraphlessDB.Verification.Tests
         public async Task ItemsAreLockedInTheOrderOfTheirTableAndKey()
         {
             static ItemKey Key(string table, params (string Name, AttributeValue Value)[] values)
-                => ItemKey.Create(table, values.ToImmutableDictionary(v => v.Name, v => v.Value));
-            static AttributeValue B(params byte[] value) => new() { B = new MemoryStream(value) };
+            {
+                return ItemKey.Create(table, values.ToImmutableDictionary(v => v.Name, v => v.Value));
+            }
+
+            static AttributeValue B(params byte[] value)
+            {
+                return new() { B = new MemoryStream(value) };
+            }
 
             // In the order that they are to be locked
             ItemKey[] keys =
@@ -365,7 +383,7 @@ namespace GraphlessDB.Verification.Tests
             foreach (var order in new[] { new[] { 0, 1, 2, 3, 4, 5, 6, 7 }, [7, 6, 5, 4, 3, 2, 1, 0], [3, 5, 0, 7, 1, 6, 2, 4] })
             {
                 var requests = Fake.Of<IRequestService>((_, _) => Task.FromResult(order
-                    .Select(i => new ItemRequestDetail(keys[i], RequestAction.Put, null, ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, ImmutableAttributeValue>.Empty))
+                    .Select(i => new ItemRequestDetail(keys[i], RequestAction.Put, null, [], []))
                     .ToImmutableList()));
                 var locked = await LockOrder.GetAsync(requests, new TransactWriteItemsRequest(), default);
                 Assert.AreEqual("0 1 2 3 4 5 6 7", string.Join(" ", locked.Select(i => order[i])));
@@ -418,7 +436,7 @@ namespace GraphlessDB.Verification.Tests
                 new TransactionServiceEvents(),
                 client,
                 Transactions(_ => throw new NotSupportedException()));
-            var image = new ItemRecord(Key("a"), ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
+            var image = new ItemRecord(Key("a"), []);
             var watch = Stopwatch.StartNew();
             await Assert.ThrowsExceptionAsync<TransactionCanceledException>(() => store.AddItemImagesAsync(new TransactionVersion("tx", 1), [image], default));
             Assert.AreEqual(expected, requests);
@@ -435,9 +453,15 @@ namespace GraphlessDB.Verification.Tests
             Assert.ThrowsException<NotSupportedException>(() => RequestService.GetConditionExpression(nothing));
         }
 
-        private static ItemKey Key(string id) => ItemKey.Create("t", ImmutableDictionary<string, AttributeValue>.Empty.Add("id", S(id)));
+        private static ItemKey Key(string id)
+        {
+            return ItemKey.Create("t", ImmutableDictionary<string, AttributeValue>.Empty.Add("id", S(id)));
+        }
 
-        private static Dictionary<string, AttributeValue> KeyOf(string id) => new() { ["id"] = S(id) };
+        private static Dictionary<string, AttributeValue> KeyOf(string id)
+        {
+            return new() { ["id"] = S(id) };
+        }
 
         // Locked by a transaction, which has written its value if it is applied
         private static Dictionary<string, AttributeValue> Locked(string id, string value, string transaction, bool isApplied)
@@ -456,7 +480,11 @@ namespace GraphlessDB.Verification.Tests
             List<string> log, Dictionary<string, AttributeValue>[][] tables, Dictionary<string, TransactionState> transactions, Func<ImmutableList<ItemRecord>> images)
         {
             var reads = 0;
-            Dictionary<string, AttributeValue>? Find(Dictionary<string, AttributeValue> key) => tables[Math.Min(reads, tables.Length - 1)].FirstOrDefault(i => i["id"].S == key["id"].S);
+            Dictionary<string, AttributeValue>? Find(Dictionary<string, AttributeValue> key)
+            {
+                return tables[Math.Min(reads, tables.Length - 1)].FirstOrDefault(i => i["id"].S == key["id"].S);
+            }
+
             var client = Fake.Of<IAmazonDynamoDB>((_, args) =>
             {
                 object response;
@@ -497,7 +525,11 @@ namespace GraphlessDB.Verification.Tests
 
         private static async Task<string> ReadAsync(CommittedIsolatedGetItemService service, string method)
         {
-            static string Show(Dictionary<string, AttributeValue> item) => item.Count == 0 ? "-" : string.Join("", item.OrderBy(i => i.Key).Select(i => i.Value.S));
+            static string Show(Dictionary<string, AttributeValue> item)
+            {
+                return item.Count == 0 ? "-" : string.Join("", item.OrderBy(i => i.Key).Select(i => i.Value.S));
+            }
+
             switch (method)
             {
                 case "Get":
@@ -555,7 +587,11 @@ namespace GraphlessDB.Verification.Tests
         {
             // The first time, its image has gone
             var (log, asked) = (new List<string>(), 0);
-            ItemRecord Image(string id, string value) => new(Key(id), KeyOf(id).Append(new("v", S(value))).ToImmutableDictionary(k => k.Key, v => ImmutableAttributeValue.Create(v.Value)));
+            static ItemRecord Image(string id, string value)
+            {
+                return new(Key(id), KeyOf(id).Append(new("v", S(value))).ToImmutableDictionary(k => k.Key, v => ImmutableAttributeValue.Create(v.Value)));
+            }
+
             var service = Committed(
                 log,
                 [[Locked("a", "new", "tx", true), KeyOf("b")]],

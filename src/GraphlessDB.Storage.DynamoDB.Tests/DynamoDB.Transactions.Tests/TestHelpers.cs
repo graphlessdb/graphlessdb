@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -162,7 +162,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 var hash = 19;
                 foreach (var value in values)
                 {
-                    hash = hash * 31 + GetHashCode(value);
+                    hash = (hash * 31) + GetHashCode(value);
                 }
                 return hash;
             }

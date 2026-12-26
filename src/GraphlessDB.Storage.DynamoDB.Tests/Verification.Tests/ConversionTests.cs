@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -35,24 +35,24 @@ namespace GraphlessDB.Verification.Tests
     [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "The tests are not trimmed.")]
     public sealed partial class ConversionTests
     {
-        private static readonly ImmutableList<string> Texts = ["", " ", "text", "\"quoted\" \\ \n\t", "é 漢字 😀", "null", "S"];
-        private static readonly ImmutableList<string> Numbers = ["0", "-1.5", "99999999999999999999999999999999999999", "1E-130"];
-        private static readonly ImmutableList<bool> Booleans = [true, false];
-        private static readonly string[] AppliedNames = ["#_TxId", "#_TxA"];
-        private static readonly string[] AppliedValues = [":_TxId"];
+        private static readonly ImmutableList<string> s_texts = ["", " ", "text", "\"quoted\" \\ \n\t", "é 漢字 😀", "null", "S"];
+        private static readonly ImmutableList<string> s_numbers = ["0", "-1.5", "99999999999999999999999999999999999999", "1E-130"];
+        private static readonly ImmutableList<bool> s_booleans = [true, false];
+        private static readonly string[] s_appliedNames = ["#_TxId", "#_TxA"];
+        private static readonly string[] s_appliedValues = [":_TxId"];
 
         // One of every kind of value, with the edges of each. The lists and maps contain all of those before them.
         private static ImmutableList<AttributeValue> Values()
         {
             ImmutableList<AttributeValue> simple =
             [
-                .. Texts.Select(t => new AttributeValue { S = t }),
-                .. Numbers.Select(n => new AttributeValue { N = n }),
-                .. Booleans.Select(b => new AttributeValue { BOOL = b }),
+                .. s_texts.Select(t => new AttributeValue { S = t }),
+                .. s_numbers.Select(n => new AttributeValue { N = n }),
+                .. s_booleans.Select(b => new AttributeValue { BOOL = b }),
                 new() { NULL = true },
                 new() { B = new MemoryStream([]) },
                 new() { B = new MemoryStream([.. Enumerable.Range(0, 256).Select(b => (byte)b)]) },
-                new() { SS = [.. Texts] },
+                new() { SS = [.. s_texts] },
                 new() { SS = ["one"] },
                 new() { NS = ["2", "1", "-3.5"] },
                 new() { BS = [new MemoryStream([0, 255]), new MemoryStream([1])] },
@@ -63,7 +63,7 @@ namespace GraphlessDB.Verification.Tests
                 new() { L = [], IsLSet = true },
                 new() { M = [], IsMSet = true },
                 new() { L = [.. simple] },
-                new() { M = Texts.Zip(simple).ToDictionary(p => p.First, p => p.Second) },
+                new() { M = s_texts.Zip(simple).ToDictionary(p => p.First, p => p.Second) },
             ];
             return [.. nested, new() { L = [.. nested] }, new() { M = nested.Select((v, i) => (v, i)).ToDictionary(p => $"k{p.i}", p => p.v) }];
         }
@@ -81,7 +81,7 @@ namespace GraphlessDB.Verification.Tests
             Assert.AreEqual(Show(new AttributeValue { BS = [bytes] }), Show(AttributeValueFactory.CreateBS([bytes])));
             Assert.AreEqual(Show(new AttributeValue { L = [one] }), Show(AttributeValueFactory.CreateL([one])));
             Assert.AreEqual(Show(new AttributeValue { M = new() { ["k"] = one } }), Show(AttributeValueFactory.CreateM(new() { ["k"] = one })));
-            foreach (var value in Booleans)
+            foreach (var value in s_booleans)
             {
                 Assert.AreEqual(Show(new AttributeValue { BOOL = value }), Show(AttributeValueFactory.CreateBOOL(value)));
                 Assert.AreEqual(value, AttributeValueFactory.CreateNULL(value).NULL);
@@ -111,7 +111,7 @@ namespace GraphlessDB.Verification.Tests
             var service = new AmazonDynamoDBRDFTripleItemService();
             foreach (var version in new[] { null, new VersionDetail(0, 0), new VersionDetail(1, int.MaxValue), new VersionDetail(-1, 2) })
             {
-                foreach (var text in Texts)
+                foreach (var text in s_texts)
                 {
                     var triple = new RDFTriple("s" + text, "p" + text, "i" + text, text, "q" + text, version);
                     var item = service.ToAttributeMap(triple);
@@ -327,7 +327,8 @@ namespace GraphlessDB.Verification.Tests
                         TransactionState.Committing => (typeof(TransactionCommittedException), "Transaction is already committing"),
                         TransactionState.Committed => (typeof(TransactionCommittedException), "Transaction is already committed"),
                         TransactionState.RollingBack => (typeof(TransactionRolledBackException), "Transaction is already rolling back"),
-                        _ => (typeof(TransactionRolledBackException), "Transaction is already rolled back"),
+                        TransactionState.RolledBack => (typeof(TransactionRolledBackException), "Transaction is already rolled back"),
+                        _ => throw new NotSupportedException(),
                     },
                     (refusal.GetType(), refusal.Message));
             }
@@ -399,8 +400,8 @@ namespace GraphlessDB.Verification.Tests
                     {
                         // The request is one that DynamoDB would accept
                         var theirs = $"{condition} {update}";
-                        var names = new Dictionary<string, string> { ["#k"] = "id", ["#o"] = "other" }.Where(n => theirs.Contains(n.Key)).ToDictionary();
-                        var values = new Dictionary<string, AttributeValue> { [":v"] = new() { N = "1" } }.Where(n => theirs.Contains(n.Key)).ToDictionary();
+                        var names = new Dictionary<string, string> { ["#k"] = "id", ["#o"] = "other" }.Where(n => theirs.Contains(n.Key, StringComparison.Ordinal)).ToDictionary();
+                        var values = new Dictionary<string, AttributeValue> { [":v"] = new() { N = "1" } }.Where(n => theirs.Contains(n.Key, StringComparison.Ordinal)).ToDictionary();
                         var action = new LockedItemRequestAction(key, 1, RequestAction.Update);
                         var state = new ItemTransactionState(key, !isTransient, "tx", DateTime.UtcNow, isTransient, false, action);
 
@@ -411,7 +412,7 @@ namespace GraphlessDB.Verification.Tests
                         var used = Words().Matches($"{expression.Condition} {locked}").Select(m => m.Value).ToHashSet();
                         CollectionAssert.AreEquivalent(used.Where(w => w[0] == '#').ToList(), expression.Names.Keys, message);
                         CollectionAssert.AreEquivalent(used.Where(w => w[0] == ':').ToList(), expression.Values.Keys, message);
-                        StringAssert.Contains(expression.Condition, "#_TxId = :_TxId AND attribute_not_exists(#_TxA)", message);
+                        StringAssert.Contains(expression.Condition, "#_TxId = :_TxId AND attribute_not_exists(#_TxA)", message, StringComparison.Ordinal);
                         Assert.AreEqual("tx", expression.Values[":_TxId"].S);
                         Assert.IsFalse(isTransient && Regex.IsMatch(expression.Condition, @"\bid\b|#k\b"), message);
                         if (string.IsNullOrWhiteSpace(condition))
@@ -428,8 +429,8 @@ namespace GraphlessDB.Verification.Tests
 
             var applied = LockedExpression.AlreadyApplied(id);
             Assert.AreEqual("#_TxId = :_TxId AND attribute_exists(#_TxA)", applied.Condition);
-            CollectionAssert.AreEquivalent(AppliedNames, applied.Names.Keys);
-            CollectionAssert.AreEquivalent(AppliedValues, applied.Values.Keys);
+            CollectionAssert.AreEquivalent(s_appliedNames, applied.Names.Keys);
+            CollectionAssert.AreEquivalent(s_appliedValues, applied.Values.Keys);
         }
 
         /// <summary>
@@ -464,7 +465,7 @@ namespace GraphlessDB.Verification.Tests
             };
             var names = new Dictionary<string, string> { ["#rs"] = "r.s" };
             var projection = new ItemProjection(expression, names, ["id"]);
-            Assert.AreEqual(expected, Show(new AttributeValue { M = projection.Apply(item), IsMSet = true })["M:".Length..].Replace("M:", "").Replace("L:", ""));
+            Assert.AreEqual(expected, Show(new AttributeValue { M = projection.Apply(item), IsMSet = true })["M:".Length..].Replace("M:", "", StringComparison.Ordinal).Replace("L:", "", StringComparison.Ordinal));
 
             // The key is asked for as well, unless it already is, and then removed
             var isAll = string.IsNullOrWhiteSpace(expression);
@@ -482,7 +483,11 @@ namespace GraphlessDB.Verification.Tests
 
         private static string Show(AttributeValue value)
         {
-            string Bytes(MemoryStream stream) => Convert.ToBase64String(stream.ToArray());
+            static string Bytes(MemoryStream stream)
+            {
+                return Convert.ToBase64String(stream.ToArray());
+            }
+
             return value switch
             {
                 { S: not null } => $"S:{value.S}",

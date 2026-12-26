@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -93,7 +93,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         {
             // Arrange
             var connection = new Connection<RelayEdge<INode>, INode>(
-                ImmutableList<RelayEdge<INode>>.Empty,
+                [],
                 PageInfo.Empty);
 
             // Act
@@ -475,7 +475,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         {
             // Arrange
             var connection = new Connection<RelayEdge<User>, User>(
-                ImmutableList<RelayEdge<User>>.Empty,
+                [],
                 PageInfo.Empty);
 
             // Act
@@ -507,7 +507,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         {
             // Arrange
             var connection = new Connection<RelayEdge<User>, User>(
-                ImmutableList<RelayEdge<User>>.Empty,
+                [],
                 PageInfo.Empty);
 
             // Act
@@ -583,7 +583,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         {
             // Arrange
             var connection = new Connection<RelayEdge<User>, User>(
-                ImmutableList<RelayEdge<User>>.Empty,
+                [],
                 PageInfo.Empty);
 
             // Act
@@ -623,7 +623,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         {
             // Arrange
             var connection = new Connection<RelayEdge<User>, User>(
-                ImmutableList<RelayEdge<User>>.Empty,
+                [],
                 PageInfo.Empty);
 
             // Act
@@ -658,7 +658,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         {
             // Arrange
             var connection = new Connection<RelayEdge<User>, User>(
-                ImmutableList<RelayEdge<User>>.Empty,
+                [],
                 PageInfo.Empty);
 
             // Act
@@ -1004,7 +1004,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         {
             // Arrange
             var connection = new Connection<RelayEdge<User>, User>(
-                ImmutableList<RelayEdge<User>>.Empty,
+                [],
                 PageInfo.Empty);
 
             // Act

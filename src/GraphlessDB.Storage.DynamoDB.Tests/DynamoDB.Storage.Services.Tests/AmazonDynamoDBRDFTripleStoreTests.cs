@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -31,9 +31,15 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
 
         private sealed class MockLogger : ILogger<AmazonDynamoDBRDFTripleStore>
         {
-            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull
+            {
+                return null;
+            }
 
-            public bool IsEnabled(LogLevel logLevel) => true;
+            public bool IsEnabled(LogLevel logLevel)
+            {
+                return true;
+            }
 
             public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
             {
@@ -42,199 +48,561 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
 
         private sealed class MockRDFTripleStoreConsumedCapacity : IRDFTripleStoreConsumedCapacity
         {
-            private RDFTripleStoreConsumedCapacity capacity = RDFTripleStoreConsumedCapacity.None();
+            private RDFTripleStoreConsumedCapacity _capacity = RDFTripleStoreConsumedCapacity.None();
 
             public void AddConsumedCapacity(RDFTripleStoreConsumedCapacity value)
             {
-                capacity = new RDFTripleStoreConsumedCapacity(
-                    capacity.CapacityUnits + value.CapacityUnits,
-                    capacity.ReadCapacityUnits + value.ReadCapacityUnits,
-                    capacity.WriteCapacityUnits + value.WriteCapacityUnits);
+                _capacity = new RDFTripleStoreConsumedCapacity(
+                    _capacity.CapacityUnits + value.CapacityUnits,
+                    _capacity.ReadCapacityUnits + value.ReadCapacityUnits,
+                    _capacity.WriteCapacityUnits + value.WriteCapacityUnits);
             }
 
-            public RDFTripleStoreConsumedCapacity GetConsumedCapacity() => capacity;
+            public RDFTripleStoreConsumedCapacity GetConsumedCapacity()
+            {
+                return _capacity;
+            }
 
             public void ResetConsumedCapacity()
             {
-                capacity = RDFTripleStoreConsumedCapacity.None();
+                _capacity = RDFTripleStoreConsumedCapacity.None();
             }
         }
 
-        private sealed class MockAmazonDynamoDBClient : IAmazonDynamoDBWithTransactions
+        private sealed class MockAmazonDynamoDBClient(
+            Func<BatchGetItemRequest, CancellationToken, Task<BatchGetItemResponse>>? batchGetItemHandler = null,
+            Func<BatchWriteItemRequest, CancellationToken, Task<BatchWriteItemResponse>>? batchWriteItemHandler = null,
+            Func<TransactWriteItemsRequest, CancellationToken, Task<TransactWriteItemsResponse>>? transactWriteItemsHandler = null,
+            Func<ScanRequest, CancellationToken, Task<ScanResponse>>? scanHandler = null,
+            Func<QueryRequest, CancellationToken, Task<QueryResponse>>? queryHandler = null,
+            Func<RunHouseKeepingRequest, CancellationToken, Task<RunHouseKeepingResponse>>? runHouseKeepingHandler = null) : IAmazonDynamoDBWithTransactions
         {
-            private readonly Func<BatchGetItemRequest, CancellationToken, Task<BatchGetItemResponse>>? batchGetItemHandler;
-            private readonly Func<BatchWriteItemRequest, CancellationToken, Task<BatchWriteItemResponse>>? batchWriteItemHandler;
-            private readonly Func<TransactWriteItemsRequest, CancellationToken, Task<TransactWriteItemsResponse>>? transactWriteItemsHandler;
-            private readonly Func<ScanRequest, CancellationToken, Task<ScanResponse>>? scanHandler;
-            private readonly Func<QueryRequest, CancellationToken, Task<QueryResponse>>? queryHandler;
-            private readonly Func<RunHouseKeepingRequest, CancellationToken, Task<RunHouseKeepingResponse>>? runHouseKeepingHandler;
-
-            public MockAmazonDynamoDBClient(
-                Func<BatchGetItemRequest, CancellationToken, Task<BatchGetItemResponse>>? batchGetItemHandler = null,
-                Func<BatchWriteItemRequest, CancellationToken, Task<BatchWriteItemResponse>>? batchWriteItemHandler = null,
-                Func<TransactWriteItemsRequest, CancellationToken, Task<TransactWriteItemsResponse>>? transactWriteItemsHandler = null,
-                Func<ScanRequest, CancellationToken, Task<ScanResponse>>? scanHandler = null,
-                Func<QueryRequest, CancellationToken, Task<QueryResponse>>? queryHandler = null,
-                Func<RunHouseKeepingRequest, CancellationToken, Task<RunHouseKeepingResponse>>? runHouseKeepingHandler = null)
-            {
-                this.batchGetItemHandler = batchGetItemHandler;
-                this.batchWriteItemHandler = batchWriteItemHandler;
-                this.transactWriteItemsHandler = transactWriteItemsHandler;
-                this.scanHandler = scanHandler;
-                this.queryHandler = queryHandler;
-                this.runHouseKeepingHandler = runHouseKeepingHandler;
-            }
+            private readonly Func<BatchGetItemRequest, CancellationToken, Task<BatchGetItemResponse>>? _batchGetItemHandler = batchGetItemHandler;
+            private readonly Func<BatchWriteItemRequest, CancellationToken, Task<BatchWriteItemResponse>>? _batchWriteItemHandler = batchWriteItemHandler;
+            private readonly Func<TransactWriteItemsRequest, CancellationToken, Task<TransactWriteItemsResponse>>? _transactWriteItemsHandler = transactWriteItemsHandler;
+            private readonly Func<ScanRequest, CancellationToken, Task<ScanResponse>>? _scanHandler = scanHandler;
+            private readonly Func<QueryRequest, CancellationToken, Task<QueryResponse>>? _queryHandler = queryHandler;
+            private readonly Func<RunHouseKeepingRequest, CancellationToken, Task<RunHouseKeepingResponse>>? _runHouseKeepingHandler = runHouseKeepingHandler;
 
             public Task<BatchGetItemResponse> BatchGetItemAsync(BatchGetItemRequest request, CancellationToken cancellationToken = default)
             {
-                if (batchGetItemHandler == null)
+                if (_batchGetItemHandler == null)
+                {
                     throw new NotImplementedException();
-                return batchGetItemHandler(request, cancellationToken);
+                }
+
+                return _batchGetItemHandler(request, cancellationToken);
             }
 
             public Task<BatchWriteItemResponse> BatchWriteItemAsync(BatchWriteItemRequest request, CancellationToken cancellationToken = default)
             {
-                if (batchWriteItemHandler == null)
+                if (_batchWriteItemHandler == null)
+                {
                     throw new NotImplementedException();
-                return batchWriteItemHandler(request, cancellationToken);
+                }
+
+                return _batchWriteItemHandler(request, cancellationToken);
             }
 
             public Task<TransactWriteItemsResponse> TransactWriteItemsAsync(TransactWriteItemsRequest request, CancellationToken cancellationToken = default)
             {
-                if (transactWriteItemsHandler == null)
+                if (_transactWriteItemsHandler == null)
+                {
                     throw new NotImplementedException();
-                return transactWriteItemsHandler(request, cancellationToken);
+                }
+
+                return _transactWriteItemsHandler(request, cancellationToken);
             }
 
             public Task<ScanResponse> ScanAsync(ScanRequest request, CancellationToken cancellationToken = default)
             {
-                if (scanHandler == null)
+                if (_scanHandler == null)
+                {
                     throw new NotImplementedException();
-                return scanHandler(request, cancellationToken);
+                }
+
+                return _scanHandler(request, cancellationToken);
             }
 
             public Task<QueryResponse> QueryAsync(QueryRequest request, CancellationToken cancellationToken = default)
             {
-                if (queryHandler == null)
+                if (_queryHandler == null)
+                {
                     throw new NotImplementedException();
-                return queryHandler(request, cancellationToken);
+                }
+
+                return _queryHandler(request, cancellationToken);
             }
 
             public Task<RunHouseKeepingResponse> RunHouseKeepingAsync(RunHouseKeepingRequest request, CancellationToken cancellationToken)
             {
-                if (runHouseKeepingHandler == null)
+                if (_runHouseKeepingHandler == null)
+                {
                     throw new NotImplementedException();
-                return runHouseKeepingHandler(request, cancellationToken);
+                }
+
+                return _runHouseKeepingHandler(request, cancellationToken);
             }
 
             #region Unused IAmazonDynamoDB Members
             public Amazon.Runtime.IClientConfig Config => throw new NotImplementedException();
-            public Task<CreateBackupResponse> CreateBackupAsync(CreateBackupRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<CreateGlobalTableResponse> CreateGlobalTableAsync(CreateGlobalTableRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<CreateTableResponse> CreateTableAsync(CreateTableRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DeleteBackupResponse> DeleteBackupAsync(DeleteBackupRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DeleteItemResponse> DeleteItemAsync(DeleteItemRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DeleteItemResponse> DeleteItemAsync(string tableName, Dictionary<string, AttributeValue> key, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DeleteItemResponse> DeleteItemAsync(string tableName, Dictionary<string, AttributeValue> key, Amazon.DynamoDBv2.ReturnValue returnValues, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DeleteTableResponse> DeleteTableAsync(DeleteTableRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DeleteTableResponse> DeleteTableAsync(string tableName, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DescribeBackupResponse> DescribeBackupAsync(DescribeBackupRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DescribeContinuousBackupsResponse> DescribeContinuousBackupsAsync(DescribeContinuousBackupsRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DescribeContributorInsightsResponse> DescribeContributorInsightsAsync(DescribeContributorInsightsRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DescribeEndpointsResponse> DescribeEndpointsAsync(DescribeEndpointsRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DescribeExportResponse> DescribeExportAsync(DescribeExportRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DescribeGlobalTableResponse> DescribeGlobalTableAsync(DescribeGlobalTableRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DescribeGlobalTableSettingsResponse> DescribeGlobalTableSettingsAsync(DescribeGlobalTableSettingsRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DescribeKinesisStreamingDestinationResponse> DescribeKinesisStreamingDestinationAsync(DescribeKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DescribeLimitsResponse> DescribeLimitsAsync(DescribeLimitsRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DescribeTableResponse> DescribeTableAsync(DescribeTableRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DescribeTableResponse> DescribeTableAsync(string tableName, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DescribeTableReplicaAutoScalingResponse> DescribeTableReplicaAutoScalingAsync(DescribeTableReplicaAutoScalingRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DescribeTimeToLiveResponse> DescribeTimeToLiveAsync(DescribeTimeToLiveRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DisableKinesisStreamingDestinationResponse> DisableKinesisStreamingDestinationAsync(DisableKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<EnableKinesisStreamingDestinationResponse> EnableKinesisStreamingDestinationAsync(EnableKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<ExecuteStatementResponse> ExecuteStatementAsync(ExecuteStatementRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<ExecuteTransactionResponse> ExecuteTransactionAsync(ExecuteTransactionRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<ExportTableToPointInTimeResponse> ExportTableToPointInTimeAsync(ExportTableToPointInTimeRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<GetItemResponse> GetItemAsync(GetItemRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<GetItemResponse> GetItemAsync(string tableName, Dictionary<string, AttributeValue> key, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<GetItemResponse> GetItemAsync(string tableName, Dictionary<string, AttributeValue> key, bool consistentRead, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<ListBackupsResponse> ListBackupsAsync(ListBackupsRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<ListContributorInsightsResponse> ListContributorInsightsAsync(ListContributorInsightsRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<ListExportsResponse> ListExportsAsync(ListExportsRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<ListGlobalTablesResponse> ListGlobalTablesAsync(ListGlobalTablesRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<ListTablesResponse> ListTablesAsync(CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<ListTablesResponse> ListTablesAsync(ListTablesRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<ListTablesResponse> ListTablesAsync(string exclusiveStartTableName, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<ListTablesResponse> ListTablesAsync(string exclusiveStartTableName, int limit, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<ListTablesResponse> ListTablesAsync(int limit, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<ListTagsOfResourceResponse> ListTagsOfResourceAsync(ListTagsOfResourceRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<PutItemResponse> PutItemAsync(PutItemRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<PutItemResponse> PutItemAsync(string tableName, Dictionary<string, AttributeValue> item, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<PutItemResponse> PutItemAsync(string tableName, Dictionary<string, AttributeValue> item, Amazon.DynamoDBv2.ReturnValue returnValues, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<RestoreTableFromBackupResponse> RestoreTableFromBackupAsync(RestoreTableFromBackupRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<RestoreTableToPointInTimeResponse> RestoreTableToPointInTimeAsync(RestoreTableToPointInTimeRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<TagResourceResponse> TagResourceAsync(TagResourceRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<TransactGetItemsResponse> TransactGetItemsAsync(TransactGetItemsRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<UntagResourceResponse> UntagResourceAsync(UntagResourceRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<UpdateContinuousBackupsResponse> UpdateContinuousBackupsAsync(UpdateContinuousBackupsRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<UpdateContributorInsightsResponse> UpdateContributorInsightsAsync(UpdateContributorInsightsRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<UpdateGlobalTableResponse> UpdateGlobalTableAsync(UpdateGlobalTableRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<UpdateGlobalTableSettingsResponse> UpdateGlobalTableSettingsAsync(UpdateGlobalTableSettingsRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<UpdateItemResponse> UpdateItemAsync(UpdateItemRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<UpdateItemResponse> UpdateItemAsync(string tableName, Dictionary<string, AttributeValue> key, Dictionary<string, AttributeValueUpdate> attributeUpdates, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<UpdateItemResponse> UpdateItemAsync(string tableName, Dictionary<string, AttributeValue> key, Dictionary<string, AttributeValueUpdate> attributeUpdates, Amazon.DynamoDBv2.ReturnValue returnValues, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<UpdateTableResponse> UpdateTableAsync(UpdateTableRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<UpdateTableReplicaAutoScalingResponse> UpdateTableReplicaAutoScalingAsync(UpdateTableReplicaAutoScalingRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<UpdateTimeToLiveResponse> UpdateTimeToLiveAsync(UpdateTimeToLiveRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+            public Task<CreateBackupResponse> CreateBackupAsync(CreateBackupRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<CreateGlobalTableResponse> CreateGlobalTableAsync(CreateGlobalTableRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<CreateTableResponse> CreateTableAsync(CreateTableRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DeleteBackupResponse> DeleteBackupAsync(DeleteBackupRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DeleteItemResponse> DeleteItemAsync(DeleteItemRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DeleteItemResponse> DeleteItemAsync(string tableName, Dictionary<string, AttributeValue> key, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DeleteItemResponse> DeleteItemAsync(string tableName, Dictionary<string, AttributeValue> key, Amazon.DynamoDBv2.ReturnValue returnValues, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DeleteTableResponse> DeleteTableAsync(DeleteTableRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DeleteTableResponse> DeleteTableAsync(string tableName, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DescribeBackupResponse> DescribeBackupAsync(DescribeBackupRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DescribeContinuousBackupsResponse> DescribeContinuousBackupsAsync(DescribeContinuousBackupsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DescribeContributorInsightsResponse> DescribeContributorInsightsAsync(DescribeContributorInsightsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DescribeEndpointsResponse> DescribeEndpointsAsync(DescribeEndpointsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DescribeExportResponse> DescribeExportAsync(DescribeExportRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DescribeGlobalTableResponse> DescribeGlobalTableAsync(DescribeGlobalTableRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DescribeGlobalTableSettingsResponse> DescribeGlobalTableSettingsAsync(DescribeGlobalTableSettingsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DescribeKinesisStreamingDestinationResponse> DescribeKinesisStreamingDestinationAsync(DescribeKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DescribeLimitsResponse> DescribeLimitsAsync(DescribeLimitsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DescribeTableResponse> DescribeTableAsync(DescribeTableRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DescribeTableResponse> DescribeTableAsync(string tableName, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DescribeTableReplicaAutoScalingResponse> DescribeTableReplicaAutoScalingAsync(DescribeTableReplicaAutoScalingRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DescribeTimeToLiveResponse> DescribeTimeToLiveAsync(DescribeTimeToLiveRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DisableKinesisStreamingDestinationResponse> DisableKinesisStreamingDestinationAsync(DisableKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<EnableKinesisStreamingDestinationResponse> EnableKinesisStreamingDestinationAsync(EnableKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<ExecuteStatementResponse> ExecuteStatementAsync(ExecuteStatementRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<ExecuteTransactionResponse> ExecuteTransactionAsync(ExecuteTransactionRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<ExportTableToPointInTimeResponse> ExportTableToPointInTimeAsync(ExportTableToPointInTimeRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<GetItemResponse> GetItemAsync(GetItemRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<GetItemResponse> GetItemAsync(string tableName, Dictionary<string, AttributeValue> key, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<GetItemResponse> GetItemAsync(string tableName, Dictionary<string, AttributeValue> key, bool consistentRead, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<ListBackupsResponse> ListBackupsAsync(ListBackupsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<ListContributorInsightsResponse> ListContributorInsightsAsync(ListContributorInsightsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<ListExportsResponse> ListExportsAsync(ListExportsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<ListGlobalTablesResponse> ListGlobalTablesAsync(ListGlobalTablesRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<ListTablesResponse> ListTablesAsync(CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<ListTablesResponse> ListTablesAsync(ListTablesRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<ListTablesResponse> ListTablesAsync(string exclusiveStartTableName, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<ListTablesResponse> ListTablesAsync(string exclusiveStartTableName, int limit, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<ListTablesResponse> ListTablesAsync(int limit, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<ListTagsOfResourceResponse> ListTagsOfResourceAsync(ListTagsOfResourceRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<PutItemResponse> PutItemAsync(PutItemRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<PutItemResponse> PutItemAsync(string tableName, Dictionary<string, AttributeValue> item, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<PutItemResponse> PutItemAsync(string tableName, Dictionary<string, AttributeValue> item, Amazon.DynamoDBv2.ReturnValue returnValues, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<RestoreTableFromBackupResponse> RestoreTableFromBackupAsync(RestoreTableFromBackupRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<RestoreTableToPointInTimeResponse> RestoreTableToPointInTimeAsync(RestoreTableToPointInTimeRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<TagResourceResponse> TagResourceAsync(TagResourceRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<TransactGetItemsResponse> TransactGetItemsAsync(TransactGetItemsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<UntagResourceResponse> UntagResourceAsync(UntagResourceRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<UpdateContinuousBackupsResponse> UpdateContinuousBackupsAsync(UpdateContinuousBackupsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<UpdateContributorInsightsResponse> UpdateContributorInsightsAsync(UpdateContributorInsightsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<UpdateGlobalTableResponse> UpdateGlobalTableAsync(UpdateGlobalTableRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<UpdateGlobalTableSettingsResponse> UpdateGlobalTableSettingsAsync(UpdateGlobalTableSettingsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<UpdateItemResponse> UpdateItemAsync(UpdateItemRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<UpdateItemResponse> UpdateItemAsync(string tableName, Dictionary<string, AttributeValue> key, Dictionary<string, AttributeValueUpdate> attributeUpdates, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<UpdateItemResponse> UpdateItemAsync(string tableName, Dictionary<string, AttributeValue> key, Dictionary<string, AttributeValueUpdate> attributeUpdates, Amazon.DynamoDBv2.ReturnValue returnValues, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<UpdateTableResponse> UpdateTableAsync(UpdateTableRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<UpdateTableReplicaAutoScalingResponse> UpdateTableReplicaAutoScalingAsync(UpdateTableReplicaAutoScalingRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<UpdateTimeToLiveResponse> UpdateTimeToLiveAsync(UpdateTimeToLiveRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
             public void Dispose() { }
-            public Amazon.Runtime.Endpoints.Endpoint DetermineServiceOperationEndpoint(Amazon.Runtime.AmazonWebServiceRequest request) => throw new NotImplementedException();
+            public Amazon.Runtime.Endpoints.Endpoint DetermineServiceOperationEndpoint(Amazon.Runtime.AmazonWebServiceRequest request)
+            {
+                throw new NotImplementedException();
+            }
+
             public Amazon.DynamoDBv2.Model.IDynamoDBv2PaginatorFactory Paginators => throw new NotImplementedException();
-            public Task<BatchExecuteStatementResponse> BatchExecuteStatementAsync(BatchExecuteStatementRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<BatchGetItemResponse> BatchGetItemAsync(Dictionary<string, KeysAndAttributes> requestItems, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<BatchGetItemResponse> BatchGetItemAsync(Dictionary<string, KeysAndAttributes> requestItems, Amazon.DynamoDBv2.ReturnConsumedCapacity returnConsumedCapacity, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<BatchWriteItemResponse> BatchWriteItemAsync(Dictionary<string, List<WriteRequest>> requestItems, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<CreateTableResponse> CreateTableAsync(string tableName, List<KeySchemaElement> keySchema, List<AttributeDefinition> attributeDefinitions, ProvisionedThroughput provisionedThroughput, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DescribeImportResponse> DescribeImportAsync(DescribeImportRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DeleteResourcePolicyResponse> DeleteResourcePolicyAsync(DeleteResourcePolicyRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<GetResourcePolicyResponse> GetResourcePolicyAsync(GetResourcePolicyRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DescribeTimeToLiveResponse> DescribeTimeToLiveAsync(string tableName, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<ImportTableResponse> ImportTableAsync(ImportTableRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<ListImportsResponse> ListImportsAsync(ListImportsRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<PutResourcePolicyResponse> PutResourcePolicyAsync(PutResourcePolicyRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<ScanResponse> ScanAsync(string tableName, List<string> attributesToGet, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<ScanResponse> ScanAsync(string tableName, Dictionary<string, Condition> scanFilter, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<ScanResponse> ScanAsync(string tableName, List<string> attributesToGet, Dictionary<string, Condition> scanFilter, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<UpdateKinesisStreamingDestinationResponse> UpdateKinesisStreamingDestinationAsync(UpdateKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<UpdateTableResponse> UpdateTableAsync(string tableName, ProvisionedThroughput provisionedThroughput, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<TransactionId> BeginTransactionAsync(CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<TransactionId> ResumeTransactionAsync(TransactionId id, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task CommitTransactionAsync(TransactionId id, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task RollbackTransactionAsync(TransactionId id, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<GetItemResponse> GetItemAsync(IsolationLevel isolationLevel, GetItemRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<BatchGetItemResponse> BatchGetItemAsync(IsolationLevel isolationLevel, BatchGetItemRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<TransactGetItemsResponse> TransactGetItemsAsync(IsolationLevel isolationLevel, TransactGetItemsRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<GetItemResponse> GetItemAsync(TransactionId id, GetItemRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<PutItemResponse> PutItemAsync(TransactionId id, PutItemRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<UpdateItemResponse> UpdateItemAsync(TransactionId id, UpdateItemRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<DeleteItemResponse> DeleteItemAsync(TransactionId id, DeleteItemRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<TransactGetItemsResponse> TransactGetItemsAsync(TransactionId id, TransactGetItemsRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-            public Task<TransactWriteItemsResponse> TransactWriteItemsAsync(TransactionId id, TransactWriteItemsRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+            public Task<BatchExecuteStatementResponse> BatchExecuteStatementAsync(BatchExecuteStatementRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<BatchGetItemResponse> BatchGetItemAsync(Dictionary<string, KeysAndAttributes> requestItems, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<BatchGetItemResponse> BatchGetItemAsync(Dictionary<string, KeysAndAttributes> requestItems, Amazon.DynamoDBv2.ReturnConsumedCapacity returnConsumedCapacity, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<BatchWriteItemResponse> BatchWriteItemAsync(Dictionary<string, List<WriteRequest>> requestItems, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<CreateTableResponse> CreateTableAsync(string tableName, List<KeySchemaElement> keySchema, List<AttributeDefinition> attributeDefinitions, ProvisionedThroughput provisionedThroughput, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DescribeImportResponse> DescribeImportAsync(DescribeImportRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DeleteResourcePolicyResponse> DeleteResourcePolicyAsync(DeleteResourcePolicyRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<GetResourcePolicyResponse> GetResourcePolicyAsync(GetResourcePolicyRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DescribeTimeToLiveResponse> DescribeTimeToLiveAsync(string tableName, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<ImportTableResponse> ImportTableAsync(ImportTableRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<ListImportsResponse> ListImportsAsync(ListImportsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<PutResourcePolicyResponse> PutResourcePolicyAsync(PutResourcePolicyRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<ScanResponse> ScanAsync(string tableName, List<string> attributesToGet, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<ScanResponse> ScanAsync(string tableName, Dictionary<string, Condition> scanFilter, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<ScanResponse> ScanAsync(string tableName, List<string> attributesToGet, Dictionary<string, Condition> scanFilter, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<UpdateKinesisStreamingDestinationResponse> UpdateKinesisStreamingDestinationAsync(UpdateKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<UpdateTableResponse> UpdateTableAsync(string tableName, ProvisionedThroughput provisionedThroughput, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<TransactionId> BeginTransactionAsync(CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<TransactionId> ResumeTransactionAsync(TransactionId id, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task CommitTransactionAsync(TransactionId id, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task RollbackTransactionAsync(TransactionId id, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<GetItemResponse> GetItemAsync(IsolationLevel isolationLevel, GetItemRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<BatchGetItemResponse> BatchGetItemAsync(IsolationLevel isolationLevel, BatchGetItemRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<TransactGetItemsResponse> TransactGetItemsAsync(IsolationLevel isolationLevel, TransactGetItemsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<GetItemResponse> GetItemAsync(TransactionId id, GetItemRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<PutItemResponse> PutItemAsync(TransactionId id, PutItemRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<UpdateItemResponse> UpdateItemAsync(TransactionId id, UpdateItemRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<DeleteItemResponse> DeleteItemAsync(TransactionId id, DeleteItemRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<TransactGetItemsResponse> TransactGetItemsAsync(TransactionId id, TransactGetItemsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<TransactWriteItemsResponse> TransactWriteItemsAsync(TransactionId id, TransactWriteItemsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
             #endregion
         }
 
-        private sealed class MockOptionsSnapshot : IOptionsSnapshot<RDFTripleStoreOptions>
+        private sealed class MockOptionsSnapshot(RDFTripleStoreOptions options) : IOptionsSnapshot<RDFTripleStoreOptions>
         {
-            private readonly RDFTripleStoreOptions options;
+            public RDFTripleStoreOptions Value { get; } = options;
 
-            public MockOptionsSnapshot(RDFTripleStoreOptions options)
+            public RDFTripleStoreOptions Get(string? name)
             {
-                this.options = options;
+                return Value;
             }
-
-            public RDFTripleStoreOptions Value => options;
-
-            public RDFTripleStoreOptions Get(string? name) => options;
         }
 
         private static AmazonDynamoDBRDFTripleStore CreateStore(
@@ -265,7 +633,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
         public async Task GetRDFTriplesAsyncReturnsEmptyForEmptyKeys()
         {
             var store = CreateStore();
-            var request = new GetRDFTriplesRequest(TableName, ImmutableList<RDFTripleKey>.Empty, false);
+            var request = new GetRDFTriplesRequest(TableName, [], false);
 
             var response = await store.GetRDFTriplesAsync(request, CancellationToken.None);
 
@@ -288,8 +656,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                                 TableName,
                                 new List<Dictionary<string, AttributeValue>>
                                 {
-                                    new Dictionary<string, AttributeValue>
-                                    {
+                                    new() {
                                         { "Subject", AttributeValueFactory.CreateS(triple.Subject) },
                                         { "Predicate", AttributeValueFactory.CreateS(triple.Predicate) },
                                         { "IndexedObject", AttributeValueFactory.CreateS(triple.IndexedObject) },
@@ -299,8 +666,8 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                                 }
                             }
                         },
-                        ConsumedCapacity = new List<ConsumedCapacity>(),
-                        UnprocessedKeys = new Dictionary<string, KeysAndAttributes>()
+                        ConsumedCapacity = [],
+                        UnprocessedKeys = []
                     };
                     return Task.FromResult(response);
                 });
@@ -374,10 +741,9 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 });
 
             var store = CreateStore(client);
-            var request = new WriteRDFTriplesRequest("token", true, Enumerable
+            var request = new WriteRDFTriplesRequest("token", true, [.. Enumerable
                 .Range(0, 20)
-                .Select(i => WriteRDFTriple.Create(new DeleteRDFTriple(TableName, new RDFTripleKey($"subject-{i}", "predicate"), VersionDetailCondition.None)))
-                .ToImmutableList());
+                .Select(i => WriteRDFTriple.Create(new DeleteRDFTriple(TableName, new RDFTripleKey($"subject-{i}", "predicate"), VersionDetailCondition.None)))]);
             if (timesUnprocessed == int.MaxValue)
             {
                 await Assert.ThrowsExceptionAsync<GraphlessDBThroughputExceededException>(
@@ -427,16 +793,15 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                         {
                             { TableName, items }
                         },
-                        ConsumedCapacity = new List<ConsumedCapacity>
-                        {
-                            new ConsumedCapacity
-                            {
+                        ConsumedCapacity =
+                        [
+                            new() {
                                 CapacityUnits = 1.0,
                                 ReadCapacityUnits = 1.0,
                                 WriteCapacityUnits = 0.0
                             }
-                        },
-                        UnprocessedKeys = new Dictionary<string, KeysAndAttributes>()
+                        ],
+                        UnprocessedKeys = []
                     };
                     return Task.FromResult(response);
                 });
@@ -455,7 +820,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
         public async Task WriteRDFTriplesAsyncWithTransactionReturnsEmptyForEmptyItems()
         {
             var store = CreateStore();
-            var request = new WriteRDFTriplesRequest("token", false, ImmutableList<WriteRDFTriple>.Empty);
+            var request = new WriteRDFTriplesRequest("token", false, []);
 
             var response = await store.WriteRDFTriplesAsync(request, CancellationToken.None);
 
@@ -471,14 +836,13 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 {
                     var response = new TransactWriteItemsResponse
                     {
-                        ConsumedCapacity = new List<ConsumedCapacity>
-                        {
-                            new ConsumedCapacity
-                            {
+                        ConsumedCapacity =
+                        [
+                            new() {
                                 CapacityUnits = 2.0,
                                 WriteCapacityUnits = 2.0
                             }
-                        }
+                        ]
                     };
                     return Task.FromResult(response);
                 });
@@ -497,7 +861,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
         public async Task WriteRDFTriplesAsyncWithoutTransactionReturnsEmptyForEmptyItems()
         {
             var store = CreateStore();
-            var request = new WriteRDFTriplesRequest("token", true, ImmutableList<WriteRDFTriple>.Empty);
+            var request = new WriteRDFTriplesRequest("token", true, []);
 
             var response = await store.WriteRDFTriplesAsync(request, CancellationToken.None);
 
@@ -513,14 +877,13 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 {
                     var response = new BatchWriteItemResponse
                     {
-                        ConsumedCapacity = new List<ConsumedCapacity>
-                        {
-                            new ConsumedCapacity
-                            {
+                        ConsumedCapacity =
+                        [
+                            new() {
                                 CapacityUnits = 1.0,
                                 WriteCapacityUnits = 1.0
                             }
-                        }
+                        ]
                     };
                     return Task.FromResult(response);
                 });
@@ -543,18 +906,17 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 {
                     var response = new ScanResponse
                     {
-                        Items = new List<Dictionary<string, AttributeValue>>
-                        {
-                            new Dictionary<string, AttributeValue>
-                            {
+                        Items =
+                        [
+                            new() {
                                 { "Subject", AttributeValueFactory.CreateS(triple.Subject) },
                                 { "Predicate", AttributeValueFactory.CreateS(triple.Predicate) },
                                 { "IndexedObject", AttributeValueFactory.CreateS(triple.IndexedObject) },
                                 { "Object", AttributeValueFactory.CreateS(triple.Object) },
                                 { "Partition", AttributeValueFactory.CreateS(triple.Partition) }
                             }
-                        },
-                        LastEvaluatedKey = new Dictionary<string, AttributeValue>(),
+                        ],
+                        LastEvaluatedKey = [],
                         ConsumedCapacity = new ConsumedCapacity
                         {
                             CapacityUnits = 1.0,
@@ -587,7 +949,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
             var client = new MockAmazonDynamoDBClient(
                 queryHandler: (request, ct) => Task.FromResult(new QueryResponse
                 {
-                    Items = items.Take(request.Limit).ToList(),
+                    Items = [.. items.Take(request.Limit)],
                     LastEvaluatedKey = items.Count >= request.Limit ? items[request.Limit - 1] : [],
                 }));
 
@@ -643,18 +1005,17 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 {
                     var response = new QueryResponse
                     {
-                        Items = new List<Dictionary<string, AttributeValue>>
-                        {
-                            new Dictionary<string, AttributeValue>
-                            {
+                        Items =
+                        [
+                            new() {
                                 { "Subject", AttributeValueFactory.CreateS(triple.Subject) },
                                 { "Predicate", AttributeValueFactory.CreateS(triple.Predicate) },
                                 { "IndexedObject", AttributeValueFactory.CreateS(triple.IndexedObject) },
                                 { "Object", AttributeValueFactory.CreateS(triple.Object) },
                                 { "Partition", AttributeValueFactory.CreateS(triple.Partition) }
                             }
-                        },
-                        LastEvaluatedKey = new Dictionary<string, AttributeValue>(),
+                        ],
+                        LastEvaluatedKey = [],
                         ConsumedCapacity = new ConsumedCapacity
                         {
                             CapacityUnits = 1.0,
@@ -683,7 +1044,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 {
                     called = true;
                     Assert.AreEqual(100, request.Limit);
-                    return Task.FromResult(new RunHouseKeepingResponse(ImmutableList<HouseKeepTransactionResponse>.Empty));
+                    return Task.FromResult(new RunHouseKeepingResponse([]));
                 });
 
             var store = CreateStore(client);
@@ -1004,10 +1365,12 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
             var client = new MockAmazonDynamoDBClient(
                 transactWriteItemsHandler: (request, ct) =>
                 {
-                    var exception = new TransactionCanceledException("Test error");
-                    exception.CancellationReasons = new List<CancellationReason>
+                    var exception = new TransactionCanceledException("Test error")
                     {
-                        new CancellationReason { Code = "ConditionalCheckFailed" }
+                        CancellationReasons =
+                        [
+                            new    () { Code = "ConditionalCheckFailed" }
+                        ]
                     };
                     throw exception;
                 });
@@ -1207,10 +1570,10 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 {
                     Assert.AreEqual(1, request.TransactItems.Count);
                     Assert.IsNotNull(request.TransactItems[0].Put);
-                    Assert.IsTrue(request.TransactItems[0].Put.ConditionExpression.Contains("attribute_exists"));
+                    Assert.IsTrue(request.TransactItems[0].Put.ConditionExpression.Contains("attribute_exists", StringComparison.Ordinal));
                     return Task.FromResult(new TransactWriteItemsResponse
                     {
-                        ConsumedCapacity = new List<ConsumedCapacity>()
+                        ConsumedCapacity = []
                     });
                 });
 
@@ -1232,7 +1595,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                     Assert.IsNotNull(request.TransactItems[0].Delete);
                     return Task.FromResult(new TransactWriteItemsResponse
                     {
-                        ConsumedCapacity = new List<ConsumedCapacity>()
+                        ConsumedCapacity = []
                     });
                 });
 
@@ -1252,10 +1615,10 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 {
                     Assert.AreEqual(1, request.TransactItems.Count);
                     Assert.IsNotNull(request.TransactItems[0].Update);
-                    Assert.IsTrue(request.TransactItems[0].Update.UpdateExpression.Contains("AllEdgesVersion"));
+                    Assert.IsTrue(request.TransactItems[0].Update.UpdateExpression.Contains("AllEdgesVersion", StringComparison.Ordinal));
                     return Task.FromResult(new TransactWriteItemsResponse
                     {
-                        ConsumedCapacity = new List<ConsumedCapacity>()
+                        ConsumedCapacity = []
                     });
                 });
 
@@ -1275,10 +1638,10 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 {
                     Assert.AreEqual(1, request.TransactItems.Count);
                     Assert.IsNotNull(request.TransactItems[0].Update);
-                    Assert.IsTrue(request.TransactItems[0].Update.UpdateExpression.Contains("AllEdgesVersion"));
+                    Assert.IsTrue(request.TransactItems[0].Update.UpdateExpression.Contains("AllEdgesVersion", StringComparison.Ordinal));
                     return Task.FromResult(new TransactWriteItemsResponse
                     {
-                        ConsumedCapacity = new List<ConsumedCapacity>()
+                        ConsumedCapacity = []
                     });
                 });
 
@@ -1318,7 +1681,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                     Assert.IsNotNull(request.TransactItems[0].ConditionCheck);
                     return Task.FromResult(new TransactWriteItemsResponse
                     {
-                        ConsumedCapacity = new List<ConsumedCapacity>()
+                        ConsumedCapacity = []
                     });
                 });
 
@@ -1383,8 +1746,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                                 TableName,
                                 new List<Dictionary<string, AttributeValue>>
                                 {
-                                    new Dictionary<string, AttributeValue>
-                                    {
+                                    new() {
                                         { "Subject", AttributeValueFactory.CreateS("test-subject") },
                                         { "Predicate", AttributeValueFactory.CreateS("test-predicate") },
                                         { "IndexedObject", AttributeValueFactory.CreateS("indexed") },
@@ -1395,8 +1757,8 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                                 }
                             }
                         },
-                        ConsumedCapacity = new List<ConsumedCapacity>(),
-                        UnprocessedKeys = new Dictionary<string, KeysAndAttributes>()
+                        ConsumedCapacity = [],
+                        UnprocessedKeys = []
                     };
                     return Task.FromResult(response);
                 });
@@ -1420,18 +1782,16 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 {
                     var response = new ScanResponse
                     {
-                        Items = new List<Dictionary<string, AttributeValue>>
-                        {
-                            new Dictionary<string, AttributeValue>
-                            {
+                        Items =
+                        [
+                            new() {
                                 { "Subject", AttributeValueFactory.CreateS("subject1") },
                                 { "Predicate", AttributeValueFactory.CreateS("predicate1") },
                                 { "IndexedObject", AttributeValueFactory.CreateS("indexed") },
                                 { "Object", AttributeValueFactory.CreateS("object") },
                                 { "Partition", AttributeValueFactory.CreateS("partition") }
                             },
-                            new Dictionary<string, AttributeValue>
-                            {
+                            new() {
                                 { "Subject", AttributeValueFactory.CreateS("subject2") },
                                 { "Predicate", AttributeValueFactory.CreateS("predicate2") },
                                 { "IndexedObject", AttributeValueFactory.CreateS("indexed") },
@@ -1439,8 +1799,8 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                                 { "Partition", AttributeValueFactory.CreateS("partition") },
                                 { transientKey, AttributeValueFactory.CreateS("true") }
                             }
-                        },
-                        LastEvaluatedKey = new Dictionary<string, AttributeValue>(),
+                        ],
+                        LastEvaluatedKey = [],
                         ConsumedCapacity = new ConsumedCapacity()
                     };
                     return Task.FromResult(response);
@@ -1464,18 +1824,16 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 {
                     var response = new QueryResponse
                     {
-                        Items = new List<Dictionary<string, AttributeValue>>
-                        {
-                            new Dictionary<string, AttributeValue>
-                            {
+                        Items =
+                        [
+                            new() {
                                 { "Subject", AttributeValueFactory.CreateS("subject1") },
                                 { "Predicate", AttributeValueFactory.CreateS("predicate1") },
                                 { "IndexedObject", AttributeValueFactory.CreateS("indexed") },
                                 { "Object", AttributeValueFactory.CreateS("object") },
                                 { "Partition", AttributeValueFactory.CreateS("partition") }
                             },
-                            new Dictionary<string, AttributeValue>
-                            {
+                            new() {
                                 { "Subject", AttributeValueFactory.CreateS("subject2") },
                                 { "Predicate", AttributeValueFactory.CreateS("predicate2") },
                                 { "IndexedObject", AttributeValueFactory.CreateS("indexed") },
@@ -1483,8 +1841,8 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                                 { "Partition", AttributeValueFactory.CreateS("partition") },
                                 { transientKey, AttributeValueFactory.CreateS("true") }
                             }
-                        },
-                        LastEvaluatedKey = new Dictionary<string, AttributeValue>(),
+                        ],
+                        LastEvaluatedKey = [],
                         ConsumedCapacity = new ConsumedCapacity()
                     };
                     return Task.FromResult(response);
@@ -1514,7 +1872,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                     Assert.IsTrue(request.RequestItems[TableName].Count <= 25);
                     return Task.FromResult(new BatchWriteItemResponse
                     {
-                        ConsumedCapacity = new List<ConsumedCapacity>()
+                        ConsumedCapacity = []
                     });
                 });
 
@@ -1532,12 +1890,14 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
             var client = new MockAmazonDynamoDBClient(
                 transactWriteItemsHandler: (request, ct) =>
                 {
-                    var exception = new TransactionCanceledException("Transaction cancelled");
-                    exception.CancellationReasons = new List<CancellationReason>
+                    var exception = new TransactionCanceledException("Transaction cancelled")
                     {
-                        new CancellationReason { Code = "None" },
-                        new CancellationReason { Code = "ConditionalCheckFailed" },
-                        new CancellationReason { Code = "ItemCollectionSizeLimitExceeded" }
+                        CancellationReasons =
+                        [
+                            new    () { Code = "None" },
+                            new    () { Code = "ConditionalCheckFailed" },
+                            new    () { Code = "ItemCollectionSizeLimitExceeded" }
+                        ]
                     };
                     throw exception;
                 });
@@ -1568,8 +1928,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                                 TableName,
                                 new List<Dictionary<string, AttributeValue>>
                                 {
-                                    new Dictionary<string, AttributeValue>
-                                    {
+                                    new() {
                                         { "Subject", AttributeValueFactory.CreateS("subject2") },
                                         { "Predicate", AttributeValueFactory.CreateS("predicate") },
                                         { "IndexedObject", AttributeValueFactory.CreateS("indexed") },
@@ -1579,8 +1938,8 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                                 }
                             }
                         },
-                        ConsumedCapacity = new List<ConsumedCapacity>(),
-                        UnprocessedKeys = new Dictionary<string, KeysAndAttributes>()
+                        ConsumedCapacity = [],
+                        UnprocessedKeys = []
                     };
                     return Task.FromResult(response);
                 });
@@ -1611,14 +1970,14 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                     Assert.AreEqual(1, request.TransactItems.Count);
                     var item = request.TransactItems[0];
                     Assert.IsNotNull(item.Put);
-                    Assert.IsTrue(item.Put.ConditionExpression.Contains("NodeVersion"));
-                    Assert.IsTrue(item.Put.ConditionExpression.Contains("AllEdgesVersion"));
+                    Assert.IsTrue(item.Put.ConditionExpression.Contains("NodeVersion", StringComparison.Ordinal));
+                    Assert.IsTrue(item.Put.ConditionExpression.Contains("AllEdgesVersion", StringComparison.Ordinal));
                     Assert.IsTrue(item.Put.ExpressionAttributeNames.ContainsKey("#VersionDetail"));
                     Assert.IsTrue(item.Put.ExpressionAttributeValues.ContainsKey(":NodeVersion"));
                     Assert.IsTrue(item.Put.ExpressionAttributeValues.ContainsKey(":AllEdgesVersion"));
                     return Task.FromResult(new TransactWriteItemsResponse
                     {
-                        ConsumedCapacity = new List<ConsumedCapacity>()
+                        ConsumedCapacity = []
                     });
                 });
 
@@ -1636,10 +1995,12 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
             var client = new MockAmazonDynamoDBClient(
                 transactWriteItemsHandler: (request, ct) =>
                 {
-                    var exception = new TransactionCanceledException("Transaction cancelled");
-                    exception.CancellationReasons = new List<CancellationReason>
+                    var exception = new TransactionCanceledException("Transaction cancelled")
                     {
-                        new CancellationReason { Code = "ConditionalCheckFailed" }
+                        CancellationReasons =
+                        [
+                            new    () { Code = "ConditionalCheckFailed" }
+                        ]
                     };
                     throw exception;
                 });
@@ -1661,10 +2022,12 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
             var client = new MockAmazonDynamoDBClient(
                 transactWriteItemsHandler: (request, ct) =>
                 {
-                    var exception = new TransactionCanceledException("Transaction cancelled");
-                    exception.CancellationReasons = new List<CancellationReason>
+                    var exception = new TransactionCanceledException("Transaction cancelled")
                     {
-                        new CancellationReason { Code = "ConditionalCheckFailed" }
+                        CancellationReasons =
+                        [
+                            new    () { Code = "ConditionalCheckFailed" }
+                        ]
                     };
                     throw exception;
                 });
@@ -1686,10 +2049,12 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
             var client = new MockAmazonDynamoDBClient(
                 transactWriteItemsHandler: (request, ct) =>
                 {
-                    var exception = new TransactionCanceledException("Transaction cancelled");
-                    exception.CancellationReasons = new List<CancellationReason>
+                    var exception = new TransactionCanceledException("Transaction cancelled")
                     {
-                        new CancellationReason { Code = "ConditionalCheckFailed" }
+                        CancellationReasons =
+                        [
+                            new    () { Code = "ConditionalCheckFailed" }
+                        ]
                     };
                     throw exception;
                 });
@@ -1712,21 +2077,20 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 queryHandler: (request, ct) =>
                 {
                     Assert.IsNotNull(request.ExclusiveStartKey);
-                    Assert.IsTrue(request.IndexName.Contains("ByPredicate"));
+                    Assert.IsTrue(request.IndexName.Contains("ByPredicate", StringComparison.Ordinal));
                     var response = new QueryResponse
                     {
-                        Items = new List<Dictionary<string, AttributeValue>>
-                        {
-                            new Dictionary<string, AttributeValue>
-                            {
+                        Items =
+                        [
+                            new() {
                                 { "Subject", AttributeValueFactory.CreateS(triple.Subject) },
                                 { "Predicate", AttributeValueFactory.CreateS(triple.Predicate) },
                                 { "IndexedObject", AttributeValueFactory.CreateS(triple.IndexedObject) },
                                 { "Object", AttributeValueFactory.CreateS(triple.Object) },
                                 { "Partition", AttributeValueFactory.CreateS(triple.Partition) }
                             }
-                        },
-                        LastEvaluatedKey = new Dictionary<string, AttributeValue>(),
+                        ],
+                        LastEvaluatedKey = [],
                         ConsumedCapacity = new ConsumedCapacity()
                     };
                     return Task.FromResult(response);
@@ -1751,18 +2115,17 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                     Assert.IsNotNull(request.ExclusiveStartKey);
                     var response = new QueryResponse
                     {
-                        Items = new List<Dictionary<string, AttributeValue>>
-                        {
-                            new Dictionary<string, AttributeValue>
-                            {
+                        Items =
+                        [
+                            new() {
                                 { "Subject", AttributeValueFactory.CreateS(triple.Subject) },
                                 { "Predicate", AttributeValueFactory.CreateS(triple.Predicate) },
                                 { "IndexedObject", AttributeValueFactory.CreateS(triple.IndexedObject) },
                                 { "Object", AttributeValueFactory.CreateS(triple.Object) },
                                 { "Partition", AttributeValueFactory.CreateS(triple.Partition) }
                             }
-                        },
-                        LastEvaluatedKey = new Dictionary<string, AttributeValue>(),
+                        ],
+                        LastEvaluatedKey = [],
                         ConsumedCapacity = new ConsumedCapacity()
                     };
                     return Task.FromResult(response);
@@ -1787,18 +2150,17 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                     Assert.IsNotNull(request.ExclusiveStartKey);
                     var response = new ScanResponse
                     {
-                        Items = new List<Dictionary<string, AttributeValue>>
-                        {
-                            new Dictionary<string, AttributeValue>
-                            {
+                        Items =
+                        [
+                            new() {
                                 { "Subject", AttributeValueFactory.CreateS(triple.Subject) },
                                 { "Predicate", AttributeValueFactory.CreateS(triple.Predicate) },
                                 { "IndexedObject", AttributeValueFactory.CreateS(triple.IndexedObject) },
                                 { "Object", AttributeValueFactory.CreateS(triple.Object) },
                                 { "Partition", AttributeValueFactory.CreateS(triple.Partition) }
                             }
-                        },
-                        LastEvaluatedKey = new Dictionary<string, AttributeValue>(),
+                        ],
+                        LastEvaluatedKey = [],
                         ConsumedCapacity = new ConsumedCapacity()
                     };
                     return Task.FromResult(response);

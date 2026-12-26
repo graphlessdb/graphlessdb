@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -81,7 +81,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 var transaction = await transactionStore.GetAsync(new TransactionId(owner), true, cancellationToken);
                 var itemRequestActions = await requestService.GetItemRequestActionsAsync(transaction, cancellationToken);
                 var itemKey = ItemKey.Create(tableName, key);
-                var lockingRequestAction = itemRequestActions.Where(a => a.Key == itemKey).FirstOrDefault();
+                var lockingRequestAction = itemRequestActions.FirstOrDefault(a => a.Key == itemKey);
                 Assert.IsTrue(lockingRequestAction != null);
             }
         }
@@ -155,8 +155,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var itemRequestActions = await requestService.GetItemRequestActionsAsync(transaction, cancellationToken);
             var itemKey = ItemKey.Create(tableName, key);
             var lockingRequestAction = itemRequestActions
-                .Where(a => a.Key == itemKey)
-                .FirstOrDefault() ?? throw new InvalidOperationException("Expected request");
+                .FirstOrDefault(a => a.Key == itemKey) ?? throw new InvalidOperationException("Expected request");
 
             var imageItems = await itemImageStore.GetItemImagesAsync(
                 new TransactionVersion(transaction.Id, lockingRequestAction.RequestId),
@@ -172,7 +171,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 Assert.IsFalse(image.AttributeValues.ContainsKey(ItemAttributeName.TRANSIENT.Value));
 
                 // NOTE does not work for Set AttributeValue types (DynamoDB does not preserve ordering)
-                Assert.IsTrue(TestHelpers.AreEqual(item ?? ImmutableDictionary<string, AttributeValue>.Empty, image.AttributeValues.ToImmutableDictionary(k => k.Key, v => v.Value.ToAttributeValue())));
+                Assert.IsTrue(TestHelpers.AreEqual(item ?? [], image.AttributeValues.ToImmutableDictionary(k => k.Key, v => v.Value.ToAttributeValue())));
             }
             else
             {

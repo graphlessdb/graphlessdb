@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -24,10 +24,10 @@ namespace GraphlessDB.Query.Tests
     public sealed class EveryFluentQueryTests
     {
         private const string Like = nameof(UserLikesUserEdge);
-        private static readonly UserLikesUserEdgeFilter EdgeFilter = new();
-        private static readonly UserLikesUserEdgeOrder EdgeOrder = new();
-        private static readonly UserFilter NodeFilter = new();
-        private static readonly ConnectionArguments Page = ConnectionArguments.Default;
+        private static readonly UserLikesUserEdgeFilter s_edgeFilter = new();
+        private static readonly UserLikesUserEdgeOrder s_edgeOrder = new();
+        private static readonly UserFilter s_nodeFilter = new();
+        private static readonly ConnectionArguments s_page = ConnectionArguments.Default;
 
         private static FluentGraphQuery<TestGraph> Graph => new(new EmptyGraphQueryExecutionService(), ImmutableTree<string, GraphQueryNode>.Empty, string.Empty);
 
@@ -35,12 +35,20 @@ namespace GraphlessDB.Query.Tests
 
         private static FluentEdgeConnectionQuery<TestGraph, UserLikesUserEdge, User, User> Edges => Users.InToEdges<UserLikesUserEdge, User>();
 
-        private static EdgeConnectionOptions Edge(EdgeConnectionOptions options) => options with { Filter = EdgeFilter, Order = EdgeOrder, PageSize = 3, Tag = "t" };
+        private static EdgeConnectionOptions Edge(EdgeConnectionOptions options)
+        {
+            return options with { Filter = s_edgeFilter, Order = s_edgeOrder, PageSize = 3, Tag = "t" };
+        }
 
         private static EdgeConnectionOptions<UserLikesUserEdgeFilter, UserLikesUserEdgeOrder> TypedEdge(EdgeConnectionOptions<UserLikesUserEdgeFilter, UserLikesUserEdgeOrder> options)
-            => options with { Filter = EdgeFilter, Order = EdgeOrder, PageSize = 3, Tag = "t" };
+        {
+            return options with { Filter = s_edgeFilter, Order = s_edgeOrder, PageSize = 3, Tag = "t" };
+        }
 
-        private static ToEdgeConnectionOptions ToEdge(ToEdgeConnectionOptions options) => options with { Filter = EdgeFilter, Order = EdgeOrder, PageSize = 3, Tag = "t" };
+        private static ToEdgeConnectionOptions ToEdge(ToEdgeConnectionOptions options)
+        {
+            return options with { Filter = s_edgeFilter, Order = s_edgeOrder, PageSize = 3, Tag = "t" };
+        }
 
         // The query that was added must be the root, and what it was added to must be below it
         private static void Check(GraphQuery expected, IFluentQuery actual, IFluentQuery? child = null, int childCount = 1)
@@ -75,19 +83,46 @@ namespace GraphlessDB.Query.Tests
             Func<IEdgeFilter?, IEdgeOrder?, int, string?, GraphQuery> expected)
         {
             Check(expected(null, null, 25, null), add(null), source);
-            Check(expected(EdgeFilter, EdgeOrder, 3, "t"), add(configure), source);
+            Check(expected(s_edgeFilter, s_edgeOrder, 3, "t"), add(configure), source);
         }
 
         [TestMethod]
         public void EdgesOfNodesAreAdded()
         {
-            GraphQuery In(IEdgeFilter? filter, IEdgeOrder? order, int size, string? tag) => new InToEdgeConnectionQuery(Like, nameof(User), nameof(User), filter, order, Page, size, false, tag);
-            GraphQuery InCars(IEdgeFilter? filter, IEdgeOrder? order, int size, string? tag) => new InToEdgeConnectionQuery(nameof(UserOwnsCarEdge), nameof(User), nameof(Car), filter, order, Page, size, false, tag);
-            GraphQuery Out(IEdgeFilter? filter, IEdgeOrder? order, int size, string? tag) => new OutToEdgeConnectionQuery(Like, nameof(User), nameof(User), filter, order, Page, size, false, tag);
-            GraphQuery OutOwners(IEdgeFilter? filter, IEdgeOrder? order, int size, string? tag) => new OutToEdgeConnectionQuery(nameof(UserOwnsCarEdge), nameof(User), nameof(Car), filter, order, Page, size, false, tag);
-            GraphQuery InAndOut(IEdgeFilter? filter, IEdgeOrder? order, int size, string? tag) => new InAndOutToEdgeConnectionQuery(Like, nameof(User), filter, order, Page, size, false, tag);
-            GraphQuery InAll(IEdgeFilter? filter, IEdgeOrder? order, int size, string? tag) => new InToAllEdgeConnectionQuery(nameof(User), filter, order, Page, size, false, tag);
-            GraphQuery OutAll(IEdgeFilter? filter, IEdgeOrder? order, int size, string? tag) => new OutToAllEdgeConnectionQuery(nameof(User), filter, order, Page, size, false, tag);
+            GraphQuery In(IEdgeFilter? filter, IEdgeOrder? order, int size, string? tag)
+            {
+                return new InToEdgeConnectionQuery(Like, nameof(User), nameof(User), filter, order, s_page, size, false, tag);
+            }
+
+            GraphQuery InCars(IEdgeFilter? filter, IEdgeOrder? order, int size, string? tag)
+            {
+                return new InToEdgeConnectionQuery(nameof(UserOwnsCarEdge), nameof(User), nameof(Car), filter, order, s_page, size, false, tag);
+            }
+
+            GraphQuery Out(IEdgeFilter? filter, IEdgeOrder? order, int size, string? tag)
+            {
+                return new OutToEdgeConnectionQuery(Like, nameof(User), nameof(User), filter, order, s_page, size, false, tag);
+            }
+
+            GraphQuery OutOwners(IEdgeFilter? filter, IEdgeOrder? order, int size, string? tag)
+            {
+                return new OutToEdgeConnectionQuery(nameof(UserOwnsCarEdge), nameof(User), nameof(Car), filter, order, s_page, size, false, tag);
+            }
+
+            GraphQuery InAndOut(IEdgeFilter? filter, IEdgeOrder? order, int size, string? tag)
+            {
+                return new InAndOutToEdgeConnectionQuery(Like, nameof(User), filter, order, s_page, size, false, tag);
+            }
+
+            GraphQuery InAll(IEdgeFilter? filter, IEdgeOrder? order, int size, string? tag)
+            {
+                return new InToAllEdgeConnectionQuery(nameof(User), filter, order, s_page, size, false, tag);
+            }
+
+            GraphQuery OutAll(IEdgeFilter? filter, IEdgeOrder? order, int size, string? tag)
+            {
+                return new OutToAllEdgeConnectionQuery(nameof(User), filter, order, s_page, size, false, tag);
+            }
 
             var users = Users;
             CheckEdges<ToEdgeConnectionOptions>(users, users.InToEdges<UserLikesUserEdge, User>, ToEdge, In);
@@ -143,7 +178,7 @@ namespace GraphlessDB.Query.Tests
             }
 
             Check(new InAndOutFromEdgeConnectionQuery(null, false, null), edges.InAndOutFromEdges(), edges);
-            Check(new InAndOutFromEdgeConnectionQuery(NodeFilter, false, "t"), edges.InAndOutFromEdges(o => o with { Filter = NodeFilter, Tag = "t" }), edges);
+            Check(new InAndOutFromEdgeConnectionQuery(s_nodeFilter, false, "t"), edges.InAndOutFromEdges(o => o with { Filter = s_nodeFilter, Tag = "t" }), edges);
         }
 
         [TestMethod]
@@ -161,12 +196,12 @@ namespace GraphlessDB.Query.Tests
                 Check(new FirstOrDefaultEdgeQuery(tag), edges.FirstOrDefault(tag), edges);
                 Check(new SingleOrDefaultEdgeQuery(tag), edges.SingleOrDefault(tag), edges);
 
-                var whereNode = new WhereNodeConnectionQuery(_ => throw new NotSupportedException(), Page, 25, false, tag);
+                var whereNode = new WhereNodeConnectionQuery(_ => throw new NotSupportedException(), s_page, 25, false, tag);
                 Check(whereNode, users.WhereAsync(_ => throw new NotSupportedException(), tag), users);
                 Check(whereNode, users.WhereNodeAsync(_ => throw new NotSupportedException(), tag), users);
                 Check(whereNode, users.Where(_ => true, tag), users);
                 Check(whereNode, users.WhereNode(_ => true, tag), users);
-                var whereEdge = new WhereEdgeConnectionQuery(_ => throw new NotSupportedException(), Page, 25, false, tag);
+                var whereEdge = new WhereEdgeConnectionQuery(_ => throw new NotSupportedException(), s_page, 25, false, tag);
                 Check(whereEdge, edges.WhereAsync(_ => throw new NotSupportedException(), tag), edges);
                 Check(whereEdge, edges.WhereEdgeAsync(_ => throw new NotSupportedException(), tag), edges);
                 Check(whereEdge, edges.Where(_ => true, tag), edges);
@@ -174,7 +209,7 @@ namespace GraphlessDB.Query.Tests
 
                 // The same query can be on both sides, and each has its own keys
                 var zip = users.Zip(users, tag);
-                Check(new ZipNodeConnectionQuery(users.Query, Page, 25, tag), zip, users, 2);
+                Check(new ZipNodeConnectionQuery(users.Query, s_page, 25, tag), zip, users, 2);
                 Assert.AreEqual(3, zip.Query.Nodes.ByKey.Count);
             }
         }

@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -29,7 +29,7 @@ namespace GraphlessDB.Verification.Tests
     {
         private const string Ours = "#_TxId = :_TxId_expected";
 
-        private static readonly ItemKey Key = ItemKey.Create(
+        private static readonly ItemKey s_key = ItemKey.Create(
             "items",
             ImmutableDictionary<string, AttributeValue>.Empty.Add("id", new AttributeValue("item")));
 
@@ -64,22 +64,22 @@ namespace GraphlessDB.Verification.Tests
             };
 
             var state = new ItemTransactionState(
-                Key,
+                s_key,
                 bool.Parse(row[2]),
                 transactionId,
                 null,
                 bool.Parse(row[5]),
                 bool.Parse(row[4]),
-                new LockedItemRequestAction(Key, 1, Enum.Parse<RequestAction>(row[0])));
+                new LockedItemRequestAction(s_key, 1, Enum.Parse<RequestAction>(row[0])));
 
             var image = bool.Parse(row[6])
-                ? new ItemRecord(Key, ImmutableDictionary<string, ImmutableAttributeValue>.Empty)
+                ? new ItemRecord(s_key, [])
                 : null;
 
             try
             {
                 return Describe((TransactWriteItem?)method.Invoke(
-                    null, [new TransactionId("us"), Key, state, bool.Parse(row[1]), image]));
+                    null, [new TransactionId("us"), s_key, state, bool.Parse(row[1]), image]));
             }
             catch (TargetInvocationException ex) when (ex.InnerException is NotSupportedException)
             {

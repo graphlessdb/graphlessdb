@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -86,7 +86,8 @@ namespace GraphlessDB.Verification.Tests
             {
                 Kind.DynamoDB => ["Other", "BeginPage", "Read", "Page", "BeginBatches", "Ask", "Got", "Removed", "GaveUp", "BeginWrite", "Commit", "Wrote", "Refused"],
                 Kind.IntegrityChecker => ["Other", "BeginPage", "Read", "Page", "BeginBatches", "Ask", "Removed", "GaveUp", "BeginClear", "Scan", "Cleared"],
-                _ => ["BeginPage", "Page", "BeginBatches", "Got", "Removed", "BeginWrite", "Wrote", "Refused"],
+                Kind.InMemory or Kind.InMemoryThatLags or Kind.FileBased => ["BeginPage", "Page", "BeginBatches", "Got", "Removed", "BeginWrite", "Wrote", "Refused"],
+                _ => throw new NotSupportedException(),
             });
         }
 
@@ -184,7 +185,10 @@ namespace GraphlessDB.Verification.Tests
         {
             public RDFTripleStoreOptions Value { get; } = new();
 
-            public RDFTripleStoreOptions Get(string? name) => Value;
+            public RDFTripleStoreOptions Get(string? name)
+            {
+                return Value;
+            }
         }
 
         private sealed class ConsumedCapacity : IRDFTripleStoreConsumedCapacity
@@ -193,7 +197,10 @@ namespace GraphlessDB.Verification.Tests
             {
             }
 
-            public RDFTripleStoreConsumedCapacity GetConsumedCapacity() => RDFTripleStoreConsumedCapacity.None();
+            public RDFTripleStoreConsumedCapacity GetConsumedCapacity()
+            {
+                return RDFTripleStoreConsumedCapacity.None();
+            }
 
             public void ResetConsumedCapacity()
             {
@@ -253,6 +260,8 @@ namespace GraphlessDB.Verification.Tests
                         data = new FileBasedRDFTripleStore(
                             options, Options.Create(new FileBasedRDFTripleStoreOptions { StoragePath = _directory }), new FileBasedRDFEventReader(options));
                         break;
+                    case Kind.InMemory:
+                    case Kind.InMemoryThatLags:
                     default:
                         data = new InMemoryRDFTripleStore(
                             options,
@@ -270,7 +279,10 @@ namespace GraphlessDB.Verification.Tests
             private bool HasRequests => _kind is Kind.DynamoDB or Kind.IntegrityChecker;
 
             // More than one batch of keys has in DynamoDB
-            public static int GetKeyCount(Kind kind) => kind is Kind.DynamoDB or Kind.IntegrityChecker ? 110 : 6;
+            public static int GetKeyCount(Kind kind)
+            {
+                return kind is Kind.DynamoDB or Kind.IntegrityChecker ? 110 : 6;
+            }
 
             public async Task RunAsync()
             {
@@ -294,11 +306,14 @@ namespace GraphlessDB.Verification.Tests
                 }
             }
 
-            public GraphSettings GetGraphSettings() => new(Table, "g", 1, "byPredicate", "byObject");
+            public GraphSettings GetGraphSettings()
+            {
+                return new(Table, "g", 1, "byPredicate", "byObject");
+            }
 
             public Task<GraphSchema> GetGraphSchemaAsync(CancellationToken cancellationToken)
             {
-                return Task.FromResult(new GraphSchema([], [], [], ImmutableDictionary<string, EdgeSchema>.Empty));
+                return Task.FromResult(new GraphSchema([], [], [], []));
             }
 
             private Task StoreCallAsync(IRDFTripleStore store, bool isFirst)
@@ -614,7 +629,7 @@ namespace GraphlessDB.Verification.Tests
                 var rest = keys.Except(rows.Select(r => r.Key)).ToList();
                 return new BatchGetItemResponse
                 {
-                    Responses = new() { [Table] = rows.Where(r => r.Value != Missing).Select(r => ToRow(r.Key, r.Value)).ToList() },
+                    Responses = new() { [Table] = [.. rows.Where(r => r.Value != Missing).Select(r => ToRow(r.Key, r.Value))] },
                     UnprocessedKeys = rest.Count == 0 ? [] : new()
                     {
                         [Table] = new KeysAndAttributes { ConsistentRead = asked.Value.ConsistentRead, Keys = rest.ConvertAll(k => _mapper.ToAttributeMap(ToKey(k))) }
@@ -697,9 +712,15 @@ namespace GraphlessDB.Verification.Tests
 #pragma warning restore CA5394
 
             // Items are in the same order by subject and then predicate, and by predicate alone
-            private static int ToSubjectNumber(int key) => key <= 3 ? 0 : 1;
+            private static int ToSubjectNumber(int key)
+            {
+                return key <= 3 ? 0 : 1;
+            }
 
-            private static string ToDigits(int key) => key.ToString("000", CultureInfo.InvariantCulture);
+            private static string ToDigits(int key)
+            {
+                return key.ToString("000", CultureInfo.InvariantCulture);
+            }
 
             private static string ToPredicatePrefix(string digits)
             {
@@ -747,11 +768,20 @@ namespace GraphlessDB.Verification.Tests
                 return row;
             }
 
-            private static string ToText(bool value) => value ? "TRUE" : "FALSE";
+            private static string ToText(bool value)
+            {
+                return value ? "TRUE" : "FALSE";
+            }
 
-            private static string ToSet(IEnumerable<int> values) => $"{{{string.Join(",", values)}}}";
+            private static string ToSet(IEnumerable<int> values)
+            {
+                return $"{{{string.Join(",", values)}}}";
+            }
 
-            private static string ToPairs(IEnumerable<(int Key, int Value)> items) => $"<<{string.Join(",", items.Select(i => $"<<{i.Key},{i.Value}>>"))}>>";
+            private static string ToPairs(IEnumerable<(int Key, int Value)> items)
+            {
+                return $"<<{string.Join(",", items.Select(i => $"<<{i.Key},{i.Value}>>"))}>>";
+            }
 
             private static string ToWrites(IEnumerable<(int Key, int Old, int New)> writes)
             {
@@ -792,7 +822,10 @@ namespace GraphlessDB.Verification.Tests
 
             public List<string> Lines { get; } = [];
 
-            public void Dispose() => _schemas.Dispose();
+            public void Dispose()
+            {
+                _schemas.Dispose();
+            }
 
             public async Task RunAsync()
             {

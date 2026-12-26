@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -76,7 +76,10 @@ namespace GraphlessDB.Verification.Tests
 
             public override long TimestampFrequency => 1000;
 
-            public override long GetTimestamp() => _now;
+            public override long GetTimestamp()
+            {
+                return _now;
+            }
 
             // A wait, which can be cancelled while it goes on or just as it ends
             public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
@@ -130,9 +133,15 @@ namespace GraphlessDB.Verification.Tests
                 });
             }
 
-            private void Add(string kind, string? fields = null) => Lines.Add(() => $"[by |-> 1, kind |-> \"{kind}\"{(fields == null ? "" : ", ")}{fields}]");
+            private void Add(string kind, string? fields = null)
+            {
+                Lines.Add(() => $"[by |-> 1, kind |-> \"{kind}\"{(fields == null ? "" : ", ")}{fields}]");
+            }
 
-            private static string ToText(bool value) => value ? "TRUE" : "FALSE";
+            private static string ToText(bool value)
+            {
+                return value ? "TRUE" : "FALSE";
+            }
 
             private void Cancel()
             {

@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -57,14 +57,9 @@ namespace GraphlessDB.Tests
             }
         }
 
-        private sealed class MockGraphDB : IGraphDB
+        private sealed class MockGraphDB(IGraphQueryExecutionService queryExecutionService) : IGraphDB
         {
-            public MockGraphDB(IGraphQueryExecutionService queryExecutionService)
-            {
-                QueryExecutionService = queryExecutionService;
-            }
-
-            public IGraphQueryExecutionService QueryExecutionService { get; }
+            public IGraphQueryExecutionService QueryExecutionService { get; } = queryExecutionService;
 
             public IGraphNodeFilterService NodeFilterService => throw new NotImplementedException();
 
@@ -78,20 +73,20 @@ namespace GraphlessDB.Tests
             var service = new MockGraphQueryExecutionService();
             var graphDB = new MockGraphDB(service);
             var operationCalled = false;
-            Func<Task> operation = () =>
+            Task Operation()
             {
                 operationCalled = true;
                 return Task.CompletedTask;
-            };
+            }
             var cancellationToken = CancellationToken.None;
 
             // Act
-            await graphDB.MutateAsync(operation, cancellationToken);
+            await graphDB.MutateAsync(Operation, cancellationToken);
 
             // Assert
             Assert.AreEqual(1, service.MutateAsyncCallCount);
             Assert.IsTrue(operationCalled);
-            Assert.AreEqual(operation, service.LastMutateOperation);
+            Assert.AreEqual(Operation, service.LastMutateOperation);
         }
 
         [TestMethod]

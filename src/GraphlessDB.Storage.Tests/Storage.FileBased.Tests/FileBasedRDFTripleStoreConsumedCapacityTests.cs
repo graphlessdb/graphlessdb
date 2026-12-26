@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -79,7 +79,7 @@ namespace GraphlessDB.Storage.FileBased.Tests
             var value = new RDFTripleStoreConsumedCapacity(1.0d, 1.0d, 1.0d);
 
             var tasks = new Task[100];
-            for (int i = 0; i < tasks.Length; i++)
+            for (var i = 0; i < tasks.Length; i++)
             {
                 tasks[i] = Task.Run(() => consumedCapacity.AddConsumedCapacity(value));
             }

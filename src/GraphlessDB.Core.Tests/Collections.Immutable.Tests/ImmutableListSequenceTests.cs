@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -7,7 +7,6 @@
  */
 
 using System.Collections.Immutable;
-using GraphlessDB.Collections.Immutable;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Collections.Immutable.Tests
@@ -137,7 +136,7 @@ namespace GraphlessDB.Collections.Immutable.Tests
         public void EqualsReturnsTrueForEmptySequences()
         {
             var empty1 = ImmutableListSequence<int>.Empty;
-            var empty2 = new ImmutableListSequence<int>(ImmutableList<int>.Empty);
+            var empty2 = new ImmutableListSequence<int>([]);
 
             Assert.IsTrue(empty1.Equals(empty2));
         }

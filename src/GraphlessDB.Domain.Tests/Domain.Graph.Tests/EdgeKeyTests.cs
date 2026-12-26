@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -144,7 +144,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         public void EqualsReturnsFalseWhenComparedWithNull()
         {
             var edgeKey = new EdgeKey("type1", "in1", "out1");
-            Assert.IsFalse(edgeKey.Equals((EdgeKey?)null));
+            Assert.IsFalse(edgeKey.Equals(null));
         }
 
         [TestMethod]
@@ -222,14 +222,14 @@ namespace GraphlessDB.Domain.Graph.Tests
         public void EqualityOperatorReturnsFalseWhenLeftNull()
         {
             EdgeKey? left = null;
-            EdgeKey? right = new EdgeKey("type1", "in1", "out1");
+            var right = new EdgeKey("type1", "in1", "out1");
             Assert.IsFalse(left == right);
         }
 
         [TestMethod]
         public void EqualityOperatorReturnsFalseWhenRightNull()
         {
-            EdgeKey? left = new EdgeKey("type1", "in1", "out1");
+            var left = new EdgeKey("type1", "in1", "out1");
             EdgeKey? right = null;
             Assert.IsFalse(left == right);
         }
@@ -266,14 +266,14 @@ namespace GraphlessDB.Domain.Graph.Tests
         public void InequalityOperatorReturnsTrueWhenLeftNull()
         {
             EdgeKey? left = null;
-            EdgeKey? right = new EdgeKey("type1", "in1", "out1");
+            var right = new EdgeKey("type1", "in1", "out1");
             Assert.IsTrue(left != right);
         }
 
         [TestMethod]
         public void InequalityOperatorReturnsTrueWhenRightNull()
         {
-            EdgeKey? left = new EdgeKey("type1", "in1", "out1");
+            var left = new EdgeKey("type1", "in1", "out1");
             EdgeKey? right = null;
             Assert.IsTrue(left != right);
         }

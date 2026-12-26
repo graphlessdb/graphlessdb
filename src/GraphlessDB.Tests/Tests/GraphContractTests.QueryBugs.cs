@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -26,15 +26,15 @@ namespace GraphlessDB.Tests
     /// </summary>
     public abstract partial class GraphContractTests
     {
-        private static readonly UserOrder ByUsername = new() { Username = OrderDirection.Asc };
-        private static readonly UserLikesUserEdgeOrder ByLikes = new() { LikesUsername = OrderDirection.Asc };
+        private static readonly UserOrder s_byUsername = new() { Username = OrderDirection.Asc };
+        private static readonly UserLikesUserEdgeOrder s_byLikes = new() { LikesUsername = OrderDirection.Asc };
 
         [TestMethod]
         public async Task Bug90EdgesAreFilteredByEveryKindOfFilter()
         {
             var services = await CreateLikesAsync("a>b a>ab a>c");
             Assert.AreEqual("a>ab,a>b", await ReadEdgesAsync(services, 5, g => FirstUser(g)
-                .InToEdges<UserLikesUserEdge, User>(c => c with { Order = ByLikes, Filter = new UserLikesUserEdgeFilter { LikesUsername = new StringFilter { Contains = "b" } } })));
+                .InToEdges<UserLikesUserEdge, User>(c => c with { Order = s_byLikes, Filter = new UserLikesUserEdgeFilter { LikesUsername = new StringFilter { Contains = "b" } } })));
             Assert.AreEqual("", await ReadEdgesAsync(services, 5, g => FirstUser(g)
                 .InToEdges<UserLikesUserEdge, User>(c => c with { Filter = new UserLikesUserEdgeFilter { LikedByUsername = new StringFilter { Eq = "c" } } })));
         }
@@ -43,7 +43,7 @@ namespace GraphlessDB.Tests
         public async Task Bug91LessThanMeansLessThan()
         {
             var services = await CreateLikesAsync("a b c");
-            Assert.AreEqual("a", await ReadUsersAsync(services, 5, g => g.Users(ByUsername, new UserFilter { Username = new StringFilter { Lt = "b" } })));
+            Assert.AreEqual("a", await ReadUsersAsync(services, 5, g => g.Users(s_byUsername, new UserFilter { Username = new StringFilter { Lt = "b" } })));
         }
 
         [TestMethod]
@@ -51,8 +51,8 @@ namespace GraphlessDB.Tests
         {
             // The first is U+FFEE and the second U+1F600, which .NET sorts the other way round
             var services = await CreateLikesAsync("\uffee \U0001F600");
-            Assert.AreEqual("\uffee,\U0001F600", await ReadUsersAsync(services, 5, g => g.Users(ByUsername)));
-            Assert.AreEqual("\U0001F600", await ReadUsersAsync(services, 5, g => g.Users(ByUsername, new UserFilter { Username = new StringFilter { Gt = "\uffee" } })));
+            Assert.AreEqual("\uffee,\U0001F600", await ReadUsersAsync(services, 5, g => g.Users(s_byUsername)));
+            Assert.AreEqual("\U0001F600", await ReadUsersAsync(services, 5, g => g.Users(s_byUsername, new UserFilter { Username = new StringFilter { Gt = "\uffee" } })));
         }
 
         [TestMethod]
@@ -61,11 +61,19 @@ namespace GraphlessDB.Tests
         public async Task Bug93WhereFinishes(int size)
         {
             var services = await CreateLikesAsync("a ab b ba c a>b a>c");
-            FluentNodeConnectionQuery<TestGraph, User> Containing(FluentGraphQuery<TestGraph> g, char text) => g
-                .Users(ByUsername)
+            FluentNodeConnectionQuery<TestGraph, User> Containing(FluentGraphQuery<TestGraph> g, char text)
+            {
+                return g
+                .Users(s_byUsername)
                 .Where(c => c.Item.Node.Username.Contains(text, StringComparison.Ordinal));
-            Task<User?> SingleAsync(char text) => RunQueryAsync(
-                services, g => Containing(g, text).SingleOrDefault().GetAsync(true, size, size, Timeout()));
+            }
+
+            Task<User?> SingleAsync(char text)
+            {
+                return RunQueryAsync(
+                            services, g => Containing(g, text).SingleOrDefault().GetAsync(true, size, size, Timeout()));
+            }
+
             Assert.AreEqual("c", (await SingleAsync('c'))?.Username);
             Assert.IsNull(await SingleAsync('z'));
             await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(() => SingleAsync('b'));
@@ -82,7 +90,7 @@ namespace GraphlessDB.Tests
         {
             var services = await CreateLikesAsync("a b c");
             var page = await RunQueryAsync(services, g => g
-                .Users(ByUsername)
+                .Users(s_byUsername)
                 .Where(c => c.Item.Node.Username == "a")
                 .GetAsync(true, ConnectionArguments.GetFirst(1), 1, 1, Timeout()));
             Assert.AreEqual("a", page.Edges.Single().Node.Username);
@@ -111,26 +119,34 @@ namespace GraphlessDB.Tests
         {
             var services = await CreateLikesAsync(graph);
             var filter = new UserLikesUserEdgeFilter { LikesUsername = new StringFilter { Contains = "b" } };
-            var getAsync = () => RunQueryAsync(services, g => FirstUser(g)
+            Task<UserLikesUserEdge?> GetAsync()
+            {
+                return RunQueryAsync(services, g => FirstUser(g)
                 .InToEdges<UserLikesUserEdge, User>(c => c with { Filter = filter })
                 .SingleOrDefault()
                 .GetAsync(c => c.WithConsistentRead(true).WithPreFilteredConnectionSize(1), Timeout()));
+            }
+
             if (count > 1)
             {
-                await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(getAsync);
+                await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(GetAsync);
                 return;
             }
 
-            Assert.AreEqual(count == 0 ? null : "b", (await getAsync())?.LikesUsername);
+            Assert.AreEqual(count == 0 ? null : "b", (await GetAsync())?.LikesUsername);
         }
 
         [TestMethod]
         public async Task Bug96NodesOfFilteredNodesEdgesArePaged()
         {
             var services = await CreateLikesAsync("a>c b>a b>c c>a c>b");
-            FluentEdgeConnectionQuery<TestGraph, UserLikesUserEdge, User, User> Edges(FluentGraphQuery<TestGraph> g) => g
-                .Users(ByUsername, new UserFilter { Username = new StringFilter { Ne = "b" } })
-                .InToEdges<UserLikesUserEdge, User>(c => c with { Order = ByLikes });
+            static FluentEdgeConnectionQuery<TestGraph, UserLikesUserEdge, User, User> Edges(FluentGraphQuery<TestGraph> g)
+            {
+                return g
+                .Users(s_byUsername, new UserFilter { Username = new StringFilter { Ne = "b" } })
+                .InToEdges<UserLikesUserEdge, User>(c => c with { Order = s_byLikes });
+            }
+
             Assert.AreEqual("a>c,c>a,c>b", await ReadEdgesAsync(services, 1, Edges));
             Assert.AreEqual("a>c,c>a,c>b", await ReadEdgesAsync(services, 2, Edges));
             Assert.AreEqual("c,a,b", await ReadUsersAsync(services, 1, g => Edges(g).OutFromEdges()));
@@ -140,9 +156,13 @@ namespace GraphlessDB.Tests
         public async Task Bug97BothEndsOfAnEdgeCanBeOnDifferentPages()
         {
             var services = await CreateLikesAsync("a>b a>c");
-            static FluentNodeConnectionQuery<TestGraph, User> Nodes(FluentGraphQuery<TestGraph> g) => FirstUser(g)
-                .InToEdges<UserLikesUserEdge, User>(c => c with { Order = ByLikes })
+            static FluentNodeConnectionQuery<TestGraph, User> Nodes(FluentGraphQuery<TestGraph> g)
+            {
+                return FirstUser(g)
+                .InToEdges<UserLikesUserEdge, User>(c => c with { Order = s_byLikes })
                 .InAndOutFromEdges();
+            }
+
             Assert.AreEqual("a,b,c", await ReadUsersAsync(services, 5, Nodes));
 
             // Each page only knows of the nodes on it, so the node that has both edges comes again
@@ -154,12 +174,12 @@ namespace GraphlessDB.Tests
         {
             var services = await CreateLikesAsync("a>b a>c");
             var page = await RunQueryAsync(services, g => FirstUser(g)
-                .InToEdges<UserLikesUserEdge, User>(c => c with { Order = ByLikes })
+                .InToEdges<UserLikesUserEdge, User>(c => c with { Order = s_byLikes })
                 .GetAsync(c => c.WithConnectionArguments(ConnectionArguments.GetFirst(1)).WithConsistentRead(true), Timeout()));
 
             // They were the cursor of the edge, once the nodes at both of its ends had been returned
             var next = await RunQueryAsync(services, g => FirstUser(g)
-                .InToEdges<UserLikesUserEdge, User>(c => c with { Order = ByLikes })
+                .InToEdges<UserLikesUserEdge, User>(c => c with { Order = s_byLikes })
                 .InAndOutFromEdges()
                 .GetAsync(true, ConnectionArguments.GetFirst(5, page.PageInfo.EndCursor), 5, 5, Timeout()));
             Assert.AreEqual("a,c", string.Join(",", next.Edges.Select(e => e.Node.Username)));
@@ -170,7 +190,7 @@ namespace GraphlessDB.Tests
         {
             var services = await CreateLikesAsync("a b c");
             var last = await RunQueryAsync(services, g => g
-                .Users(ByUsername)
+                .Users(s_byUsername)
                 .First()
                 .GetAsync(c => c.WithConnectionArguments(ConnectionArguments.GetLast(1)).WithConsistentRead(true), Timeout()));
             Assert.AreEqual("c", last.Username);
@@ -180,10 +200,10 @@ namespace GraphlessDB.Tests
         public async Task Bug98PagesCanBeReadBackward()
         {
             var services = await CreateLikesAsync("a b c");
-            var last = await RunQueryAsync(services, g => g.Users(ByUsername).GetAsync(true, ConnectionArguments.GetLast(2), 5, 5, Timeout()));
+            var last = await RunQueryAsync(services, g => g.Users(s_byUsername).GetAsync(true, ConnectionArguments.GetLast(2), 5, 5, Timeout()));
             Assert.AreEqual("c,b", string.Join(",", last.Edges.Select(e => e.Node.Username)));
             Assert.IsTrue(last.PageInfo.HasPreviousPage);
-            var first = await RunQueryAsync(services, g => g.Users(ByUsername).GetAsync(true, ConnectionArguments.GetLast(2, last.PageInfo.EndCursor), 5, 5, Timeout()));
+            var first = await RunQueryAsync(services, g => g.Users(s_byUsername).GetAsync(true, ConnectionArguments.GetLast(2, last.PageInfo.EndCursor), 5, 5, Timeout()));
             Assert.AreEqual("a", string.Join(",", first.Edges.Select(e => e.Node.Username)));
             Assert.IsFalse(first.PageInfo.HasPreviousPage);
         }
@@ -192,11 +212,15 @@ namespace GraphlessDB.Tests
         public async Task Bug99ZipCanHaveAnEmptySide()
         {
             var services = await CreateLikesAsync("a b c");
-            static FluentNodeConnectionQuery<TestGraph, User> None(FluentGraphQuery<TestGraph> g) => g.Users(ByUsername, new UserFilter { Username = new StringFilter { BeginsWith = "z" } });
+            static FluentNodeConnectionQuery<TestGraph, User> None(FluentGraphQuery<TestGraph> g)
+            {
+                return g.Users(s_byUsername, new UserFilter { Username = new StringFilter { BeginsWith = "z" } });
+            }
+
             foreach (var size in new[] { 1, 2, 5 })
             {
-                Assert.AreEqual("a,b,c", await ReadUsersAsync(services, size, g => g.Users(ByUsername).Zip(None(g))));
-                Assert.AreEqual("a,b,c", await ReadUsersAsync(services, size, g => None(g).Zip(g.Users(ByUsername))));
+                Assert.AreEqual("a,b,c", await ReadUsersAsync(services, size, g => g.Users(s_byUsername).Zip(None(g))));
+                Assert.AreEqual("a,b,c", await ReadUsersAsync(services, size, g => None(g).Zip(g.Users(s_byUsername))));
             }
         }
 
@@ -207,7 +231,7 @@ namespace GraphlessDB.Tests
             foreach (var preFilteredSize in new[] { 1, 2, 3 })
             {
                 var users = await RunQueryAsync(services, g => g
-                    .Users(ByUsername, new UserFilter { Username = new StringFilter { Ne = "c" } })
+                    .Users(s_byUsername, new UserFilter { Username = new StringFilter { Ne = "c" } })
                     .GetAsync(true, ConnectionArguments.GetFirst(2), 1, preFilteredSize, Timeout()));
                 Assert.AreEqual(2, users.Edges.Count);
                 Assert.IsFalse(users.PageInfo.HasNextPage, $"Read {preFilteredSize} at once");
@@ -215,7 +239,7 @@ namespace GraphlessDB.Tests
 
             // Both edges are to the same node, so there is nothing else
             var liked = await RunQueryAsync(services, g => g
-                .Users(ByUsername)
+                .Users(s_byUsername)
                 .InToEdges<UserLikesUserEdge, User>()
                 .OutFromEdges()
                 .GetAsync(true, ConnectionArguments.GetFirst(1), 1, 1, Timeout()));
@@ -238,7 +262,7 @@ namespace GraphlessDB.Tests
             var services = await CreateLikesAsync("a>b a>c");
             var (a, b) = (GlobalId.Get<User>("a"), GlobalId.Get<User>("b"));
             await DeleteRowAsync(services, a, $"{_graphName}#{HasInEdge.Name}#{nameof(User)}#{nameof(UserLikesUserEdge)}#{a}#{b}");
-            Assert.AreEqual("a>c", await ReadEdgesAsync(services, 5, g => FirstUser(g).InToEdges<UserLikesUserEdge, User>(c => c with { Order = ByLikes })));
+            Assert.AreEqual("a>c", await ReadEdgesAsync(services, 5, g => FirstUser(g).InToEdges<UserLikesUserEdge, User>(c => c with { Order = s_byLikes })));
         }
 
         [TestMethod]
@@ -281,7 +305,7 @@ namespace GraphlessDB.Tests
             _notQueryable.Add(nameof(UserLikesUserEdge.LikesUsername));
             var services = await CreateLikesAsync("a>b");
             await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(() =>
-                ReadEdgesAsync(services, 5, g => FirstUser(g).InToEdges<UserLikesUserEdge, User>(c => c with { Order = ByLikes })));
+                ReadEdgesAsync(services, 5, g => FirstUser(g).InToEdges<UserLikesUserEdge, User>(c => c with { Order = s_byLikes })));
         }
 
         [TestMethod]
@@ -324,7 +348,7 @@ namespace GraphlessDB.Tests
             var services = await CreateLikesAsync("a>b a>c d>a");
             Assert.AreEqual("a,b,c,d", await ReadUsersAsync(services, 5, g =>
             {
-                var users = g.Nodes<User>(c => c with { Order = ByUsername });
+                var users = g.Nodes<User>(c => c with { Order = s_byUsername });
                 return users.Zip(users);
             }));
             // The two take turns

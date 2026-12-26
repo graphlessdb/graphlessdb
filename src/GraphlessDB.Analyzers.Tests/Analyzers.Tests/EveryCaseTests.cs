@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -58,7 +58,10 @@ namespace GraphlessDB.Analyzers.Tests
             Assert.IsTrue(lists.Select(l => l.ToImmutableListSequence().GetHashCode()).Distinct().Count() > 25);
             Assert.IsTrue(lists.Select(l => new ImmutableDictionarySequence<int, string?>(ByPosition(l)).GetHashCode()).Distinct().Count() > 35);
 
-            static ImmutableDictionary<int, string?> ByPosition(ImmutableList<string?> list) => list.Select((item, i) => (item, i)).ToImmutableDictionary(e => e.i + 1, e => e.item);
+            static ImmutableDictionary<int, string?> ByPosition(ImmutableList<string?> list)
+            {
+                return list.Select((item, i) => (item, i)).ToImmutableDictionary(e => e.i + 1, e => e.item);
+            }
         }
 
         [TestMethod]

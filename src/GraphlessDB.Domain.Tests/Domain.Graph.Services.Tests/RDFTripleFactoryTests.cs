@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -20,26 +20,27 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         private const string TableName = "TestTable";
         private const string Partition = "0";
 
-        private sealed class MockGraphSettingsService : IGraphSettingsService
+        private sealed class MockGraphSettingsService(GraphSettings settings) : IGraphSettingsService
         {
-            private readonly GraphSettings _settings;
+            private readonly GraphSettings _settings = settings;
 
-            public MockGraphSettingsService(GraphSettings settings)
+            public GraphSettings GetGraphSettings()
             {
-                _settings = settings;
+                return _settings;
             }
-
-            public GraphSettings GetGraphSettings() => _settings;
         }
 
         private sealed class MockGraphPartitionService : IGraphPartitionService
         {
-            public string GetPartition(string id) => Partition;
+            public string GetPartition(string id)
+            {
+                return Partition;
+            }
         }
 
         private sealed class MockGraphEntityTypeService : IGraphEntityTypeService
         {
-            private readonly Dictionary<string, Type> _types = new Dictionary<string, Type>();
+            private readonly Dictionary<string, Type> _types = [];
 
             public void RegisterType<T>(string typeName)
             {
@@ -59,7 +60,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
 
         private sealed class MockGraphQueryablePropertyService : IGraphQueryablePropertyService
         {
-            private readonly HashSet<string> _queryableProperties = new HashSet<string>();
+            private readonly HashSet<string> _queryableProperties = [];
 
             public void RegisterQueryableProperty(string typeName, string propertyName)
             {

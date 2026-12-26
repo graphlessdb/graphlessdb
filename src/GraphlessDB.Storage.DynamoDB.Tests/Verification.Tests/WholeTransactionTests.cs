@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -26,7 +26,7 @@ namespace GraphlessDB.Verification.Tests
     /// </summary>
     public abstract class WholeTransactionTests
     {
-        private static readonly string[] ConditionValues = ["old", "x"];
+        private static readonly string[] s_conditionValues = ["old", "x"];
 
         public TestContext TestContext { get; set; } = null!;
 
@@ -251,9 +251,9 @@ namespace GraphlessDB.Verification.Tests
             foreach (var kind in new[] { "put", "update", "transact put", "transact update", "large check" })
             {
                 await AddItemsAsync();
-                var names = condition.Contains("#k") ? new Dictionary<string, string> { ["#k"] = "id" } : [];
+                var names = condition.Contains("#k", StringComparison.Ordinal) ? new Dictionary<string, string> { ["#k"] = "id" } : [];
                 var values = new Dictionary<string, AttributeValue>();
-                foreach (var value in ConditionValues.Where(v => condition.Contains(':' + v)))
+                foreach (var value in s_conditionValues.Where(v => condition.Contains(':' + v, StringComparison.Ordinal)))
                 {
                     values.Add(':' + value, new(value));
                 }
@@ -305,12 +305,12 @@ namespace GraphlessDB.Verification.Tests
             {
                 await AddItemsAsync();
                 var values = new Dictionary<string, AttributeValue>();
-                if (expression.Contains(":v"))
+                if (expression.Contains(":v", StringComparison.Ordinal))
                 {
                     values.Add(":v", new("new"));
                 }
 
-                if (expression.Contains(":n"))
+                if (expression.Contains(":n", StringComparison.Ordinal))
                 {
                     values.Add(":n", new() { N = "2" });
                 }

@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -13,7 +13,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using GraphlessDB.Domain.Graph;
 using GraphlessDB.Domain.Graph.Services;
-using GraphlessDB.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -554,7 +553,7 @@ namespace GraphlessDB.Query.Services.Tests
                 .ServiceProvider
                 .GetRequiredService<IGraphQueryExecutionService>();
 
-            cancellationTokenSource.Cancel();
+            await cancellationTokenSource.CancelAsync();
 
             // As .NET code expects, and with the token, so that a caller can tell that it was their own
             var tries = 0;

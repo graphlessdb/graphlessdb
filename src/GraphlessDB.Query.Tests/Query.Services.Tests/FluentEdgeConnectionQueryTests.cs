@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -301,8 +301,8 @@ namespace GraphlessDB.Query.Services.Tests
                 .GetAsync(true, cancellationToken);
 
             Assert.IsNotNull(edge);
-            Assert.AreEqual(user0LikesUser1.InId, edge!.InId);
-            Assert.AreEqual(user0LikesUser1.OutId, edge!.OutId);
+            Assert.AreEqual(user0LikesUser1.InId, edge.InId);
+            Assert.AreEqual(user0LikesUser1.OutId, edge.OutId);
         }
 
         [TestMethod]
@@ -333,8 +333,8 @@ namespace GraphlessDB.Query.Services.Tests
                 .GetAsync(true, cancellationToken);
 
             Assert.IsNotNull(edge);
-            Assert.AreEqual(user0LikesUser1.InId, edge!.InId);
-            Assert.AreEqual(user0LikesUser1.OutId, edge!.OutId);
+            Assert.AreEqual(user0LikesUser1.InId, edge.InId);
+            Assert.AreEqual(user0LikesUser1.OutId, edge.OutId);
         }
 
         [TestMethod]
@@ -429,8 +429,8 @@ namespace GraphlessDB.Query.Services.Tests
                 .GetAsync(true, cancellationToken);
 
             Assert.IsNotNull(edge);
-            Assert.AreEqual(user0LikesUser1.InId, edge!.InId);
-            Assert.AreEqual(user0LikesUser1.OutId, edge!.OutId);
+            Assert.AreEqual(user0LikesUser1.InId, edge.InId);
+            Assert.AreEqual(user0LikesUser1.OutId, edge.OutId);
         }
 
         [TestMethod]
@@ -461,8 +461,8 @@ namespace GraphlessDB.Query.Services.Tests
                 .GetAsync(true, cancellationToken);
 
             Assert.IsNotNull(edge);
-            Assert.AreEqual(user0LikesUser1.InId, edge!.InId);
-            Assert.AreEqual(user0LikesUser1.OutId, edge!.OutId);
+            Assert.AreEqual(user0LikesUser1.InId, edge.InId);
+            Assert.AreEqual(user0LikesUser1.OutId, edge.OutId);
         }
 
         [TestMethod]

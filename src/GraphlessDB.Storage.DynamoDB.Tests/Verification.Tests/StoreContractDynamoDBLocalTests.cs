@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -32,7 +32,7 @@ namespace GraphlessDB.Verification.Tests
     [TestClass]
     public sealed class StoreContractDynamoDBLocalTests : StoreContractTests, IDisposable
     {
-        private static AmazonDynamoDBClient? _client;
+        private static AmazonDynamoDBClient? s_client;
 
         private readonly ServiceProvider? _provider;
         private readonly IServiceScope? _scope;
@@ -40,7 +40,7 @@ namespace GraphlessDB.Verification.Tests
 
         public StoreContractDynamoDBLocalTests()
         {
-            if (_client == null)
+            if (s_client == null)
             {
                 return;
             }
@@ -48,7 +48,7 @@ namespace GraphlessDB.Verification.Tests
             _provider = new ServiceCollection()
                 .AddOptions()
                 .AddDynamoDBTransactionsWithDefaultStorage()
-                .AddSingleton<IAmazonDynamoDB>(_client)
+                .AddSingleton<IAmazonDynamoDB>(s_client)
                 .BuildServiceProvider();
             _scope = _provider.CreateScope();
             _store = new AmazonDynamoDBRDFTripleStore(
@@ -62,29 +62,29 @@ namespace GraphlessDB.Verification.Tests
         private protected override IRDFTripleStore Store => _store!;
 
         [ClassInitialize]
-        public static async Task ClassInitializeAsync(TestContext context)
+        public static async Task ClassInitializeAsync(TestContext _)
         {
-            _client = DynamoDBLocalGraphTable.TryCreateClient();
-            if (_client != null)
+            s_client = DynamoDBLocalGraphTable.TryCreateClient();
+            if (s_client != null)
             {
-                await DynamoDBLocalGraphTable.CreateAsync(_client, Table);
+                await DynamoDBLocalGraphTable.CreateAsync(s_client, Table);
             }
         }
 
         [ClassCleanup]
         public static async Task ClassCleanupAsync()
         {
-            if (_client != null)
+            if (s_client != null)
             {
-                await _client.DeleteTableAsync(Table);
-                _client.Dispose();
+                await s_client.DeleteTableAsync(Table);
+                s_client.Dispose();
             }
         }
 
         [TestInitialize]
         public void TestInitialize()
         {
-            if (_client == null)
+            if (s_client == null)
             {
                 Assert.Inconclusive(DynamoDBLocalGraphTable.SkipReason);
             }
@@ -119,7 +119,7 @@ namespace GraphlessDB.Verification.Tests
                     item.Add("Object", new("value"));
                 }
 
-                await _client!.PutItemAsync(new PutItemRequest { TableName = Table, Item = item });
+                await s_client!.PutItemAsync(new PutItemRequest { TableName = Table, Item = item });
             }
 
             var pages = new List<string>();

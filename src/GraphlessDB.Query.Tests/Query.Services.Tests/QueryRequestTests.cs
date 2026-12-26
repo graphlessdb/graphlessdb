@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -8,7 +8,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Reflection;
@@ -110,11 +109,23 @@ namespace GraphlessDB.Query.Services.Tests
 
         private string Describe(string method, object request)
         {
-            static string Consistent(bool value) => value ? " consistent" : string.Empty;
-            string Page(ConnectionArguments page) => page.First != null
-                ? $"first {page.First}{(page.After == null ? "" : $" after {Describe(page.After)}")}"
-                : $"last {page.Last}{(page.Before == null ? "" : $" before {Describe(page.Before)}")}";
-            static string Direction(bool isDescending) => isDescending ? "down" : "up";
+            static string Consistent(bool value)
+            {
+                return value ? " consistent" : string.Empty;
+            }
+
+            string Page(ConnectionArguments page)
+            {
+                return page.First != null
+                            ? $"first {page.First}{(page.After == null ? "" : $" after {Describe(page.After)}")}"
+                            : $"last {page.Last}{(page.Before == null ? "" : $" before {Describe(page.Before)}")}";
+            }
+
+            static string Direction(bool isDescending)
+            {
+                return isDescending ? "down" : "up";
+            }
+
             return request switch
             {
                 TryGetNodesRequest r => $"nodes {string.Join(",", r.Ids.Select(Name))}{Consistent(r.ConsistentRead)}",
@@ -134,7 +145,10 @@ namespace GraphlessDB.Query.Services.Tests
             };
         }
 
-        private string Describe(string cursor) => Describe(_cursors.Deserialize(cursor));
+        private string Describe(string cursor)
+        {
+            return Describe(_cursors.Deserialize(cursor));
+        }
 
         private static string Describe(Cursor cursor)
         {
@@ -154,7 +168,10 @@ namespace GraphlessDB.Query.Services.Tests
             return children.IsEmpty ? text : $"{text}({string.Join(" ", children.Select(Describe))})";
         }
 
-        private static string Name(string id) => GlobalId.Parse(id).Id;
+        private static string Name(string id)
+        {
+            return GlobalId.Parse(id).Id;
+        }
 
         private static User NewUser(string id, string? name = null)
         {
@@ -224,9 +241,15 @@ namespace GraphlessDB.Query.Services.Tests
             return q => q.WithConnectionArguments(page).WithIntermediateConnectionSize(others).WithPreFilteredConnectionSize(filtered);
         }
 
-        private static ConnectionArguments First(int count, string? after = null) => ConnectionArguments.GetFirst(count, after);
+        private static ConnectionArguments First(int count, string? after = null)
+        {
+            return ConnectionArguments.GetFirst(count, after);
+        }
 
-        private static ConnectionArguments Last(int count, string? before = null) => ConnectionArguments.GetLast(count, before);
+        private static ConnectionArguments Last(int count, string? before = null)
+        {
+            return ConnectionArguments.GetLast(count, before);
+        }
 
 #pragma warning disable CA1852 // DispatchProxy makes a subclass at run time
         private class Proxy : DispatchProxy
@@ -234,7 +257,10 @@ namespace GraphlessDB.Query.Services.Tests
         {
             public Func<MethodInfo, object?[], object?> OnCall { get; set; } = (_, _) => null;
 
-            protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => OnCall(targetMethod!, args!);
+            protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+            {
+                return OnCall(targetMethod!, args!);
+            }
         }
     }
 }

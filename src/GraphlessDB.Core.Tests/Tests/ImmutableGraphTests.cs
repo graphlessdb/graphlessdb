@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -6,6 +6,7 @@
  *
  */
 
+using System;
 using System.Collections.Immutable;
 using GraphlessDB.Collections;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -23,10 +24,10 @@ namespace GraphlessDB.Tests
 
             var result = ImmutableGraph.Create(
                 nodes,
-                n => n.GetHashCode(),
+                n => n.GetHashCode(StringComparison.Ordinal),
                 edges,
-                e => e.GetHashCode(),
-                e => e.GetHashCode());
+                e => e.GetHashCode(StringComparison.Ordinal),
+                e => e.GetHashCode(StringComparison.Ordinal));
 
             Assert.IsNotNull(result);
             Assert.IsNotNull(result.Nodes);
@@ -42,16 +43,16 @@ namespace GraphlessDB.Tests
 
             var result = ImmutableGraph.Create(
                 nodes,
-                n => n.GetHashCode(),
+                n => n.GetHashCode(StringComparison.Ordinal),
                 edges,
-                e => e.GetHashCode(),
-                e => e.GetHashCode());
+                e => e.GetHashCode(StringComparison.Ordinal),
+                e => e.GetHashCode(StringComparison.Ordinal));
 
             Assert.IsNotNull(result);
             Assert.AreEqual(3, result.Nodes.ByKey.Count);
-            Assert.IsTrue(result.Nodes.ByKey.ContainsKey("Node1".GetHashCode()));
-            Assert.IsTrue(result.Nodes.ByKey.ContainsKey("Node2".GetHashCode()));
-            Assert.IsTrue(result.Nodes.ByKey.ContainsKey("Node3".GetHashCode()));
+            Assert.IsTrue(result.Nodes.ByKey.ContainsKey("Node1".GetHashCode(StringComparison.Ordinal)));
+            Assert.IsTrue(result.Nodes.ByKey.ContainsKey("Node2".GetHashCode(StringComparison.Ordinal)));
+            Assert.IsTrue(result.Nodes.ByKey.ContainsKey("Node3".GetHashCode(StringComparison.Ordinal)));
         }
 
         [TestMethod]

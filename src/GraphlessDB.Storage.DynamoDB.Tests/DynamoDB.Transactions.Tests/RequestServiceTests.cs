@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -183,10 +183,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var service = CreateService();
             var request = new TransactGetItemsRequest
             {
-                TransactItems = new List<TransactGetItem>
-                {
-                    new TransactGetItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Get = new Get
                         {
                             TableName = "Table1",
@@ -200,8 +199,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             }
                         }
                     },
-                    new TransactGetItem
-                    {
+                    new() {
                         Get = new Get
                         {
                             TableName = "Table2",
@@ -209,10 +207,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             {
                                 { "Id", AttributeValueFactory.CreateS("id2") }
                             },
-                            ExpressionAttributeNames = new Dictionary<string, string>()
+                            ExpressionAttributeNames = []
                         }
                     }
-                }
+                ]
             };
 
             var result = await service.GetItemRequestDetailsAsync(request, CancellationToken.None);
@@ -245,10 +243,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var service = CreateService(mockKeyService);
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Put = new Put
                         {
                             TableName = "TestTable",
@@ -268,7 +265,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             }
                         }
                     }
-                }
+                ]
             };
 
             var result = await service.GetItemRequestDetailsAsync(request, CancellationToken.None);
@@ -288,10 +285,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var service = CreateService();
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Update = new Update
                         {
                             TableName = "TestTable",
@@ -311,7 +307,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             }
                         }
                     }
-                }
+                ]
             };
 
             var result = await service.GetItemRequestDetailsAsync(request, CancellationToken.None);
@@ -331,10 +327,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var service = CreateService();
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Delete = new Delete
                         {
                             TableName = "TestTable",
@@ -353,7 +348,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             }
                         }
                     }
-                }
+                ]
             };
 
             var result = await service.GetItemRequestDetailsAsync(request, CancellationToken.None);
@@ -373,10 +368,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var service = CreateService();
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         ConditionCheck = new ConditionCheck
                         {
                             TableName = "TestTable",
@@ -395,7 +389,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             }
                         }
                     }
-                }
+                ]
             };
 
             var result = await service.GetItemRequestDetailsAsync(request, CancellationToken.None);
@@ -428,8 +422,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 TransactionState.Active,
                 1,
                 DateTime.UtcNow,
-                ImmutableList<RequestRecord>.Empty.Add(
-                    new RequestRecord(
+                [new RequestRecord(
                         1,
                         new GetItemRequest
                         {
@@ -443,7 +436,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         null,
                         null,
                         null,
-                        null)));
+                        null)]);
 
             var result = await service.GetItemRequestActionsAsync(transaction, CancellationToken.None);
 
@@ -476,38 +469,39 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 TransactionState.Active,
                 1,
                 DateTime.UtcNow,
-                ImmutableList<RequestRecord>.Empty
-                    .Add(new RequestRecord(
-                        1,
-                        new GetItemRequest
-                        {
-                            TableName = "Table1",
-                            Key = new Dictionary<string, AttributeValue>
-                            {
-                                { "Id", AttributeValueFactory.CreateS("id1") }
-                            }
-                        },
-                        null,
-                        null,
-                        null,
-                        null,
-                        null))
-                    .Add(new RequestRecord(
-                        2,
-                        null,
-                        new PutItemRequest
-                        {
-                            TableName = "Table2",
-                            Item = new Dictionary<string, AttributeValue>
-                            {
-                                { "Id", AttributeValueFactory.CreateS("id2") },
-                                { "Data", AttributeValueFactory.CreateS("data2") }
-                            }
-                        },
-                        null,
-                        null,
-                        null,
-                        null)));
+                [
+                    new RequestRecord(
+                                1,
+                                new GetItemRequest
+                                {
+                                    TableName = "Table1",
+                                    Key = new Dictionary<string, AttributeValue>
+                                    {
+                                        { "Id", AttributeValueFactory.CreateS("id1") }
+                                    }
+                                },
+                                null,
+                                null,
+                                null,
+                                null,
+                                null),
+                    new RequestRecord(
+                                2,
+                                null,
+                                new PutItemRequest
+                                {
+                                    TableName = "Table2",
+                                    Item = new Dictionary<string, AttributeValue>
+                                    {
+                                        { "Id", AttributeValueFactory.CreateS("id2") },
+                                        { "Data", AttributeValueFactory.CreateS("data2") }
+                                    }
+                                },
+                                null,
+                                null,
+                                null,
+                                null),
+                ]);
 
             var result = await service.GetItemRequestActionsAsync(transaction, CancellationToken.None);
 
@@ -535,37 +529,38 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 TransactionState.Active,
                 1,
                 DateTime.UtcNow,
-                ImmutableList<RequestRecord>.Empty
-                    .Add(new RequestRecord(
-                        1,
-                        new GetItemRequest
-                        {
-                            TableName = "TestTable",
-                            Key = new Dictionary<string, AttributeValue>
-                            {
-                                { "Id", AttributeValueFactory.CreateS("test-id") }
-                            }
-                        },
-                        null,
-                        null,
-                        null,
-                        null,
-                        null))
-                    .Add(new RequestRecord(
-                        2,
-                        new GetItemRequest
-                        {
-                            TableName = "TestTable",
-                            Key = new Dictionary<string, AttributeValue>
-                            {
-                                { "Id", AttributeValueFactory.CreateS("test-id") }
-                            }
-                        },
-                        null,
-                        null,
-                        null,
-                        null,
-                        null)));
+                [
+                    new RequestRecord(
+                                1,
+                                new GetItemRequest
+                                {
+                                    TableName = "TestTable",
+                                    Key = new Dictionary<string, AttributeValue>
+                                    {
+                                        { "Id", AttributeValueFactory.CreateS("test-id") }
+                                    }
+                                },
+                                null,
+                                null,
+                                null,
+                                null,
+                                null),
+                    new RequestRecord(
+                                2,
+                                new GetItemRequest
+                                {
+                                    TableName = "TestTable",
+                                    Key = new Dictionary<string, AttributeValue>
+                                    {
+                                        { "Id", AttributeValueFactory.CreateS("test-id") }
+                                    }
+                                },
+                                null,
+                                null,
+                                null,
+                                null,
+                                null),
+                ]);
 
             var result = await service.GetItemRequestActionsAsync(transaction, CancellationToken.None);
 
@@ -592,38 +587,39 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 TransactionState.Active,
                 1,
                 DateTime.UtcNow,
-                ImmutableList<RequestRecord>.Empty
-                    .Add(new RequestRecord(
-                        1,
-                        new GetItemRequest
-                        {
-                            TableName = "TestTable",
-                            Key = new Dictionary<string, AttributeValue>
-                            {
-                                { "Id", AttributeValueFactory.CreateS("test-id") }
-                            }
-                        },
-                        null,
-                        null,
-                        null,
-                        null,
-                        null))
-                    .Add(new RequestRecord(
-                        2,
-                        null,
-                        new PutItemRequest
-                        {
-                            TableName = "TestTable",
-                            Item = new Dictionary<string, AttributeValue>
-                            {
-                                { "Id", AttributeValueFactory.CreateS("test-id") },
-                                { "Data", AttributeValueFactory.CreateS("new-data") }
-                            }
-                        },
-                        null,
-                        null,
-                        null,
-                        null)));
+                [
+                    new RequestRecord(
+                                1,
+                                new GetItemRequest
+                                {
+                                    TableName = "TestTable",
+                                    Key = new Dictionary<string, AttributeValue>
+                                    {
+                                        { "Id", AttributeValueFactory.CreateS("test-id") }
+                                    }
+                                },
+                                null,
+                                null,
+                                null,
+                                null,
+                                null),
+                    new RequestRecord(
+                                2,
+                                null,
+                                new PutItemRequest
+                                {
+                                    TableName = "TestTable",
+                                    Item = new Dictionary<string, AttributeValue>
+                                    {
+                                        { "Id", AttributeValueFactory.CreateS("test-id") },
+                                        { "Data", AttributeValueFactory.CreateS("new-data") }
+                                    }
+                                },
+                                null,
+                                null,
+                                null,
+                                null),
+                ]);
 
             var result = await service.GetItemRequestActionsAsync(transaction, CancellationToken.None);
 
@@ -650,39 +646,40 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 TransactionState.Active,
                 1,
                 DateTime.UtcNow,
-                ImmutableList<RequestRecord>.Empty
-                    .Add(new RequestRecord(
-                        1,
-                        null,
-                        new PutItemRequest
-                        {
-                            TableName = "TestTable",
-                            Item = new Dictionary<string, AttributeValue>
-                            {
-                                { "Id", AttributeValueFactory.CreateS("test-id") },
-                                { "Data", AttributeValueFactory.CreateS("data1") }
-                            }
-                        },
-                        null,
-                        null,
-                        null,
-                        null))
-                    .Add(new RequestRecord(
-                        2,
-                        null,
-                        null,
-                        new UpdateItemRequest
-                        {
-                            TableName = "TestTable",
-                            Key = new Dictionary<string, AttributeValue>
-                            {
-                                { "Id", AttributeValueFactory.CreateS("test-id") }
-                            },
-                            UpdateExpression = "SET #data = :val"
-                        },
-                        null,
-                        null,
-                        null)));
+                [
+                    new RequestRecord(
+                                1,
+                                null,
+                                new PutItemRequest
+                                {
+                                    TableName = "TestTable",
+                                    Item = new Dictionary<string, AttributeValue>
+                                    {
+                                        { "Id", AttributeValueFactory.CreateS("test-id") },
+                                        { "Data", AttributeValueFactory.CreateS("data1") }
+                                    }
+                                },
+                                null,
+                                null,
+                                null,
+                                null),
+                    new RequestRecord(
+                                2,
+                                null,
+                                null,
+                                new UpdateItemRequest
+                                {
+                                    TableName = "TestTable",
+                                    Key = new Dictionary<string, AttributeValue>
+                                    {
+                                        { "Id", AttributeValueFactory.CreateS("test-id") }
+                                    },
+                                    UpdateExpression = "SET #data = :val"
+                                },
+                                null,
+                                null,
+                                null),
+                ]);
 
             await Assert.ThrowsExceptionAsync<InvalidOperationException>(
                 async () => await service.GetItemRequestActionsAsync(transaction, CancellationToken.None));
@@ -697,7 +694,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 TransactionState.Active,
                 1,
                 DateTime.UtcNow,
-                ImmutableList<RequestRecord>.Empty);
+                []);
 
             var result = await service.GetItemRequestActionsAsync(transaction, CancellationToken.None);
 
@@ -710,10 +707,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var service = CreateService();
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem()
-                }
+                TransactItems =
+                [
+                    new()
+                ]
             };
 
             await Assert.ThrowsExceptionAsync<NotSupportedException>(
@@ -730,7 +727,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var emptyItem = new TransactWriteItem();
             Assert.ThrowsException<System.Reflection.TargetInvocationException>(() =>
             {
-                method.Invoke(null, new object[] { emptyItem });
+                method.Invoke(null, [emptyItem]);
             });
         }
 
@@ -744,7 +741,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var emptyItem = new TransactWriteItem();
             Assert.ThrowsException<System.Reflection.TargetInvocationException>(() =>
             {
-                method.Invoke(null, new object[] { emptyItem });
+                method.Invoke(null, [emptyItem]);
             });
         }
 
@@ -758,7 +755,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var emptyItem = new TransactWriteItem();
             Assert.ThrowsException<System.Reflection.TargetInvocationException>(() =>
             {
-                method.Invoke(null, new object[] { emptyItem });
+                method.Invoke(null, [emptyItem]);
             });
         }
 
@@ -772,7 +769,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var emptyItem = new TransactWriteItem();
             Assert.ThrowsException<System.Reflection.TargetInvocationException>(() =>
             {
-                method.Invoke(null, new object[] { emptyItem });
+                method.Invoke(null, [emptyItem]);
             });
         }
     }

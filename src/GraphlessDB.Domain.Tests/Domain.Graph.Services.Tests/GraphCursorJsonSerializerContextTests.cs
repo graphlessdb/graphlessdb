@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -7,10 +7,8 @@
  */
 
 using System;
-using System.Collections.Immutable;
 using System.Linq;
 using System.Text.Json;
-using System.Text.Json.Serialization.Metadata;
 using GraphlessDB.Collections;
 using GraphlessDB.Domain.Graph;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -94,7 +92,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         [TestMethod]
         public void CanAccessCursorNodeTypeInfo()
         {
-            JsonTypeInfo<CursorNode> typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
+            var typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
             Assert.IsNotNull(typeInfo);
         }
 
@@ -119,7 +117,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         [TestMethod]
         public void CanSerializeCursorNodeWithHasType()
         {
-            var hasTypeCursor = new HasTypeCursor("subject", "partition", ImmutableList<HasTypeCursorQueryCursor>.Empty);
+            var hasTypeCursor = new HasTypeCursor("subject", "partition", []);
             var node = new CursorNode(hasTypeCursor, null, null, null, null, null, null, null);
             var json = JsonSerializer.Serialize(node, GraphCursorJsonSerializerContext.Default.CursorNode);
             Assert.IsNotNull(json);
@@ -128,7 +126,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         [TestMethod]
         public void CanDeserializeCursorNodeWithHasType()
         {
-            var hasTypeCursor = new HasTypeCursor("subject", "partition", ImmutableList<HasTypeCursorQueryCursor>.Empty);
+            var hasTypeCursor = new HasTypeCursor("subject", "partition", []);
             var node = new CursorNode(hasTypeCursor, null, null, null, null, null, null, null);
             var json = JsonSerializer.Serialize(node, GraphCursorJsonSerializerContext.Default.CursorNode);
             var deserialized = JsonSerializer.Deserialize(json, GraphCursorJsonSerializerContext.Default.CursorNode);
@@ -139,7 +137,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         [TestMethod]
         public void CanSerializeCursorNodeWithHasProp()
         {
-            var hasPropCursor = new HasPropCursor("subject", "propValue", "partition", ImmutableList<HasPropCursorQueryCursor>.Empty);
+            var hasPropCursor = new HasPropCursor("subject", "propValue", "partition", []);
             var node = new CursorNode(null, hasPropCursor, null, null, null, null, null, null);
             var json = JsonSerializer.Serialize(node, GraphCursorJsonSerializerContext.Default.CursorNode);
             Assert.IsNotNull(json);
@@ -148,7 +146,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         [TestMethod]
         public void CanDeserializeCursorNodeWithHasProp()
         {
-            var hasPropCursor = new HasPropCursor("subject", "propValue", "partition", ImmutableList<HasPropCursorQueryCursor>.Empty);
+            var hasPropCursor = new HasPropCursor("subject", "propValue", "partition", []);
             var node = new CursorNode(null, hasPropCursor, null, null, null, null, null, null);
             var json = JsonSerializer.Serialize(node, GraphCursorJsonSerializerContext.Default.CursorNode);
             var deserialized = JsonSerializer.Deserialize(json, GraphCursorJsonSerializerContext.Default.CursorNode);
@@ -275,8 +273,8 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         [TestMethod]
         public void SerializeHandlesComplexCursorNode()
         {
-            var hasTypeCursor = new HasTypeCursor("subject1", "partition1", ImmutableList<HasTypeCursorQueryCursor>.Empty);
-            var hasPropCursor = new HasPropCursor("subject2", "propValue2", "partition2", ImmutableList<HasPropCursorQueryCursor>.Empty);
+            var hasTypeCursor = new HasTypeCursor("subject1", "partition1", []);
+            var hasPropCursor = new HasPropCursor("subject2", "propValue2", "partition2", []);
             var node = new CursorNode(hasTypeCursor, hasPropCursor, null, null, null, null, null, null);
             var json = JsonSerializer.Serialize(node, GraphCursorJsonSerializerContext.Default.CursorNode);
             var deserialized = JsonSerializer.Deserialize(json, GraphCursorJsonSerializerContext.Default.CursorNode);
@@ -287,8 +285,8 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         [TestMethod]
         public void SerializeHandlesAllCursorTypes()
         {
-            var hasTypeCursor = new HasTypeCursor("s1", "p1", ImmutableList<HasTypeCursorQueryCursor>.Empty);
-            var hasPropCursor = new HasPropCursor("s2", "v2", "p2", ImmutableList<HasPropCursorQueryCursor>.Empty);
+            var hasTypeCursor = new HasTypeCursor("s1", "p1", []);
+            var hasPropCursor = new HasPropCursor("s2", "v2", "p2", []);
             var hasInEdgeCursor = new HasInEdgeCursor("s3", "e3", "n3");
             var hasInEdgePropCursor = new HasInEdgePropCursor("s4", "e4", "n4", "v4");
             var hasOutEdgeCursor = new HasOutEdgeCursor("s5", "e5", "n5");
@@ -385,7 +383,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         [TestMethod]
         public void CanAccessCursorNodePropertyMetadata()
         {
-            JsonTypeInfo<CursorNode> typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
+            var typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
             Assert.IsNotNull(typeInfo);
             Assert.IsNotNull(typeInfo.Properties);
             Assert.IsTrue(typeInfo.Properties.Count > 0);
@@ -394,7 +392,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         [TestMethod]
         public void CursorNodePropertiesHaveCorrectNames()
         {
-            JsonTypeInfo<CursorNode> typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
+            var typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
             var propertyNames = typeInfo.Properties.Select(p => p.Name).ToList();
 
             Assert.IsTrue(propertyNames.Contains("hasType"));
@@ -411,7 +409,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         public void CursorNodePropertyGettersWork()
         {
             var node = new CursorNode(null, null, null, null, null, null, new IndexedCursor(5), null);
-            JsonTypeInfo<CursorNode> typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
+            var typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
 
             var indexedProp = typeInfo.Properties.FirstOrDefault(p => p.Name == "indexed");
             Assert.IsNotNull(indexedProp);
@@ -475,8 +473,8 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         private static void AssertCursorNodePropertySetterSetsValue(string propertyName)
         {
             var source = new CursorNode(
-                new HasTypeCursor("subject", "partition", ImmutableList<HasTypeCursorQueryCursor>.Empty),
-                new HasPropCursor("subject", "propValue", "partition", ImmutableList<HasPropCursorQueryCursor>.Empty),
+                new HasTypeCursor("subject", "partition", []),
+                new HasPropCursor("subject", "propValue", "partition", []),
                 new HasInEdgeCursor("subject", "edgeTypeName", "nodeOutId"),
                 new HasInEdgePropCursor("subject", "edgeTypeName", "nodeOutId", "propValue"),
                 new HasOutEdgeCursor("subject", "edgeTypeName", "nodeInId"),
@@ -499,7 +497,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         [TestMethod]
         public void CursorNodePropertiesHaveAttributeProvider()
         {
-            JsonTypeInfo<CursorNode> typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
+            var typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
 
             foreach (var prop in typeInfo.Properties)
             {
@@ -515,7 +513,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         [TestMethod]
         public void CanAccessCursorTypeInfo()
         {
-            JsonTypeInfo<Cursor> typeInfo = GraphCursorJsonSerializerContext.Default.Cursor;
+            var typeInfo = GraphCursorJsonSerializerContext.Default.Cursor;
             Assert.IsNotNull(typeInfo);
             Assert.IsNotNull(typeInfo.Properties);
         }
@@ -523,7 +521,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         [TestMethod]
         public void CursorPropertiesHaveCorrectNames()
         {
-            JsonTypeInfo<Cursor> typeInfo = GraphCursorJsonSerializerContext.Default.Cursor;
+            var typeInfo = GraphCursorJsonSerializerContext.Default.Cursor;
             var propertyNames = typeInfo.Properties.Select(p => p.Name).ToList();
 
             Assert.IsTrue(propertyNames.Count > 0);
@@ -533,7 +531,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         public void CursorPropertySettersThrowForInitOnlyProperties()
         {
             var cursor = new Cursor(ImmutableTree<string, CursorNode>.Empty);
-            JsonTypeInfo<Cursor> typeInfo = GraphCursorJsonSerializerContext.Default.Cursor;
+            var typeInfo = GraphCursorJsonSerializerContext.Default.Cursor;
 
             foreach (var prop in typeInfo.Properties)
             {
@@ -573,7 +571,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         [TestMethod]
         public void CursorNodeTypeInfoHasOriginatingResolver()
         {
-            JsonTypeInfo<CursorNode> typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
+            var typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
             Assert.IsNotNull(typeInfo);
             Assert.IsNotNull(typeInfo.OriginatingResolver);
         }
@@ -581,7 +579,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         [TestMethod]
         public void CanAccessConstructorAttributeProviderForCursorNode()
         {
-            JsonTypeInfo<CursorNode> typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
+            var typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
             Assert.IsNotNull(typeInfo);
 
             // Access properties which may trigger attribute providers
@@ -616,7 +614,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         [TestMethod]
         public void AllCursorNodePropertiesHaveAttributeProviders()
         {
-            JsonTypeInfo<CursorNode> typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
+            var typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
 
             var hasTypeProperty = typeInfo.Properties.FirstOrDefault(p => p.Name == "hasType");
             _ = hasTypeProperty?.AttributeProvider;
@@ -648,8 +646,8 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         [TestMethod]
         public void CursorNodePropertyGettersReturnCorrectValues()
         {
-            var hasTypeCursor = new HasTypeCursor("subject", "partition", ImmutableList<HasTypeCursorQueryCursor>.Empty);
-            var hasPropCursor = new HasPropCursor("subject2", "value", "partition2", ImmutableList<HasPropCursorQueryCursor>.Empty);
+            var hasTypeCursor = new HasTypeCursor("subject", "partition", []);
+            var hasPropCursor = new HasPropCursor("subject2", "value", "partition2", []);
             var hasInEdgeCursor = new HasInEdgeCursor("subject3", "edgeType", "nodeOut");
             var hasInEdgePropCursor = new HasInEdgePropCursor("subject4", "edgeType2", "nodeOut2", "propValue");
             var hasOutEdgeCursor = new HasOutEdgeCursor("subject5", "edgeType3", "nodeIn");
@@ -658,14 +656,14 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
             var endOfData = "endMarker";
 
             var node = new CursorNode(hasTypeCursor, hasPropCursor, hasInEdgeCursor, hasInEdgePropCursor, hasOutEdgeCursor, hasOutEdgePropCursor, indexedCursor, endOfData);
-            JsonTypeInfo<CursorNode> typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
+            var typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
 
             foreach (var prop in typeInfo.Properties)
             {
                 var getter = prop.Get;
                 if (getter != null)
                 {
-                    var value = getter(node);
+                    _ = getter(node);
                     // Just accessing the getter is enough for coverage
                 }
             }
@@ -701,7 +699,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         [TestMethod]
         public void CursorNodePropertyReflectionAttributesAccessible()
         {
-            JsonTypeInfo<CursorNode> typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
+            var typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
 
             // Try to access reflection-based attribute information
             foreach (var prop in typeInfo.Properties)

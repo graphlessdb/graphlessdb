@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -136,8 +136,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var bytes2 = new byte[] { 4, 5, 6 };
             var binarySet = new List<MemoryStream>
             {
-                new MemoryStream(bytes1),
-                new MemoryStream(bytes2)
+                new(bytes1),
+                new(bytes2)
             };
             var attributeValue = AttributeValueFactory.CreateBS(binarySet);
             var immutable = ImmutableAttributeValue.Create(attributeValue);
@@ -193,7 +193,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         {
             var items = new List<RecordTuple<string, ImmutableAttributeValue>>
             {
-                new RecordTuple<string, ImmutableAttributeValue>("key1", new ImmutableAttributeValue("value1", null, null, null, null, null, null))
+                new("key1", new ImmutableAttributeValue("value1", null, null, null, null, null, null))
             };
             var m = items.ToImmutableList().ToImmutableListSequence();
             var immutable = new ImmutableAttributeValue(null, null, null, m, null, null, null);
@@ -257,7 +257,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         public void ToAttributeValueThrowsWhenNoValueSet()
         {
             var immutable = new ImmutableAttributeValue(null, null, null, null, null, null, null);
-            Assert.ThrowsException<InvalidOperationException>(() => immutable.ToAttributeValue());
+            Assert.ThrowsException<InvalidOperationException>(immutable.ToAttributeValue);
         }
 
         [TestMethod]
@@ -334,11 +334,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         public void CanRoundTripBinarySetAttributeValue()
         {
             var bytes1 = new byte[] { 11, 22 };
-            var bytes2 = new byte[] { 33, 44 };
+            var bytes2 = "!,"u8.ToArray();
             var binarySet = new List<MemoryStream>
             {
-                new MemoryStream(bytes1),
-                new MemoryStream(bytes2)
+                new(bytes1),
+                new(bytes2)
             };
             var original = AttributeValueFactory.CreateBS(binarySet);
             var immutable = ImmutableAttributeValue.Create(original);
@@ -391,7 +391,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         [TestMethod]
         public void CreateHandlesEmptyNumberSet()
         {
-            var attributeValue = new AttributeValue { NS = new List<string>() };
+            var attributeValue = new AttributeValue { NS = [] };
             var immutable = ImmutableAttributeValue.Create(attributeValue);
 
             Assert.IsNull(immutable.NS);
@@ -400,7 +400,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         [TestMethod]
         public void CreateHandlesEmptyStringSet()
         {
-            var attributeValue = new AttributeValue { SS = new List<string>() };
+            var attributeValue = new AttributeValue { SS = [] };
             var immutable = ImmutableAttributeValue.Create(attributeValue);
 
             Assert.IsNull(immutable.SS);
@@ -409,7 +409,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         [TestMethod]
         public void CreateHandlesEmptyBinarySet()
         {
-            var attributeValue = new AttributeValue { BS = new List<MemoryStream>() };
+            var attributeValue = new AttributeValue { BS = [] };
             var immutable = ImmutableAttributeValue.Create(attributeValue);
 
             Assert.IsNull(immutable.BS);

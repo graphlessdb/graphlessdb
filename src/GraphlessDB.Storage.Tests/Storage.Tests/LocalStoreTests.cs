@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -34,36 +34,55 @@ namespace GraphlessDB.Storage.Tests
         private const string Bad = "\ud800";
         private const string Good = "\ufffd";
 
-        private static readonly IOptions<GraphOptions> Graph = Options.Create(new GraphOptions { TableName = Table, GraphName = "g", PartitionCount = 1 });
+        private static readonly IOptions<GraphOptions> s_graph = Options.Create(new GraphOptions { TableName = Table, GraphName = "g", PartitionCount = 1 });
 
         private string _folder = "";
 
         [TestInitialize]
-        public void MakeFolder() => _folder = Directory.CreateTempSubdirectory().FullName;
+        public void MakeFolder()
+        {
+            _folder = Directory.CreateTempSubdirectory().FullName;
+        }
 
         [TestCleanup]
-        public void RemoveFolder() => Directory.Delete(_folder, true);
+        public void RemoveFolder()
+        {
+            Directory.Delete(_folder, true);
+        }
 
         private FileBasedRDFTripleStore FileStore(IFileBasedRDFEventReader reader)
-            => new(Graph, Options.Create(new FileBasedRDFTripleStoreOptions { StoragePath = _folder }), reader);
+        {
+            return new(s_graph, Options.Create(new FileBasedRDFTripleStoreOptions { StoragePath = _folder }), reader);
+        }
 
         private static RDFTriple Item(string subject, string predicate, string value = "", string partition = "0", int version = 0)
-            => new(subject, predicate, "", value, partition, new VersionDetail(version, 0));
+        {
+            return new(subject, predicate, "", value, partition, new VersionDetail(version, 0));
+        }
 
-        private static WriteRDFTriplesRequest Write(params WriteRDFTriple[] items) => new("", false, [.. items]);
+        private static WriteRDFTriplesRequest Write(params WriteRDFTriple[] items)
+        {
+            return new("", false, [.. items]);
+        }
 
-        private static WriteRDFTriple Add(RDFTriple item) => WriteRDFTriple.Create(new AddRDFTriple(Table, item));
+        private static WriteRDFTriple Add(RDFTriple item)
+        {
+            return WriteRDFTriple.Create(new AddRDFTriple(Table, item));
+        }
 
-        private static WriteRDFTriple Update(RDFTriple item) => WriteRDFTriple.Create(new UpdateRDFTriple(Table, item, VersionDetailCondition.None));
+        private static WriteRDFTriple Update(RDFTriple item)
+        {
+            return WriteRDFTriple.Create(new UpdateRDFTriple(Table, item, VersionDetailCondition.None));
+        }
 
         [TestMethod]
         [DataRow(false)]
         [DataRow(true)]
         public async Task HalfCharactersAreReplacedInEveryRequest(bool isFile)
         {
-            using var memory = new InMemoryRDFEventReader(Graph);
-            using var file = new FileBasedRDFEventReader(Graph);
-            IRDFTripleStore store = isFile ? FileStore(file) : new InMemoryRDFTripleStore(Graph, memory);
+            using var memory = new InMemoryRDFEventReader(s_graph);
+            using var file = new FileBasedRDFEventReader(s_graph);
+            IRDFTripleStore store = isFile ? FileStore(file) : new InMemoryRDFTripleStore(s_graph, memory);
             var type = $"g#{HasType.Name}#";
             await store.WriteRDFTriplesAsync(Write(Add(Item(Bad, type + Bad, Bad, Bad))), default);
             var expected = Item(Good, type + Good, Good, Good);
@@ -85,7 +104,7 @@ namespace GraphlessDB.Storage.Tests
             var events = new List<string>();
             IRDFTripleStore store = isFile
                 ? FileStore(Proxy.Create<IFileBasedRDFEventReader>((method, args) => Log(method, (RDFTriple)args[0]!)))
-                : new InMemoryRDFTripleStore(Graph, Proxy.Create<IInMemoryRDFEventReader>((method, args) => Log(method, (RDFTriple)args[0]!)));
+                : new InMemoryRDFTripleStore(s_graph, Proxy.Create<IInMemoryRDFEventReader>((method, args) => Log(method, (RDFTriple)args[0]!)));
             object? Log(MethodInfo method, RDFTriple item)
             {
                 events.Add($"{method.Name[^5..]} {item.Subject}");
@@ -103,14 +122,18 @@ namespace GraphlessDB.Storage.Tests
         [TestMethod]
         public async Task ReadsThatAreNotConsistentAreAsManyWritesBehindAsIsSet()
         {
-            using var reader = new InMemoryRDFEventReader(Graph);
+            using var reader = new InMemoryRDFEventReader(s_graph);
             foreach (var behind in new[] { 0, 1, 3 })
             {
-                var store = new InMemoryRDFTripleStore(Graph, reader, Options.Create(new InMemoryRDFTripleStoreOptions { WritesBehind = behind }));
+                var store = new InMemoryRDFTripleStore(s_graph, reader, Options.Create(new InMemoryRDFTripleStoreOptions { WritesBehind = behind }));
                 for (var i = 1; i <= 6; i++)
                 {
                     await store.WriteRDFTriplesAsync(Write(Add(Item($"{i}", "p"))), default);
-                    async Task<int> CountAsync(bool isConsistent) => (await store.ScanRDFTriplesAsync(new ScanRDFTriplesRequest(Table, null, 99, isConsistent, false), default)).Items.Count;
+                    async Task<int> CountAsync(bool isConsistent)
+                    {
+                        return (await store.ScanRDFTriplesAsync(new ScanRDFTriplesRequest(Table, null, 99, isConsistent, false), default)).Items.Count;
+                    }
+
                     Assert.AreEqual(i, await CountAsync(true));
                     Assert.AreEqual(Math.Max(0, i - behind), await CountAsync(false));
                 }
@@ -120,12 +143,16 @@ namespace GraphlessDB.Storage.Tests
         [TestMethod]
         public async Task EmptyLinesAreLeftOutAndDamagedLinesAreErrors()
         {
-            using var reader = new FileBasedRDFEventReader(Graph);
+            using var reader = new FileBasedRDFEventReader(s_graph);
             var store = FileStore(reader);
-            Task<ScanRDFTriplesResponse> ScanAsync() => store.ScanRDFTriplesAsync(new ScanRDFTriplesRequest(Table, null, 9, false, false), default);
+            Task<ScanRDFTriplesResponse> ScanAsync()
+            {
+                return store.ScanRDFTriplesAsync(new ScanRDFTriplesRequest(Table, null, 9, false, false), default);
+            }
+
             var path = Path.Combine(_folder, "data", "partition-0.jsonl");
             await store.WriteRDFTriplesAsync(Write(Add(Item("a", "p"))), default);
-            var line = File.ReadAllLines(path).Single();
+            var line = (await File.ReadAllLinesAsync(path)).Single();
 
             File.WriteAllLines(path, ["", line, " "]);
             Assert.AreEqual(Item("a", "p"), (await ScanAsync()).Items.Single());
@@ -142,13 +169,16 @@ namespace GraphlessDB.Storage.Tests
         [DataRow(true)]
         public async Task EventsOfNodesOfTheGraphAreKeptInOrder(bool isFile)
         {
-            var memory = new InMemoryRDFEventReader(Graph);
-            var file = new FileBasedRDFEventReader(Graph);
+            var memory = new InMemoryRDFEventReader(s_graph);
+            var file = new FileBasedRDFEventReader(s_graph);
             Action<RDFTriple> add = isFile ? file.OnRDFTripleAdded : memory.OnRDFTripleAdded;
             Action<RDFTriple> update = isFile ? file.OnRDFTripleUpdated : memory.OnRDFTripleUpdated;
             Func<ImmutableList<RDFTriple>> take = isFile ? file.DequeueRDFTripleEvents : memory.DequeueRDFTripleEvents;
             Action<ImmutableList<RDFTriple>> giveBack = isFile ? file.ReturnRDFTripleEvents : memory.ReturnRDFTripleEvents;
-            static string Show(ImmutableList<RDFTriple> items) => string.Join(" ", items.Select(i => i.Subject));
+            static string Show(ImmutableList<RDFTriple> items)
+            {
+                return string.Join(" ", items.Select(i => i.Subject));
+            }
 
             var type = new HasType("g", "User", "a").ToString();
             add(Item("a", type));
@@ -179,8 +209,8 @@ namespace GraphlessDB.Storage.Tests
         public async Task EventsAreHandledUntilItIsCancelled(bool isFile)
         {
             using var source = new CancellationTokenSource();
-            using var memory = new InMemoryRDFEventReader(Graph);
-            using var file = new FileBasedRDFEventReader(Graph);
+            using var memory = new InMemoryRDFEventReader(s_graph);
+            using var file = new FileBasedRDFEventReader(s_graph);
             var (made, requests, handled) = (new List<RDFTriple>(), new List<GetRDFTriplesRequest>(), 0);
             var type = new HasType("g", "User", "a").ToString();
             var old = Item("a", new HasBlob("g", "User", 4).ToString(), "old", version: 9) with { VersionDetail = null };

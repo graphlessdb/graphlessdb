@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -31,29 +31,29 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
     [TestClass]
     public sealed class RDFTripleStoreDynamoDBLocalTests
     {
-        private static readonly string Table = $"graph-{Guid.NewGuid():N}";
+        private static readonly string s_table = $"graph-{Guid.NewGuid():N}";
 
-        private static AmazonDynamoDBClient? _client;
+        private static AmazonDynamoDBClient? s_client;
 
         public static IEnumerable<object[]> Seeds => Enumerable.Range(0, 10).Select(i => new object[] { i });
 
         [ClassInitialize]
-        public static async Task ClassInitializeAsync(TestContext context)
+        public static async Task ClassInitializeAsync(TestContext _)
         {
-            _client = DynamoDBLocalGraphTable.TryCreateClient();
-            if (_client != null)
+            s_client = DynamoDBLocalGraphTable.TryCreateClient();
+            if (s_client != null)
             {
-                await DynamoDBLocalGraphTable.CreateAsync(_client, Table);
+                await DynamoDBLocalGraphTable.CreateAsync(s_client, s_table);
             }
         }
 
         [ClassCleanup]
         public static async Task ClassCleanupAsync()
         {
-            if (_client != null)
+            if (s_client != null)
             {
-                await _client.DeleteTableAsync(Table);
-                _client.Dispose();
+                await s_client.DeleteTableAsync(s_table);
+                s_client.Dispose();
             }
         }
 
@@ -61,7 +61,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
         [DynamicData(nameof(Seeds))]
         public async Task InMemoryStoreBehavesLikeDynamoDBAsync(int seed)
         {
-            if (_client == null)
+            if (s_client == null)
             {
                 Assert.Inconclusive(DynamoDBLocalGraphTable.SkipReason);
             }
@@ -69,7 +69,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
             await using var provider = new ServiceCollection()
                 .AddOptions()
                 .AddDynamoDBTransactionsWithDefaultStorage()
-                .AddSingleton<IAmazonDynamoDB>(_client)
+                .AddSingleton<IAmazonDynamoDB>(s_client)
                 .BuildServiceProvider();
             await using var scope = provider.CreateAsyncScope();
 
@@ -80,10 +80,10 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 new InMemoryRDFTripleStoreConsumedCapacity(),
                 NullLogger<AmazonDynamoDBRDFTripleStore>.Instance);
 
-            var options = Options.Create(new GraphOptions { TableName = Table, GraphName = "graph", PartitionCount = 1 });
+            var options = Options.Create(new GraphOptions { TableName = s_table, GraphName = "graph", PartitionCount = 1 });
             var inMemory = new InMemoryRDFTripleStore(options, new InMemoryRDFEventReader(options));
 
-            await StoreComparison.RunAsync(dynamoDB, inMemory, Table, seed, withScans: false);
+            await StoreComparison.RunAsync(dynamoDB, inMemory, s_table, seed, withScans: false);
         }
     }
 }

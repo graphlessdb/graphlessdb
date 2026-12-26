@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -6,6 +6,7 @@
  *
  */
 
+using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Storage.Tests
@@ -430,9 +431,9 @@ namespace GraphlessDB.Storage.Tests
                 10,
                 false);
             var result = request.ToString();
-            Assert.IsTrue(result.Contains("TestTable"));
-            Assert.IsTrue(result.Contains("partition1"));
-            Assert.IsTrue(result.Contains("object#"));
+            Assert.IsTrue(result.Contains("TestTable", StringComparison.Ordinal));
+            Assert.IsTrue(result.Contains("partition1", StringComparison.Ordinal));
+            Assert.IsTrue(result.Contains("object#", StringComparison.Ordinal));
         }
 
         #endregion

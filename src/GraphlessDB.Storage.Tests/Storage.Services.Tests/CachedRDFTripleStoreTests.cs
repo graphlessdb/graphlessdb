@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -20,44 +20,35 @@ namespace GraphlessDB.Storage.Services.Tests
     {
         private const string TableName = "TestTable";
 
-        private sealed class MockRDFTripleStore : IRDFTripleStore<StoreType.Data>
+        private sealed class MockRDFTripleStore(
+            Func<GetRDFTriplesRequest, CancellationToken, Task<GetRDFTriplesResponse>>? getRDFTriples = null,
+            Func<QueryRDFTriplesRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? queryRDFTriples = null,
+            Func<QueryRDFTriplesByPartitionAndPredicateRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? queryRDFTriplesByPartitionAndPredicate = null,
+            Func<ScanRDFTriplesRequest, CancellationToken, Task<ScanRDFTriplesResponse>>? scanRDFTriples = null,
+            Func<WriteRDFTriplesRequest, CancellationToken, Task<WriteRDFTriplesResponse>>? writeRDFTriples = null) : IRDFTripleStore<StoreType.Data>
         {
-            private readonly Func<GetRDFTriplesRequest, CancellationToken, Task<GetRDFTriplesResponse>>? _getRDFTriples;
-            private readonly Func<QueryRDFTriplesRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? _queryRDFTriples;
-            private readonly Func<QueryRDFTriplesByPartitionAndPredicateRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? _queryRDFTriplesByPartitionAndPredicate;
-            private readonly Func<ScanRDFTriplesRequest, CancellationToken, Task<ScanRDFTriplesResponse>>? _scanRDFTriples;
-            private readonly Func<WriteRDFTriplesRequest, CancellationToken, Task<WriteRDFTriplesResponse>>? _writeRDFTriples;
-
-            public MockRDFTripleStore(
-                Func<GetRDFTriplesRequest, CancellationToken, Task<GetRDFTriplesResponse>>? getRDFTriples = null,
-                Func<QueryRDFTriplesRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? queryRDFTriples = null,
-                Func<QueryRDFTriplesByPartitionAndPredicateRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? queryRDFTriplesByPartitionAndPredicate = null,
-                Func<ScanRDFTriplesRequest, CancellationToken, Task<ScanRDFTriplesResponse>>? scanRDFTriples = null,
-                Func<WriteRDFTriplesRequest, CancellationToken, Task<WriteRDFTriplesResponse>>? writeRDFTriples = null)
-            {
-                _getRDFTriples = getRDFTriples;
-                _queryRDFTriples = queryRDFTriples;
-                _queryRDFTriplesByPartitionAndPredicate = queryRDFTriplesByPartitionAndPredicate;
-                _scanRDFTriples = scanRDFTriples;
-                _writeRDFTriples = writeRDFTriples;
-            }
+            private readonly Func<GetRDFTriplesRequest, CancellationToken, Task<GetRDFTriplesResponse>>? _getRDFTriples = getRDFTriples;
+            private readonly Func<QueryRDFTriplesRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? _queryRDFTriples = queryRDFTriples;
+            private readonly Func<QueryRDFTriplesByPartitionAndPredicateRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? _queryRDFTriplesByPartitionAndPredicate = queryRDFTriplesByPartitionAndPredicate;
+            private readonly Func<ScanRDFTriplesRequest, CancellationToken, Task<ScanRDFTriplesResponse>>? _scanRDFTriples = scanRDFTriples;
+            private readonly Func<WriteRDFTriplesRequest, CancellationToken, Task<WriteRDFTriplesResponse>>? _writeRDFTriples = writeRDFTriples;
 
             public Task<GetRDFTriplesResponse> GetRDFTriplesAsync(GetRDFTriplesRequest request, CancellationToken cancellationToken)
             {
                 return _getRDFTriples?.Invoke(request, cancellationToken)
-                    ?? Task.FromResult(new GetRDFTriplesResponse(ImmutableList<RDFTriple?>.Empty, null!));
+                    ?? Task.FromResult(new GetRDFTriplesResponse([], null!));
             }
 
             public Task<QueryRDFTriplesResponse> QueryRDFTriplesAsync(QueryRDFTriplesRequest request, CancellationToken cancellationToken)
             {
                 return _queryRDFTriples?.Invoke(request, cancellationToken)
-                    ?? Task.FromResult(new QueryRDFTriplesResponse(ImmutableList<RDFTriple>.Empty, false, null!));
+                    ?? Task.FromResult(new QueryRDFTriplesResponse([], false, null!));
             }
 
             public Task<QueryRDFTriplesResponse> QueryRDFTriplesByPartitionAndPredicateAsync(QueryRDFTriplesByPartitionAndPredicateRequest request, CancellationToken cancellationToken)
             {
                 return _queryRDFTriplesByPartitionAndPredicate?.Invoke(request, cancellationToken)
-                    ?? Task.FromResult(new QueryRDFTriplesResponse(ImmutableList<RDFTriple>.Empty, false, null!));
+                    ?? Task.FromResult(new QueryRDFTriplesResponse([], false, null!));
             }
 
             public Task RunHouseKeepingAsync(CancellationToken cancellationToken)
@@ -68,7 +59,7 @@ namespace GraphlessDB.Storage.Services.Tests
             public Task<ScanRDFTriplesResponse> ScanRDFTriplesAsync(ScanRDFTriplesRequest request, CancellationToken cancellationToken)
             {
                 return _scanRDFTriples?.Invoke(request, cancellationToken)
-                    ?? Task.FromResult(new ScanRDFTriplesResponse(ImmutableList<RDFTriple>.Empty, false, null!));
+                    ?? Task.FromResult(new ScanRDFTriplesResponse([], false, null!));
             }
 
             public Task<WriteRDFTriplesResponse> WriteRDFTriplesAsync(WriteRDFTriplesRequest request, CancellationToken cancellationToken)
@@ -153,7 +144,7 @@ namespace GraphlessDB.Storage.Services.Tests
                     getCallCount++;
                     // Return items based on requested keys
                     var items = request.Keys
-                        .Select(k => k.Subject == triple.Subject && k.Predicate == triple.Predicate ? triple : (RDFTriple?)null)
+                        .Select(k => k.Subject == triple.Subject && k.Predicate == triple.Predicate ? triple : null)
                         .ToImmutableList();
                     return Task.FromResult(new GetRDFTriplesResponse(items, null!));
                 });
@@ -187,7 +178,7 @@ namespace GraphlessDB.Storage.Services.Tests
                 getRDFTriples: (request, ct) =>
                 {
                     var items = request.Keys
-                        .Select(k => k.Subject == "subject2" ? triple2 : k.Subject == "subject3" ? triple3 : (RDFTriple?)null)
+                        .Select(k => k.Subject == "subject2" ? triple2 : k.Subject == "subject3" ? triple3 : null)
                         .ToImmutableList();
                     return Task.FromResult(new GetRDFTriplesResponse(items, null!));
                 });

@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -23,30 +23,30 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
     [TestClass]
     public sealed class ItemProjectionDynamoDBLocalTests
     {
-        private static readonly string TableName = $"projection-{Guid.NewGuid():N}";
+        private static readonly string s_tableName = $"projection-{Guid.NewGuid():N}";
 
-        private static readonly Dictionary<string, string> Names = new() { ["#m"] = "map", ["#x"] = "x.y" };
+        private static readonly Dictionary<string, string> s_names = new() { ["#m"] = "map", ["#x"] = "x.y" };
 
-        private static AmazonDynamoDBClient? _client;
+        private static AmazonDynamoDBClient? s_client;
 
         [ClassInitialize]
-        public static async Task ClassInitializeAsync(TestContext context)
+        public static async Task ClassInitializeAsync(TestContext _)
         {
-            _client = DynamoDBLocalGraphTable.TryCreateClient();
-            if (_client != null)
+            s_client = DynamoDBLocalGraphTable.TryCreateClient();
+            if (s_client != null)
             {
-                await DynamoDBLocalGraphTable.CreateAsync(_client, TableName);
-                await _client.PutItemAsync(TableName, Item());
+                await DynamoDBLocalGraphTable.CreateAsync(s_client, s_tableName);
+                await s_client.PutItemAsync(s_tableName, Item());
             }
         }
 
         [ClassCleanup]
         public static async Task ClassCleanupAsync()
         {
-            if (_client != null)
+            if (s_client != null)
             {
-                await _client.DeleteTableAsync(TableName);
-                _client.Dispose();
+                await s_client.DeleteTableAsync(s_tableName);
+                s_client.Dispose();
             }
         }
 
@@ -70,13 +70,13 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [DataRow("#m.nested.deep[1][0]")]
         public async Task MatchesDynamoDB(string? expression)
         {
-            if (_client == null)
+            if (s_client == null)
             {
                 Assert.Inconclusive(DynamoDBLocalGraphTable.SkipReason);
             }
 
             // DynamoDB rejects names that are not used
-            var names = Names.Where(n => expression?.Contains(n.Key, StringComparison.Ordinal) ?? false).ToDictionary(n => n.Key, n => n.Value);
+            var names = s_names.Where(n => expression?.Contains(n.Key, StringComparison.Ordinal) ?? false).ToDictionary(n => n.Key, n => n.Value);
             var projection = new ItemProjection(expression, names, Key().Keys);
             var expected = await ReadAsync(expression, names);
 
@@ -86,9 +86,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
         private static async Task<Dictionary<string, AttributeValue>> ReadAsync(string? expression, Dictionary<string, string> names)
         {
-            var response = await _client!.GetItemAsync(new GetItemRequest
+            var response = await s_client!.GetItemAsync(new GetItemRequest
             {
-                TableName = TableName,
+                TableName = s_tableName,
                 Key = Key(),
                 ConsistentRead = true,
                 ProjectionExpression = expression,

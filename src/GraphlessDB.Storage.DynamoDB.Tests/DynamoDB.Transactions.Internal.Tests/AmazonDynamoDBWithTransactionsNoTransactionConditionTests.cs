@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -48,7 +48,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                         {
                             TableName = "TestTable",
                             Key = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue("test-id") } },
-                            ExpressionAttributeNames = new Dictionary<string, string>()
+                            ExpressionAttributeNames = []
                         }
                     }
                 ]
@@ -61,9 +61,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var deleteItem = capturedRequest.TransactItems[0].Delete;
             Assert.IsNotNull(deleteItem);
             Assert.AreEqual("TestTable", deleteItem.TableName);
-            Assert.IsTrue(deleteItem.ConditionExpression.Contains("attribute_not_exists(#_TxId)"));
-            Assert.IsTrue(deleteItem.ConditionExpression.Contains("attribute_not_exists(#_TxA)"));
-            Assert.IsTrue(deleteItem.ConditionExpression.Contains("attribute_not_exists(#_TxT)"));
+            Assert.IsTrue(deleteItem.ConditionExpression.Contains("attribute_not_exists(#_TxId)", StringComparison.Ordinal));
+            Assert.IsTrue(deleteItem.ConditionExpression.Contains("attribute_not_exists(#_TxA)", StringComparison.Ordinal));
+            Assert.IsTrue(deleteItem.ConditionExpression.Contains("attribute_not_exists(#_TxT)", StringComparison.Ordinal));
             Assert.IsTrue(deleteItem.ExpressionAttributeNames.ContainsKey("#_TxId"));
             Assert.IsTrue(deleteItem.ExpressionAttributeNames.ContainsKey("#_TxA"));
             Assert.IsTrue(deleteItem.ExpressionAttributeNames.ContainsKey("#_TxT"));
@@ -108,9 +108,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             Assert.IsNotNull(capturedRequest);
             var deleteItem = capturedRequest.TransactItems[0].Delete;
             Assert.IsNotNull(deleteItem);
-            Assert.IsTrue(deleteItem.ConditionExpression.Contains("attribute_exists(#name)"));
-            Assert.IsTrue(deleteItem.ConditionExpression.Contains("attribute_not_exists(#_TxId)"));
-            Assert.IsTrue(deleteItem.ConditionExpression.Contains(" AND "));
+            Assert.IsTrue(deleteItem.ConditionExpression.Contains("attribute_exists(#name)", StringComparison.Ordinal));
+            Assert.IsTrue(deleteItem.ConditionExpression.Contains("attribute_not_exists(#_TxId)", StringComparison.Ordinal));
+            Assert.IsTrue(deleteItem.ConditionExpression.Contains(" AND ", StringComparison.Ordinal));
             Assert.IsTrue(deleteItem.ExpressionAttributeNames.ContainsKey("#name"));
             Assert.IsTrue(deleteItem.ExpressionAttributeNames.ContainsKey("#_TxId"));
         }
@@ -139,7 +139,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                         {
                             TableName = "TestTable",
                             Key = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue("test-id") } },
-                            ExpressionAttributeNames = new Dictionary<string, string>(),
+                            ExpressionAttributeNames = [],
                             ReturnValuesOnConditionCheckFailure = ReturnValuesOnConditionCheckFailure.ALL_OLD
                         }
                     }
@@ -182,7 +182,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                                 { "Id", new AttributeValue("test-id") },
                                 { "Name", new AttributeValue("Test") }
                             },
-                            ExpressionAttributeNames = new Dictionary<string, string>()
+                            ExpressionAttributeNames = []
                         }
                     }
                 ]
@@ -195,9 +195,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             Assert.IsNotNull(putItem);
             Assert.AreEqual("TestTable", putItem.TableName);
             Assert.AreEqual(2, putItem.Item.Count);
-            Assert.IsTrue(putItem.ConditionExpression.Contains("attribute_not_exists(#_TxId)"));
-            Assert.IsTrue(putItem.ConditionExpression.Contains("attribute_not_exists(#_TxA)"));
-            Assert.IsTrue(putItem.ConditionExpression.Contains("attribute_not_exists(#_TxT)"));
+            Assert.IsTrue(putItem.ConditionExpression.Contains("attribute_not_exists(#_TxId)", StringComparison.Ordinal));
+            Assert.IsTrue(putItem.ConditionExpression.Contains("attribute_not_exists(#_TxA)", StringComparison.Ordinal));
+            Assert.IsTrue(putItem.ConditionExpression.Contains("attribute_not_exists(#_TxT)", StringComparison.Ordinal));
             Assert.IsTrue(putItem.ExpressionAttributeNames.ContainsKey("#_TxId"));
         }
 
@@ -226,7 +226,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                             TableName = "TestTable",
                             Item = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue("test-id") } },
                             ConditionExpression = "attribute_not_exists(Id)",
-                            ExpressionAttributeNames = new Dictionary<string, string>()
+                            ExpressionAttributeNames = []
                         }
                     }
                 ]
@@ -237,9 +237,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             Assert.IsNotNull(capturedRequest);
             var putItem = capturedRequest.TransactItems[0].Put;
             Assert.IsNotNull(putItem);
-            Assert.IsTrue(putItem.ConditionExpression.Contains("attribute_not_exists(Id)"));
-            Assert.IsTrue(putItem.ConditionExpression.Contains("attribute_not_exists(#_TxId)"));
-            Assert.IsTrue(putItem.ConditionExpression.Contains(" AND "));
+            Assert.IsTrue(putItem.ConditionExpression.Contains("attribute_not_exists(Id)", StringComparison.Ordinal));
+            Assert.IsTrue(putItem.ConditionExpression.Contains("attribute_not_exists(#_TxId)", StringComparison.Ordinal));
+            Assert.IsTrue(putItem.ConditionExpression.Contains(" AND ", StringComparison.Ordinal));
         }
 
         [TestMethod]
@@ -273,7 +273,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                         {
                             TableName = "TestTable",
                             Item = item,
-                            ExpressionAttributeNames = new Dictionary<string, string>(),
+                            ExpressionAttributeNames = [],
                             ReturnValuesOnConditionCheckFailure = ReturnValuesOnConditionCheckFailure.ALL_OLD
                         }
                     }
@@ -331,9 +331,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             Assert.IsNotNull(updateItem);
             Assert.AreEqual("TestTable", updateItem.TableName);
             Assert.AreEqual("SET #name = :name", updateItem.UpdateExpression);
-            Assert.IsTrue(updateItem.ConditionExpression.Contains("attribute_not_exists(#_TxId)"));
-            Assert.IsTrue(updateItem.ConditionExpression.Contains("attribute_not_exists(#_TxA)"));
-            Assert.IsTrue(updateItem.ConditionExpression.Contains("attribute_not_exists(#_TxT)"));
+            Assert.IsTrue(updateItem.ConditionExpression.Contains("attribute_not_exists(#_TxId)", StringComparison.Ordinal));
+            Assert.IsTrue(updateItem.ConditionExpression.Contains("attribute_not_exists(#_TxA)", StringComparison.Ordinal));
+            Assert.IsTrue(updateItem.ConditionExpression.Contains("attribute_not_exists(#_TxT)", StringComparison.Ordinal));
             Assert.IsTrue(updateItem.ExpressionAttributeNames.ContainsKey("#name"));
             Assert.IsTrue(updateItem.ExpressionAttributeNames.ContainsKey("#_TxId"));
         }
@@ -376,9 +376,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             Assert.IsNotNull(capturedRequest);
             var updateItem = capturedRequest.TransactItems[0].Update;
             Assert.IsNotNull(updateItem);
-            Assert.IsTrue(updateItem.ConditionExpression.Contains("attribute_exists(Id)"));
-            Assert.IsTrue(updateItem.ConditionExpression.Contains("attribute_not_exists(#_TxId)"));
-            Assert.IsTrue(updateItem.ConditionExpression.Contains(" AND "));
+            Assert.IsTrue(updateItem.ConditionExpression.Contains("attribute_exists(Id)", StringComparison.Ordinal));
+            Assert.IsTrue(updateItem.ConditionExpression.Contains("attribute_not_exists(#_TxId)", StringComparison.Ordinal));
+            Assert.IsTrue(updateItem.ConditionExpression.Contains(" AND ", StringComparison.Ordinal));
         }
 
         [TestMethod]
@@ -458,7 +458,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                             TableName = "TestTable",
                             Key = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue("test-id") } },
                             ConditionExpression = "attribute_not_exists(Id)",
-                            ExpressionAttributeNames = new Dictionary<string, string>()
+                            ExpressionAttributeNames = []
                         }
                     }
                 ]
@@ -471,9 +471,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             Assert.IsNotNull(conditionCheck);
             Assert.AreEqual("TestTable", conditionCheck.TableName);
             Assert.IsTrue(conditionCheck.ConditionExpression.StartsWith("(attribute_not_exists(Id)) AND ", StringComparison.Ordinal));
-            Assert.IsTrue(conditionCheck.ConditionExpression.Contains("attribute_not_exists(#_TxId)"));
-            Assert.IsTrue(conditionCheck.ConditionExpression.Contains("attribute_not_exists(#_TxA)"));
-            Assert.IsTrue(conditionCheck.ConditionExpression.Contains("attribute_not_exists(#_TxT)"));
+            Assert.IsTrue(conditionCheck.ConditionExpression.Contains("attribute_not_exists(#_TxId)", StringComparison.Ordinal));
+            Assert.IsTrue(conditionCheck.ConditionExpression.Contains("attribute_not_exists(#_TxA)", StringComparison.Ordinal));
+            Assert.IsTrue(conditionCheck.ConditionExpression.Contains("attribute_not_exists(#_TxT)", StringComparison.Ordinal));
             Assert.IsTrue(conditionCheck.ExpressionAttributeNames.ContainsKey("#_TxId"));
         }
 
@@ -502,7 +502,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                             TableName = "TestTable",
                             Key = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue("test-id") } },
                             ConditionExpression = "attribute_exists(Name)",
-                            ExpressionAttributeNames = new Dictionary<string, string>()
+                            ExpressionAttributeNames = []
                         }
                     }
                 ]
@@ -538,7 +538,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                         {
                             TableName = "Table1",
                             Key = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue("id1") } },
-                            ExpressionAttributeNames = new Dictionary<string, string>()
+                            ExpressionAttributeNames = []
                         }
                     },
                     new TransactWriteItem
@@ -547,7 +547,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                         {
                             TableName = "Table2",
                             Item = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue("id2") } },
-                            ExpressionAttributeNames = new Dictionary<string, string>()
+                            ExpressionAttributeNames = []
                         }
                     },
                     new TransactWriteItem
@@ -571,9 +571,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             Assert.IsNotNull(capturedRequest.TransactItems[0].Delete);
             Assert.IsNotNull(capturedRequest.TransactItems[1].Put);
             Assert.IsNotNull(capturedRequest.TransactItems[2].Update);
-            Assert.IsTrue(capturedRequest.TransactItems[0].Delete.ConditionExpression.Contains("attribute_not_exists(#_TxId)"));
-            Assert.IsTrue(capturedRequest.TransactItems[1].Put.ConditionExpression.Contains("attribute_not_exists(#_TxId)"));
-            Assert.IsTrue(capturedRequest.TransactItems[2].Update.ConditionExpression.Contains("attribute_not_exists(#_TxId)"));
+            Assert.IsTrue(capturedRequest.TransactItems[0].Delete.ConditionExpression.Contains("attribute_not_exists(#_TxId)", StringComparison.Ordinal));
+            Assert.IsTrue(capturedRequest.TransactItems[1].Put.ConditionExpression.Contains("attribute_not_exists(#_TxId)", StringComparison.Ordinal));
+            Assert.IsTrue(capturedRequest.TransactItems[2].Update.ConditionExpression.Contains("attribute_not_exists(#_TxId)", StringComparison.Ordinal));
         }
 
         [TestMethod]
@@ -743,94 +743,419 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             public Func<UpdateTableReplicaAutoScalingRequest, CancellationToken, Task<UpdateTableReplicaAutoScalingResponse>> UpdateTableReplicaAutoScalingAsyncFunc { get; set; } = (req, ct) => Task.FromResult(new UpdateTableReplicaAutoScalingResponse());
             public Func<UpdateTimeToLiveRequest, CancellationToken, Task<UpdateTimeToLiveResponse>> UpdateTimeToLiveAsyncFunc { get; set; } = (req, ct) => Task.FromResult(new UpdateTimeToLiveResponse());
 
-            public Task<BatchGetItemResponse> BatchGetItemAsync(Dictionary<string, KeysAndAttributes> requestItems, ReturnConsumedCapacity returnConsumedCapacity, CancellationToken cancellationToken = default) => BatchGetItemAsyncFunc(new BatchGetItemRequest { RequestItems = requestItems, ReturnConsumedCapacity = returnConsumedCapacity }, cancellationToken);
-            public Task<BatchGetItemResponse> BatchGetItemAsync(Dictionary<string, KeysAndAttributes> requestItems, CancellationToken cancellationToken = default) => BatchGetItemAsyncFunc(new BatchGetItemRequest { RequestItems = requestItems }, cancellationToken);
-            public Task<BatchGetItemResponse> BatchGetItemAsync(BatchGetItemRequest request, CancellationToken cancellationToken = default) => BatchGetItemAsyncFunc(request, cancellationToken);
-            public Task<BatchWriteItemResponse> BatchWriteItemAsync(Dictionary<string, List<WriteRequest>> requestItems, CancellationToken cancellationToken = default) => BatchWriteItemAsyncFunc(new BatchWriteItemRequest { RequestItems = requestItems }, cancellationToken);
-            public Task<BatchWriteItemResponse> BatchWriteItemAsync(BatchWriteItemRequest request, CancellationToken cancellationToken = default) => BatchWriteItemAsyncFunc(request, cancellationToken);
-            public Task<DeleteItemResponse> DeleteItemAsync(string tableName, Dictionary<string, AttributeValue> key, CancellationToken cancellationToken = default) => DeleteItemAsyncFunc(new DeleteItemRequest { TableName = tableName, Key = key }, cancellationToken);
-            public Task<DeleteItemResponse> DeleteItemAsync(string tableName, Dictionary<string, AttributeValue> key, ReturnValue returnValues, CancellationToken cancellationToken = default) => DeleteItemAsyncFunc(new DeleteItemRequest { TableName = tableName, Key = key, ReturnValues = returnValues }, cancellationToken);
-            public Task<DeleteItemResponse> DeleteItemAsync(DeleteItemRequest request, CancellationToken cancellationToken = default) => DeleteItemAsyncFunc(request, cancellationToken);
-            public Task<GetItemResponse> GetItemAsync(string tableName, Dictionary<string, AttributeValue> key, CancellationToken cancellationToken = default) => GetItemAsyncFunc(new GetItemRequest { TableName = tableName, Key = key }, cancellationToken);
-            public Task<GetItemResponse> GetItemAsync(string tableName, Dictionary<string, AttributeValue> key, bool consistentRead, CancellationToken cancellationToken = default) => GetItemAsyncFunc(new GetItemRequest { TableName = tableName, Key = key, ConsistentRead = consistentRead }, cancellationToken);
-            public Task<GetItemResponse> GetItemAsync(GetItemRequest request, CancellationToken cancellationToken = default) => GetItemAsyncFunc(request, cancellationToken);
-            public Task<PutItemResponse> PutItemAsync(string tableName, Dictionary<string, AttributeValue> item, CancellationToken cancellationToken = default) => PutItemAsyncFunc(new PutItemRequest { TableName = tableName, Item = item }, cancellationToken);
-            public Task<PutItemResponse> PutItemAsync(string tableName, Dictionary<string, AttributeValue> item, ReturnValue returnValues, CancellationToken cancellationToken = default) => PutItemAsyncFunc(new PutItemRequest { TableName = tableName, Item = item, ReturnValues = returnValues }, cancellationToken);
-            public Task<PutItemResponse> PutItemAsync(PutItemRequest request, CancellationToken cancellationToken = default) => PutItemAsyncFunc(request, cancellationToken);
-            public Task<QueryResponse> QueryAsync(QueryRequest request, CancellationToken cancellationToken = default) => QueryAsyncFunc(request, cancellationToken);
-            public Task<ScanResponse> ScanAsync(ScanRequest request, CancellationToken cancellationToken = default) => ScanAsyncFunc(request, cancellationToken);
-            public Task<ScanResponse> ScanAsync(string tableName, List<string> attributesToGet, CancellationToken cancellationToken = default) => ScanAsyncFunc(new ScanRequest { TableName = tableName, AttributesToGet = attributesToGet }, cancellationToken);
-            public Task<ScanResponse> ScanAsync(string tableName, Dictionary<string, Condition> scanFilter, CancellationToken cancellationToken = default) => ScanAsyncFunc(new ScanRequest { TableName = tableName, ScanFilter = scanFilter }, cancellationToken);
-            public Task<ScanResponse> ScanAsync(string tableName, List<string> attributesToGet, Dictionary<string, Condition> scanFilter, CancellationToken cancellationToken = default) => ScanAsyncFunc(new ScanRequest { TableName = tableName, AttributesToGet = attributesToGet, ScanFilter = scanFilter }, cancellationToken);
-            public Task<UpdateItemResponse> UpdateItemAsync(string tableName, Dictionary<string, AttributeValue> key, Dictionary<string, AttributeValueUpdate> attributeUpdates, CancellationToken cancellationToken = default) => UpdateItemAsyncFunc(new UpdateItemRequest { TableName = tableName, Key = key, AttributeUpdates = attributeUpdates }, cancellationToken);
-            public Task<UpdateItemResponse> UpdateItemAsync(string tableName, Dictionary<string, AttributeValue> key, Dictionary<string, AttributeValueUpdate> attributeUpdates, ReturnValue returnValues, CancellationToken cancellationToken = default) => UpdateItemAsyncFunc(new UpdateItemRequest { TableName = tableName, Key = key, AttributeUpdates = attributeUpdates, ReturnValues = returnValues }, cancellationToken);
-            public Task<UpdateItemResponse> UpdateItemAsync(UpdateItemRequest request, CancellationToken cancellationToken = default) => UpdateItemAsyncFunc(request, cancellationToken);
-            public Task<TransactWriteItemsResponse> TransactWriteItemsAsync(TransactWriteItemsRequest request, CancellationToken cancellationToken = default) => TransactWriteItemsAsyncFunc(request, cancellationToken);
-            public Task<TransactGetItemsResponse> TransactGetItemsAsync(TransactGetItemsRequest request, CancellationToken cancellationToken = default) => TransactGetItemsAsyncFunc(request, cancellationToken);
+            public Task<BatchGetItemResponse> BatchGetItemAsync(Dictionary<string, KeysAndAttributes> requestItems, ReturnConsumedCapacity returnConsumedCapacity, CancellationToken cancellationToken = default)
+            {
+                return BatchGetItemAsyncFunc(new BatchGetItemRequest { RequestItems = requestItems, ReturnConsumedCapacity = returnConsumedCapacity }, cancellationToken);
+            }
 
-            public Task<BatchExecuteStatementResponse> BatchExecuteStatementAsync(BatchExecuteStatementRequest request, CancellationToken cancellationToken = default) => BatchExecuteStatementAsyncFunc(request, cancellationToken);
-            public Task<CreateBackupResponse> CreateBackupAsync(CreateBackupRequest request, CancellationToken cancellationToken = default) => CreateBackupAsyncFunc(request, cancellationToken);
-            public Task<CreateGlobalTableResponse> CreateGlobalTableAsync(CreateGlobalTableRequest request, CancellationToken cancellationToken = default) => CreateGlobalTableAsyncFunc(request, cancellationToken);
-            public Task<CreateTableResponse> CreateTableAsync(string tableName, List<KeySchemaElement> keySchema, List<AttributeDefinition> attributeDefinitions, ProvisionedThroughput provisionedThroughput, CancellationToken cancellationToken = default) => CreateTableAsyncFunc(new CreateTableRequest { TableName = tableName, KeySchema = keySchema, AttributeDefinitions = attributeDefinitions, ProvisionedThroughput = provisionedThroughput }, cancellationToken);
-            public Task<CreateTableResponse> CreateTableAsync(CreateTableRequest request, CancellationToken cancellationToken = default) => CreateTableAsyncFunc(request, cancellationToken);
-            public Task<DeleteBackupResponse> DeleteBackupAsync(DeleteBackupRequest request, CancellationToken cancellationToken = default) => DeleteBackupAsyncFunc(request, cancellationToken);
-            public Task<DeleteResourcePolicyResponse> DeleteResourcePolicyAsync(DeleteResourcePolicyRequest request, CancellationToken cancellationToken = default) => DeleteResourcePolicyAsyncFunc(request, cancellationToken);
-            public Task<DeleteTableResponse> DeleteTableAsync(string tableName, CancellationToken cancellationToken = default) => DeleteTableAsyncFunc(new DeleteTableRequest { TableName = tableName }, cancellationToken);
-            public Task<DeleteTableResponse> DeleteTableAsync(DeleteTableRequest request, CancellationToken cancellationToken = default) => DeleteTableAsyncFunc(request, cancellationToken);
-            public Task<DescribeBackupResponse> DescribeBackupAsync(DescribeBackupRequest request, CancellationToken cancellationToken = default) => DescribeBackupAsyncFunc(request, cancellationToken);
-            public Task<DescribeContinuousBackupsResponse> DescribeContinuousBackupsAsync(DescribeContinuousBackupsRequest request, CancellationToken cancellationToken = default) => DescribeContinuousBackupsAsyncFunc(request, cancellationToken);
-            public Task<DescribeContributorInsightsResponse> DescribeContributorInsightsAsync(DescribeContributorInsightsRequest request, CancellationToken cancellationToken = default) => DescribeContributorInsightsAsyncFunc(request, cancellationToken);
-            public Task<DescribeEndpointsResponse> DescribeEndpointsAsync(DescribeEndpointsRequest request, CancellationToken cancellationToken = default) => DescribeEndpointsAsyncFunc(request, cancellationToken);
-            public Task<DescribeExportResponse> DescribeExportAsync(DescribeExportRequest request, CancellationToken cancellationToken = default) => DescribeExportAsyncFunc(request, cancellationToken);
-            public Task<DescribeGlobalTableResponse> DescribeGlobalTableAsync(DescribeGlobalTableRequest request, CancellationToken cancellationToken = default) => DescribeGlobalTableAsyncFunc(request, cancellationToken);
-            public Task<DescribeGlobalTableSettingsResponse> DescribeGlobalTableSettingsAsync(DescribeGlobalTableSettingsRequest request, CancellationToken cancellationToken = default) => DescribeGlobalTableSettingsAsyncFunc(request, cancellationToken);
-            public Task<DescribeImportResponse> DescribeImportAsync(DescribeImportRequest request, CancellationToken cancellationToken = default) => DescribeImportAsyncFunc(request, cancellationToken);
-            public Task<DescribeKinesisStreamingDestinationResponse> DescribeKinesisStreamingDestinationAsync(DescribeKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default) => DescribeKinesisStreamingDestinationAsyncFunc(request, cancellationToken);
-            public Task<DescribeLimitsResponse> DescribeLimitsAsync(DescribeLimitsRequest request, CancellationToken cancellationToken = default) => DescribeLimitsAsyncFunc(request, cancellationToken);
-            public Task<DescribeTableResponse> DescribeTableAsync(string tableName, CancellationToken cancellationToken = default) => DescribeTableAsyncFunc(new DescribeTableRequest { TableName = tableName }, cancellationToken);
-            public Task<DescribeTableResponse> DescribeTableAsync(DescribeTableRequest request, CancellationToken cancellationToken = default) => DescribeTableAsyncFunc(request, cancellationToken);
-            public Task<DescribeTableReplicaAutoScalingResponse> DescribeTableReplicaAutoScalingAsync(DescribeTableReplicaAutoScalingRequest request, CancellationToken cancellationToken = default) => DescribeTableReplicaAutoScalingAsyncFunc(request, cancellationToken);
-            public Task<DescribeTimeToLiveResponse> DescribeTimeToLiveAsync(string tableName, CancellationToken cancellationToken = default) => DescribeTimeToLiveAsyncFunc(new DescribeTimeToLiveRequest { TableName = tableName }, cancellationToken);
-            public Task<DescribeTimeToLiveResponse> DescribeTimeToLiveAsync(DescribeTimeToLiveRequest request, CancellationToken cancellationToken = default) => DescribeTimeToLiveAsyncFunc(request, cancellationToken);
-            public Amazon.Runtime.Endpoints.Endpoint DetermineServiceOperationEndpoint(AmazonWebServiceRequest request) => new Amazon.Runtime.Endpoints.Endpoint("https://dynamodb.us-east-1.amazonaws.com");
-            public Task<DisableKinesisStreamingDestinationResponse> DisableKinesisStreamingDestinationAsync(DisableKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default) => DisableKinesisStreamingDestinationAsyncFunc(request, cancellationToken);
+            public Task<BatchGetItemResponse> BatchGetItemAsync(Dictionary<string, KeysAndAttributes> requestItems, CancellationToken cancellationToken = default)
+            {
+                return BatchGetItemAsyncFunc(new BatchGetItemRequest { RequestItems = requestItems }, cancellationToken);
+            }
+
+            public Task<BatchGetItemResponse> BatchGetItemAsync(BatchGetItemRequest request, CancellationToken cancellationToken = default)
+            {
+                return BatchGetItemAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<BatchWriteItemResponse> BatchWriteItemAsync(Dictionary<string, List<WriteRequest>> requestItems, CancellationToken cancellationToken = default)
+            {
+                return BatchWriteItemAsyncFunc(new BatchWriteItemRequest { RequestItems = requestItems }, cancellationToken);
+            }
+
+            public Task<BatchWriteItemResponse> BatchWriteItemAsync(BatchWriteItemRequest request, CancellationToken cancellationToken = default)
+            {
+                return BatchWriteItemAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DeleteItemResponse> DeleteItemAsync(string tableName, Dictionary<string, AttributeValue> key, CancellationToken cancellationToken = default)
+            {
+                return DeleteItemAsyncFunc(new DeleteItemRequest { TableName = tableName, Key = key }, cancellationToken);
+            }
+
+            public Task<DeleteItemResponse> DeleteItemAsync(string tableName, Dictionary<string, AttributeValue> key, ReturnValue returnValues, CancellationToken cancellationToken = default)
+            {
+                return DeleteItemAsyncFunc(new DeleteItemRequest { TableName = tableName, Key = key, ReturnValues = returnValues }, cancellationToken);
+            }
+
+            public Task<DeleteItemResponse> DeleteItemAsync(DeleteItemRequest request, CancellationToken cancellationToken = default)
+            {
+                return DeleteItemAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<GetItemResponse> GetItemAsync(string tableName, Dictionary<string, AttributeValue> key, CancellationToken cancellationToken = default)
+            {
+                return GetItemAsyncFunc(new GetItemRequest { TableName = tableName, Key = key }, cancellationToken);
+            }
+
+            public Task<GetItemResponse> GetItemAsync(string tableName, Dictionary<string, AttributeValue> key, bool consistentRead, CancellationToken cancellationToken = default)
+            {
+                return GetItemAsyncFunc(new GetItemRequest { TableName = tableName, Key = key, ConsistentRead = consistentRead }, cancellationToken);
+            }
+
+            public Task<GetItemResponse> GetItemAsync(GetItemRequest request, CancellationToken cancellationToken = default)
+            {
+                return GetItemAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<PutItemResponse> PutItemAsync(string tableName, Dictionary<string, AttributeValue> item, CancellationToken cancellationToken = default)
+            {
+                return PutItemAsyncFunc(new PutItemRequest { TableName = tableName, Item = item }, cancellationToken);
+            }
+
+            public Task<PutItemResponse> PutItemAsync(string tableName, Dictionary<string, AttributeValue> item, ReturnValue returnValues, CancellationToken cancellationToken = default)
+            {
+                return PutItemAsyncFunc(new PutItemRequest { TableName = tableName, Item = item, ReturnValues = returnValues }, cancellationToken);
+            }
+
+            public Task<PutItemResponse> PutItemAsync(PutItemRequest request, CancellationToken cancellationToken = default)
+            {
+                return PutItemAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<QueryResponse> QueryAsync(QueryRequest request, CancellationToken cancellationToken = default)
+            {
+                return QueryAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ScanResponse> ScanAsync(ScanRequest request, CancellationToken cancellationToken = default)
+            {
+                return ScanAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ScanResponse> ScanAsync(string tableName, List<string> attributesToGet, CancellationToken cancellationToken = default)
+            {
+                return ScanAsyncFunc(new ScanRequest { TableName = tableName, AttributesToGet = attributesToGet }, cancellationToken);
+            }
+
+            public Task<ScanResponse> ScanAsync(string tableName, Dictionary<string, Condition> scanFilter, CancellationToken cancellationToken = default)
+            {
+                return ScanAsyncFunc(new ScanRequest { TableName = tableName, ScanFilter = scanFilter }, cancellationToken);
+            }
+
+            public Task<ScanResponse> ScanAsync(string tableName, List<string> attributesToGet, Dictionary<string, Condition> scanFilter, CancellationToken cancellationToken = default)
+            {
+                return ScanAsyncFunc(new ScanRequest { TableName = tableName, AttributesToGet = attributesToGet, ScanFilter = scanFilter }, cancellationToken);
+            }
+
+            public Task<UpdateItemResponse> UpdateItemAsync(string tableName, Dictionary<string, AttributeValue> key, Dictionary<string, AttributeValueUpdate> attributeUpdates, CancellationToken cancellationToken = default)
+            {
+                return UpdateItemAsyncFunc(new UpdateItemRequest { TableName = tableName, Key = key, AttributeUpdates = attributeUpdates }, cancellationToken);
+            }
+
+            public Task<UpdateItemResponse> UpdateItemAsync(string tableName, Dictionary<string, AttributeValue> key, Dictionary<string, AttributeValueUpdate> attributeUpdates, ReturnValue returnValues, CancellationToken cancellationToken = default)
+            {
+                return UpdateItemAsyncFunc(new UpdateItemRequest { TableName = tableName, Key = key, AttributeUpdates = attributeUpdates, ReturnValues = returnValues }, cancellationToken);
+            }
+
+            public Task<UpdateItemResponse> UpdateItemAsync(UpdateItemRequest request, CancellationToken cancellationToken = default)
+            {
+                return UpdateItemAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<TransactWriteItemsResponse> TransactWriteItemsAsync(TransactWriteItemsRequest request, CancellationToken cancellationToken = default)
+            {
+                return TransactWriteItemsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<TransactGetItemsResponse> TransactGetItemsAsync(TransactGetItemsRequest request, CancellationToken cancellationToken = default)
+            {
+                return TransactGetItemsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<BatchExecuteStatementResponse> BatchExecuteStatementAsync(BatchExecuteStatementRequest request, CancellationToken cancellationToken = default)
+            {
+                return BatchExecuteStatementAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<CreateBackupResponse> CreateBackupAsync(CreateBackupRequest request, CancellationToken cancellationToken = default)
+            {
+                return CreateBackupAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<CreateGlobalTableResponse> CreateGlobalTableAsync(CreateGlobalTableRequest request, CancellationToken cancellationToken = default)
+            {
+                return CreateGlobalTableAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<CreateTableResponse> CreateTableAsync(string tableName, List<KeySchemaElement> keySchema, List<AttributeDefinition> attributeDefinitions, ProvisionedThroughput provisionedThroughput, CancellationToken cancellationToken = default)
+            {
+                return CreateTableAsyncFunc(new CreateTableRequest { TableName = tableName, KeySchema = keySchema, AttributeDefinitions = attributeDefinitions, ProvisionedThroughput = provisionedThroughput }, cancellationToken);
+            }
+
+            public Task<CreateTableResponse> CreateTableAsync(CreateTableRequest request, CancellationToken cancellationToken = default)
+            {
+                return CreateTableAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DeleteBackupResponse> DeleteBackupAsync(DeleteBackupRequest request, CancellationToken cancellationToken = default)
+            {
+                return DeleteBackupAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DeleteResourcePolicyResponse> DeleteResourcePolicyAsync(DeleteResourcePolicyRequest request, CancellationToken cancellationToken = default)
+            {
+                return DeleteResourcePolicyAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DeleteTableResponse> DeleteTableAsync(string tableName, CancellationToken cancellationToken = default)
+            {
+                return DeleteTableAsyncFunc(new DeleteTableRequest { TableName = tableName }, cancellationToken);
+            }
+
+            public Task<DeleteTableResponse> DeleteTableAsync(DeleteTableRequest request, CancellationToken cancellationToken = default)
+            {
+                return DeleteTableAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeBackupResponse> DescribeBackupAsync(DescribeBackupRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeBackupAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeContinuousBackupsResponse> DescribeContinuousBackupsAsync(DescribeContinuousBackupsRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeContinuousBackupsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeContributorInsightsResponse> DescribeContributorInsightsAsync(DescribeContributorInsightsRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeContributorInsightsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeEndpointsResponse> DescribeEndpointsAsync(DescribeEndpointsRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeEndpointsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeExportResponse> DescribeExportAsync(DescribeExportRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeExportAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeGlobalTableResponse> DescribeGlobalTableAsync(DescribeGlobalTableRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeGlobalTableAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeGlobalTableSettingsResponse> DescribeGlobalTableSettingsAsync(DescribeGlobalTableSettingsRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeGlobalTableSettingsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeImportResponse> DescribeImportAsync(DescribeImportRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeImportAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeKinesisStreamingDestinationResponse> DescribeKinesisStreamingDestinationAsync(DescribeKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeKinesisStreamingDestinationAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeLimitsResponse> DescribeLimitsAsync(DescribeLimitsRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeLimitsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeTableResponse> DescribeTableAsync(string tableName, CancellationToken cancellationToken = default)
+            {
+                return DescribeTableAsyncFunc(new DescribeTableRequest { TableName = tableName }, cancellationToken);
+            }
+
+            public Task<DescribeTableResponse> DescribeTableAsync(DescribeTableRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeTableAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeTableReplicaAutoScalingResponse> DescribeTableReplicaAutoScalingAsync(DescribeTableReplicaAutoScalingRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeTableReplicaAutoScalingAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeTimeToLiveResponse> DescribeTimeToLiveAsync(string tableName, CancellationToken cancellationToken = default)
+            {
+                return DescribeTimeToLiveAsyncFunc(new DescribeTimeToLiveRequest { TableName = tableName }, cancellationToken);
+            }
+
+            public Task<DescribeTimeToLiveResponse> DescribeTimeToLiveAsync(DescribeTimeToLiveRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeTimeToLiveAsyncFunc(request, cancellationToken);
+            }
+
+            public Amazon.Runtime.Endpoints.Endpoint DetermineServiceOperationEndpoint(AmazonWebServiceRequest request)
+            {
+                return new("https://dynamodb.us-east-1.amazonaws.com");
+            }
+
+            public Task<DisableKinesisStreamingDestinationResponse> DisableKinesisStreamingDestinationAsync(DisableKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default)
+            {
+                return DisableKinesisStreamingDestinationAsyncFunc(request, cancellationToken);
+            }
+
             public void Dispose() { }
-            public Task<EnableKinesisStreamingDestinationResponse> EnableKinesisStreamingDestinationAsync(EnableKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default) => EnableKinesisStreamingDestinationAsyncFunc(request, cancellationToken);
-            public Task<ExecuteStatementResponse> ExecuteStatementAsync(ExecuteStatementRequest request, CancellationToken cancellationToken = default) => ExecuteStatementAsyncFunc(request, cancellationToken);
-            public Task<ExecuteTransactionResponse> ExecuteTransactionAsync(ExecuteTransactionRequest request, CancellationToken cancellationToken = default) => ExecuteTransactionAsyncFunc(request, cancellationToken);
-            public Task<ExportTableToPointInTimeResponse> ExportTableToPointInTimeAsync(ExportTableToPointInTimeRequest request, CancellationToken cancellationToken = default) => ExportTableToPointInTimeAsyncFunc(request, cancellationToken);
-            public Task<GetResourcePolicyResponse> GetResourcePolicyAsync(GetResourcePolicyRequest request, CancellationToken cancellationToken = default) => GetResourcePolicyAsyncFunc(request, cancellationToken);
-            public Task<ImportTableResponse> ImportTableAsync(ImportTableRequest request, CancellationToken cancellationToken = default) => ImportTableAsyncFunc(request, cancellationToken);
-            public Task<ListBackupsResponse> ListBackupsAsync(ListBackupsRequest request, CancellationToken cancellationToken = default) => ListBackupsAsyncFunc(request, cancellationToken);
-            public Task<ListContributorInsightsResponse> ListContributorInsightsAsync(ListContributorInsightsRequest request, CancellationToken cancellationToken = default) => ListContributorInsightsAsyncFunc(request, cancellationToken);
-            public Task<ListExportsResponse> ListExportsAsync(ListExportsRequest request, CancellationToken cancellationToken = default) => ListExportsAsyncFunc(request, cancellationToken);
-            public Task<ListGlobalTablesResponse> ListGlobalTablesAsync(ListGlobalTablesRequest request, CancellationToken cancellationToken = default) => ListGlobalTablesAsyncFunc(request, cancellationToken);
-            public Task<ListImportsResponse> ListImportsAsync(ListImportsRequest request, CancellationToken cancellationToken = default) => ListImportsAsyncFunc(request, cancellationToken);
-            public Task<ListTablesResponse> ListTablesAsync(CancellationToken cancellationToken = default) => ListTablesAsyncFunc(new ListTablesRequest(), cancellationToken);
-            public Task<ListTablesResponse> ListTablesAsync(string exclusiveStartTableName, CancellationToken cancellationToken = default) => ListTablesAsyncFunc(new ListTablesRequest { ExclusiveStartTableName = exclusiveStartTableName }, cancellationToken);
-            public Task<ListTablesResponse> ListTablesAsync(string exclusiveStartTableName, int limit, CancellationToken cancellationToken = default) => ListTablesAsyncFunc(new ListTablesRequest { ExclusiveStartTableName = exclusiveStartTableName, Limit = limit }, cancellationToken);
-            public Task<ListTablesResponse> ListTablesAsync(int limit, CancellationToken cancellationToken = default) => ListTablesAsyncFunc(new ListTablesRequest { Limit = limit }, cancellationToken);
-            public Task<ListTablesResponse> ListTablesAsync(ListTablesRequest request, CancellationToken cancellationToken = default) => ListTablesAsyncFunc(request, cancellationToken);
-            public Task<ListTagsOfResourceResponse> ListTagsOfResourceAsync(ListTagsOfResourceRequest request, CancellationToken cancellationToken = default) => ListTagsOfResourceAsyncFunc(request, cancellationToken);
-            public Task<PutResourcePolicyResponse> PutResourcePolicyAsync(PutResourcePolicyRequest request, CancellationToken cancellationToken = default) => PutResourcePolicyAsyncFunc(request, cancellationToken);
-            public Task<RestoreTableFromBackupResponse> RestoreTableFromBackupAsync(RestoreTableFromBackupRequest request, CancellationToken cancellationToken = default) => RestoreTableFromBackupAsyncFunc(request, cancellationToken);
-            public Task<RestoreTableToPointInTimeResponse> RestoreTableToPointInTimeAsync(RestoreTableToPointInTimeRequest request, CancellationToken cancellationToken = default) => RestoreTableToPointInTimeAsyncFunc(request, cancellationToken);
-            public Task<TagResourceResponse> TagResourceAsync(TagResourceRequest request, CancellationToken cancellationToken = default) => TagResourceAsyncFunc(request, cancellationToken);
-            public Task<UntagResourceResponse> UntagResourceAsync(UntagResourceRequest request, CancellationToken cancellationToken = default) => UntagResourceAsyncFunc(request, cancellationToken);
-            public Task<UpdateContinuousBackupsResponse> UpdateContinuousBackupsAsync(UpdateContinuousBackupsRequest request, CancellationToken cancellationToken = default) => UpdateContinuousBackupsAsyncFunc(request, cancellationToken);
-            public Task<UpdateContributorInsightsResponse> UpdateContributorInsightsAsync(UpdateContributorInsightsRequest request, CancellationToken cancellationToken = default) => UpdateContributorInsightsAsyncFunc(request, cancellationToken);
-            public Task<UpdateGlobalTableResponse> UpdateGlobalTableAsync(UpdateGlobalTableRequest request, CancellationToken cancellationToken = default) => UpdateGlobalTableAsyncFunc(request, cancellationToken);
-            public Task<UpdateGlobalTableSettingsResponse> UpdateGlobalTableSettingsAsync(UpdateGlobalTableSettingsRequest request, CancellationToken cancellationToken = default) => UpdateGlobalTableSettingsAsyncFunc(request, cancellationToken);
-            public Task<UpdateKinesisStreamingDestinationResponse> UpdateKinesisStreamingDestinationAsync(UpdateKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default) => UpdateKinesisStreamingDestinationAsyncFunc(request, cancellationToken);
-            public Task<UpdateTableResponse> UpdateTableAsync(string tableName, ProvisionedThroughput provisionedThroughput, CancellationToken cancellationToken = default) => UpdateTableAsyncFunc(new UpdateTableRequest { TableName = tableName, ProvisionedThroughput = provisionedThroughput }, cancellationToken);
-            public Task<UpdateTableResponse> UpdateTableAsync(UpdateTableRequest request, CancellationToken cancellationToken = default) => UpdateTableAsyncFunc(request, cancellationToken);
-            public Task<UpdateTableReplicaAutoScalingResponse> UpdateTableReplicaAutoScalingAsync(UpdateTableReplicaAutoScalingRequest request, CancellationToken cancellationToken = default) => UpdateTableReplicaAutoScalingAsyncFunc(request, cancellationToken);
-            public Task<UpdateTimeToLiveResponse> UpdateTimeToLiveAsync(UpdateTimeToLiveRequest request, CancellationToken cancellationToken = default) => UpdateTimeToLiveAsyncFunc(request, cancellationToken);
+            public Task<EnableKinesisStreamingDestinationResponse> EnableKinesisStreamingDestinationAsync(EnableKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default)
+            {
+                return EnableKinesisStreamingDestinationAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ExecuteStatementResponse> ExecuteStatementAsync(ExecuteStatementRequest request, CancellationToken cancellationToken = default)
+            {
+                return ExecuteStatementAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ExecuteTransactionResponse> ExecuteTransactionAsync(ExecuteTransactionRequest request, CancellationToken cancellationToken = default)
+            {
+                return ExecuteTransactionAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ExportTableToPointInTimeResponse> ExportTableToPointInTimeAsync(ExportTableToPointInTimeRequest request, CancellationToken cancellationToken = default)
+            {
+                return ExportTableToPointInTimeAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<GetResourcePolicyResponse> GetResourcePolicyAsync(GetResourcePolicyRequest request, CancellationToken cancellationToken = default)
+            {
+                return GetResourcePolicyAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ImportTableResponse> ImportTableAsync(ImportTableRequest request, CancellationToken cancellationToken = default)
+            {
+                return ImportTableAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ListBackupsResponse> ListBackupsAsync(ListBackupsRequest request, CancellationToken cancellationToken = default)
+            {
+                return ListBackupsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ListContributorInsightsResponse> ListContributorInsightsAsync(ListContributorInsightsRequest request, CancellationToken cancellationToken = default)
+            {
+                return ListContributorInsightsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ListExportsResponse> ListExportsAsync(ListExportsRequest request, CancellationToken cancellationToken = default)
+            {
+                return ListExportsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ListGlobalTablesResponse> ListGlobalTablesAsync(ListGlobalTablesRequest request, CancellationToken cancellationToken = default)
+            {
+                return ListGlobalTablesAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ListImportsResponse> ListImportsAsync(ListImportsRequest request, CancellationToken cancellationToken = default)
+            {
+                return ListImportsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ListTablesResponse> ListTablesAsync(CancellationToken cancellationToken = default)
+            {
+                return ListTablesAsyncFunc(new ListTablesRequest(), cancellationToken);
+            }
+
+            public Task<ListTablesResponse> ListTablesAsync(string exclusiveStartTableName, CancellationToken cancellationToken = default)
+            {
+                return ListTablesAsyncFunc(new ListTablesRequest { ExclusiveStartTableName = exclusiveStartTableName }, cancellationToken);
+            }
+
+            public Task<ListTablesResponse> ListTablesAsync(string exclusiveStartTableName, int limit, CancellationToken cancellationToken = default)
+            {
+                return ListTablesAsyncFunc(new ListTablesRequest { ExclusiveStartTableName = exclusiveStartTableName, Limit = limit }, cancellationToken);
+            }
+
+            public Task<ListTablesResponse> ListTablesAsync(int limit, CancellationToken cancellationToken = default)
+            {
+                return ListTablesAsyncFunc(new ListTablesRequest { Limit = limit }, cancellationToken);
+            }
+
+            public Task<ListTablesResponse> ListTablesAsync(ListTablesRequest request, CancellationToken cancellationToken = default)
+            {
+                return ListTablesAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ListTagsOfResourceResponse> ListTagsOfResourceAsync(ListTagsOfResourceRequest request, CancellationToken cancellationToken = default)
+            {
+                return ListTagsOfResourceAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<PutResourcePolicyResponse> PutResourcePolicyAsync(PutResourcePolicyRequest request, CancellationToken cancellationToken = default)
+            {
+                return PutResourcePolicyAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<RestoreTableFromBackupResponse> RestoreTableFromBackupAsync(RestoreTableFromBackupRequest request, CancellationToken cancellationToken = default)
+            {
+                return RestoreTableFromBackupAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<RestoreTableToPointInTimeResponse> RestoreTableToPointInTimeAsync(RestoreTableToPointInTimeRequest request, CancellationToken cancellationToken = default)
+            {
+                return RestoreTableToPointInTimeAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<TagResourceResponse> TagResourceAsync(TagResourceRequest request, CancellationToken cancellationToken = default)
+            {
+                return TagResourceAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<UntagResourceResponse> UntagResourceAsync(UntagResourceRequest request, CancellationToken cancellationToken = default)
+            {
+                return UntagResourceAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<UpdateContinuousBackupsResponse> UpdateContinuousBackupsAsync(UpdateContinuousBackupsRequest request, CancellationToken cancellationToken = default)
+            {
+                return UpdateContinuousBackupsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<UpdateContributorInsightsResponse> UpdateContributorInsightsAsync(UpdateContributorInsightsRequest request, CancellationToken cancellationToken = default)
+            {
+                return UpdateContributorInsightsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<UpdateGlobalTableResponse> UpdateGlobalTableAsync(UpdateGlobalTableRequest request, CancellationToken cancellationToken = default)
+            {
+                return UpdateGlobalTableAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<UpdateGlobalTableSettingsResponse> UpdateGlobalTableSettingsAsync(UpdateGlobalTableSettingsRequest request, CancellationToken cancellationToken = default)
+            {
+                return UpdateGlobalTableSettingsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<UpdateKinesisStreamingDestinationResponse> UpdateKinesisStreamingDestinationAsync(UpdateKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default)
+            {
+                return UpdateKinesisStreamingDestinationAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<UpdateTableResponse> UpdateTableAsync(string tableName, ProvisionedThroughput provisionedThroughput, CancellationToken cancellationToken = default)
+            {
+                return UpdateTableAsyncFunc(new UpdateTableRequest { TableName = tableName, ProvisionedThroughput = provisionedThroughput }, cancellationToken);
+            }
+
+            public Task<UpdateTableResponse> UpdateTableAsync(UpdateTableRequest request, CancellationToken cancellationToken = default)
+            {
+                return UpdateTableAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<UpdateTableReplicaAutoScalingResponse> UpdateTableReplicaAutoScalingAsync(UpdateTableReplicaAutoScalingRequest request, CancellationToken cancellationToken = default)
+            {
+                return UpdateTableReplicaAutoScalingAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<UpdateTimeToLiveResponse> UpdateTimeToLiveAsync(UpdateTimeToLiveRequest request, CancellationToken cancellationToken = default)
+            {
+                return UpdateTimeToLiveAsyncFunc(request, cancellationToken);
+            }
         }
 
         private sealed class MockTransactionStore : ITransactionStore
         {
-            public ConditionCheck GetActiveCheck(TransactionId id) => throw new System.NotImplementedException();
+            public ConditionCheck GetActiveCheck(TransactionId id)
+            {
+                throw new System.NotImplementedException();
+            }
 
             public Func<CancellationToken, Task<Transaction>> AddAsyncFunc { get; set; } = ct => Task.FromResult(Transaction.CreateNew());
             public Func<TransactionId, bool, CancellationToken, Task<Transaction>> GetAsyncFunc { get; set; } = (id, consistent, ct) => Task.FromResult(Transaction.CreateNew());
@@ -838,19 +1163,54 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             public Func<Transaction, AmazonDynamoDBRequest, CancellationToken, Task<Transaction>> AppendRequestAsyncFunc { get; set; } = (txn, req, ct) => Task.FromResult(txn);
             public Func<int, CancellationToken, Task<ImmutableList<Transaction>>> ListAsyncFunc { get; set; } = (limit, ct) => Task.FromResult(ImmutableList<Transaction>.Empty);
             public Func<TransactionId, TimeSpan, CancellationToken, Task<bool>> TryRemoveAsyncFunc { get; set; } = (id, duration, ct) => Task.FromResult(true);
-            public Func<TransactionId, Dictionary<string, AttributeValue>> GetKeyFunc { get; set; } = id => new Dictionary<string, AttributeValue>();
+            public Func<TransactionId, Dictionary<string, AttributeValue>> GetKeyFunc { get; set; } = id => [];
             public Func<TransactionId, CancellationToken, Task<bool>> ContainsAsyncFunc { get; set; } = (id, ct) => Task.FromResult(false);
             public Func<TransactionId, CancellationToken, Task> RemoveAsyncFunc { get; set; } = (id, ct) => Task.CompletedTask;
 
-            public Task AddAsync(Transaction transaction, CancellationToken cancellationToken) => AddAsyncFunc(cancellationToken);
-            public Task<Transaction> GetAsync(TransactionId id, bool consistentRead, CancellationToken cancellationToken) => GetAsyncFunc(id, consistentRead, cancellationToken);
-            public Task<Transaction> UpdateAsync(Transaction transaction, CancellationToken cancellationToken) => UpdateAsyncFunc(transaction, cancellationToken);
-            public Task<Transaction> AppendRequestAsync(Transaction transaction, AmazonDynamoDBRequest request, CancellationToken cancellationToken) => AppendRequestAsyncFunc(transaction, request, cancellationToken);
-            public Task<ImmutableList<Transaction>> ListAsync(int limit, Func<Transaction, bool> predicate, CancellationToken cancellationToken) => ListAsyncFunc(limit, cancellationToken);
-            public Task<bool> TryRemoveAsync(TransactionId id, TimeSpan deleteAfterDuration, CancellationToken cancellationToken) => TryRemoveAsyncFunc(id, deleteAfterDuration, cancellationToken);
-            public Dictionary<string, AttributeValue> GetKey(TransactionId id) => GetKeyFunc(id);
-            public Task<bool> ContainsAsync(TransactionId id, CancellationToken cancellationToken) => ContainsAsyncFunc(id, cancellationToken);
-            public Task RemoveAsync(TransactionId id, CancellationToken cancellationToken) => RemoveAsyncFunc(id, cancellationToken);
+            public Task AddAsync(Transaction transaction, CancellationToken cancellationToken)
+            {
+                return AddAsyncFunc(cancellationToken);
+            }
+
+            public Task<Transaction> GetAsync(TransactionId id, bool consistentRead, CancellationToken cancellationToken)
+            {
+                return GetAsyncFunc(id, consistentRead, cancellationToken);
+            }
+
+            public Task<Transaction> UpdateAsync(Transaction transaction, CancellationToken cancellationToken)
+            {
+                return UpdateAsyncFunc(transaction, cancellationToken);
+            }
+
+            public Task<Transaction> AppendRequestAsync(Transaction transaction, AmazonDynamoDBRequest request, CancellationToken cancellationToken)
+            {
+                return AppendRequestAsyncFunc(transaction, request, cancellationToken);
+            }
+
+            public Task<ImmutableList<Transaction>> ListAsync(int limit, Func<Transaction, bool> predicate, CancellationToken cancellationToken)
+            {
+                return ListAsyncFunc(limit, cancellationToken);
+            }
+
+            public Task<bool> TryRemoveAsync(TransactionId id, TimeSpan deleteAfterDuration, CancellationToken cancellationToken)
+            {
+                return TryRemoveAsyncFunc(id, deleteAfterDuration, cancellationToken);
+            }
+
+            public Dictionary<string, AttributeValue> GetKey(TransactionId id)
+            {
+                return GetKeyFunc(id);
+            }
+
+            public Task<bool> ContainsAsync(TransactionId id, CancellationToken cancellationToken)
+            {
+                return ContainsAsyncFunc(id, cancellationToken);
+            }
+
+            public Task RemoveAsync(TransactionId id, CancellationToken cancellationToken)
+            {
+                return RemoveAsyncFunc(id, cancellationToken);
+            }
         }
 
         private sealed class MockIsolatedGetItemService<T> : IIsolatedGetItemService<T>
@@ -860,9 +1220,20 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             public Func<BatchGetItemRequest, CancellationToken, Task<BatchGetItemResponse>> BatchGetItemAsyncFunc { get; set; } = (req, ct) => Task.FromResult(new BatchGetItemResponse());
             public Func<TransactGetItemsRequest, CancellationToken, Task<TransactGetItemsResponse>> TransactGetItemsAsyncFunc { get; set; } = (req, ct) => Task.FromResult(new TransactGetItemsResponse());
 
-            public Task<GetItemResponse> GetItemAsync(GetItemRequest request, CancellationToken cancellationToken) => GetItemAsyncFunc(request, cancellationToken);
-            public Task<BatchGetItemResponse> BatchGetItemAsync(BatchGetItemRequest request, CancellationToken cancellationToken) => BatchGetItemAsyncFunc(request, cancellationToken);
-            public Task<TransactGetItemsResponse> TransactGetItemsAsync(TransactGetItemsRequest request, CancellationToken cancellationToken) => TransactGetItemsAsyncFunc(request, cancellationToken);
+            public Task<GetItemResponse> GetItemAsync(GetItemRequest request, CancellationToken cancellationToken)
+            {
+                return GetItemAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<BatchGetItemResponse> BatchGetItemAsync(BatchGetItemRequest request, CancellationToken cancellationToken)
+            {
+                return BatchGetItemAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<TransactGetItemsResponse> TransactGetItemsAsync(TransactGetItemsRequest request, CancellationToken cancellationToken)
+            {
+                return TransactGetItemsAsyncFunc(request, cancellationToken);
+            }
         }
 
         private sealed class MockVersionedItemStore : IVersionedItemStore
@@ -872,16 +1243,43 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             public Func<Transaction, bool, ImmutableDictionary<ItemKey, ItemRecord>, CancellationToken, Task> ReleaseLocksAsync2Func { get; set; } = (txn, rollback, records, ct) => Task.CompletedTask;
             public Func<AmazonDynamoDBRequest, CancellationToken, Task<ImmutableList<ItemRecord>>> GetItemsToBackupAsyncFunc { get; set; } = (req, ct) => Task.FromResult(ImmutableList<ItemRecord>.Empty);
             public Func<ApplyRequestRequest, CancellationToken, Task<AmazonWebServiceResponse>> ApplyRequestAsyncFunc { get; set; } = (req, ct) => Task.FromResult<AmazonWebServiceResponse>(new GetItemResponse());
-            public Func<ItemKey, Dictionary<string, AttributeValue>, ItemResponseAndTransactionState<ItemRecord>> GetItemRecordAndTransactionStateFunc { get; set; } = (key, item) => new ItemResponseAndTransactionState<ItemRecord>(new ItemRecord(key, ImmutableDictionary<string, ImmutableAttributeValue>.Empty), new TransactionStateValue(false, null, null, false, false));
+            public Func<ItemKey, Dictionary<string, AttributeValue>, ItemResponseAndTransactionState<ItemRecord>> GetItemRecordAndTransactionStateFunc { get; set; } = (key, item) => new ItemResponseAndTransactionState<ItemRecord>(new ItemRecord(key, []), new TransactionStateValue(false, null, null, false, false));
             public Func<Dictionary<string, AttributeValue>, Tuple<Dictionary<string, AttributeValue>, TransactionStateValue>> GetItemRecordAndTransactionState2Func { get; set; } = item => new Tuple<Dictionary<string, AttributeValue>, TransactionStateValue>(item, new TransactionStateValue(false, null, null, false, false));
 
-            public Task<ImmutableDictionary<ItemKey, ItemTransactionState>> AcquireLocksAsync(Transaction transaction, AmazonDynamoDBRequest request, CancellationToken cancellationToken) => AcquireLocksAsyncFunc(transaction, request, cancellationToken);
-            public Task ReleaseLocksAsync(TransactionId transactionId, TransactionId owningTransactionId, ImmutableList<ItemKey> itemKeys, bool rollback, ImmutableDictionary<ItemKey, ItemTransactionState> itemTransactionStatesByKey, ImmutableDictionary<ItemKey, ItemRecord> rollbackImagesByKey, CancellationToken cancellationToken) => ReleaseLocksAsyncFunc(transactionId, owningTransactionId, itemKeys, rollback, itemTransactionStatesByKey, rollbackImagesByKey, cancellationToken);
-            public Task ReleaseLocksAsync(Transaction transaction, bool rollback, ImmutableDictionary<ItemKey, ItemRecord> rollbackImagesByKey, CancellationToken cancellationToken) => ReleaseLocksAsync2Func(transaction, rollback, rollbackImagesByKey, cancellationToken);
-            public Task<ImmutableList<ItemRecord>> GetItemsToBackupAsync(TransactionId id, AmazonDynamoDBRequest request, CancellationToken cancellationToken) => GetItemsToBackupAsyncFunc(request, cancellationToken);
-            public Task<AmazonWebServiceResponse> ApplyRequestAsync(ApplyRequestRequest request, CancellationToken cancellationToken) => ApplyRequestAsyncFunc(request, cancellationToken);
-            public ItemResponseAndTransactionState<ItemRecord> GetItemRecordAndTransactionState(ItemKey itemKey, Dictionary<string, AttributeValue> item) => GetItemRecordAndTransactionStateFunc(itemKey, item);
-            public Tuple<Dictionary<string, AttributeValue>, TransactionStateValue> GetItemRecordAndTransactionState(Dictionary<string, AttributeValue> item) => GetItemRecordAndTransactionState2Func(item);
+            public Task<ImmutableDictionary<ItemKey, ItemTransactionState>> AcquireLocksAsync(Transaction transaction, AmazonDynamoDBRequest request, CancellationToken cancellationToken)
+            {
+                return AcquireLocksAsyncFunc(transaction, request, cancellationToken);
+            }
+
+            public Task ReleaseLocksAsync(TransactionId transactionId, TransactionId owningTransactionId, ImmutableList<ItemKey> itemKeys, bool rollback, ImmutableDictionary<ItemKey, ItemTransactionState> itemTransactionStatesByKey, ImmutableDictionary<ItemKey, ItemRecord> rollbackImagesByKey, CancellationToken cancellationToken)
+            {
+                return ReleaseLocksAsyncFunc(transactionId, owningTransactionId, itemKeys, rollback, itemTransactionStatesByKey, rollbackImagesByKey, cancellationToken);
+            }
+
+            public Task ReleaseLocksAsync(Transaction transaction, bool rollback, ImmutableDictionary<ItemKey, ItemRecord> rollbackImagesByKey, CancellationToken cancellationToken)
+            {
+                return ReleaseLocksAsync2Func(transaction, rollback, rollbackImagesByKey, cancellationToken);
+            }
+
+            public Task<ImmutableList<ItemRecord>> GetItemsToBackupAsync(TransactionId id, AmazonDynamoDBRequest request, CancellationToken cancellationToken)
+            {
+                return GetItemsToBackupAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<AmazonWebServiceResponse> ApplyRequestAsync(ApplyRequestRequest request, CancellationToken cancellationToken)
+            {
+                return ApplyRequestAsyncFunc(request, cancellationToken);
+            }
+
+            public ItemResponseAndTransactionState<ItemRecord> GetItemRecordAndTransactionState(ItemKey itemKey, Dictionary<string, AttributeValue> item)
+            {
+                return GetItemRecordAndTransactionStateFunc(itemKey, item);
+            }
+
+            public Tuple<Dictionary<string, AttributeValue>, TransactionStateValue> GetItemRecordAndTransactionState(Dictionary<string, AttributeValue> item)
+            {
+                return GetItemRecordAndTransactionState2Func(item);
+            }
         }
 
         private sealed class MockItemImageStore : IItemImageStore
@@ -890,15 +1288,38 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             public Func<TransactionVersion, CancellationToken, Task<ImmutableList<ItemRecord>>> GetItemImagesAsyncFunc { get; set; } = (version, ct) => Task.FromResult(ImmutableList<ItemRecord>.Empty);
             public Func<Transaction, CancellationToken, Task> DeleteItemImagesAsync1Func { get; set; } = (txn, ct) => Task.CompletedTask;
             public Func<TransactionVersion, CancellationToken, Task> DeleteItemImagesAsync2Func { get; set; } = (version, ct) => Task.CompletedTask;
-            public Func<TransactionVersion, Dictionary<string, AttributeValue>> GetKeyFunc { get; set; } = version => new Dictionary<string, AttributeValue>();
+            public Func<TransactionVersion, Dictionary<string, AttributeValue>> GetKeyFunc { get; set; } = version => [];
             public Func<TransactionId, CancellationToken, Task<ImmutableList<TransactionVersion>>> GetTransactionVersionsFunc { get; set; } = (id, ct) => Task.FromResult(ImmutableList<TransactionVersion>.Empty);
 
-            public Task AddItemImagesAsync(TransactionVersion transactionVersion, ImmutableList<ItemRecord> itemsToBackup, CancellationToken cancellationToken) => AddItemImagesAsyncFunc(transactionVersion, itemsToBackup, cancellationToken);
-            public Task<ImmutableList<ItemRecord>> GetItemImagesAsync(TransactionVersion transactionVersion, CancellationToken cancellationToken) => GetItemImagesAsyncFunc(transactionVersion, cancellationToken);
-            public Task DeleteItemImagesAsync(Transaction transaction, CancellationToken cancellationToken) => DeleteItemImagesAsync1Func(transaction, cancellationToken);
-            public Task DeleteItemImagesAsync(TransactionVersion transactionVersion, CancellationToken cancellationToken) => DeleteItemImagesAsync2Func(transactionVersion, cancellationToken);
-            public Dictionary<string, AttributeValue> GetKey(TransactionVersion transactionVersion) => GetKeyFunc(transactionVersion);
-            public Task<ImmutableList<TransactionVersion>> GetTransactionVersions(TransactionId id, CancellationToken cancellationToken) => GetTransactionVersionsFunc(id, cancellationToken);
+            public Task AddItemImagesAsync(TransactionVersion transactionVersion, ImmutableList<ItemRecord> itemsToBackup, CancellationToken cancellationToken)
+            {
+                return AddItemImagesAsyncFunc(transactionVersion, itemsToBackup, cancellationToken);
+            }
+
+            public Task<ImmutableList<ItemRecord>> GetItemImagesAsync(TransactionVersion transactionVersion, CancellationToken cancellationToken)
+            {
+                return GetItemImagesAsyncFunc(transactionVersion, cancellationToken);
+            }
+
+            public Task DeleteItemImagesAsync(Transaction transaction, CancellationToken cancellationToken)
+            {
+                return DeleteItemImagesAsync1Func(transaction, cancellationToken);
+            }
+
+            public Task DeleteItemImagesAsync(TransactionVersion transactionVersion, CancellationToken cancellationToken)
+            {
+                return DeleteItemImagesAsync2Func(transactionVersion, cancellationToken);
+            }
+
+            public Dictionary<string, AttributeValue> GetKey(TransactionVersion transactionVersion)
+            {
+                return GetKeyFunc(transactionVersion);
+            }
+
+            public Task<ImmutableList<TransactionVersion>> GetTransactionVersions(TransactionId id, CancellationToken cancellationToken)
+            {
+                return GetTransactionVersionsFunc(id, cancellationToken);
+            }
         }
 
         private sealed class MockRequestService : IRequestService
@@ -906,8 +1327,15 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             public Func<AmazonDynamoDBRequest, CancellationToken, Task<ImmutableList<ItemRequestDetail>>> GetItemRequestDetailsAsyncFunc { get; set; } = (req, ct) => Task.FromResult(ImmutableList<ItemRequestDetail>.Empty);
             public Func<Transaction, CancellationToken, Task<ImmutableList<LockedItemRequestAction>>> GetItemRequestActionsAsyncFunc { get; set; } = (txn, ct) => Task.FromResult(ImmutableList<LockedItemRequestAction>.Empty);
 
-            public Task<ImmutableList<ItemRequestDetail>> GetItemRequestDetailsAsync(AmazonDynamoDBRequest request, CancellationToken cancellationToken) => GetItemRequestDetailsAsyncFunc(request, cancellationToken);
-            public Task<ImmutableList<LockedItemRequestAction>> GetItemRequestActionsAsync(Transaction transaction, CancellationToken cancellationToken) => GetItemRequestActionsAsyncFunc(transaction, cancellationToken);
+            public Task<ImmutableList<ItemRequestDetail>> GetItemRequestDetailsAsync(AmazonDynamoDBRequest request, CancellationToken cancellationToken)
+            {
+                return GetItemRequestDetailsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ImmutableList<LockedItemRequestAction>> GetItemRequestActionsAsync(Transaction transaction, CancellationToken cancellationToken)
+            {
+                return GetItemRequestActionsAsyncFunc(transaction, cancellationToken);
+            }
         }
 
         private sealed class MockTransactionServiceEvents : ITransactionServiceEvents
@@ -928,19 +1356,24 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             public Func<TransactionVersion, CancellationToken, Task<bool>> IsFullyAppliedAsyncFunc { get; set; } = (version, ct) => Task.FromResult(true);
             public Func<TransactionVersion, CancellationToken, Task> SetFullyAppliedAsyncFunc { get; set; } = (version, ct) => Task.CompletedTask;
 
-            public Task<bool> IsFullyAppliedAsync(TransactionVersion transactionVersion, CancellationToken cancellationToken) => IsFullyAppliedAsyncFunc(transactionVersion, cancellationToken);
-            public Task SetFullyAppliedAsync(TransactionVersion transactionVersion, CancellationToken cancellationToken) => SetFullyAppliedAsyncFunc(transactionVersion, cancellationToken);
-        }
-
-        private sealed class MockOptionsSnapshot<T> : IOptionsSnapshot<T> where T : class, new()
-        {
-            public MockOptionsSnapshot(T value)
+            public Task<bool> IsFullyAppliedAsync(TransactionVersion transactionVersion, CancellationToken cancellationToken)
             {
-                Value = value;
+                return IsFullyAppliedAsyncFunc(transactionVersion, cancellationToken);
             }
 
-            public T Value { get; }
-            public T Get(string? name) => Value;
+            public Task SetFullyAppliedAsync(TransactionVersion transactionVersion, CancellationToken cancellationToken)
+            {
+                return SetFullyAppliedAsyncFunc(transactionVersion, cancellationToken);
+            }
+        }
+
+        private sealed class MockOptionsSnapshot<T>(T value) : IOptionsSnapshot<T> where T : class, new()
+        {
+            public T Value { get; } = value;
+            public T Get(string? name)
+            {
+                return Value;
+            }
         }
 
         private static string Combine(params string?[] expressions)

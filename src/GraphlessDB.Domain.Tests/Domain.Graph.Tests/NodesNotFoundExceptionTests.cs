@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -6,6 +6,7 @@
  *
  */
 
+using System;
 using System.Collections.Immutable;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -57,7 +58,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         {
             var nodeId = "node123";
             var exception = new NodesNotFoundException(nodeId);
-            Assert.IsTrue(exception.Message.Contains(nodeId));
+            Assert.IsTrue(exception.Message.Contains(nodeId, StringComparison.Ordinal));
         }
 
         [TestMethod]
@@ -65,8 +66,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         {
             var nodeIds = ImmutableList.Create("node1", "node2");
             var exception = new NodesNotFoundException(nodeIds);
-            Assert.IsTrue(exception.Message.Contains("node1"));
-            Assert.IsTrue(exception.Message.Contains("node2"));
+            Assert.IsTrue(exception.Message.Contains("node1", StringComparison.Ordinal));
+            Assert.IsTrue(exception.Message.Contains("node2", StringComparison.Ordinal));
         }
 
         [TestMethod]
@@ -74,7 +75,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         {
             var exception = new NodesNotFoundException();
             Assert.IsNotNull(exception.Message);
-            Assert.IsTrue(exception.Message.Contains("Nodes") || exception.Message.Contains("could not be found"));
+            Assert.IsTrue(exception.Message.Contains("Nodes", StringComparison.Ordinal) || exception.Message.Contains("could not be found", StringComparison.Ordinal));
         }
 
         #endregion

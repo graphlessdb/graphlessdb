@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -11,7 +11,6 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq;
-using GraphlessDB.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Linq.Tests
@@ -103,7 +102,7 @@ namespace GraphlessDB.Linq.Tests
         public void NotNullClassThrowsWhenNullEncountered()
         {
             var source = new List<string?> { "a", null, "b" };
-            var result = source.NotNull().ToList();
+            _ = source.NotNull().ToList();
         }
 
         #endregion
@@ -125,7 +124,7 @@ namespace GraphlessDB.Linq.Tests
         public void NotNullStructThrowsWhenNullEncountered()
         {
             var source = new List<int?> { 1, null, 2 };
-            var result = source.NotNull().ToList();
+            _ = source.NotNull().ToList();
         }
 
         #endregion

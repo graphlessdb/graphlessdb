@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -27,18 +27,25 @@ namespace GraphlessDB.Query.Services.Tests
     [TestClass]
     public sealed class FilterCaseTests
     {
-        private static readonly DateTime Time = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        private static readonly User A = NewUser("a");
-        private static readonly User B = NewUser("b");
-        private static readonly UserLikesUserEdge Edge = new(Time, Time, DateTime.MinValue, A.Id, B.Id, "a", "b");
+        private static readonly DateTime s_time = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        private static readonly User s_a = NewUser("a");
+        private static readonly User s_b = NewUser("b");
+        private static readonly UserLikesUserEdge s_edge = new(s_time, s_time, DateTime.MinValue, s_a.Id, s_b.Id, "a", "b");
 
-        private static User NewUser(string name) => new(GlobalId.Get<User>(name), VersionDetail.New, Time, Time, DateTime.MinValue, name);
+        private static User NewUser(string name)
+        {
+            return new(GlobalId.Get<User>(name), VersionDetail.New, s_time, s_time, DateTime.MinValue, name);
+        }
 
         private static GraphNodeFilterService NodeService(DataLayer? dataLayer = null, IGraphQueryService? graph = null, params string[] notQueryable)
-            => new(dataLayer ?? new DataLayer(), graph ?? new EmptyGraphQueryService(), new GraphCursorSerializationService(), new Queryable(notQueryable), new GraphSerializationService());
+        {
+            return new(dataLayer ?? new DataLayer(), graph ?? new EmptyGraphQueryService(), new GraphCursorSerializationService(), new Queryable(notQueryable), new GraphSerializationService());
+        }
 
         private static GraphEdgeFilterService EdgeService(IGraphQueryService? graph = null, params string[] notQueryable)
-            => new(NodeService(), graph ?? new EmptyGraphQueryService(), new Queryable(notQueryable));
+        {
+            return new(NodeService(), graph ?? new EmptyGraphQueryService(), new Queryable(notQueryable));
+        }
 
         private static string Show(NodePushdownQueryData? data)
         {
@@ -54,8 +61,11 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void NodesAreReadByTheOrderOrElseByTheFirstFilterThatCanBe()
         {
-            string Get(INodeFilter? filter, INodeOrder? order = null, params string[] notQueryable)
-                => Show(NodeService(null, null, notQueryable).TryGetNodePushdownQueryData("User", filter, order, default));
+            static string Get(INodeFilter? filter, INodeOrder? order = null, params string[] notQueryable)
+            {
+                return Show(NodeService(null, null, notQueryable).TryGetNodePushdownQueryData("User", filter, order, default));
+            }
+
             var two = new Filter { Name = new StringFilter { Eq = "n" }, Other = new StringFilter { Eq = "o" } };
 
             Assert.AreEqual("Name Asc Equals n", Get(two));
@@ -85,10 +95,10 @@ namespace GraphlessDB.Query.Services.Tests
             Assert.AreEqual("Other Asc Equals o", Show(NodeService(layer).TryGetNodePushdownQueryData("User", new Filter { Name = new StringFilter { Eq = "n" } }, null, default)));
 
             // It is not asked when there is no filter, or when the node does not match it
-            Assert.IsTrue(await NodeService(layer).IsFilterMatchAsync(A, null, false, default));
-            Assert.IsFalse(await NodeService(layer).IsFilterMatchAsync(A, new UserFilter { Username = new StringFilter { Eq = "z" } }, false, default));
+            Assert.IsTrue(await NodeService(layer).IsFilterMatchAsync(s_a, null, false, default));
+            Assert.IsFalse(await NodeService(layer).IsFilterMatchAsync(s_a, new UserFilter { Username = new StringFilter { Eq = "z" } }, false, default));
             Assert.AreEqual(0, layer.Asked);
-            Assert.IsFalse(await NodeService(layer).IsFilterMatchAsync(A, new UserFilter { Username = new StringFilter { Eq = "a" } }, false, default));
+            Assert.IsFalse(await NodeService(layer).IsFilterMatchAsync(s_a, new UserFilter { Username = new StringFilter { Eq = "a" } }, false, default));
             Assert.AreEqual(1, layer.Asked);
         }
 
@@ -96,10 +106,10 @@ namespace GraphlessDB.Query.Services.Tests
         public async Task OnlyTheSideOfTheEdgesThatIsFilteredIsRead()
         {
             var filter = new UserFilter { Username = new StringFilter { Eq = "b" } };
-            async Task<string> GetAsync(EdgesFilter edges)
+            static async Task<string> GetAsync(EdgesFilter edges)
             {
                 var graph = Graph.Create();
-                var isMatch = await NodeService(null, graph.Service).IsFilterMatchAsync(A, new EdgesOfNodeFilter { Likes = edges }, true, default);
+                var isMatch = await NodeService(null, graph.Service).IsFilterMatchAsync(s_a, new EdgesOfNodeFilter { Likes = edges }, true, default);
                 return $"{isMatch}: {string.Join(", ", graph.Requests)}";
             }
 
@@ -123,7 +133,7 @@ namespace GraphlessDB.Query.Services.Tests
                 }
             };
             await Assert.ThrowsExceptionAsync<OperationCanceledException>(() => NodeService(null, graph.Service).IsFilterMatchAsync(
-                A, new EdgesOfNodeFilter { Likes = new EdgesFilter { Out = new UserFilter() } }, false, source.Token));
+                s_a, new EdgesOfNodeFilter { Likes = new EdgesFilter { Out = new UserFilter() } }, false, source.Token));
             Assert.AreEqual(4, graph.Requests.Count);
         }
 
@@ -131,7 +141,10 @@ namespace GraphlessDB.Query.Services.Tests
         public void EdgesAreReadByTheOrderAndTheFilterThatMatchesIt()
         {
             static string Get(string? type, IEdgeFilter? filter, IEdgeOrder? order, params string[] notQueryable)
-                => Show(EdgeService(null, notQueryable).TryGetEdgePushdownQueryData(type, filter, order));
+            {
+                return Show(EdgeService(null, notQueryable).TryGetEdgePushdownQueryData(type, filter, order));
+            }
+
             var likes = new UserLikesUserEdgeOrder { LikesUsername = OrderDirection.Desc };
             var name = new ValueFilterItem("LikesUsername", new StringFilter { Eq = "b" });
             var other = new ValueFilterItem("Other", new StringFilter { BeginsWith = "o" });
@@ -162,13 +175,13 @@ namespace GraphlessDB.Query.Services.Tests
             var filters = new[] { new EdgesFilter { In = new UserFilter() }, new EdgesFilter { Out = new UserFilter() } };
             foreach (var filter in filters)
             {
-                Assert.IsTrue(await service.IsFilterMatchAsync(Edge, filter, false, default));
+                Assert.IsTrue(await service.IsFilterMatchAsync(s_edge, filter, false, default));
             }
 
             graph.IsMissing = true;
             foreach (var filter in filters)
             {
-                Assert.IsFalse(await service.IsFilterMatchAsync(Edge, filter, false, default));
+                Assert.IsFalse(await service.IsFilterMatchAsync(s_edge, filter, false, default));
             }
 
             Assert.AreEqual("nodes a False, nodes b False, nodes a False, nodes b False", string.Join(", ", graph.Requests));
@@ -182,7 +195,10 @@ namespace GraphlessDB.Query.Services.Tests
 
             public int Asked { get; private set; }
 
-            public INodeFilter? TryGetDataLayerFilter(INodeFilter? filter, CancellationToken cancellationToken) => Change(filter);
+            public INodeFilter? TryGetDataLayerFilter(INodeFilter? filter, CancellationToken cancellationToken)
+            {
+                return Change(filter);
+            }
 
             public Task<bool> IsNodeExcludedAsync(INode node, INodeFilter filter, CancellationToken cancellationToken)
             {
@@ -193,7 +209,10 @@ namespace GraphlessDB.Query.Services.Tests
 
         private sealed class Queryable(string[] exceptions) : IGraphQueryablePropertyService
         {
-            public bool IsQueryableProperty(string typeName, string propertyName) => !exceptions.Contains(propertyName);
+            public bool IsQueryableProperty(string typeName, string propertyName)
+            {
+                return !exceptions.Contains(propertyName);
+            }
         }
 
 #pragma warning disable CA1852 // DispatchProxy makes a subclass at run time
@@ -211,11 +230,18 @@ namespace GraphlessDB.Query.Services.Tests
 
             public IGraphQueryService Service => (IGraphQueryService)(object)this;
 
-            public static Graph Create() => (Graph)(object)Create<IGraphQueryService, Graph>();
+            public static Graph Create()
+            {
+                return (Graph)(object)Create<IGraphQueryService, Graph>();
+            }
 
             protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
             {
-                static string Name(string id) => GlobalId.Parse(id).Id;
+                static string Name(string id)
+                {
+                    return GlobalId.Parse(id).Id;
+                }
+
                 if (args![0] is TryGetNodesRequest nodes)
                 {
                     Requests.Add($"nodes {string.Join(",", nodes.Ids.Select(Name))} {nodes.ConsistentRead}");
@@ -229,7 +255,7 @@ namespace GraphlessDB.Query.Services.Tests
                 var cursor = new GraphCursorSerializationService().Deserialize(from.Cursor);
                 Requests.Add($"{(isIn ? "In" : "Out")} {request.NodeTypeName} {Name(from.Node.Id)} {Collections.ImmutableTreeExtensions.GetRootNode(cursor.Items).HasType!.Partition} {request.ConsistentRead}");
                 OnRequest();
-                var key = isIn ? new EdgeKey(request.EdgeTypeName!, from.Node.Id, B.Id) : new EdgeKey(request.EdgeTypeName!, B.Id, from.Node.Id);
+                var key = isIn ? new EdgeKey(request.EdgeTypeName!, from.Node.Id, s_b.Id) : new EdgeKey(request.EdgeTypeName!, s_b.Id, from.Node.Id);
                 return Task.FromResult(new ToEdgeQueryResponse(new Connection<RelayEdge<EdgeKey>, EdgeKey>([new RelayEdge<EdgeKey>("e", key)], new PageInfo(HasNextPage, false, "e", "e"))));
             }
         }
@@ -260,7 +286,10 @@ namespace GraphlessDB.Query.Services.Tests
 
         private sealed record Holder(string Value) : IHasValueFilter
         {
-            public IValueFilter GetValueFilter() => new StringFilter { Eq = Value };
+            public IValueFilter GetValueFilter()
+            {
+                return new StringFilter { Eq = Value };
+            }
         }
 
         private sealed class HoldingFilter : INodeFilter
@@ -300,12 +329,18 @@ namespace GraphlessDB.Query.Services.Tests
 
             public ImmutableList<ValueFilterItem> Items { get; set; } = [];
 
-            public EdgeFilter? GetEdgeFilter() => new(nameof(UserLikesUserEdge), "In", "Out", In, Out, Items);
+            public EdgeFilter? GetEdgeFilter()
+            {
+                return new(nameof(UserLikesUserEdge), "In", "Out", In, Out, Items);
+            }
         }
 
         private sealed class NoEdgeFilter : IEdgeFilter
         {
-            public EdgeFilter? GetEdgeFilter() => null;
+            public EdgeFilter? GetEdgeFilter()
+            {
+                return null;
+            }
         }
     }
 }

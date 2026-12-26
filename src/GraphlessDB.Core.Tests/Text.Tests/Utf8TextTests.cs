@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -16,14 +16,18 @@ namespace GraphlessDB.Text.Tests
     [TestClass]
     public sealed class Utf8TextTests
     {
-        private static readonly string[] Characters = ["a", "b", "#", "\u00e9", "\ud7ff", "\ue000", "\uffff", "\U00010000", "\U0001F600", "\U0010FFFF"];
+        private static readonly string[] s_characters = ["a", "b", "#", "\u00e9", "\ud7ff", "\ue000", "\uffff", "\U00010000", "\U0001F600", "\U0010FFFF"];
 
         // Verification/KeyText.dfy proves this for one character
         [TestMethod]
         public void SortsAsTheBytesDo()
         {
             var random = new Random(73);
-            string Next() => string.Concat(Enumerable.Range(0, random.Next(4)).Select(_ => Characters[random.Next(Characters.Length)]));
+            string Next()
+            {
+                return string.Concat(Enumerable.Range(0, random.Next(4)).Select(_ => s_characters[random.Next(s_characters.Length)]));
+            }
+
             for (var i = 0; i < 20000; i++)
             {
                 var (a, b) = (Next(), Next());

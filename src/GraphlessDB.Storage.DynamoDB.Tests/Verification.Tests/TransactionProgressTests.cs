@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -287,10 +287,9 @@ namespace GraphlessDB.Verification.Tests
         {
             return new TransactionCanceledException("Transaction cancelled, please refer cancellation reasons for specific reasons [TransactionConflict]")
             {
-                CancellationReasons = Enumerable
+                CancellationReasons = [.. Enumerable
                     .Range(0, count)
-                    .Select(i => new CancellationReason { Code = i == 0 ? "TransactionConflict" : "None", Message = "Transaction is ongoing for the item" })
-                    .ToList()
+                    .Select(i => new CancellationReason { Code = i == 0 ? "TransactionConflict" : "None", Message = "Transaction is ongoing for the item" })]
             };
         }
 
@@ -298,9 +297,7 @@ namespace GraphlessDB.Verification.Tests
         {
             return new TransactWriteItemsRequest
             {
-                TransactItems = ids
-                    .Select(id => new TransactWriteItem { Put = new Put { TableName = "items", Item = new() { ["id"] = new(id), ["v"] = new("new") } } })
-                    .ToList()
+                TransactItems = [.. ids.Select(id => new TransactWriteItem { Put = new Put { TableName = "items", Item = new() { ["id"] = new(id), ["v"] = new("new") } } })]
             };
         }
 
@@ -308,7 +305,7 @@ namespace GraphlessDB.Verification.Tests
         {
             return new TransactGetItemsRequest
             {
-                TransactItems = ids.Select(id => new TransactGetItem { Get = new Get { TableName = "items", Key = Key(id) } }).ToList()
+                TransactItems = [.. ids.Select(id => new TransactGetItem { Get = new Get { TableName = "items", Key = Key(id) } })]
             };
         }
 
