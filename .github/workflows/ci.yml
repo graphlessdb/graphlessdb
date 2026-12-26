@@ -23,6 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          submodules: true # guardrails
           fetch-depth: 0 # Nerdbank.GitVersioning needs the history
       - uses: actions/setup-dotnet@v4
         with:
@@ -38,6 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          submodules: true # guardrails
           fetch-depth: 0 # To see whether BASELINE.json was loosened
       - uses: actions/setup-dotnet@v4
         with:
@@ -53,6 +55,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          submodules: true # guardrails
           fetch-depth: 0 # Nerdbank.GitVersioning needs the history
       - uses: actions/setup-dotnet@v4
         with:

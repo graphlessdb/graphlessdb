@@ -21,3 +21,4 @@ git worktree add [-f] [--detach] [--checkout] [--lock [--reason <string>]]
 
 - Executing scripts in a git worktree may require one "cd" before calling the script and then another "cd" after to return to the original directory. E.g. cd /private/tmp/claude/graphlessdb-issue-164 && git pull origin main && cd /users/blah/github/graphlessdb.  Put another way you will need to cd into the worktree folder before each execution of a script and then you will need to cd back to the original folder to reset the pwd back to what it was before.
 - Check for existing branches before creating one. Use `git worktree add <path> <existing-branch>` if branch exists, not -b flag
+- After adding a worktree, run "git submodule update --init" in it, or the build will not find guardrails.
