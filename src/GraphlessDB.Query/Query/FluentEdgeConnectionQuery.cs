@@ -4,7 +4,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using GraphlessDB.Collections;
 using GraphlessDB.Domain.Graph;
-using GraphlessDB.Query.Services;
 
 namespace GraphlessDB.Query
 {

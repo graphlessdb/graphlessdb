@@ -1,5 +1,4 @@
 ﻿using System;
-using GraphlessDB.DynamoDB.Transactions.Storage;
 
 namespace GraphlessDB.DynamoDB.Transactions
 {

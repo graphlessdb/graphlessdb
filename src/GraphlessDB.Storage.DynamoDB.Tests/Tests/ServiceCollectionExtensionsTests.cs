@@ -1,5 +1,5 @@
 ﻿using System.Linq;
-using GraphlessDB.DynamoDB.Transactions.Internal;
+using GraphlessDB.DynamoDB.Transactions;
 using GraphlessDB.Storage;
 using GraphlessDB.Storage.Services;
 using GraphlessDB.Storage.Services.DynamoDB;

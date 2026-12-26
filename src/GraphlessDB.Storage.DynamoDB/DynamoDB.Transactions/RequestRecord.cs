@@ -2,7 +2,7 @@
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
 
-namespace GraphlessDB.DynamoDB.Transactions.Storage
+namespace GraphlessDB.DynamoDB.Transactions
 {
     public sealed record RequestRecord(
         int Id,

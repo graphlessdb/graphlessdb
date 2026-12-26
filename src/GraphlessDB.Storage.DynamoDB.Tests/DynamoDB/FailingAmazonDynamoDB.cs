@@ -7,8 +7,7 @@ using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
 using Amazon.Runtime;
 using GraphlessDB.Collections.Generic;
-using GraphlessDB.DynamoDB.Transactions.Storage;
-using GraphlessDB.DynamoDB.Transactions.Tests;
+using GraphlessDB.DynamoDB.Transactions;
 using Microsoft.Extensions.Options;
 
 namespace GraphlessDB.DynamoDB

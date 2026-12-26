@@ -1,4 +1,5 @@
-﻿using GraphlessDB.Query.Services;
+﻿using GraphlessDB.Query;
+using GraphlessDB.Query.Services;
 
 namespace GraphlessDB
 {

@@ -1,6 +1,6 @@
 ﻿using System;
 
-namespace GraphlessDB.DynamoDB.Transactions.Internal
+namespace GraphlessDB.DynamoDB.Transactions
 {
     public sealed class AmazonDynamoDBOptions
     {

@@ -5,7 +5,6 @@ using System.IO;
 using System.Linq;
 using Amazon.DynamoDBv2.Model;
 using GraphlessDB.Collections.Immutable;
-using GraphlessDB.DynamoDB.Transactions.Storage;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.DynamoDB.Transactions.Tests

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using GraphlessDB.Domain.Graph;
+using GraphlessDB.DynamoDB.Storage.Services.Tests;
 using GraphlessDB.Storage;
 using GraphlessDB.Storage.Services;
 using GraphlessDB.Storage.Services.FileBased;

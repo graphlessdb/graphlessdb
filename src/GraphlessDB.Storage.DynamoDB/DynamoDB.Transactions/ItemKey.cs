@@ -2,7 +2,7 @@
 using Amazon.DynamoDBv2.Model;
 using GraphlessDB.Collections.Immutable;
 
-namespace GraphlessDB.DynamoDB.Transactions.Storage
+namespace GraphlessDB.DynamoDB.Transactions
 {
     public sealed record ItemKey(string TableName, ImmutableDictionarySequence<string, ImmutableAttributeValue> Key)
     {

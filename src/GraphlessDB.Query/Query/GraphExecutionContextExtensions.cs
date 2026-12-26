@@ -3,10 +3,9 @@ using System.Collections.Immutable;
 using System.Linq;
 using GraphlessDB.Collections;
 using GraphlessDB.Domain.Graph;
-using GraphlessDB.Query.Services;
 using GraphlessDB.Storage;
 
-namespace GraphlessDB.Query.Services
+namespace GraphlessDB.Query
 {
     public static class GraphExecutionContextExtensions
     {

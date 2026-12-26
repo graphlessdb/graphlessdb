@@ -4,10 +4,9 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq;
 using Amazon.DynamoDBv2.Model;
-using GraphlessDB.DynamoDB.Transactions.Storage;
 using Projection = GraphlessDB.Verified.ProjectionDecision;
 
-namespace GraphlessDB.DynamoDB.Transactions.Internal
+namespace GraphlessDB.DynamoDB.Transactions.Storage
 {
     internal sealed class ItemProjection
     {
