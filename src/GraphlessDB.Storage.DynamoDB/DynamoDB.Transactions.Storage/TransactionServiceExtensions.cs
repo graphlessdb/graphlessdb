@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -29,7 +29,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         {
             try
             {
-                await source.RemoveAsync(id, cancellationToken);
+                await source.RemoveAsync(id, cancellationToken).ConfigureAwait(false);
                 return true;
             }
             catch (TransactionNotFoundException)
@@ -42,7 +42,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         {
             try
             {
-                var transaction = await source.GetAsync(id, true, cancellationToken);
+                var transaction = await source.GetAsync(id, true, cancellationToken).ConfigureAwait(false);
                 if (!Decision.__default.IsFinal(transaction.State.ToVerified()))
                 {
                     throw new TransactionException(id.Id, "You can only delete a transaction that is committed or rolledback");
@@ -53,7 +53,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                     return false;
                 }
 
-                return await source.TryRemoveAsync(id, cancellationToken);
+                return await source.TryRemoveAsync(id, cancellationToken).ConfigureAwait(false);
             }
             catch (TransactionNotFoundException)
             {

@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -18,32 +18,32 @@ namespace GraphlessDB.Domain.Graph
 
         public HasInEdgeProp(string graphName, string nodeInTypeName, string edgeTypeName, string propertyName, string propertyValue, string nodeInId, string nodeOutId)
         {
-            if (string.IsNullOrWhiteSpace(graphName) || graphName.Contains('#'))
+            if (string.IsNullOrWhiteSpace(graphName) || graphName.Contains('#', StringComparison.Ordinal))
             {
                 throw new ArgumentException("Cannot be null, empty, whitespace or contain #", nameof(graphName));
             }
 
-            if (string.IsNullOrWhiteSpace(nodeInTypeName) || nodeInTypeName.Contains('#'))
+            if (string.IsNullOrWhiteSpace(nodeInTypeName) || nodeInTypeName.Contains('#', StringComparison.Ordinal))
             {
                 throw new ArgumentException("Cannot be null, empty, whitespace or contain #", nameof(nodeInTypeName));
             }
 
-            if (string.IsNullOrWhiteSpace(edgeTypeName) || edgeTypeName.Contains('#'))
+            if (string.IsNullOrWhiteSpace(edgeTypeName) || edgeTypeName.Contains('#', StringComparison.Ordinal))
             {
                 throw new ArgumentException("Cannot be null, empty, whitespace or contain #", nameof(edgeTypeName));
             }
 
-            if (string.IsNullOrWhiteSpace(propertyName) || propertyName.Contains('#'))
+            if (string.IsNullOrWhiteSpace(propertyName) || propertyName.Contains('#', StringComparison.Ordinal))
             {
                 throw new ArgumentException("Cannot be null, empty, whitespace or contain #", nameof(propertyName));
             }
 
-            if (string.IsNullOrWhiteSpace(nodeInId) || nodeInId.Contains('#'))
+            if (string.IsNullOrWhiteSpace(nodeInId) || nodeInId.Contains('#', StringComparison.Ordinal))
             {
                 throw new ArgumentException("Cannot be null, empty, whitespace or contain #", nameof(nodeInId));
             }
 
-            if (string.IsNullOrWhiteSpace(nodeOutId) || nodeOutId.Contains('#'))
+            if (string.IsNullOrWhiteSpace(nodeOutId) || nodeOutId.Contains('#', StringComparison.Ordinal))
             {
                 throw new ArgumentException("Cannot be null, empty, whitespace or contain #", nameof(nodeOutId));
             }

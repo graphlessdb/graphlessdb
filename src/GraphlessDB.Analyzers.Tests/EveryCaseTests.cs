@@ -85,14 +85,14 @@ namespace GraphlessDB.Analyzers.Tests
         [TestMethod]
         public void EveryMessageIsLoggedOnceIfItsLevelIs()
         {
-            var level = GeneratorLogging.GetLoggingLevel();
+            var level = GeneratorLogging.CurrentLevel;
             var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
             var pathField = typeof(GeneratorLogging).GetField("s_logFilePath", BindingFlags.NonPublic | BindingFlags.Static)!;
             try
             {
                 // Nothing is logged unless there is a path
                 GeneratorLogging.SetLoggingLevel(LoggingLevel.Info);
-                Assert.AreEqual(LoggingLevel.Info, GeneratorLogging.GetLoggingLevel());
+                Assert.AreEqual(LoggingLevel.Info, GeneratorLogging.CurrentLevel);
                 GeneratorLogging.LogMessage(path, LoggingLevel.Error);
                 GeneratorLogging.EndLogging();
 

@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -39,7 +39,7 @@ namespace GraphlessDB.Domain.Graph.Services
             var settings = graphSettingsService.GetGraphSettings();
             await Task.WhenAll(Enumerable
                 .Range(0, settings.PartitionCount)
-                .Select(partition => ClearPartitionAsync(partition, settings, cancellationToken)));
+                .Select(partition => ClearPartitionAsync(partition, settings, cancellationToken))).ConfigureAwait(false);
         }
 
         private async Task ClearPartitionAsync(int partition, GraphSettings settings, CancellationToken cancellationToken)
@@ -59,7 +59,7 @@ namespace GraphlessDB.Domain.Graph.Services
                     false,
                     true);
 
-                var response = await rdfTripleStore.QueryRDFTriplesByPartitionAndPredicateAsync(rdfRequest, cancellationToken);
+                var response = await rdfTripleStore.QueryRDFTriplesByPartitionAndPredicateAsync(rdfRequest, cancellationToken).ConfigureAwait(false);
                 if (response.Items.IsEmpty)
                 {
                     return;
@@ -72,7 +72,7 @@ namespace GraphlessDB.Domain.Graph.Services
                     .ToImmutableList();
 
                 var writeRequest = new WriteRDFTriplesRequest(mutId.Next(), true, deleteItems);
-                await rdfTripleStore.WriteRDFTriplesAsync(writeRequest, cancellationToken);
+                await rdfTripleStore.WriteRDFTriplesAsync(writeRequest, cancellationToken).ConfigureAwait(false);
                 if (!response.HasNextPage)
                 {
                     return;
@@ -93,19 +93,18 @@ namespace GraphlessDB.Domain.Graph.Services
                 request, graphSettingsService.GetGraphSettings());
 
             var rdfResponse = await rdfTripleStore
-                .GetRDFTriplesAsync(rdfRequest, cancellationToken);
+                .GetRDFTriplesAsync(rdfRequest, cancellationToken).ConfigureAwait(false);
 
             return ToTryGetNodesResponse(rdfResponse);
         }
 
         private TryGetNodesResponse ToTryGetNodesResponse(GetRDFTriplesResponse response)
         {
-            return new TryGetNodesResponse(response
+            return new TryGetNodesResponse([.. response
                 .Items
                 .Select(rdfTriple => rdfTriple != null
                     ? new RelayEdge<INode>(cursorSerializer.Serialize(Cursor.Create(CursorNode.Empty with { HasType = new HasTypeCursor(rdfTriple.Subject, rdfTriple.Partition, []) })), rdfTripleFactory.GetNode(rdfTriple))
-                    : null)
-                .ToImmutableList());
+                    : null)]);
         }
 
         private static GetRDFTriplesRequest ToReadRDFTriplesRequest(
@@ -113,10 +112,9 @@ namespace GraphlessDB.Domain.Graph.Services
         {
             return new GetRDFTriplesRequest(
                 options.TableName,
-                request
+                [.. request
                     .Ids
-                    .Select(id => new RDFTripleKey(id, new HasType(options.GraphName, GlobalId.Parse(id).TypeName, id).ToString()))
-                    .ToImmutableList(),
+                    .Select(id => new RDFTripleKey(id, new HasType(options.GraphName, GlobalId.Parse(id).TypeName, id).ToString()))],
                 request.ConsistentRead);
         }
 
@@ -131,9 +129,9 @@ namespace GraphlessDB.Domain.Graph.Services
 
             var options = graphSettingsService.GetGraphSettings();
             var rdfRequest = ToReadRDFTriplesRequest(request, options);
-            var rdfResponse = await rdfTripleStore.GetRDFTriplesAsync(rdfRequest, cancellationToken);
+            var rdfResponse = await rdfTripleStore.GetRDFTriplesAsync(rdfRequest, cancellationToken).ConfigureAwait(false);
 
-            return new TryGetEdgesResponse(rdfResponse
+            return new TryGetEdgesResponse([.. rdfResponse
                 .Items
                 .Select((rdfTriple, i) =>
                 {
@@ -150,8 +148,7 @@ namespace GraphlessDB.Domain.Graph.Services
                     return new RelayEdge<IEdge>(
                         cursorSerializer.Serialize(edgeCursor),
                         rdfTripleFactory.GetEdge(rdfTriple));
-                })
-                .ToImmutableList());
+                })]);
         }
 
         private static GetRDFTriplesRequest ToReadRDFTriplesRequest(
@@ -159,12 +156,11 @@ namespace GraphlessDB.Domain.Graph.Services
         {
             return new GetRDFTriplesRequest(
                 options.TableName,
-                request
+                [.. request
                     .Keys
                     .Select(key => new RDFTripleKey(
                         key.InId,
-                        new HasInEdge(options.GraphName, GlobalId.Parse(key.InId).TypeName, key.TypeName, key.InId, key.OutId).ToString()))
-                    .ToImmutableList(),
+                        new HasInEdge(options.GraphName, GlobalId.Parse(key.InId).TypeName, key.TypeName, key.InId, key.OutId).ToString()))],
                 request.ConsistentRead);
         }
 
@@ -181,16 +177,15 @@ namespace GraphlessDB.Domain.Graph.Services
 
             var rdfRequest = new GetRDFTriplesRequest(
                 options.TableName,
-                request
+                [.. request
                     .Keys
                     .Select(key => new RDFTripleKey(
                         key.Id,
-                        new HasBlob(options.GraphName, GlobalId.Parse(key.Id).TypeName, key.Version).ToString()))
-                    .ToImmutableList(),
+                        new HasBlob(options.GraphName, GlobalId.Parse(key.Id).TypeName, key.Version).ToString()))],
                 request.ConsistentRead);
 
             var rdfResponse = await rdfTripleStore
-                .GetRDFTriplesAsync(rdfRequest, cancellationToken);
+                .GetRDFTriplesAsync(rdfRequest, cancellationToken).ConfigureAwait(false);
 
             var nodes = rdfResponse
                 .Items
@@ -232,15 +227,15 @@ namespace GraphlessDB.Domain.Graph.Services
                 cursorKey,
                 request.ConnectionArguments,
                 GetScanIndexForward(request.ConnectionArguments),
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
 
             // The index can be out of date. If that matters, the nodes are read from the table.
             var nodes = request.ConsistentRead
-                ? (await TryGetNodesAsync(new TryGetNodesRequest(page.Rows.Select(row => row.Item.Subject).ToImmutableList(), true), cancellationToken))
+                ? (await TryGetNodesAsync(new TryGetNodesRequest([.. page.Rows.Select(row => row.Item.Subject)], true), cancellationToken).ConfigureAwait(false))
                     .Nodes
                     .Select(node => node?.Node)
                     .ToImmutableList()
-                : page.Rows.Select(row => (INode?)rdfTripleFactory.GetNode(row.Item)).ToImmutableList();
+                : [.. page.Rows.Select(row => (INode?)rdfTripleFactory.GetNode(row.Item))];
 
             return ToConnectionResponse(page, nodes, request.ConnectionArguments);
         }
@@ -280,7 +275,7 @@ namespace GraphlessDB.Domain.Graph.Services
             return GetConnectionByPropertyAsync(
                 request.TypeName,
                 request.PropertyName,
-                request.PropertyValues.Select(value => GetValueFilter(request.PropertyOperator, value)).ToImmutableList(),
+                [.. request.PropertyValues.Select(value => GetValueFilter(request.PropertyOperator, value))],
                 request.OrderDesc,
                 request.ConnectionArguments,
                 request.ConsistentRead,
@@ -309,9 +304,9 @@ namespace GraphlessDB.Domain.Graph.Services
                 cursorKey,
                 page,
                 GetScanIndexForward(page, orderDesc),
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
 
-            var nodes = await GetNodesOfRowsAsync(rowPage.Rows.Select(row => row.Item).ToImmutableList(), consistentRead, cancellationToken);
+            var nodes = await GetNodesOfRowsAsync([.. rowPage.Rows.Select(row => row.Item)], consistentRead, cancellationToken).ConfigureAwait(false);
             return ToConnectionResponse(rowPage, nodes, page);
         }
 
@@ -319,12 +314,12 @@ namespace GraphlessDB.Domain.Graph.Services
         // date, and have the row for a property's old value, its new value, or both. IndexedReads.tla shows what can happen.
         private async Task<ImmutableList<INode?>> GetNodesOfRowsAsync(ImmutableList<RDFTriple> rows, bool consistentRead, CancellationToken cancellationToken)
         {
-            var nodesById = await GetNodesByIdAsync(rows.Select(row => row.Subject), consistentRead);
+            var nodesById = await GetNodesByIdAsync(rows.Select(row => row.Subject), consistentRead).ConfigureAwait(false);
             if (!consistentRead)
             {
                 // Either could be the one that is out of date. A node is read again for all of its rows, or it could be found twice.
                 var doubtful = rows.Where(row => !HasRow(row)).Select(row => row.Subject).ToImmutableList();
-                nodesById = nodesById.SetItems(await GetNodesByIdAsync(doubtful, true));
+                nodesById = nodesById.SetItems(await GetNodesByIdAsync(doubtful, true).ConfigureAwait(false));
             }
 
             // An earlier version of the library could store a value differently, and then the row is still in the table
@@ -332,7 +327,7 @@ namespace GraphlessDB.Domain.Graph.Services
             var stored = unknown.IsEmpty
                 ? []
                 : (await rdfTripleStore.GetRDFTriplesAsync(
-                    new GetRDFTriplesRequest(graphSettingsService.GetGraphSettings().TableName, unknown, true), cancellationToken))
+                    new GetRDFTriplesRequest(graphSettingsService.GetGraphSettings().TableName, unknown, true), cancellationToken).ConfigureAwait(false))
                     .Items
                     .OfType<RDFTriple>()
                     .Select(row => row.AsKey())
@@ -340,16 +335,15 @@ namespace GraphlessDB.Domain.Graph.Services
 
             // The node may have changed before the row was read. If it is still the same, it has the row.
             var nodesBefore = nodesById;
-            nodesById = nodesById.SetItems(await GetNodesByIdAsync(stored.Select(key => key.Subject), true));
-            return rows
+            nodesById = nodesById.SetItems(await GetNodesByIdAsync(stored.Select(key => key.Subject), true).ConfigureAwait(false));
+            return [.. rows
                 .Select(row => GraphDecisions.IsRowOfNode(
                     nodesById[row.Subject] != null,
                     HasRow(row),
                     stored.Contains(row.AsKey()),
                     nodesById[row.Subject]?.Version.NodeVersion == nodesBefore[row.Subject]?.Version.NodeVersion)
                     ? nodesById[row.Subject]
-                    : null)
-                .ToImmutableList();
+                    : null)];
 
             bool HasRow(RDFTriple row)
             {
@@ -359,7 +353,7 @@ namespace GraphlessDB.Domain.Graph.Services
             async Task<ImmutableDictionary<string, INode?>> GetNodesByIdAsync(IEnumerable<string> nodeIds, bool consistent)
             {
                 var ids = nodeIds.Distinct().ToImmutableList();
-                var response = await TryGetNodesAsync(new TryGetNodesRequest(ids, consistent), cancellationToken);
+                var response = await TryGetNodesAsync(new TryGetNodesRequest(ids, consistent), cancellationToken).ConfigureAwait(false);
                 return ids.Zip(response.Nodes).ToImmutableDictionary(e => e.First, e => e.Second?.Node);
             }
         }
@@ -413,7 +407,7 @@ namespace GraphlessDB.Domain.Graph.Services
                             cancellationToken)),
                     cursorKey,
                     forward,
-                    limit))));
+                    limit)))).ConfigureAwait(false);
 
             return RowPages.Merge(pages, forward, limit);
         }
@@ -474,7 +468,7 @@ namespace GraphlessDB.Domain.Graph.Services
             var options = graphSettingsService.GetGraphSettings();
             var forward = GetScanIndexForward(request.ConnectionArguments, request.OrderBy?.Direction == OrderDirection.Desc);
             var limit = GetLimit(request.ConnectionArguments);
-            var filter = request.FilterBy != null
+            var (keyPrefix, isMatch) = request.FilterBy != null
                 ? GetValueFilter(request.FilterBy.PropertyOperator, request.FilterBy.PropertyValue)
                 : (KeyPrefix: string.Empty, IsMatch: null);
 
@@ -495,8 +489,8 @@ namespace GraphlessDB.Domain.Graph.Services
                 var directionPages = await Task.WhenAll(directions.Select(direction => RowPages.ReadAsync(
                     new RowQuery(
                         GetEdgePrefix(options, request, direction),
-                        filter.KeyPrefix,
-                        filter.IsMatch,
+                        keyPrefix,
+                        isMatch,
                         (predicateBeginsWith, startPredicate) => rdfTripleStore.QueryRDFTriplesAsync(
                             new QueryRDFTriplesRequest(
                                 options.TableName,
@@ -510,13 +504,13 @@ namespace GraphlessDB.Domain.Graph.Services
                             cancellationToken)),
                     i == 0 ? cursorKey : null,
                     forward,
-                    limit)));
+                    limit))).ConfigureAwait(false);
 
                 return RowPages.Merge(directionPages, forward, limit);
-            }));
+            })).ConfigureAwait(false);
 
             var page = RowPages.Truncate(
-                pages.SelectMany(p => p.Rows).ToImmutableList(),
+                [.. pages.SelectMany(p => p.Rows)],
                 pages.Any(p => p.HasNextPage),
                 limit);
 
@@ -529,7 +523,7 @@ namespace GraphlessDB.Domain.Graph.Services
                 .ToImmutableList();
 
             return new ToEdgeQueryResponse(
-                new Connection<RelayEdge<EdgeKey>, EdgeKey>(edges, ToPageInfo(page, request.ConnectionArguments, edges.Select(e => e.Cursor))));
+                new Connection<RelayEdge<EdgeKey>, EdgeKey>(edges, ToPageInfo(page, request.ConnectionArguments, [.. edges.Select(e => e.Cursor)])));
         }
 
         private static string GetEdgePrefix(GraphSettings options, ToEdgeQueryRequest request, string direction)
@@ -623,16 +617,16 @@ namespace GraphlessDB.Domain.Graph.Services
                     checks.GetValueOrDefault(id),
                     edges,
                     request.WithoutNodeEdgeChecks || unprotectedIds.Contains(id),
-                    cancellationToken)));
+                    cancellationToken))).ConfigureAwait(false);
 
-            var edgeWrites = await Task.WhenAll(edges.Values.Select(edge => GetEdgeWritesAsync(edge, cancellationToken)));
+            var edgeWrites = await Task.WhenAll(edges.Values.Select(edge => GetEdgeWritesAsync(edge, cancellationToken))).ConfigureAwait(false);
 
             await rdfTripleStore.WriteRDFTriplesAsync(
                 new WriteRDFTriplesRequest(
                     request.MutationId.Next(),
                     false,
-                    nodeWrites.Concat(edgeWrites).SelectMany(writes => writes).ToImmutableList()),
-                cancellationToken);
+                    [.. nodeWrites.Concat(edgeWrites).SelectMany(writes => writes)]),
+                cancellationToken).ConfigureAwait(false);
         }
 
         // What to write for a node, as decided by src/Verification/GraphDecision.dfy. Graph.dfy proves that the graph then
@@ -651,7 +645,7 @@ namespace GraphlessDB.Domain.Graph.Services
             var version = (node ?? check)?.Version ?? VersionDetail.New;
             var touching = edges.Values.Where(edge => edge.InId == id || edge.OutId == id).ToImmutableList();
             var read = operation.is_DeleteNode && !isUnprotected
-                ? await ReadBeforeDeleteAsync(key, version, check != null, edges, touching.Count, cancellationToken)
+                ? await ReadBeforeDeleteAsync(key, version, check != null, edges, touching.Count, cancellationToken).ConfigureAwait(false)
                 : NodeRead.Default();
 
             var write = GraphDecisions.DecideNode(
@@ -691,7 +685,7 @@ namespace GraphlessDB.Domain.Graph.Services
             // The rows are read after the version is known, or by the caller having read the version being replaced
             var stored = operation.is_CreateNode
                 ? []
-                : await GetPropRdfTriplesAsync(id, cancellationToken);
+                : await GetPropRdfTriplesAsync(id, cancellationToken).ConfigureAwait(false);
             var wanted = operation.is_DeleteNode
                 ? []
                 : rdfTripleFactory.GetHasPropRDFTriples(node!);
@@ -720,7 +714,7 @@ namespace GraphlessDB.Domain.Graph.Services
             CancellationToken cancellationToken)
         {
             var options = graphSettingsService.GetGraphSettings();
-            var response = await rdfTripleStore.GetRDFTriplesAsync(new GetRDFTriplesRequest(options.TableName, [key], true), cancellationToken);
+            var response = await rdfTripleStore.GetRDFTriplesAsync(new GetRDFTriplesRequest(options.TableName, [key], true), cancellationToken).ConfigureAwait(false);
             var stored = response.Items.Single()?.VersionDetail is { } value
                 ? Option<_IVersion>.create_Some(ToVersion(value))
                 : Option<_IVersion>.create_None();
@@ -732,7 +726,7 @@ namespace GraphlessDB.Domain.Graph.Services
             var typeName = GlobalId.Parse(key.Subject).TypeName;
             var hasOtherEdges = await Task.WhenAll(
                 HasOtherEdgeAsync(HasInEdge.EdgesByTypeNodeInType(options.GraphName, typeName), p => ToEdgeKey(HasInEdge.Parse(p))),
-                HasOtherEdgeAsync(HasOutEdge.EdgesByTypeNodeOutType(options.GraphName, typeName), p => ToEdgeKey(HasOutEdge.Parse(p))));
+                HasOtherEdgeAsync(HasOutEdge.EdgesByTypeNodeOutType(options.GraphName, typeName), p => ToEdgeKey(HasOutEdge.Parse(p)))).ConfigureAwait(false);
 
             return NodeRead.create(stored, hasOtherEdges.Any(has => has));
 
@@ -744,7 +738,7 @@ namespace GraphlessDB.Domain.Graph.Services
                     // One more than those being put is enough
                     var page = await rdfTripleStore.QueryRDFTriplesAsync(
                         new QueryRDFTriplesRequest(options.TableName, key.Subject, predicateBeginsWith, startKey, true, touchingCount + 1, true, false),
-                        cancellationToken);
+                        cancellationToken).ConfigureAwait(false);
                     if (page.Items.Any(item => !edges.ContainsKey(parse(item.Predicate))))
                     {
                         return true;
@@ -782,8 +776,8 @@ namespace GraphlessDB.Domain.Graph.Services
             }
 
             var response = await rdfTripleStore.GetRDFTriplesAsync(
-                new GetRDFTriplesRequest(options.TableName, items.Select(item => item.AsKey()).ToImmutableList(), true),
-                cancellationToken);
+                new GetRDFTriplesRequest(options.TableName, [.. items.Select(item => item.AsKey())], true),
+                cancellationToken).ConfigureAwait(false);
             var conditions = response
                 .Items
                 .Select(item => GraphDecisions.EdgeCondition(item == null
@@ -793,7 +787,7 @@ namespace GraphlessDB.Domain.Graph.Services
                     ? ToCondition(condition.dtor_value)
                     : throw new GraphlessDBConcurrencyException("The edge to be changed is not there"))
                 .ToImmutableList();
-            var stored = await GetEdgePropRdfTriplesAsync(edge.ToEdgeKey(), cancellationToken);
+            var stored = await GetEdgePropRdfTriplesAsync(edge.ToEdgeKey(), cancellationToken).ConfigureAwait(false);
             var history = operation.is_EdgeIsRemoved ? rdfTripleFactory.GetHadEdgeRDFTriples(edge) : [];
             return
             [
@@ -815,7 +809,7 @@ namespace GraphlessDB.Domain.Graph.Services
         {
             var storedByKey = stored.ToImmutableDictionary(row => row.AsKey());
             var wantedByKey = wanted.ToImmutableDictionary(row => row.AsKey());
-            return storedByKey
+            return [.. storedByKey
                 .Keys
                 .Union(wantedByKey.Keys)
                 .Select(key =>
@@ -829,8 +823,7 @@ namespace GraphlessDB.Domain.Graph.Services
                         _ => null,
                     };
                 })
-                .OfType<WriteRDFTriple>()
-                .ToImmutableList();
+                .OfType<WriteRDFTriple>()];
         }
 
         private static _IVersion ToVersion(VersionDetail value)
@@ -842,7 +835,10 @@ namespace GraphlessDB.Domain.Graph.Services
         {
             return new VersionDetailCondition(ToNullable(value.dtor_node), ToNullable(value.dtor_edges));
 
-            static int? ToNullable(_IOption<BigInteger> option) => option.is_Some ? (int)option.dtor_value : null;
+            static int? ToNullable(_IOption<BigInteger> option)
+            {
+                return option.is_Some ? (int)option.dtor_value : null;
+            }
         }
 
         public async Task<ImmutableList<RDFTriple>> GetPropRdfTriplesAsync(
@@ -854,7 +850,7 @@ namespace GraphlessDB.Domain.Graph.Services
             QueryRDFTriplesResponse? page = null;
             do
             {
-                page = await ReadRowsAsync(nodeId, prefix, page, cancellationToken);
+                page = await ReadRowsAsync(nodeId, prefix, page, cancellationToken).ConfigureAwait(false);
                 rows = rows.AddRange(page.Items);
             }
             while (page.HasNextPage);
@@ -893,7 +889,7 @@ namespace GraphlessDB.Domain.Graph.Services
             {
                 var inTask = ReadRowsAsync(key.InId, inPrefix, inPage, cancellationToken);
                 var outTask = ReadRowsAsync(key.OutId, outPrefix, outPage, cancellationToken);
-                (inPage, outPage) = (await inTask, await outTask);
+                (inPage, outPage) = (await inTask.ConfigureAwait(false), await outTask.ConfigureAwait(false));
                 rows = rows
                     .AddRange(inPage.Items.Where(row => ToEdgeKey(HasInEdgeProp.Parse(row.Predicate)).Equals(key)))
                     .AddRange(outPage.Items.Where(row => ToEdgeKey(HasOutEdgeProp.Parse(row.Predicate)).Equals(key)));
@@ -911,7 +907,7 @@ namespace GraphlessDB.Domain.Graph.Services
                     case { is_ReadBoth: true }:
                         break;
                     case { is_ReadOthers: true }:
-                        var response = await rdfTripleStore.GetRDFTriplesAsync(new GetRDFTriplesRequest(options.TableName, others, true), cancellationToken);
+                        var response = await rdfTripleStore.GetRDFTriplesAsync(new GetRDFTriplesRequest(options.TableName, others, true), cancellationToken).ConfigureAwait(false);
                         return rows.AddRange(response.Items.OfType<RDFTriple>());
                     default:
                         return rows;
@@ -957,7 +953,7 @@ namespace GraphlessDB.Domain.Graph.Services
         }
 
         // The cursors of the rows that were read, even if a node has since been deleted
-        private static PageInfo ToPageInfo(RowPage page, ConnectionArguments? connectionArguments, IEnumerable<string> cursors)
+        private static PageInfo ToPageInfo(RowPage page, ConnectionArguments? connectionArguments, ImmutableList<string> cursors)
         {
             var more = GraphDecisions.AddMore(More.create(false, false), connectionArguments?.Last == null, page.HasNextPage);
             return new PageInfo(

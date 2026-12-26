@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -15,7 +15,7 @@ namespace GraphlessDB.Query
     {
         public static async Task ExecuteAsync(this FluentClear source, CancellationToken cancellationToken)
         {
-            await source.GraphQueryService.ClearAsync(cancellationToken);
+            await source.GraphQueryService.ClearAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -24,13 +24,13 @@ namespace GraphlessDB.Query
     {
         public async Task<TNode?> GetAsync(CancellationToken cancellationToken)
         {
-            return await GetAsync(c => c, cancellationToken);
+            return await GetAsync(c => c, cancellationToken).ConfigureAwait(false);
         }
 
         public async Task<TNode?> GetAsync(Func<ImmutableTree<string, GraphQueryNode>, ImmutableTree<string, GraphQueryNode>> configure, CancellationToken cancellationToken)
         {
             var updatedQuery = configure(Query);
-            var result = await GraphQueryService.GetAsync(updatedQuery, cancellationToken);
+            var result = await GraphQueryService.GetAsync(updatedQuery, cancellationToken).ConfigureAwait(false);
             return (TNode?)result.GetRootResult<NodeResult>().Node?.Node;
         }
 

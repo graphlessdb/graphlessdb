@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -50,10 +50,10 @@ namespace GraphlessDB.Query.Services
         {
             return query.GetNode(key).Query switch
             {
-                NodeByIdQuery q => ReadOneAsync(start, async () => await graphQueryService.GetNodeAsync(q.Id, q.ConsistentRead, cancellationToken)),
-                NodeByNodeQuery q => ReadOneAsync(start, async () => await graphQueryService.GetNodeAsync(q.Node.Id, q.ConsistentRead, cancellationToken)),
+                NodeByIdQuery q => ReadOneAsync(start, async () => await graphQueryService.GetNodeAsync(q.Id, q.ConsistentRead, cancellationToken).ConfigureAwait(false)),
+                NodeByNodeQuery q => ReadOneAsync(start, async () => await graphQueryService.GetNodeAsync(q.Node.Id, q.ConsistentRead, cancellationToken).ConfigureAwait(false)),
                 NodeOrDefaultByIdQuery q => ReadOneAsync(start, () => graphQueryService.TryGetNodeAsync(q.Id, q.ConsistentRead, cancellationToken)),
-                NodeVersionByIdQuery q => ReadOneAsync(start, async () => await graphQueryService.GetVersionedNodeAsync(new VersionedNodeKey(q.Id, q.Version), q.ConsistentRead, cancellationToken)),
+                NodeVersionByIdQuery q => ReadOneAsync(start, async () => await graphQueryService.GetVersionedNodeAsync(new VersionedNodeKey(q.Id, q.Version), q.ConsistentRead, cancellationToken).ConfigureAwait(false)),
                 FirstNodeQuery or FirstOrDefaultNodeQuery => FirstAsync(ReadNodesAsync(Child(key), start, IsChildForward(key, forward), cancellationToken)),
                 SingleNodeQuery or SingleOrDefaultNodeQuery => SingleAsync(ReadNodesAsync(Child(key), start, IsChildForward(key, forward), cancellationToken), "Result contained more than a single node"),
                 NodeConnectionQuery q => ReadNodeConnectionAsync(q, WithPageCursor(start, q.Page, forward), forward, cancellationToken),
@@ -80,7 +80,7 @@ namespace GraphlessDB.Query.Services
         {
             return query.GetNode(key).Query switch
             {
-                EdgeByIdQuery q => ReadOneAsync(start, async () => await graphQueryService.GetEdgeAsync(new EdgeKey(q.EdgeTypeName, q.InId, q.OutId), q.ConsistentRead, cancellationToken)),
+                EdgeByIdQuery q => ReadOneAsync(start, async () => await graphQueryService.GetEdgeAsync(new EdgeKey(q.EdgeTypeName, q.InId, q.OutId), q.ConsistentRead, cancellationToken).ConfigureAwait(false)),
                 EdgeOrDefaultByIdQuery q => ReadOneAsync(start, () => graphQueryService.TryGetEdgeAsync(new EdgeKey(q.EdgeTypeName, q.InId, q.OutId), q.ConsistentRead, cancellationToken)),
                 FirstEdgeQuery or FirstOrDefaultEdgeQuery => FirstAsync(ReadEdgesAsync(Child(key), start, IsChildForward(key, forward), cancellationToken)),
                 SingleEdgeQuery or SingleOrDefaultEdgeQuery => SingleAsync(ReadEdgesAsync(Child(key), start, IsChildForward(key, forward), cancellationToken), "Result contained more than a single edge"),
@@ -129,7 +129,7 @@ namespace GraphlessDB.Query.Services
         private static async IAsyncEnumerable<QueryBatch<T>> ReadOneAsync<T>(QueryStart start, Func<Task<RelayEdge<T>?>> readAsync)
         {
             // There is nothing after a single item
-            if ((start.Cursor == null || start.IsAt) && await readAsync() is { } item)
+            if ((start.Cursor == null || start.IsAt) && await readAsync().ConfigureAwait(false) is { } item)
             {
                 yield return new QueryBatch<T>([item]);
             }
@@ -137,7 +137,7 @@ namespace GraphlessDB.Query.Services
 
         private static async IAsyncEnumerable<QueryBatch<T>> FirstAsync<T>(IAsyncEnumerable<QueryBatch<T>> batches)
         {
-            await foreach (var batch in batches)
+            await foreach (var batch in batches.ConfigureAwait(false))
             {
                 if (!batch.Items.IsEmpty)
                 {
@@ -150,7 +150,7 @@ namespace GraphlessDB.Query.Services
         private static async IAsyncEnumerable<QueryBatch<T>> SingleAsync<T>(IAsyncEnumerable<QueryBatch<T>> batches, string tooManyMessage)
         {
             var items = ImmutableList<RelayEdge<T>>.Empty;
-            await using var enumerator = batches.GetAsyncEnumerator();
+            await using var enumerator = batches.ConfigureAwait(false).GetAsyncEnumerator();
             _ISingleStep step;
             do
             {
@@ -177,7 +177,7 @@ namespace GraphlessDB.Query.Services
             if (start is { IsAt: true, Cursor: { } nodeCursor })
             {
                 // It may have been deleted since
-                var node = await graphQueryService.TryGetNodeAsync(GetNodeId(Deserialize(nodeCursor)), connectionQuery.ConsistentRead, cancellationToken);
+                var node = await graphQueryService.TryGetNodeAsync(GetNodeId(Deserialize(nodeCursor)), connectionQuery.ConsistentRead, cancellationToken).ConfigureAwait(false);
                 if (node != null)
                 {
                     yield return new QueryBatch<INode>([new RelayEdge<INode>(nodeCursor, node.Node)]);
@@ -191,8 +191,8 @@ namespace GraphlessDB.Query.Services
             do
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var connection = await ReadPageAsync(connectionQuery, ToPage(size, cursor, forward), cancellationToken);
-                var nodes = await FilterAsync(connection.Edges, connectionQuery.Filter, connectionQuery.ConsistentRead, cancellationToken);
+                var connection = await ReadPageAsync(connectionQuery, ToPage(size, cursor, forward), cancellationToken).ConfigureAwait(false);
+                var nodes = await FilterAsync(connection.Edges, connectionQuery.Filter, connectionQuery.ConsistentRead, cancellationToken).ConfigureAwait(false);
                 hasMore = HasMore(connection.PageInfo, forward);
                 cursor = connection.PageInfo.EndCursor;
                 yield return new QueryBatch<INode>(nodes, QueryDecisions.IsMoreKnown(hasMore, isFiltered));
@@ -205,18 +205,18 @@ namespace GraphlessDB.Query.Services
             var pushdown = nodeFilterService.TryGetNodePushdownQueryData(q.Type, q.Filter, q.Order, cancellationToken);
             if (pushdown == null)
             {
-                return (await graphQueryService.GetConnectionByTypeAsync(new GetConnectionByTypeRequest(q.Type, page, q.ConsistentRead), cancellationToken)).Connection;
+                return (await graphQueryService.GetConnectionByTypeAsync(new GetConnectionByTypeRequest(q.Type, page, q.ConsistentRead), cancellationToken).ConfigureAwait(false)).Connection;
             }
 
             var (name, isDescending) = (pushdown.Order.PropertyName, pushdown.Order.Direction == OrderDirection.Desc);
             var response = pushdown.Filter switch
             {
                 { PropertyValues: [var value], PropertyOperator: var propertyOperator } => await graphQueryService.GetConnectionByTypePropertyNameAndValueAsync(
-                    new GetConnectionByTypePropertyNameAndValueRequest(q.Type, name, propertyOperator, value, isDescending, page, q.ConsistentRead), cancellationToken),
+                    new GetConnectionByTypePropertyNameAndValueRequest(q.Type, name, propertyOperator, value, isDescending, page, q.ConsistentRead), cancellationToken).ConfigureAwait(false),
                 { PropertyValues: { IsEmpty: false } values, PropertyOperator: var propertyOperator } => await graphQueryService.GetConnectionByTypePropertyNameAndValuesAsync(
-                    new GetConnectionByTypePropertyNameAndValuesRequest(q.Type, name, propertyOperator, values, isDescending, page, q.ConsistentRead), cancellationToken),
+                    new GetConnectionByTypePropertyNameAndValuesRequest(q.Type, name, propertyOperator, values, isDescending, page, q.ConsistentRead), cancellationToken).ConfigureAwait(false),
                 _ => await graphQueryService.GetConnectionByTypeAndPropertyNameAsync(
-                    new GetConnectionByTypeAndPropertyNameRequest(q.Type, name, isDescending, page, q.ConsistentRead), cancellationToken),
+                    new GetConnectionByTypeAndPropertyNameRequest(q.Type, name, isDescending, page, q.ConsistentRead), cancellationToken).ConfigureAwait(false),
             };
 
             return response.Connection;
@@ -238,7 +238,7 @@ namespace GraphlessDB.Query.Services
                 if (start.IsAt)
                 {
                     // It may have been deleted since
-                    var edge = await graphQueryService.TryGetEdgeAsync(edgeKey, edgesQuery.ConsistentRead, cancellationToken);
+                    var edge = await graphQueryService.TryGetEdgeAsync(edgeKey, edgesQuery.ConsistentRead, cancellationToken).ConfigureAwait(false);
                     if (edge != null)
                     {
                         yield return new QueryBatch<IEdge>([new RelayEdge<IEdge>(start.Cursor, edge.Node)]);
@@ -251,7 +251,7 @@ namespace GraphlessDB.Query.Services
             var size = isFiltered ? edgesQuery.PreFilteredPageSize : edgesQuery.Page.Count();
             var (nodeTypeName, readKeysAsync) = GetEdgeReader(edgesQuery);
             var isFirst = true;
-            await foreach (var nodes in ReadNodesAsync(Child(key), startNode.Start, forward, cancellationToken))
+            await foreach (var nodes in ReadNodesAsync(Child(key), startNode.Start, forward, cancellationToken).ConfigureAwait(false))
             {
                 if (nodes.Items.IsEmpty)
                 {
@@ -272,8 +272,8 @@ namespace GraphlessDB.Query.Services
                         pushdown?.Order,
                         pushdown?.Filter,
                         ToPage(size, after, forward),
-                        edgesQuery.ConsistentRead), cancellationToken);
-                    var edges = await ReadEdgesAsync(response.Connection.Edges, edgesQuery, cancellationToken);
+                        edgesQuery.ConsistentRead), cancellationToken).ConfigureAwait(false);
+                    var edges = await ReadEdgesAsync(response.Connection.Edges, edgesQuery, cancellationToken).ConfigureAwait(false);
                     hasMore = HasMore(response.Connection.PageInfo, forward);
                     after = response.Connection.PageInfo.EndCursor;
                     yield return new QueryBatch<IEdge>(edges, QueryDecisions.IsMoreKnown(hasMore, isFiltered));
@@ -307,7 +307,7 @@ namespace GraphlessDB.Query.Services
             }
 
             var response = await graphQueryService.TryGetEdgesAsync(
-                new TryGetEdgesRequest(keys.Select(e => e.Node).ToImmutableList(), q.ConsistentRead), cancellationToken);
+                new TryGetEdgesRequest([.. keys.Select(e => e.Node)], q.ConsistentRead), cancellationToken).ConfigureAwait(false);
 
             // An edge may have been deleted since its key was read, so it is left out
             var edges = response
@@ -317,7 +317,7 @@ namespace GraphlessDB.Query.Services
                 .Select(e => new RelayEdge<IEdge>(e.Second.Cursor, e.First!.Node))
                 .ToImmutableList();
 
-            return await WhereAsync(edges, edge => edgeFilterService.IsFilterMatchAsync(edge.Node, q.Filter, q.ConsistentRead, cancellationToken));
+            return await WhereAsync(edges, edge => edgeFilterService.IsFilterMatchAsync(edge.Node, q.Filter, q.ConsistentRead, cancellationToken)).ConfigureAwait(false);
         }
 
         private async IAsyncEnumerable<QueryBatch<INode>> ReadNodesOfEdgesAsync(
@@ -336,14 +336,14 @@ namespace GraphlessDB.Query.Services
                 // Cursors without an index are from before there was one, when both ends of the edge had been read
                 var cursor = Deserialize(start.Cursor);
                 var index = cursor.GetRootNode().Indexed?.Index;
-                cursorTarget = index ?? targets.Count - 1;
+                cursorTarget = index ?? (targets.Count - 1);
                 childStart = new QueryStart(
                     index != null ? Serialize(GetChildCursor(cursor)) : start.Cursor,
                     QueryDecisions.IsEdgeReadAgain(cursorTarget, targets.Count, forward, start.IsAt));
             }
 
             var seenIds = new HashSet<string>();
-            await foreach (var batch in ReadEdgesAsync(Child(key), childStart, forward, cancellationToken))
+            await foreach (var batch in ReadEdgesAsync(Child(key), childStart, forward, cancellationToken).ConfigureAwait(false))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var ends = batch
@@ -362,7 +362,7 @@ namespace GraphlessDB.Query.Services
                 }
 
                 var response = await graphQueryService.TryGetNodesAsync(
-                    new TryGetNodesRequest(ends.Select(end => end.Id).ToImmutableList(), consistentRead), cancellationToken);
+                    new TryGetNodesRequest([.. ends.Select(end => end.Id)], consistentRead), cancellationToken).ConfigureAwait(false);
                 foreach (var (_, end) in response.Nodes.Zip(ends).Where(n => n.First == null))
                 {
                     logger.DanglingEdgeDetected(end.Edge.Node.ToKey());
@@ -377,7 +377,7 @@ namespace GraphlessDB.Query.Services
                         n.First!.Node))
                     .ToImmutableList();
 
-                yield return new QueryBatch<INode>(await FilterAsync(nodes, filter, consistentRead, cancellationToken));
+                yield return new QueryBatch<INode>(await FilterAsync(nodes, filter, consistentRead, cancellationToken).ConfigureAwait(false));
             }
         }
 
@@ -390,12 +390,12 @@ namespace GraphlessDB.Query.Services
                 ? start
                 : start with { Cursor = Serialize(GetChildCursor(Deserialize(start.Cursor))) };
 
-            await foreach (var batch in read(childStart))
+            await foreach (var batch in read(childStart).ConfigureAwait(false))
             {
-                var items = await WhereAsync(batch.Items, isMatchAsync);
+                var items = await WhereAsync(batch.Items, isMatchAsync).ConfigureAwait(false);
                 yield return new QueryBatch<T>(
-                    items.Select(item => new RelayEdge<T>(
-                        Serialize(Deserialize(item.Cursor).AddAsParentToRoot(CursorNode.CreateEndOfData())), item.Node)).ToImmutableList(),
+                    [.. items.Select(item => new RelayEdge<T>(
+                        Serialize(Deserialize(item.Cursor).AddAsParentToRoot(CursorNode.CreateEndOfData())), item.Node))],
                     QueryDecisions.IsMoreKnown(batch.IsMoreKnown, true));
             }
         }
@@ -447,14 +447,14 @@ namespace GraphlessDB.Query.Services
                         yield break;
                     }
 
-                    await Task.WhenAll(sides.Select(s => s.FillAsync()));
+                    await Task.WhenAll(sides.Select(s => s.FillAsync())).ConfigureAwait(false);
                 }
             }
             finally
             {
                 foreach (var side in sides)
                 {
-                    await side.DisposeAsync();
+                    await side.DisposeAsync().ConfigureAwait(false);
                 }
             }
         }
@@ -475,9 +475,13 @@ namespace GraphlessDB.Query.Services
             }
 
             // A side that nothing was read from is marked, or left out if it is the last
-            QueryStart GetStart(int i) => i >= children.Count || IsMarker(children[i])
-                ? QueryStart.Beginning
-                : new QueryStart(Serialize(children[i]), i == side && start.IsAt);
+            QueryStart GetStart(int i)
+            {
+                return i >= children.Count || IsMarker(children[i])
+                    ? QueryStart.Beginning
+                    : new QueryStart(Serialize(children[i]), i == side && start.IsAt);
+            }
+
             return (start.IsAt ? side : (int)QueryDecisions.OtherSide(side), [GetStart(0), GetStart(1)]);
         }
 
@@ -507,8 +511,8 @@ namespace GraphlessDB.Query.Services
 
         private static async Task<ImmutableList<RelayEdge<T>>> WhereAsync<T>(ImmutableList<RelayEdge<T>> items, Func<RelayEdge<T>, Task<bool>> isMatchAsync)
         {
-            var matches = await Task.WhenAll(items.Select(isMatchAsync));
-            return items.Where((_, i) => matches[i]).ToImmutableList();
+            var matches = await Task.WhenAll(items.Select(isMatchAsync)).ConfigureAwait(false);
+            return [.. items.Where((_, i) => matches[i])];
         }
 
         private static ConnectionArguments ToPage(int size, string? cursor, bool forward)
@@ -589,7 +593,7 @@ namespace GraphlessDB.Query.Services
             {
                 while (_items.Count == 0 && !_isEnded)
                 {
-                    _isEnded = !await _batches.MoveNextAsync();
+                    _isEnded = !await _batches.MoveNextAsync().ConfigureAwait(false);
                     if (!_isEnded)
                     {
                         _batches.Current.Items.ForEach(_items.Enqueue);

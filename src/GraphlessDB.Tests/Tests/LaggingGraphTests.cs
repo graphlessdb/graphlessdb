@@ -88,21 +88,45 @@ namespace GraphlessDB.Tests
         public async Task RowThatIsStillInTheTableIsUsed()
         {
             await using var services = CreateServices(0);
-            var a = User.New("a");
-            await PutAsync(services, a);
-            await using (var scope = services.CreateAsyncScope())
-            {
-                var store = scope.ServiceProvider.GetRequiredService<IRDFTripleStore>();
-                var rows = await store.QueryRDFTriplesAsync(new QueryRDFTriplesRequest("TestTable", a.Id, "app#prop#", null, true, 10, true, false), Token);
-                var row = rows.Items.Single(r => r.Predicate.Contains("#a#", StringComparison.Ordinal));
-                await store.WriteRDFTriplesAsync(
-                    new WriteRDFTriplesRequest("1", false, [
-                        WriteRDFTriple.Create(new DeleteRDFTriple("TestTable", row.AsKey(), VersionDetailCondition.None)),
-                        WriteRDFTriple.Create(new AddRDFTriple("TestTable", row with { Predicate = row.Predicate.Replace("#a#", "#0a#", StringComparison.Ordinal) }))]),
-                    Token);
-            }
+            await PutWithOldRowAsync(services, User.New("a"));
 
             Assert.AreEqual("a", await QueryAsync(services, g => g.GetConnectionByTypeAndPropertyNameAsync(new(nameof(User), Username, false, Page, true), Token)));
+        }
+
+        [TestMethod]
+        public async Task RowThatIsStillInTheTableIsNotUsedIfTheNodeHasChanged()
+        {
+            // It changes after its row is read, which was when it still had it
+            var a = User.New("a");
+            var changes = 0;
+            ServiceProvider? all = null;
+            await using var services = CreateServices(0, keepsOldRows: true, async request =>
+            {
+                if (request.Keys.Any(k => k.Predicate.Contains("#0a#", StringComparison.Ordinal)))
+                {
+                    changes++;
+                    await PutAsync(all!, a.Update() with { Username = "b" });
+                }
+            });
+            all = services;
+            await PutWithOldRowAsync(services, a);
+
+            Assert.AreEqual(string.Empty, await QueryAsync(services, g => g.GetConnectionByTypeAndPropertyNameAsync(new(nameof(User), Username, false, Page, true), Token)));
+            Assert.AreEqual(1, changes);
+        }
+
+        private static async Task PutWithOldRowAsync(ServiceProvider services, User a)
+        {
+            await PutAsync(services, a);
+            await using var scope = services.CreateAsyncScope();
+            var store = scope.ServiceProvider.GetRequiredService<IRDFTripleStore>();
+            var rows = await store.QueryRDFTriplesAsync(new QueryRDFTriplesRequest("TestTable", a.Id, "app#prop#", null, true, 10, true, false), Token);
+            var row = rows.Items.Single(r => r.Predicate.Contains("#a#", StringComparison.Ordinal));
+            await store.WriteRDFTriplesAsync(
+                new WriteRDFTriplesRequest("1", false, [
+                    WriteRDFTriple.Create(new DeleteRDFTriple("TestTable", row.AsKey(), VersionDetailCondition.None)),
+                    WriteRDFTriple.Create(new AddRDFTriple("TestTable", row with { Predicate = row.Predicate.Replace("#a#", "#0a#", StringComparison.Ordinal) }))]),
+                Token);
         }
 
         // Whatever the index has, a consistent query only returns what is in the table, and misses only recent changes
@@ -175,7 +199,7 @@ namespace GraphlessDB.Tests
             return response.Connection.Edges.Select(e => (User)e.Node).ToImmutableList();
         }
 
-        private static ServiceProvider CreateServices(int writesBehind, bool keepsOldRows = false)
+        private static ServiceProvider CreateServices(int writesBehind, bool keepsOldRows = false, Func<GetRDFTriplesRequest, Task>? afterGet = null)
         {
             var services = new ServiceCollection();
             services
@@ -196,14 +220,14 @@ namespace GraphlessDB.Tests
             {
                 var store = services.Last(s => s.ServiceType == typeof(IRDFTripleStore));
                 services.AddScoped<IRDFTripleStore>(provider => new OldRowsStore(
-                    (IRDFTripleStore)ActivatorUtilities.CreateInstance(provider, store.ImplementationType!)));
+                    (IRDFTripleStore)ActivatorUtilities.CreateInstance(provider, store.ImplementationType!), afterGet));
             }
 
             return services.BuildServiceProvider();
         }
 
         // Queries of the index find the rows as they were, together with those that there are now
-        private sealed class OldRowsStore(IRDFTripleStore store) : IRDFTripleStore
+        private sealed class OldRowsStore(IRDFTripleStore store, Func<GetRDFTriplesRequest, Task>? afterGet) : IRDFTripleStore
         {
             public async Task<QueryRDFTriplesResponse> QueryRDFTriplesByPartitionAndPredicateAsync(
                 QueryRDFTriplesByPartitionAndPredicateRequest request, CancellationToken cancellationToken)
@@ -214,8 +238,12 @@ namespace GraphlessDB.Tests
                 return old with { Items = old.Items.Union(rows).OrderBy(r => r.Predicate, StringComparer.Ordinal).ToImmutableList() };
             }
 
-            public Task<GetRDFTriplesResponse> GetRDFTriplesAsync(GetRDFTriplesRequest request, CancellationToken cancellationToken) =>
-                store.GetRDFTriplesAsync(request, cancellationToken);
+            public async Task<GetRDFTriplesResponse> GetRDFTriplesAsync(GetRDFTriplesRequest request, CancellationToken cancellationToken)
+            {
+                var response = await store.GetRDFTriplesAsync(request, cancellationToken);
+                await (afterGet?.Invoke(request) ?? Task.CompletedTask);
+                return response;
+            }
 
             public Task<QueryRDFTriplesResponse> QueryRDFTriplesAsync(QueryRDFTriplesRequest request, CancellationToken cancellationToken) =>
                 store.QueryRDFTriplesAsync(request, cancellationToken);

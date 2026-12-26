@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -19,7 +19,7 @@ namespace GraphlessDB.DynamoDB
     {
         private readonly IAmazonDynamoDB _client = client;
         private readonly SemaphoreSlim _lock = new(1);
-        private ImmutableDictionary<string, ImmutableList<KeySchemaElement>> _tableSchemaCache = ImmutableDictionary<string, ImmutableList<KeySchemaElement>>.Empty;
+        private ImmutableDictionary<string, ImmutableList<KeySchemaElement>> _tableSchemaCache = [];
 
         public async Task<ImmutableList<KeySchemaElement>> GetTableSchemaAsync(string tableName, CancellationToken cancellationToken)
         {
@@ -28,7 +28,7 @@ namespace GraphlessDB.DynamoDB
                 return schema;
             }
 
-            await _lock.WaitAsync(cancellationToken);
+            await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
                 if (_tableSchemaCache.TryGetValue(tableName, out var schema2))
@@ -36,7 +36,7 @@ namespace GraphlessDB.DynamoDB
                     return schema2;
                 }
 
-                var fetchedSchema = await _client.DescribeTableAsync(new DescribeTableRequest(tableName), cancellationToken);
+                var fetchedSchema = await _client.DescribeTableAsync(new DescribeTableRequest(tableName), cancellationToken).ConfigureAwait(false);
                 // Not the name in the response, which differs if the table was asked for by its ARN
                 _tableSchemaCache = _tableSchemaCache.Add(tableName, [.. fetchedSchema.Table.KeySchema]);
                 return _tableSchemaCache[tableName];

@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -22,9 +22,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         public async Task<ImmutableList<LockedItemRequestAction>> GetItemRequestActionsAsync(
             Transaction transaction, CancellationToken cancellationToken)
         {
-            var itemRequestGroups = await Task.WhenAll(transaction.Requests.Select(r => GetItemRequestActionsAsync(r, cancellationToken)));
+            var itemRequestGroups = await Task.WhenAll(transaction.Requests.Select(r => GetItemRequestActionsAsync(r, cancellationToken))).ConfigureAwait(false);
 
-            return itemRequestGroups
+            return [.. itemRequestGroups
                 .SelectMany(r => r)
                 .Aggregate(ImmutableDictionary<ItemKey, LockedItemRequestAction>.Empty, (agg, cur) =>
                 {
@@ -37,8 +37,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                         ?? throw new InvalidOperationException("Previously applied requests are invalid");
                     return action == held.RequestAction ? agg : agg.SetItem(cur.Key, cur);
                 })
-                .Values
-                .ToImmutableList();
+                .Values];
         }
 
         /// <summary>
@@ -61,10 +60,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         private async Task<ImmutableList<LockedItemRequestAction>> GetItemRequestActionsAsync(
             RequestRecord requestRecord, CancellationToken cancellationToken)
         {
-            var itemRequestActions = await GetItemRequestDetailsAsync(requestRecord.GetRequest(), cancellationToken);
-            return itemRequestActions
-                .Select(v => new LockedItemRequestAction(v.Key, requestRecord.Id, v.RequestAction))
-                .ToImmutableList();
+            var itemRequestActions = await GetItemRequestDetailsAsync(requestRecord.GetRequest(), cancellationToken).ConfigureAwait(false);
+            return [.. itemRequestActions.Select(v => new LockedItemRequestAction(v.Key, requestRecord.Id, v.RequestAction))];
         }
 
         public async Task<ImmutableList<ItemRequestDetail>> GetItemRequestDetailsAsync(
@@ -77,7 +74,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                         RequestAction.Get,
                         null,
                         getItemRequest.ExpressionAttributeNames.ToImmutableDictionary(),
-                        ImmutableDictionary<string, ImmutableAttributeValue>.Empty)];
+                        [])];
             }
 
             if (request is PutItemRequest putItemRequest)
@@ -85,7 +82,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 var itemKeyAttributes = await dynamoDBKeyService.CreateKeyMapAsync(
                     putItemRequest.TableName,
                     putItemRequest.Item.ToImmutableDictionary(),
-                    cancellationToken);
+                    cancellationToken).ConfigureAwait(false);
 
                 return [new ItemRequestDetail(
                         ItemKey.Create(putItemRequest.TableName, itemKeyAttributes),
@@ -124,9 +121,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                         RequestAction.Get,
                         null,
                         i.Get.ExpressionAttributeNames.ToImmutableDictionary(),
-                        ImmutableDictionary<string, ImmutableAttributeValue>.Empty));
+                        []));
 
-                return items.ToImmutableList();
+                return [.. items];
             }
 
             if (request is TransactWriteItemsRequest transactWriteItemsRequest)
@@ -134,11 +131,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 var items = await Task.WhenAll(transactWriteItemsRequest
                     .TransactItems
                     .Select(async i => new ItemRequestDetail(
-                        await GetItemKeyAsync(i, cancellationToken),
+                        await GetItemKeyAsync(i, cancellationToken).ConfigureAwait(false),
                         GetRequestAction(i),
                         GetConditionExpression(i),
                         GetExpressionAttributeNames(i),
-                        GetExpressionAttributeValues(i))));
+                        GetExpressionAttributeValues(i)))).ConfigureAwait(false);
 
                 return [.. items];
             }
@@ -243,7 +240,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 var itemKeyAttributes = await dynamoDBKeyService.CreateKeyMapAsync(
                     item.Put.TableName,
                     item.Put.Item.ToImmutableDictionary(),
-                    cancellationToken);
+                    cancellationToken).ConfigureAwait(false);
 
                 return ItemKey.Create(item.Put.TableName, itemKeyAttributes);
             }

@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -66,7 +66,7 @@ namespace GraphlessDB.Domain.Graph.Services
             // NOTE : The indexed value cannot be an empty string, we must replace it.  Is this appropriate ???
             propertyValue = Utf8Text.ToWellFormed(propertyValue);
             var indexedPropertyValue = GetKeyText(propertyValue);
-            if (indexedPropertyValue == string.Empty)
+            if (indexedPropertyValue is { Length: 0 })
             {
                 indexedPropertyValue = " ";
             }
@@ -99,7 +99,7 @@ namespace GraphlessDB.Domain.Graph.Services
             // NOTE : The indexed value cannot be an empty string, we must replace it.  Is this appropriate ???
             propertyValue = Utf8Text.ToWellFormed(propertyValue);
             var indexedPropertyValue = GetKeyText(propertyValue);
-            if (indexedPropertyValue == string.Empty)
+            if (indexedPropertyValue is { Length: 0 })
             {
                 indexedPropertyValue = " ";
             }
@@ -152,7 +152,7 @@ namespace GraphlessDB.Domain.Graph.Services
             // NOTE : The indexed value cannot be an empty string, we must replace it.  Is this appropriate ???
             propertyValue = Utf8Text.ToWellFormed(propertyValue);
             var indexedPropertyValue = GetKeyText(propertyValue);
-            if (indexedPropertyValue == string.Empty)
+            if (indexedPropertyValue is { Length: 0 })
             {
                 indexedPropertyValue = " ";
             }
@@ -240,7 +240,7 @@ namespace GraphlessDB.Domain.Graph.Services
         [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2075:DynamicallyAccessedMembersAttribute")]
         public ImmutableList<RDFTriple> GetHasEdgePropRDFTriples(IEdge edge)
         {
-            return edge
+            return [.. edge
                 .GetType()
                 .GetProperties()
                 .Where(prop => GraphDecisions.HasRows(
@@ -255,8 +255,7 @@ namespace GraphlessDB.Domain.Graph.Services
                     HasOutEdgeProp(
                         edge,
                         prop.Name,
-                        entityValueSerializer.GetPropertyAsString(prop.GetValue(edge)))})
-                .ToImmutableList();
+                        entityValueSerializer.GetPropertyAsString(prop.GetValue(edge)))})];
         }
 
         public ImmutableList<RDFTriple> GetHadEdgeRDFTriples(IEdge edge)
@@ -271,7 +270,7 @@ namespace GraphlessDB.Domain.Graph.Services
         [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2075:DynamicallyAccessedMembersAttribute")]
         public ImmutableList<RDFTriple> GetHasPropRDFTriples(INode node)
         {
-            return node
+            return [.. node
                 .GetType()
                 .GetProperties()
                 .Where(prop => GraphDecisions.HasRows(
@@ -281,8 +280,7 @@ namespace GraphlessDB.Domain.Graph.Services
                 .Select(prop => HasProp(
                         node,
                         prop.Name,
-                        entityValueSerializer.GetPropertyAsString(prop.GetValue(node))))
-                .ToImmutableList();
+                        entityValueSerializer.GetPropertyAsString(prop.GetValue(node))))];
         }
     }
 }

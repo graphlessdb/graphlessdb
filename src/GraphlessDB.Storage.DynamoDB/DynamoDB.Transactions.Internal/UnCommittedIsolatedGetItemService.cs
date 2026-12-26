@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -34,7 +34,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                     ProjectionExpression = projection.RequestExpression,
                     ExpressionAttributeNames = projection.RequestNames,
                 },
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
 
             var item = GetItem(response.Item);
             return new GetItemResponse
@@ -62,7 +62,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                     }),
                     ReturnConsumedCapacity = request.ReturnConsumedCapacity,
                 },
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
 
             return new BatchGetItemResponse
             {
@@ -88,7 +88,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             var response = await client.TransactGetItemsWhenFreeAsync(
                 new TransactGetItemsRequest
                 {
-                    TransactItems = request
+                    TransactItems = [.. request
                         .TransactItems
                         .Select(i =>
                         {
@@ -103,15 +103,14 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                                     ExpressionAttributeNames = projection.RequestNames,
                                 }
                             };
-                        })
-                        .ToList(),
+                        })],
                     ReturnConsumedCapacity = request.ReturnConsumedCapacity,
                 },
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
 
             return new TransactGetItemsResponse
             {
-                Responses = response.Responses.Select(r => new ItemResponse { Item = GetItem(r.Item) }).ToList()
+                Responses = [.. response.Responses.Select(r => new ItemResponse { Item = GetItem(r.Item) })]
             };
         }
 

@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -50,11 +50,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             {
                 try
                 {
-                    return await client.TransactGetItemsAsync(request, cancellationToken);
+                    return await client.TransactGetItemsAsync(request, cancellationToken).ConfigureAwait(false);
                 }
                 catch (TransactionCanceledException ex) when (Verified.TransactionDecision.__default.TryAgain(attempt, MaxAttempts) && IsCause(ex))
                 {
-                    await DelayAsync(attempt, cancellationToken);
+                    await DelayAsync(attempt, cancellationToken).ConfigureAwait(false);
                 }
             }
         }

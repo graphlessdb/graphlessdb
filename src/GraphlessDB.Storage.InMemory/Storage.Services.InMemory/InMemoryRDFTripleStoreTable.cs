@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -13,8 +13,8 @@ using System.Linq;
 using System.Numerics;
 using System.Threading;
 using GraphlessDB.Domain.Graph;
-using GraphlessDB.Verified.LockDecision;
 using GraphlessDB.Text;
+using GraphlessDB.Verified.LockDecision;
 using GraphlessDB.Verified.StoreDecision;
 using StoreDecisions = GraphlessDB.Verified.StoreDecision.__default;
 
@@ -28,10 +28,10 @@ namespace GraphlessDB.Storage.Services.InMemory
     internal sealed class InMemoryRDFTripleStoreTable
     {
         // Sorted by byte value, as DynamoDB sorts strings
-        private static readonly Comparer<RDFTripleKey> BySubject = Comparer<RDFTripleKey>.Create((a, b) =>
+        private static readonly Comparer<RDFTripleKey> s_bySubject = Comparer<RDFTripleKey>.Create((a, b) =>
             Compare((a.Subject, b.Subject), (a.Predicate, b.Predicate)));
 
-        private static readonly Comparer<RDFTripleKeyWithPartition> ByPartition = Comparer<RDFTripleKeyWithPartition>.Create((a, b) =>
+        private static readonly Comparer<RDFTripleKeyWithPartition> s_byPartition = Comparer<RDFTripleKeyWithPartition>.Create((a, b) =>
             Compare((a.Partition, b.Partition), (a.Predicate, b.Predicate), (a.Subject, b.Subject)));
 
         private readonly string _name;
@@ -61,15 +61,15 @@ namespace GraphlessDB.Storage.Services.InMemory
             return new InMemoryRDFTripleStoreTable(
                 name,
                 items.ToImmutableDictionary(item => item.AsKey()),
-                items.Select(item => item.AsKey()).ToImmutableSortedSet(BySubject),
-                items.Select(ToKeyWithPartition).ToImmutableSortedSet(ByPartition));
+                items.Select(item => item.AsKey()).ToImmutableSortedSet(s_bySubject),
+                items.Select(ToKeyWithPartition).ToImmutableSortedSet(s_byPartition));
         }
 
         public GetRDFTriplesResponse Get(GetRDFTriplesRequest request)
         {
             CheckName(request.TableName);
             return new GetRDFTriplesResponse(
-                request.Keys.Select(key => _items.GetValueOrDefault(Validate(key))).ToImmutableList(),
+                [.. request.Keys.Select(key => _items.GetValueOrDefault(Validate(key)))],
                 RDFTripleStoreConsumedCapacity.None());
         }
 
@@ -225,7 +225,10 @@ namespace GraphlessDB.Storage.Services.InMemory
                 throw new GraphlessDBOperationException("Exclusive start key does not match the request");
             }
 
-            BigInteger Find(Func<TKey, bool> isBefore) => StoreDecisions.Find(index.Count, i => isBefore(index[(int)i]));
+            BigInteger Find(Func<TKey, bool> isBefore)
+            {
+                return StoreDecisions.Find(index.Count, i => isBefore(index[(int)i]));
+            }
 
             var from = exclusiveStartKey != null && forward
                 ? Find(key => index.KeyComparer.Compare(key, exclusiveStartKey) <= 0)

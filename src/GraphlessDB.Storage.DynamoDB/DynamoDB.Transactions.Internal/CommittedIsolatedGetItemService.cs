@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -49,13 +49,13 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                     {
                         TableName = request.TableName,
                         Key = request.Key,
-                        ConsistentRead = attempt > 1 ? true : request.ConsistentRead,
+                        ConsistentRead = attempt > 1 || request.ConsistentRead,
                         ProjectionExpression = projection.RequestExpression,
                         ExpressionAttributeNames = projection.RequestNames,
                     },
-                    cancellationToken);
+                    cancellationToken).ConfigureAwait(false);
 
-                var result = (await ResolveAsync([new ItemRead(itemKey, response.Item ?? [], projection)], committed, cancellationToken)).Single();
+                var result = (await ResolveAsync([new ItemRead(itemKey, response.Item ?? [], projection)], committed, cancellationToken).ConfigureAwait(false)).Single();
                 if (result.Item != null)
                 {
                     return new GetItemResponse
@@ -88,14 +88,14 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                             k => k.Key,
                             v => new KeysAndAttributes
                             {
-                                ConsistentRead = attempt > 1 ? true : request.RequestItems[v.Key].ConsistentRead,
+                                ConsistentRead = attempt > 1 || request.RequestItems[v.Key].ConsistentRead,
                                 Keys = v.Value,
                                 ProjectionExpression = projections[v.Key].RequestExpression,
                                 ExpressionAttributeNames = projections[v.Key].RequestNames,
                             }),
                         ReturnConsumedCapacity = request.ReturnConsumedCapacity,
                     },
-                    cancellationToken);
+                    cancellationToken).ConfigureAwait(false);
 
                 foreach (var (tableName, unprocessed) in response.UnprocessedKeys ?? [])
                 {
@@ -116,7 +116,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                     .Responses
                     .SelectMany(r => r.Value.Select(item => new ItemRead(GetKey(r.Key, keysToRead[r.Key], item), item, projections[r.Key])))
                     .ToImmutableList();
-                var results = await ResolveAsync(reads, committed, cancellationToken);
+                var results = await ResolveAsync(reads, committed, cancellationToken).ConfigureAwait(false);
 
                 foreach (var tableName in response.Responses.Keys)
                 {
@@ -163,7 +163,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 var response = await client.TransactGetItemsWhenFreeAsync(
                     new TransactGetItemsRequest
                     {
-                        TransactItems = gets
+                        TransactItems = [.. gets
                             .Select(g => new TransactGetItem
                             {
                                 Get = new Get
@@ -173,17 +173,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                                     ProjectionExpression = g.Projection.RequestExpression,
                                     ExpressionAttributeNames = g.Projection.RequestNames,
                                 }
-                            })
-                            .ToList(),
+                            })],
                         ReturnConsumedCapacity = request.ReturnConsumedCapacity,
                     },
-                    cancellationToken);
+                    cancellationToken).ConfigureAwait(false);
 
                 var reads = response
                     .Responses
                     .Select((r, i) => new ItemRead(gets[i].Key, r.Item ?? [], gets[i].Projection))
                     .ToImmutableList();
-                var results = await ResolveAsync(reads, committed, cancellationToken);
+                var results = await ResolveAsync(reads, committed, cancellationToken).ConfigureAwait(false);
 
                 // The items must all be as of the same instant, so if any has to be read again then they all do
                 var unresolved = results.FirstOrDefault(r => r.Item == null);
@@ -191,7 +190,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 {
                     return new TransactGetItemsResponse
                     {
-                        Responses = results.Select(r => new ItemResponse { Item = r.Item }).ToList(),
+                        Responses = [.. results.Select(r => new ItemResponse { Item = r.Item })],
                     };
                 }
 
@@ -232,7 +231,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 .OfType<string>()
                 .Distinct()
                 .Where(id => !committed.ContainsKey(id))
-                .Select(async id => new { Id = id, Holder = await TryGetHolderAsync(id, cancellationToken) })))
+                .Select(async id => new { Id = id, Holder = await TryGetHolderAsync(id, cancellationToken).ConfigureAwait(false) })).ConfigureAwait(false))
                 .ToImmutableDictionary(k => k.Id, v => v.Holder);
 
             var decisions = items
@@ -271,10 +270,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 .Select(d => d.ImageVersion)
                 .OfType<TransactionVersion>()
                 .Distinct()
-                .Select(async version => new { Version = version, Images = await itemImageStore.GetItemImagesAsync(version, cancellationToken) })))
+                .Select(async version => new { Version = version, Images = await itemImageStore.GetItemImagesAsync(version, cancellationToken).ConfigureAwait(false) })).ConfigureAwait(false))
                 .ToImmutableDictionary(k => k.Version, v => v.Images);
 
-            return decisions
+            return [.. decisions
                 .Select(d => new ReadResult(
                     d.Read.Key,
                     d.TransactionId,
@@ -287,8 +286,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                             : GetImage(images[d.ImageVersion], d.Read),
                         Verified.ReadDecision.Read_ReadAgain => null,
                         _ => throw new UnreachableException(),
-                    }))
-                .ToImmutableList();
+                    }))];
         }
 
         private static Dictionary<string, AttributeValue>? GetImage(ImmutableList<ItemRecord> images, ItemRead read)
@@ -314,10 +312,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
         {
             try
             {
-                var transaction = await transactionStore.GetAsync(new TransactionId(id), true, cancellationToken);
+                var transaction = await transactionStore.GetAsync(new TransactionId(id), true, cancellationToken).ConfigureAwait(false);
                 return new Holder(
                     Decision.__default.Commits(transaction.State.ToVerified()),
-                    await requestService.GetItemRequestActionsAsync(transaction, cancellationToken));
+                    await requestService.GetItemRequestActionsAsync(transaction, cancellationToken).ConfigureAwait(false));
             }
             catch (TransactionNotFoundException)
             {

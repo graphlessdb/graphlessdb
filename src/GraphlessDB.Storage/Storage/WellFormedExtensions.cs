@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -6,7 +6,6 @@
  *
  */
 
-using System.Collections.Immutable;
 using System.Linq;
 using GraphlessDB.Text;
 
@@ -20,7 +19,7 @@ namespace GraphlessDB.Storage
     {
         public static GetRDFTriplesRequest ToWellFormed(this GetRDFTriplesRequest source)
         {
-            return source with { Keys = source.Keys.Select(ToWellFormed).ToImmutableList() };
+            return source with { Keys = [.. source.Keys.Select(ToWellFormed)] };
         }
 
         public static ScanRDFTriplesRequest ToWellFormed(this ScanRDFTriplesRequest source)
@@ -55,7 +54,7 @@ namespace GraphlessDB.Storage
 
         public static WriteRDFTriplesRequest ToWellFormed(this WriteRDFTriplesRequest source)
         {
-            return source with { Items = source.Items.Select(ToWellFormed).ToImmutableList() };
+            return source with { Items = [.. source.Items.Select(ToWellFormed)] };
         }
 
         private static WriteRDFTriple ToWellFormed(WriteRDFTriple source)

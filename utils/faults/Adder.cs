@@ -87,7 +87,9 @@ internal static class Adder
     {
         var start = new ProcessStartInfo("dotnet", [
             "build", Path.Combine(root, "GraphlessDB.sln"), "--no-restore", "-nologo", "-v", "q", "-p:RunAnalyzers=false", "-p:EnforceCodeStyleInBuild=false",
-            "-p:TreatWarningsAsErrors=false", "-p:WarningsAsErrors=", "-p:GenerateDocumentationFile=false", "-clp:ErrorsOnly"])
+            "-p:TreatWarningsAsErrors=false", "-p:WarningsAsErrors=", "-p:GenerateDocumentationFile=false", "-clp:ErrorsOnly",
+            // The real code is checked by its own build. This is a copy, with faults in it.
+            "-p:GuardrailsSuppress=\"GR0003;GR0005;GR0006\""])
         { RedirectStandardOutput = true, RedirectStandardInput = true };
         using var process = Process.Start(start)!;
         process.StandardInput.Close();
@@ -292,6 +294,9 @@ internal static class Adder
                     return Keep(Parse($"({text} + {Switch}.Text({id}))"), node);
                 case LiteralExpressionSyntax l when l.IsKind(SyntaxKind.TrueLiteralExpression) && node.Parent is not WhileStatementSyntax:
                     return Choose(node, "literal", "false", text);
+                // It only matters where there is a synchronization context, such as a user interface
+                case LiteralExpressionSyntax when node.Parent?.Parent?.Parent is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.Text: "ConfigureAwait" } }:
+                    return made;
                 case LiteralExpressionSyntax l when l.IsKind(SyntaxKind.FalseLiteralExpression):
                     return Choose(node, "literal", "true", text);
                 case BinaryExpressionSyntax b:

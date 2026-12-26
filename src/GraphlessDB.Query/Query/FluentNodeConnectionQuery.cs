@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -45,7 +45,7 @@ namespace GraphlessDB.Query
             var connection = await GetAsync(c => c
                 .WithConsistentRead(useConsistentRead)
                 .WithConnectionArguments(connectionArguments),
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
 
             return connection.ToImmutableNodeList();
         }
@@ -58,7 +58,7 @@ namespace GraphlessDB.Query
             return await GetAsync(c => c
                 .WithConsistentRead(useConsistentRead)
                 .WithConnectionArguments(connectionArguments),
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
         }
 
         public async Task<Connection<RelayEdge<TNode>, TNode>> GetAsync(
@@ -73,7 +73,7 @@ namespace GraphlessDB.Query
                 .WithConnectionArguments(connectionArguments)
                 .WithIntermediateConnectionSize(intermediateConnectionSize)
                 .WithPreFilteredConnectionSize(preFilteredConnectionSize),
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
         }
 
         public async Task<Connection<RelayEdge<TNode>, TNode>> GetAsync(
@@ -81,7 +81,7 @@ namespace GraphlessDB.Query
             CancellationToken cancellationToken)
         {
             var updatedQuery = configure(Query);
-            var resultContext = await GraphQueryService.GetAsync(updatedQuery, cancellationToken);
+            var resultContext = await GraphQueryService.GetAsync(updatedQuery, cancellationToken).ConfigureAwait(false);
             return resultContext
                 .GetRootResult<NodeConnectionResult>()
                 .Connection
@@ -285,7 +285,7 @@ namespace GraphlessDB.Query
             CancellationToken cancellationToken)
         {
             var item = await FirstOrDefault()
-                .GetAsync(useConsistentRead, cancellationToken);
+                .GetAsync(useConsistentRead, cancellationToken).ConfigureAwait(false);
 
             return item != null;
         }

@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -454,7 +454,7 @@ namespace GraphlessDB.Analyzers
 
         private static bool IsEnumType(GraphSchema graph, string typeName)
         {
-            return graph.Enums.Items.Where(e => e.Name == typeName).Any();
+            return graph.Enums.Items.Any(e => e.Name == typeName);
         }
 
         private static bool IsValueType(string typeName)

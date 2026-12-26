@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -18,17 +18,17 @@ namespace GraphlessDB.Domain.Graph
 
         public HasType(string graphName, string typeName, string subject)
         {
-            if (string.IsNullOrWhiteSpace(graphName) || graphName.Contains('#'))
+            if (string.IsNullOrWhiteSpace(graphName) || graphName.Contains('#', StringComparison.Ordinal))
             {
                 throw new ArgumentException("Cannot be null, empty, whitespace or contain #", nameof(graphName));
             }
 
-            if (string.IsNullOrWhiteSpace(typeName) || typeName.Contains('#'))
+            if (string.IsNullOrWhiteSpace(typeName) || typeName.Contains('#', StringComparison.Ordinal))
             {
                 throw new ArgumentException("Cannot be null, empty, whitespace or contain #", nameof(typeName));
             }
 
-            if (string.IsNullOrWhiteSpace(subject) || subject.Contains('#'))
+            if (string.IsNullOrWhiteSpace(subject) || subject.Contains('#', StringComparison.Ordinal))
             {
                 throw new ArgumentException("Cannot be null, empty, whitespace or contain #", nameof(subject));
             }

@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -97,10 +97,9 @@ namespace GraphlessDB.Collections
         public static ImmutableList<TNode> GetChildNodes<TKey, TNode>(this ImmutableTree<TKey, TNode> source, TKey key)
             where TKey : notnull
         {
-            return source
+            return [.. source
                 .GetChildNodeKeys(key)
-                .Select(k => source.GetNode(k))
-                .ToImmutableList();
+                .Select(k => source.GetNode(k))];
         }
 
         public static ImmutableList<TKey> GetChildNodeKeys<TKey, TNode>(this ImmutableTree<TKey, TNode> source, TKey key)
@@ -108,7 +107,7 @@ namespace GraphlessDB.Collections
         {
             if (source.Edges.ByInKey.TryGetValue(key, out var edges))
             {
-                return edges.Select(e => e.OutKey).ToImmutableList();
+                return [.. edges.Select(e => e.OutKey)];
             }
 
             return [];

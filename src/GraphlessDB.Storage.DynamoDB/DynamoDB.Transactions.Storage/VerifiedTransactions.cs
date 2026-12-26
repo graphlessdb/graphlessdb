@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -53,7 +53,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 TransactionState.Committed => new TransactionCommittedException(transaction.Id, "Transaction is already committed", innerException),
                 TransactionState.RollingBack => new TransactionRolledBackException(transaction.Id, "Transaction is already rolling back", innerException),
                 TransactionState.RolledBack => new TransactionRolledBackException(transaction.Id, "Transaction is already rolled back", innerException),
-                _ => new TransactionException(transaction.Id, otherwise, innerException),
+                TransactionState.Active or _ => new TransactionException(transaction.Id, otherwise, innerException),
             };
         }
     }

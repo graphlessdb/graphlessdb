@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -68,17 +68,15 @@ namespace GraphlessDB.Analyzers
                 {
                     entity = new Node(nodeName, ImmutableListSequence<EntityProperty>.Empty);
                 }
-                else if (TryParseStart(line, "edge", out var edgeName))
+                else
                 {
-                    entity = new Edge(
+                    entity = TryParseStart(line, "edge", out var edgeName)
+                        ? (Entity)new Edge(
                         edgeName,
                         new NodeRef(string.Empty, string.Empty),
                         new NodeRef(string.Empty, string.Empty),
-                        ImmutableListSequence<EntityProperty>.Empty);
-                }
-                else
-                {
-                    throw InvalidLine(line);
+                        ImmutableListSequence<EntityProperty>.Empty)
+                        : throw InvalidLine(line);
                 }
             }
 

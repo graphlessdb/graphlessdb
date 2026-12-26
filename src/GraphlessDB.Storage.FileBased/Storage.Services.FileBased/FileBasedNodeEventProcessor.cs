@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -44,7 +44,7 @@ namespace GraphlessDB.Storage.Services.FileBased
                 {
                     try
                     {
-                        await ProcessNodeEventAsync(rdfTriples[0], options, cancellationToken);
+                        await ProcessNodeEventAsync(rdfTriples[0], options, cancellationToken).ConfigureAwait(false);
                     }
                     catch
                     {
@@ -71,7 +71,7 @@ namespace GraphlessDB.Storage.Services.FileBased
                 if (isNew)
                 {
                     var node = rdfTripleFactory.GetNode(rdfTriple);
-                    await nodeEventService.OnNodeEventAsync(new NodeEvent(node, null), cancellationToken);
+                    await nodeEventService.OnNodeEventAsync(new NodeEvent(node, null), cancellationToken).ConfigureAwait(false);
                 }
                 else
                 {
@@ -81,14 +81,14 @@ namespace GraphlessDB.Storage.Services.FileBased
                         new GetRDFTriplesRequest(
                             options.TableName,
                             [new RDFTripleKey(rdfTriple.Subject, new HasBlob(predicate.GraphName, predicate.TypeName, rdfTriple.VersionDetail.NodeVersion - 1).ToString())],
-                            true), cancellationToken);
+                            true), cancellationToken).ConfigureAwait(false);
 
                     var oldNode = oldNodes
                         .Items
                         .Select(r => AsVersionedNode(r ?? throw new GraphlessDBOperationException("Expected RDFTriple")))
                         .Single();
 
-                    await nodeEventService.OnNodeEventAsync(new NodeEvent(node, oldNode), cancellationToken);
+                    await nodeEventService.OnNodeEventAsync(new NodeEvent(node, oldNode), cancellationToken).ConfigureAwait(false);
                 }
             }
         }

@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -47,16 +47,15 @@ namespace GraphlessDB.Domain.Graph
 
         public static ImmutableList<Cursor> GetSubTrees(this Cursor source, string key)
         {
-            return source
+            return [.. source
                 .Items
                 .GetChildNodeKeys(key)
-                .Select(source.GetSubTree)
-                .ToImmutableList();
+                .Select(source.GetSubTree)];
         }
 
         public static Cursor GetSubTree(this Cursor source, string nodeKey)
         {
-            return GetSubTree(source, null, nodeKey, source.Items.GetNode(nodeKey), (string?)null);
+            return GetSubTree(source, null, nodeKey, source.Items.GetNode(nodeKey), null);
         }
 
         private static Cursor GetSubTree(Cursor source, Cursor? target, string childNodeKey, CursorNode childNode, string? parentNodeKey)

@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -46,29 +46,29 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                 .Select(async batchedRequest =>
                 {
                     var dynamoDBRequest = ToDynamoDBRequest(batchedRequest);
-                    var dynamoDBResponse = await BatchGetItemAsync(dynamoDBRequest, cancellationToken);
+                    var dynamoDBResponse = await BatchGetItemAsync(dynamoDBRequest, cancellationToken).ConfigureAwait(false);
                     var response = FromDynamoDBResponse(dynamoDBResponse);
                     for (var retry = 0; dynamoDBResponse.UnprocessedKeys?.Count > 0; retry++)
                     {
-                        await AmazonDynamoDBClientExtensions.DelayRetryAsync(retry, cancellationToken);
+                        await AmazonDynamoDBClientExtensions.DelayRetryAsync(retry, cancellationToken).ConfigureAwait(false);
                         dynamoDBResponse = await BatchGetItemAsync(
                             new BatchGetItemRequest
                             {
                                 RequestItems = dynamoDBResponse.UnprocessedKeys,
                                 ReturnConsumedCapacity = dynamoDBRequest.ReturnConsumedCapacity,
                             },
-                            cancellationToken);
+                            cancellationToken).ConfigureAwait(false);
                         var next = FromDynamoDBResponse(dynamoDBResponse);
                         response = (response.Items.AddRange(next.Items), Add(response.ConsumedCapacity, next.ConsumedCapacity));
                     }
 
                     return response;
-                }));
+                })).ConfigureAwait(false);
 
             var itemsByKey = responses.SelectMany(r => r.Items).ToImmutableDictionary(k => k.AsKey());
             var consumedCapacity = responses.Aggregate(RDFTripleStoreConsumedCapacity.None(), (acc, cur) => Add(acc, cur.ConsumedCapacity));
             rdfTripleStoreConsumedCapacity.AddConsumedCapacity(consumedCapacity);
-            return new GetRDFTriplesResponse(request.Keys.Select(key => itemsByKey.GetValueOrDefault(key)).ToImmutableList(), consumedCapacity);
+            return new GetRDFTriplesResponse([.. request.Keys.Select(key => itemsByKey.GetValueOrDefault(key))], consumedCapacity);
         }
 
         public async Task<WriteRDFTriplesResponse> WriteRDFTriplesAsync(
@@ -77,8 +77,8 @@ namespace GraphlessDB.Storage.Services.DynamoDB
             request = request.ToWellFormed();
             request.CheckItemsAreDistinct();
             var response = request.DisableTransaction
-                ? await WriteRDFTriplesWithoutTransactionAsync(request, cancellationToken)
-                : await WriteRDFTriplesWithTransactionAsync(request, cancellationToken);
+                ? await WriteRDFTriplesWithoutTransactionAsync(request, cancellationToken).ConfigureAwait(false)
+                : await WriteRDFTriplesWithTransactionAsync(request, cancellationToken).ConfigureAwait(false);
             rdfTripleStoreConsumedCapacity.AddConsumedCapacity(response.ConsumedCapacity);
             return response;
         }
@@ -87,7 +87,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
         {
             await client.RunHouseKeepingAsync(
                 new RunHouseKeepingRequest(100, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(5)),
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
         }
 
         private async Task<WriteRDFTriplesResponse> WriteRDFTriplesWithoutTransactionAsync(
@@ -96,23 +96,23 @@ namespace GraphlessDB.Storage.Services.DynamoDB
             var dynamoDbRequests = ToBatchWriteItemRequests(request);
             var consumedCapacities = await Task.WhenAll(dynamoDbRequests.Select(async dynamoDbRequest =>
             {
-                var response = await BatchWriteItemAsync(dynamoDbRequest, cancellationToken);
+                var response = await BatchWriteItemAsync(dynamoDbRequest, cancellationToken).ConfigureAwait(false);
                 var consumedCapacity = FromConsumedCapacity(response.ConsumedCapacity);
                 for (var retry = 0; response.UnprocessedItems?.Count > 0; retry++)
                 {
-                    await AmazonDynamoDBClientExtensions.DelayRetryAsync(retry, cancellationToken);
+                    await AmazonDynamoDBClientExtensions.DelayRetryAsync(retry, cancellationToken).ConfigureAwait(false);
                     response = await BatchWriteItemAsync(
                         new BatchWriteItemRequest
                         {
                             RequestItems = response.UnprocessedItems,
                             ReturnConsumedCapacity = dynamoDbRequest.ReturnConsumedCapacity,
                         },
-                        cancellationToken);
+                        cancellationToken).ConfigureAwait(false);
                     consumedCapacity = Add(consumedCapacity, FromConsumedCapacity(response.ConsumedCapacity));
                 }
 
                 return consumedCapacity;
-            }));
+            })).ConfigureAwait(false);
 
             return new WriteRDFTriplesResponse(consumedCapacities.Aggregate(RDFTripleStoreConsumedCapacity.None(), Add));
         }
@@ -127,7 +127,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
             }
 
             var dynamoDbRequest = ToTransactWriteItemsRequest(request);
-            var response = await TransactWriteItemsAsync(dynamoDbRequest, cancellationToken);
+            var response = await TransactWriteItemsAsync(dynamoDbRequest, cancellationToken).ConfigureAwait(false);
             return new WriteRDFTriplesResponse(FromConsumedCapacity(response.ConsumedCapacity));
         }
 
@@ -139,9 +139,9 @@ namespace GraphlessDB.Storage.Services.DynamoDB
             {
                 dynamoDBRequest.ExclusiveStartKey = startKey ?? dynamoDBRequest.ExclusiveStartKey;
                 dynamoDBRequest.Limit = limit;
-                var response = await ScanAsync(dynamoDBRequest, cancellationToken);
+                var response = await ScanAsync(dynamoDBRequest, cancellationToken).ConfigureAwait(false);
                 return (response.Items, response.LastEvaluatedKey, response.ConsumedCapacity);
-            });
+            }).ConfigureAwait(false);
             return new ScanRDFTriplesResponse(items, hasNextPage, consumedCapacity);
         }
 
@@ -163,9 +163,9 @@ namespace GraphlessDB.Storage.Services.DynamoDB
             {
                 dynamoDBRequest.ExclusiveStartKey = startKey ?? dynamoDBRequest.ExclusiveStartKey;
                 dynamoDBRequest.Limit = limit;
-                var response = await QueryAsync(dynamoDBRequest, cancellationToken);
+                var response = await QueryAsync(dynamoDBRequest, cancellationToken).ConfigureAwait(false);
                 return (response.Items, response.LastEvaluatedKey, response.ConsumedCapacity);
-            });
+            }).ConfigureAwait(false);
             return new QueryRDFTriplesResponse(items, hasNextPage, consumedCapacity);
         }
 
@@ -181,7 +181,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
             Dictionary<string, AttributeValue>? startKey = null;
             do
             {
-                var response = await readAsync(startKey, limit < int.MaxValue ? limit + 1 - items.Count : limit);
+                var response = await readAsync(startKey, limit < int.MaxValue ? limit + 1 - items.Count : limit).ConfigureAwait(false);
                 items = items.AddRange(response.Items.Where(item => !IsTransient(item)).Select(dataModelMapper.ToRDFTriple));
                 consumedCapacity = Add(consumedCapacity, FromConsumedCapacity(response.ConsumedCapacity));
                 startKey = response.LastEvaluatedKey;
@@ -268,10 +268,9 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                     request.TableName,
                     new KeysAndAttributes {
                         ConsistentRead = request.ConsistentRead,
-                        Keys = request
+                        Keys = [.. request
                             .Keys
-                            .Select(dataModelMapper.ToAttributeMap)
-                            .ToList()}}}
+                            .Select(dataModelMapper.ToAttributeMap)]}}}
             };
         }
 
@@ -308,7 +307,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
         private static ImmutableList<Tuple<TransactWriteItem, CancellationReason>> GetCancellationReasons(
             TransactionCanceledException exception, TransactWriteItemsRequest request)
         {
-            return exception
+            return [.. exception
                 .CancellationReasons
                 .Select((cr, i) =>
                 {
@@ -319,8 +318,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                     };
                 })
                 .Where(f => f.CancellationReason.Code != "None")
-                .Select(f => new Tuple<TransactWriteItem, CancellationReason>(f.TransactionItem, f.CancellationReason))
-                .ToImmutableList();
+                .Select(f => new Tuple<TransactWriteItem, CancellationReason>(f.TransactionItem, f.CancellationReason))];
         }
 
         private TransactWriteItemsRequest ToTransactWriteItemsRequest(
@@ -330,20 +328,18 @@ namespace GraphlessDB.Storage.Services.DynamoDB
             {
                 ClientRequestToken = request.ClientRequestToken,
                 ReturnConsumedCapacity = GetReturnConsumedCapacity(),
-                TransactItems = request
+                TransactItems = [.. request
                     .Items
-                    .Select(ToTransactWriteItem)
-                    .ToList(),
+                    .Select(ToTransactWriteItem)],
             };
         }
 
         private ImmutableList<BatchWriteItemRequest> ToBatchWriteItemRequests(WriteRDFTriplesRequest request)
         {
-            return request
+            return [.. request
                .Items
                .ToImmutableListBatches(25)
-               .Select(items => ToBatchWriteItemRequest(request with { Items = items }))
-               .ToImmutableList();
+               .Select(items => ToBatchWriteItemRequest(request with { Items = items }))];
         }
 
         private BatchWriteItemRequest ToBatchWriteItemRequest(WriteRDFTriplesRequest request)
@@ -674,7 +670,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
         {
             try
             {
-                return await client.BatchGetItemAsync(request, cancellationToken);
+                return await client.BatchGetItemAsync(request, cancellationToken).ConfigureAwait(false);
             }
             catch (InternalServerErrorException ex)
             {
@@ -699,7 +695,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
         {
             try
             {
-                return await client.BatchWriteItemAsync(request, cancellationToken);
+                return await client.BatchWriteItemAsync(request, cancellationToken).ConfigureAwait(false);
             }
             catch (InternalServerErrorException ex)
             {
@@ -728,7 +724,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
         {
             try
             {
-                return await client.TransactWriteItemsAsync(request, cancellationToken);
+                return await client.TransactWriteItemsAsync(request, cancellationToken).ConfigureAwait(false);
             }
             catch (IdempotentParameterMismatchException ex)
             {
@@ -778,7 +774,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
         {
             try
             {
-                return await client.ScanAsync(request, cancellationToken);
+                return await client.ScanAsync(request, cancellationToken).ConfigureAwait(false);
             }
             catch (InternalServerErrorException ex)
             {
@@ -802,7 +798,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
         {
             try
             {
-                return await client.QueryAsync(request, cancellationToken);
+                return await client.QueryAsync(request, cancellationToken).ConfigureAwait(false);
             }
             catch (InternalServerErrorException ex)
             {

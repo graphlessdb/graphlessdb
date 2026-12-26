@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -24,7 +24,7 @@ namespace GraphlessDB.Query
         public async Task<TEdge?> GetAsync(Func<ImmutableTree<string, GraphQueryNode>, ImmutableTree<string, GraphQueryNode>> configure, CancellationToken cancellationToken)
         {
             var updatedQuery = configure(Query);
-            var result = await GraphQueryService.GetAsync(updatedQuery, cancellationToken);
+            var result = await GraphQueryService.GetAsync(updatedQuery, cancellationToken).ConfigureAwait(false);
             return (TEdge?)result.GetRootResult<EdgeResult>().Edge?.Node;
         }
     }

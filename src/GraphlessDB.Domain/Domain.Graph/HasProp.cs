@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -19,27 +19,22 @@ namespace GraphlessDB.Domain.Graph
         // NOTE Subject is required for sorting when query results have the same propertyValue
         public HasProp(string graphName, string typeName, string propertyName, string propertyValue, string subject)
         {
-            if (string.IsNullOrWhiteSpace(graphName) || graphName.Contains('#'))
+            if (string.IsNullOrWhiteSpace(graphName) || graphName.Contains('#', StringComparison.Ordinal))
             {
                 throw new ArgumentException("Cannot be null, empty, whitespace or contain #", nameof(graphName));
             }
 
-            if (string.IsNullOrWhiteSpace(typeName) || typeName.Contains('#'))
+            if (string.IsNullOrWhiteSpace(typeName) || typeName.Contains('#', StringComparison.Ordinal))
             {
                 throw new ArgumentException("Cannot be null, empty, whitespace or contain #", nameof(typeName));
             }
 
-            if (string.IsNullOrWhiteSpace(propertyName) || propertyName.Contains('#'))
+            if (string.IsNullOrWhiteSpace(propertyName) || propertyName.Contains('#', StringComparison.Ordinal))
             {
                 throw new ArgumentException("Cannot be null, empty, whitespace or contain #", nameof(propertyName));
             }
 
-            if (propertyValue == null)
-            {
-                throw new ArgumentException("Cannot be null", nameof(propertyValue));
-            }
-
-            if (string.IsNullOrWhiteSpace(subject) || subject.Contains('#'))
+            if (string.IsNullOrWhiteSpace(subject) || subject.Contains('#', StringComparison.Ordinal))
             {
                 throw new ArgumentException("Cannot be null, empty, whitespace or contain #", nameof(subject));
             }
@@ -47,7 +42,7 @@ namespace GraphlessDB.Domain.Graph
             GraphName = graphName;
             TypeName = typeName;
             PropertyName = propertyName;
-            PropertyValue = propertyValue;
+            PropertyValue = propertyValue ?? throw new ArgumentException("Cannot be null", nameof(propertyValue));
             Subject = subject;
         }
 

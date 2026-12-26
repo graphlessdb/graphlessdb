@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -24,7 +24,7 @@ namespace GraphlessDB.DynamoDB
             ArgumentNullException.ThrowIfNull(tableName);
             ArgumentNullException.ThrowIfNull(item);
 
-            var schema = await tableSchemaService.GetTableSchemaAsync(tableName, cancellationToken);
+            var schema = await tableSchemaService.GetTableSchemaAsync(tableName, cancellationToken).ConfigureAwait(false);
             var key = ImmutableDictionary.CreateBuilder<string, AttributeValue>();
             foreach (var element in schema)
             {

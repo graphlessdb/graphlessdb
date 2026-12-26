@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -47,12 +47,12 @@ namespace GraphlessDB.Query
                 return false;
             }
 
-            if (source.Contains != null && value != null && !value.Contains(source.Contains))
+            if (source.Contains != null && value != null && !value.Contains(source.Contains, StringComparison.Ordinal))
             {
                 return false;
             }
 
-            if (source.NotContains != null && value != null && value.Contains(source.NotContains))
+            if (source.NotContains != null && value != null && value.Contains(source.NotContains, StringComparison.Ordinal))
             {
                 return false;
             }
@@ -67,7 +67,7 @@ namespace GraphlessDB.Query
                 return false;
             }
 
-            if (source.BeginsWithAny != null && value != null && !source.BeginsWithAny.Where(f => value.StartsWith(f, StringComparison.Ordinal)).Any())
+            if (source.BeginsWithAny != null && value != null && !source.BeginsWithAny.Any(f => value.StartsWith(f, StringComparison.Ordinal)))
             {
                 return false;
             }

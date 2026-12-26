@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -21,7 +21,7 @@ namespace GraphlessDB.Threading
             {
                 try
                 {
-                    return await func();
+                    return await func().ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
@@ -32,7 +32,7 @@ namespace GraphlessDB.Threading
                     }
 
                     retryAttempt++;
-                    await Task.Delay(retryInfo.RetryDelay, cancellationToken);
+                    await Task.Delay(retryInfo.RetryDelay, cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -44,7 +44,7 @@ namespace GraphlessDB.Threading
             {
                 try
                 {
-                    await func();
+                    await func().ConfigureAwait(false);
                     return;
                 }
                 catch (Exception ex)
@@ -56,7 +56,7 @@ namespace GraphlessDB.Threading
                     }
 
                     retryAttempt++;
-                    await Task.Delay(retryInfo.RetryDelay, cancellationToken);
+                    await Task.Delay(retryInfo.RetryDelay, cancellationToken).ConfigureAwait(false);
                 }
             }
         }

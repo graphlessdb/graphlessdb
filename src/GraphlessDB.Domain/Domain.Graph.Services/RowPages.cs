@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -47,7 +47,7 @@ namespace GraphlessDB.Domain.Graph.Services
             var rows = ImmutableList<Row>.Empty;
             while (true)
             {
-                var response = await query.ReadAsync(prefix, startPredicate);
+                var response = await query.ReadAsync(prefix, startPredicate).ConfigureAwait(false);
                 rows = rows.AddRange(response
                     .Items
                     .Where(item => query.IsMatch == null || query.IsMatch(item.Object))
@@ -84,7 +84,7 @@ namespace GraphlessDB.Domain.Graph.Services
         public static RowPage Truncate(ImmutableList<Row> rows, bool anyQueryHasMore, int limit)
         {
             return new RowPage(
-                rows.Take(limit).ToImmutableList(),
+                [.. rows.Take(limit)],
                 GraphDecisions.HasMore(rows.Count, limit, anyQueryHasMore));
         }
     }

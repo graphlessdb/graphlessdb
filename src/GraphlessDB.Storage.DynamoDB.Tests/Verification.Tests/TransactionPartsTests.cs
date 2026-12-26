@@ -127,6 +127,36 @@ namespace GraphlessDB.Verification.Tests
         }
 
         [TestMethod]
+        public async Task RequestsAreInTheOrderThatTheyWereMade()
+        {
+            // DynamoDB returns a set in any order
+            var row = Row("tx");
+            row[TransactionAttributeName.REQUESTS.Value] = new() { BS = [new([2]), new([3]), new([1])] };
+            var store = new DefaultTransactionStore(
+                Fake.Options(new TransactionStoreOptions { TransactionTableName = "transactions" }),
+                Fake.Of<IAmazonDynamoDB>((_, _) => Task.FromResult(new GetItemResponse { Item = row, IsItemSet = true })),
+                Fake.Of<IRequestRecordSerializer>((_, args) => RequestRecord.Create(((byte[])args[0]!)[0], new GetItemRequest())));
+            Assert.AreEqual("1 2 3", string.Join(" ", (await store.GetAsync(Id, true, default)).Requests.Select(r => r.Id)));
+        }
+
+        [TestMethod]
+        public async Task OnlyItemsThatTheTransactionHasLockedAreBackedUp()
+        {
+            var details = "abc".Select(k => new ItemRequestDetail(Key($"{k}"), RequestAction.Put, null, [], [])).ToImmutableList();
+            var versioned = new VersionedItemStore(
+                Fake.Options(new AmazonDynamoDBOptions()),
+                Fake.Of<IRequestService>((_, _) => Task.FromResult(details)),
+                new TransactionServiceEvents(),
+                Fake.Of<ITransactionStore>((_, _) => null),
+                Fake.Of<IAmazonDynamoDB>((_, _) => Task.FromResult(new TransactGetItemsResponse
+                {
+                    Responses = [new() { Item = Locked("a", "x", "tx", false) }, new() { Item = Locked("b", "x", "other", false) }, new() { Item = Locked("c", "x", "tx", true) }],
+                })));
+            var items = await versioned.GetItemsToBackupAsync(Id, new TransactWriteItemsRequest(), default);
+            Assert.AreEqual(Key("a"), items.Single().Key);
+        }
+
+        [TestMethod]
         public async Task WhetherATransactionExistsIsReadConsistently()
         {
             var requests = new List<string>();

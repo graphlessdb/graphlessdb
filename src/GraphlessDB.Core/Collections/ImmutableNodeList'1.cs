@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -16,13 +16,13 @@ namespace GraphlessDB.Collections
         where TKey : notnull
     {
         public static readonly ImmutableNodeList<TNode, TKey> Empty = new(
-            ImmutableDictionary<TKey, TNode>.Empty);
+            []);
 
         public bool Equals(object? other, IEqualityComparer comparer)
         {
             return other switch
             {
-                ImmutableNodeList<TNode, TKey> otherNodeList => comparer.Equals(ByKey, otherNodeList?.ByKey),
+                ImmutableNodeList<TNode, TKey> otherNodeList => comparer.Equals(ByKey, otherNodeList.ByKey),
                 _ => false,
             };
         }

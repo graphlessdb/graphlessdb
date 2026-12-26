@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -30,11 +30,11 @@ namespace GraphlessDB.Storage.Services
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            await _semaphore.WaitAsync(cancellationToken);
+            await _semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
                 _running = _caller.Value = new object();
-                await action();
+                await action().ConfigureAwait(false);
             }
             finally
             {

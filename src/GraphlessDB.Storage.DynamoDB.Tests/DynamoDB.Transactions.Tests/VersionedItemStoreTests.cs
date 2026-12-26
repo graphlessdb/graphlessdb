@@ -1060,6 +1060,27 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         }
 
         [TestMethod]
+        public async Task ApplyRequestAsyncThrowsIfOneOfTheItemsIsLockedByAnotherTransaction()
+        {
+            var transaction = CreateTransaction();
+            var ours = CreateItemKey("TestTable", "Id", "Id1");
+            var theirs = CreateItemKey("TestTable", "Id", "Id2");
+            var store = CreateVersionedItemStore(requestService: new MockRequestService(getItemRequestDetailsAsync: (_, _) => Task.FromResult(ImmutableList<ItemRequestDetail>.Empty)));
+            var applyRequest = new ApplyRequestRequest(
+                transaction,
+                new TransactWriteItemsRequest { TransactItems = [] },
+                0,
+                ImmutableDictionary<ItemKey, ItemTransactionState>.Empty
+                    .Add(ours, CreateItemTransactionState(ours, transaction, RequestAction.Put, isApplied: false))
+                    .Add(theirs, CreateItemTransactionState(theirs, transaction with { Id = "other" }, RequestAction.Put, isApplied: false)),
+                []);
+
+            var error = await Assert.ThrowsExceptionAsync<InvalidOperationException>(() => store.ApplyRequestAsync(applyRequest, CancellationToken.None));
+
+            Assert.AreEqual("All items should be locked", error.Message);
+        }
+
+        [TestMethod]
         public async Task AcquireLocksAsyncWithMultipleItemsSucceeds()
         {
             var itemKey1 = CreateItemKey("TestTable", "Id", "Id1");

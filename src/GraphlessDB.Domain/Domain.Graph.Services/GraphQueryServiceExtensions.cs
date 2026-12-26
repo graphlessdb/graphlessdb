@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -24,14 +24,13 @@ namespace GraphlessDB.Domain.Graph.Services
         {
             var tryGetNodesResponse = await source.TryGetNodesAsync(
                 new TryGetNodesRequest(request.Ids, request.ConsistentRead),
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
 
-            return new GetNodesResponse(tryGetNodesResponse
+            return new GetNodesResponse([.. tryGetNodesResponse
                 .Nodes
                 .Select(n => new RelayEdge<INode>(
                     n?.Cursor ?? throw new NodesNotFoundException(),
-                    n?.Node ?? throw new NodesNotFoundException()))
-                .ToImmutableList());
+                    n?.Node ?? throw new NodesNotFoundException()))]);
         }
 
         public static async Task<GetVersionedNodesResponse> GetVersionedNodesAsync(
@@ -41,14 +40,13 @@ namespace GraphlessDB.Domain.Graph.Services
         {
             var response = await source.TryGetVersionedNodesAsync(
                 new TryGetVersionedNodesRequest(request.Keys, request.ConsistentRead),
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
 
-            return new GetVersionedNodesResponse(response
+            return new GetVersionedNodesResponse([.. response
                 .Nodes
                 .Select(n => new RelayEdge<INode>(
                     n?.Cursor ?? throw new NodesNotFoundException(),
-                    n?.Node ?? throw new NodesNotFoundException()))
-                .ToImmutableList());
+                    n?.Node ?? throw new NodesNotFoundException()))]);
         }
 
         public static async Task<RelayEdge<INode>?> TryGetNodeAsync(
@@ -58,7 +56,7 @@ namespace GraphlessDB.Domain.Graph.Services
             CancellationToken cancellationToken)
         {
             var response = await source.TryGetNodesAsync(
-                new TryGetNodesRequest([id], consistentRead), cancellationToken);
+                new TryGetNodesRequest([id], consistentRead), cancellationToken).ConfigureAwait(false);
 
             return response.Nodes.SingleOrDefault();
         }
@@ -69,7 +67,7 @@ namespace GraphlessDB.Domain.Graph.Services
             CancellationToken cancellationToken)
         {
             var response = await source.TryGetVersionedNodesAsync(
-                new TryGetVersionedNodesRequest([key], false), cancellationToken);
+                new TryGetVersionedNodesRequest([key], false), cancellationToken).ConfigureAwait(false);
 
             return response.Nodes.SingleOrDefault();
         }
@@ -82,7 +80,7 @@ namespace GraphlessDB.Domain.Graph.Services
             CancellationToken cancellationToken)
         {
             var response = await source.TryGetVersionedNodesAsync(
-                new TryGetVersionedNodesRequest([key], consistentRead), cancellationToken);
+                new TryGetVersionedNodesRequest([key], consistentRead), cancellationToken).ConfigureAwait(false);
 
             return response.Nodes.SingleOrDefault();
         }
@@ -95,7 +93,7 @@ namespace GraphlessDB.Domain.Graph.Services
         {
             var response = await source.GetEdgesAsync(
                 new GetEdgesRequest([edgeKey], consistentRead),
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
 
             return response.Edges.Single();
         }
@@ -107,7 +105,7 @@ namespace GraphlessDB.Domain.Graph.Services
         {
             var response = await source.TryGetEdgesAsync(
                 new TryGetEdgesRequest(request.Keys, request.ConsistentRead),
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
 
             var missingEdgeKeys = response
                 .Edges
@@ -123,7 +121,7 @@ namespace GraphlessDB.Domain.Graph.Services
             }
 
             return new GetEdgesResponse(
-                response.Edges.Cast<RelayEdge<IEdge>>().ToImmutableList());
+                [.. response.Edges.Cast<RelayEdge<IEdge>>()]);
         }
 
         public static async Task<RelayEdge<IEdge>?> TryGetEdgeAsync(
@@ -131,7 +129,7 @@ namespace GraphlessDB.Domain.Graph.Services
             EdgeKey key,
             CancellationToken cancellationToken)
         {
-            return await source.TryGetEdgeAsync(key, false, cancellationToken);
+            return await source.TryGetEdgeAsync(key, false, cancellationToken).ConfigureAwait(false);
         }
 
         public static async Task<RelayEdge<IEdge>?> TryGetEdgeAsync(
@@ -142,7 +140,7 @@ namespace GraphlessDB.Domain.Graph.Services
         {
             var response = await source.TryGetEdgesAsync(
                 new TryGetEdgesRequest([key], consistentRead),
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
 
             return response.Edges.SingleOrDefault();
         }
@@ -154,7 +152,7 @@ namespace GraphlessDB.Domain.Graph.Services
             CancellationToken cancellationToken)
         {
             var response = await source.TryGetNodesAsync(
-                new TryGetNodesRequest([id], consistentRead), cancellationToken);
+                new TryGetNodesRequest([id], consistentRead), cancellationToken).ConfigureAwait(false);
 
             return response.Nodes.Single() ?? throw new NodesNotFoundException([id]);
         }
@@ -164,7 +162,7 @@ namespace GraphlessDB.Domain.Graph.Services
             VersionedNodeKey key,
             CancellationToken cancellationToken)
         {
-            return await source.GetVersionedNodeAsync(key, false, cancellationToken);
+            return await source.GetVersionedNodeAsync(key, false, cancellationToken).ConfigureAwait(false);
         }
 
         public static async Task<RelayEdge<INode>> GetVersionedNodeAsync(
@@ -175,7 +173,7 @@ namespace GraphlessDB.Domain.Graph.Services
         {
             var response = await source.TryGetVersionedNodesAsync(
                 new TryGetVersionedNodesRequest([key], consistentRead),
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
 
             return response.Nodes.Single() ?? throw new NodesNotFoundException();
         }

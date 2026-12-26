@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -110,8 +110,7 @@ namespace GraphlessDB.Query
                 .Nodes
                 .ByKey
                 .Values
-                .Where(v => v.SupportsConnectionArguments() && v.GetConnectionArguments().After != null)
-                .Any();
+                .Any(v => v.SupportsConnectionArguments() && v.GetConnectionArguments().After != null);
         }
     }
 }
