@@ -260,6 +260,14 @@ dotnet_diagnostic.CA2227.severity = none
 dotnet_diagnostic.CA1034.severity = none
 dotnet_diagnostic.CA1724.severity = none
 
+[src/GraphlessDB.Query/Query/Fluent{Edge,Node}ConnectionQuery.cs]
+# Reason: these take an asynchronous filter, which is what Async in their names is about. They are public, so renaming them would break callers.
+dotnet_diagnostic.RCS1047.severity = none
+
+[src/GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions.Storage/{IItemImageStore,DefaultItemImageStore}.cs]
+# Reason: GetTransactionVersions is public, so renaming it would break callers.
+dotnet_diagnostic.RCS1046.severity = none
+
 # Exceptions for tests
 
 [src/*.Tests/**.cs]
