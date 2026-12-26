@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Amazon.DynamoDBv2;
@@ -51,7 +43,6 @@ namespace GraphlessDB.DynamoDB
             }
         }
 
-        // DynamoDB can leave part of a batch undone, for example if it is busy
         internal static Task DelayRetryAsync(int retry, CancellationToken cancellationToken)
         {
             return Decision.__default.RetryRest(retry)

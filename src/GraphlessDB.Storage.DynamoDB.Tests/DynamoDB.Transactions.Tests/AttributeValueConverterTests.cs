@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
@@ -120,7 +112,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         [TestMethod]
         public void CanReadBinaryWrittenByEarlierVersions()
         {
-            // They wrote it as text, so a transaction started before an upgrade has it in this form
             var options = CreateOptions();
             var single = JsonSerializer.Deserialize<AttributeValue>("{\"B\":\"abc\"}", options);
             var set = JsonSerializer.Deserialize<AttributeValue>("{\"BS\":[\"abc\",\"d\"]}", options);

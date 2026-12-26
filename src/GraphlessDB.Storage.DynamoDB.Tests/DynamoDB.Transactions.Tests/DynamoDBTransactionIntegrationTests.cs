@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.IO;
@@ -58,7 +50,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             var getResult = await client1.GetItemAsync(t1, lockRequest, cancellationToken);
 
-            // we're not applying locks
             await assertService1.AssertItemLockedAsync(testDynamoDBService1.GetTableName(), key1, t1.Id, true, false, cancellationToken);
             Assert.IsFalse(getResult.IsItemSet);
 
@@ -70,10 +61,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             var deleteResult = await client2.DeleteItemAsync(t2, deleteRequest, cancellationToken);
 
-            // we're not applying deletes either
             await assertService2.AssertItemLockedAsync(testDynamoDBService2.GetTableName(), key1, t2.Id, true, false, cancellationToken);
 
-            // return values is null in the request
             Assert.IsFalse(deleteResult.Attributes.Count > 0);
 
             await client2.CommitTransactionAsync(t2, cancellationToken);
@@ -168,7 +157,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             var (key0, item0) = await SetupAsync(transactionService0, assertService0, testDynamoDBService, cancellationToken);
 
-            // Get Obj0 using Trans1
             var t1 = await client1.BeginTransactionAsync(cancellationToken);
             var getResult1 = await client1.GetItemAsync(t1, new GetItemRequest
             {
@@ -179,7 +167,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             Assert.IsTrue(TestHelpers.AreEqual(getResult1.Item, item0));
             await assertService1.AssertItemLockedAsync(testDynamoDBService.GetTableName(), key0, item0, t1.Id, false, false, cancellationToken);
 
-            // Delete Obj0 using Trans1
             await client1.DeleteItemAsync(t1, new DeleteItemRequest
             {
                 TableName = testDynamoDBService.GetTableName(),
@@ -187,7 +174,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             }, cancellationToken);
             await assertService1.AssertItemLockedAsync(testDynamoDBService.GetTableName(), key0, item0, t1.Id, false, false, cancellationToken);
 
-            // Try Get Obj0 using Trans1 and fail
             var getResult2 = await client1.GetItemAsync(t1, new GetItemRequest
             {
                 TableName = testDynamoDBService.GetTableName(),
@@ -384,7 +370,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             var t1 = await client1.BeginTransactionAsync(cancellationToken);
 
-            // Simulate an error during the apply phase for transaction 1
             var thrown = false;
             transactionServiceEvents1.OnApplyRequestAsync = async (t, r, c) =>
             {
@@ -403,7 +388,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             try
             {
-                // This Put needs to fail in apply
                 await client1.PutItemAsync(t1, new PutItemRequest
                 {
                     TableName = testDynamoDBService.GetTableName(),
@@ -416,7 +400,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             await assertService1.AssertItemLockedAsync(testDynamoDBService.GetTableName(), key1, t1.Id, true, false, cancellationToken);
 
-            // second copy of same transaction
             var getResult1 = await client2.GetItemAsync(t2, new GetItemRequest
             {
                 TableName = testDynamoDBService.GetTableName(),
@@ -447,7 +430,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             var t1 = await client1.BeginTransactionAsync(cancellationToken);
 
-            // Simulate an error during the apply phase for transaction 1
             var thrown = false;
             transactionServiceEvents1.OnApplyRequestAsync = async (t, r, c) =>
             {
@@ -464,7 +446,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var key1 = testDynamoDBService.NewKey();
             var item1 = key1.Add("asdf", AttributeValueFactory.CreateS("wef"));
 
-            // Get a read lock in t2
             var getResult1 = await client2.GetItemAsync(t2, new GetItemRequest
             {
                 TableName = testDynamoDBService.GetTableName(),
@@ -473,7 +454,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             Assert.IsTrue(!getResult1.IsItemSet);
             await assertService1.AssertItemLockedAsync(testDynamoDBService.GetTableName(), key1, null, t1.Id, true, false, cancellationToken);
 
-            // Begin a PutItem in t1, but fail apply
             try
             {
                 await client1.PutItemAsync(t1, new PutItemRequest
@@ -491,7 +471,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             }
             await assertService1.AssertItemLockedAsync(testDynamoDBService.GetTableName(), key1, t1.Id, true, false, cancellationToken);
 
-            // Read again in the non-failing copy of the transaction
             var getResult2 = await client2.GetItemAsync(t2, new GetItemRequest
             {
                 TableName = testDynamoDBService.GetTableName(),
@@ -825,8 +804,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var thrown = false;
             transactionServiceEvents1.OnDoCommitBeginAsync = async (t, c) =>
             {
-                // Return true to skip a commit if the transaction is T1
-                // This will skip cleaning up the transaction so we can validate reading.
                 await Task.CompletedTask;
                 if (!thrown)
                 {
@@ -929,11 +906,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
         public async Task GetItemCommittedConcurrentCommit(ServiceProvider serviceProvider, CancellationToken cancellationToken)
         {
-            // Test reading an item while simulating another transaction committing concurrently.
-            // To do this we skip cleanup, make the item image appear to be deleted,
-            // and then make the reader get the uncommitted version of the transaction
-            // row for the first read and then actual updated version for later reads.
-
             var imageOptions = serviceProvider.GetRequiredService<IOptions<ItemImageStoreOptions>>();
             var failingAmazonDynamoDBOptions = serviceProvider.GetRequiredService<IOptions<FailingAmazonDynamoDBOptions>>();
 
@@ -959,8 +931,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var thrown = false;
             transactionServiceEvents1.OnDoCommitBeginAsync = async (t, c) =>
             {
-                // Return true to skip a commit if the transaction is T1
-                // This will skip cleaning up the transaction so we can validate reading.
                 await Task.CompletedTask;
                 if (!thrown)
                 {
@@ -993,7 +963,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 ConsistentRead = true
             };
 
-            // Save the copy of the transaction before commit.
             var uncommittedTransaction = await dynamoDB.GetItemAsync(transactionRequest, cancellationToken);
 
             await client1.CommitTransactionAsync(t1, cancellationToken);
@@ -1004,7 +973,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 .GetRequestsToStub
                 .Add(transactionRequest, new Queue<GetItemResponse>([uncommittedTransaction]));
 
-            // Stub out the image so it appears deleted
             failingAmazonDynamoDBOptions
                 .Value
                 .GetRequestsToTreatAsDeleted
@@ -1026,9 +994,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             Assert.IsTrue(TestHelpers.AreEqual(item1, getItemResponse.Item));
         }
 
-        /*
-        * ReturnValues tests
-        */
         public async Task PutItemAllOldInsert(ServiceProvider serviceProvider, CancellationToken cancellationToken)
         {
             using var scope1 = serviceProvider.CreateScope();
@@ -1291,9 +1256,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             await assertService1.AssertItemNotLockedAsync(testDynamoDBService.GetTableName(), key0, false, cancellationToken);
         }
 
-        /*
-        * Transaction isolation and error tests
-        */
         public async Task ConflictingWrites(ServiceProvider serviceProvider, CancellationToken cancellationToken)
         {
             using var scope1 = serviceProvider.CreateScope();
@@ -1319,7 +1281,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var t2 = await client2.BeginTransactionAsync(cancellationToken);
             var t3 = await client3.BeginTransactionAsync(cancellationToken);
 
-            // Finish t1
             var t1Item = key1.Add("whoami", AttributeValueFactory.CreateS("t1"));
 
             await client1.PutItemAsync(t1, new PutItemRequest
@@ -1332,7 +1293,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             await client1.CommitTransactionAsync(t1, cancellationToken);
             await assertService1.AssertItemNotLockedAsync(testDynamoDBService.GetTableName(), key1, t1Item, true, cancellationToken);
 
-            // Begin t2
             var t2Item = key1
                 .Add("whoami", AttributeValueFactory.CreateS("t2"))
                 .Add("t2stuff", AttributeValueFactory.CreateS("extra"));
@@ -1344,7 +1304,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             }, cancellationToken);
             await assertService2.AssertItemLockedAsync(testDynamoDBService.GetTableName(), key1, t2Item, t2.Id, false, true, cancellationToken);
 
-            // Begin and finish t3
             var t3Item = key1
                 .Add("whoami", AttributeValueFactory.CreateS("t3"))
                 .Add("t3stuff", AttributeValueFactory.CreateS("things"));
@@ -1360,7 +1319,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             await assertService1.AssertItemNotLockedAsync(testDynamoDBService.GetTableName(), key1, t3Item, true, cancellationToken);
 
-            // Ensure t2 rolled back
             try
             {
                 await client2.CommitTransactionAsync(t2, cancellationToken);
@@ -1375,8 +1333,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             await assertService1.AssertItemNotLockedAsync(testDynamoDBService.GetTableName(), key1, t3Item, true, cancellationToken);
         }
 
-        // This doesnt seem to fail when using expressions
-        //
         public async Task FailValidationInApply(ServiceProvider serviceProvider, CancellationToken cancellationToken)
         {
             using var scope1 = serviceProvider.CreateScope();
@@ -2215,7 +2171,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 }
             };
 
-            // Change the existing item key0, failing when trying to save away the item image
             var item0a = item0.Add("attr1", AttributeValueFactory.CreateS("original1"));
 
             try
@@ -2231,7 +2186,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             await assertService1.AssertItemLockedAsync(testDynamoDBService.GetTableName(), key0, item0, t1.Id, false, false, cancellationToken);
 
-            // Roll back, and ensure the item was reverted correctly
             await client1.RollbackTransactionAsync(t1, cancellationToken);
 
             await assertService1.AssertItemNotLockedAsync(testDynamoDBService.GetTableName(), key0, item0, true, cancellationToken);
@@ -2301,7 +2255,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             await assertService1.AssertItemNotLockedAsync(testDynamoDBService.GetTableName(), key1, false, cancellationToken);
             await transactionStore1.TryRemoveAsync(t1, cancellationToken);
 
-            // Now start a new transaction involving key1 and make sure it will complete
             var item1a = key1.Add("attr1", AttributeValueFactory.CreateS("new"));
 
             var t3 = await client3.BeginTransactionAsync(cancellationToken);
@@ -2335,7 +2288,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             var testDynamoDBService = scope1.ServiceProvider.GetRequiredService<ITestDynamoDBService>();
 
-            // Very similar to "shouldNotApplyAfterRollback" except the transaction is rolled back and then deleted.
             var lockItemBarrier = new SemaphoreSlim(0);
             var removeTransactionBarrier = new SemaphoreSlim(0);
             var caughtFailedYourRequestExceptionBarrier = new SemaphoreSlim(0);
@@ -2371,7 +2323,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var t2 = await client2.ResumeTransactionAsync(t1, cancellationToken);
             await client2.RollbackTransactionAsync(t2, cancellationToken);
             await assertService1.AssertItemNotLockedAsync(testDynamoDBService.GetTableName(), key1, false, cancellationToken);
-            await transactionStore2.TryRemoveAsync(t2, cancellationToken); // This is the key difference with shouldNotApplyAfterRollback
+            await transactionStore2.TryRemoveAsync(t2, cancellationToken);
 
             lockItemBarrier.Release(100);
             await putTask;
@@ -2380,7 +2332,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             await assertService1.AssertItemNotLockedAsync(testDynamoDBService.GetTableName(), key1, false, cancellationToken);
 
-            // Now start a new transaction involving key1 and make sure it will complete
             var item1a = key1.Add("attr1", AttributeValueFactory.CreateS("new"));
 
             var t3 = await client3.BeginTransactionAsync(cancellationToken);
@@ -2414,7 +2365,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             var testDynamoDBService = scope1.ServiceProvider.GetRequiredService<ITestDynamoDBService>();
 
-            // Very similar to "shouldNotApplyAfterRollbackAndDeleted" except the lock is broken by a new transaction, not t1
             var lockItemBarrier = new SemaphoreSlim(0);
             var removeTransactionBarrier = new SemaphoreSlim(0);
             var caughtTransactionNotFoundExceptionBarrier = new SemaphoreSlim(0);
@@ -2457,11 +2407,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             lockItemBarrier.Release(100);
             await putTask;
 
-            // A deleted transaction can no longer take a lock (bug 7 in src/Verification/BUGS.md)
             Assert.AreEqual(1, caughtTransactionNotFoundExceptionBarrier.CurrentCount);
             await assertService1.AssertItemNotLockedAsync(testDynamoDBService.GetTableName(), key1, false, cancellationToken);
 
-            // Earlier versions could, so there may be items that were left locked
             await scope1.ServiceProvider.GetRequiredService<IAmazonDynamoDB>().PutItemAsync(
                 new PutItemRequest
                 {
@@ -2473,9 +2421,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         .ToDictionary(k => k.Key, v => v.Value),
                 },
                 cancellationToken);
-            await assertService1.AssertItemLockedAsync(testDynamoDBService.GetTableName(), key1, null, t1.Id, true, false, false, cancellationToken); // locked and "null", but don't check the transaction item
+            await assertService1.AssertItemLockedAsync(testDynamoDBService.GetTableName(), key1, null, t1.Id, true, false, false, cancellationToken);
 
-            // Now start a new transaction involving key1 and make sure it will complete
             var item1a = key1.Add("attr1", AttributeValueFactory.CreateS("new"));
 
             var t3 = await client3.BeginTransactionAsync(cancellationToken);
@@ -2491,29 +2438,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
         public async Task RollbackAfterReadLockUpgradeAttempt(ServiceProvider serviceProvider, CancellationToken cancellationToken)
         {
-            // After getting a read lock, attempt to write an update to the item.
-            // This will succeed in apply to the item, but will fail when trying to update the transaction item.
-            // Scenario:
-            // p1                    t1        i1           t2                 p2
-            // ---- insert ---------->
-            // --add get i1  -------->
-            // --read lock+transient----------->
-            //                                               <---------insert---
-            //                                               <-----add get i1---
-            //                                 <--------------------read i1 ----  (conflict detected)
-            //                       <------------------------------read t1 ----  (going to roll it back)
-            // -- add update i1 ----->
-            // ---update i1  ------------------>
-            //                       <------------------------------rollback t1-
-            //
-            //      Everything so far is fine, but this sets the stage for where the bug was
-            //
-            //                                X <-------------release read lock-
-            //      This is where the bug used to be. p2 assumed t1 had a read lock
-            //      on i1 and tried to do an optimized unlock, resulting in i1
-            //      being stuck with a lock until manual lock busting.
-            //      The correct behavior is for p2 not to assume that t1 has a read
-            //      lock and always follow the right rollback procedures.
             using var scope1 = serviceProvider.CreateScope();
             var client1 = scope1.ServiceProvider.GetRequiredService<IAmazonDynamoDBWithTransactions>();
             var transactionStore1 = scope1.ServiceProvider.GetRequiredService<ITransactionStore>();
@@ -2546,7 +2470,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var key1 = testDynamoDBService.NewKey();
             var key2 = testDynamoDBService.NewKey();
 
-            // Read an item that doesn't exist to get its read lock
             var item1Returned = await client1.GetItemAsync(t1, new GetItemRequest
             {
                 TableName = testDynamoDBService.GetTableName(),
@@ -2556,26 +2479,18 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             Assert.IsTrue(!item1Returned.IsItemSet);
             await assertService1.AssertItemLockedAsync(testDynamoDBService.GetTableName(), key1, t1.Id, true, false, cancellationToken);
 
-            // Now start another transaction that is going to try to read that same item,
-            // but stop after you read the competing transaction record (don't try to roll it back yet)
-
-            // t2 waits on this for the main thread to signal it.
             var waitAfterResumeTransaction = new SemaphoreSlim(0);
 
-            // the main thread waits on this for t2 to signal that it's ready
             var resumedTransaction = new SemaphoreSlim(0);
 
-            // the main thread waits on this for t2 to finish with its rollback of t1
             var rolledBackT1 = new SemaphoreSlim(0);
 
             transactionServiceEvents2.OnResumeTransactionFinishAsync = async (t, c) =>
             {
-                // Signal to the main thread that t2 has loaded the transaction record.
                 resumedTransaction.Release();
 
                 try
                 {
-                    // Wait for the main thread to upgrade key1 to a write lock (but we won't know about it)
                     await waitAfterResumeTransaction.WaitAsync(c);
                 }
                 catch (Exception ex)
@@ -2587,7 +2502,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var getTask = Task.Run(async () =>
             {
                 var t2 = await client2.BeginTransactionAsync(cancellationToken);
-                // This will stop pause on waitAfterResumeTransaction once it finds that key1 is already locked by t1.
                 var item1Returned = await client2.GetItemAsync(t2, new GetItemRequest
                 {
                     TableName = testDynamoDBService.GetTableName(),
@@ -2599,10 +2513,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 rolledBackT1.Release();
             }, cancellationToken);
 
-            // Wait for t2 to get to the point where it loaded the t1 transaction record.
             await resumedTransaction.WaitAsync(cancellationToken);
 
-            // Now change that getItem to an updateItem in t1
             await client1.UpdateItemAsync(t1, new UpdateItemRequest
             {
                 TableName = testDynamoDBService.GetTableName(),
@@ -2613,13 +2525,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 },
             }, cancellationToken);
 
-            // Now let t2 continue on and roll back t1
             waitAfterResumeTransaction.Release();
 
-            // Wait for t2 to finish rolling back t1
             await rolledBackT1.WaitAsync(cancellationToken);
 
-            // T1 should be rolled back now and unable to do stuff
             try
             {
                 await client1.GetItemAsync(t1, new GetItemRequest
@@ -2632,11 +2541,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             }
             catch (TransactionRolledBackException)
             {
-                // expected
             }
         }
-
-        // Same as shouldNotLockAndApplyAfterRollbackAndDeleted except make t3 do the unlock, not t1.
 
         public async Task BasicNewItemRollback(ServiceProvider serviceProvider, CancellationToken cancellationToken)
         {
@@ -2762,91 +2668,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             await transactionStore1.TryRemoveAsync(t1, cancellationToken);
         }
 
-        /**
-        * This test makes a transaction with two large items, each of which are just below
-        * the DynamoDB item size limit (currently 400 KB).
-*/
-        //
-        // public async Task TooMuchDataInTransaction()
-        // {
-        //
-        //
-        //
-        //
-        //     using var scope1 = serviceProvider.CreateScope();
-        //     var client1 = scope1.ServiceProvider.GetRequiredService<ITransactionService>();
-        //     var transactionStore = serviceProvider.GetRequiredService<ITransactionItemService>();
-        //     var transactionServiceEvents1 = scope1.ServiceProvider.GetRequiredService<ITransactionServiceEvents>();
-
-        //     var t1 = await client1.BeginTransactionAsync(cancellationToken);
-        //     var t2 = await client2.BeginTransactionAsync(cancellationToken);
-        //     var key1 = testDynamoDBService.NewKey();
-        //     var key2 = testDynamoDBService.NewKey();
-
-        //     // Write item 1 as a starting point
-        //     StringBuilder sb = new StringBuilder();
-        //     for (int i = 0; i < (MAX_ITEM_SIZE_BYTES / 1.5); i++)
-        //     {
-        //         sb.append("a");
-        //     }
-        //     String bigString = sb.toString();
-
-        //     var item1 = key1
-        //     .Add("bigattr", AttributeValueFactory.CreateS("little"));
-        //     await client1.PutItemAsync(t1, new PutItemRequest
-        //     {
-        //         TableName = testDynamoDBService.GetTableName(),
-        //         Item = item1.ToDictionary(k => k.Key, v => v.Value));
-
-        //     await AssertItemLockedAsync(testDynamoDBService.GetTableName(), key1, item1, t1.Id, true, true, transactionStore, dynamoDB, cancellationToken);
-
-        //     await client1.CommitTransactionAsync(t1, cancellationToken);
-
-        //     await assertService1.AssertItemNotLockedAsync(testDynamoDBService.GetTableName(), key1, item1, true, cancellationToken);
-
-        //     var item1a = new HashMap<String, AttributeValue>(key1);
-        //     item1a.put("bigattr", AttributeValueFactory.CreateS(bigString));
-
-        //     await client2.PutItemAsync(t2, new PutItemRequest
-        //     {
-        //         TableName = testDynamoDBService.GetTableName(),
-        //         Item = item1a));
-
-        //     await AssertItemLockedAsync(testDynamoDBService.GetTableName(), key1, item1a, t2.Id, false, true);
-
-        //     var item2 = new HashMap<String, AttributeValue>(key2);
-        //     item2.put("bigattr", AttributeValueFactory.CreateS(bigString));
-
-        //     try
-        //     {
-        //         await client2.PutItemAsync(t2, new PutItemRequest
-        //         {
-        //             TableName = testDynamoDBService.GetTableName(),
-        //             Item = item2));
-        //         Assert.Fail();
-        //     }
-        //     catch (InvalidRequestException e) { }
-
-        //     await AssertItemNotLockedAsync(testDynamoDBService.GetTableName(), key2, false);
-        //     await AssertItemLockedAsync(testDynamoDBService.GetTableName(), key1, item1a, t2.Id, false, true);
-
-        //     item2.put("bigattr", AttributeValueFactory.CreateS("fitsThisTime"));
-        //     await client2.PutItemAsync(t2, new PutItemRequest
-        //     {
-        //         TableName = testDynamoDBService.GetTableName(),
-        //         Item = item2));
-
-        //     await AssertItemLockedAsync(testDynamoDBService.GetTableName(), key2, item2, t2.Id, true, true);
-
-        //     await client2.CommitTransactionAsync(t2, cancellationToken);
-
-        //     await AssertItemNotLockedAsync(testDynamoDBService.GetTableName(), key1, item1a, true);
-        //     await AssertItemNotLockedAsync(testDynamoDBService.GetTableName(), key2, item2, true);
-
-        //     await transactionService.DeleteTransactionAsync(t1.Id, cancellationToken);
-        //     await transactionService.DeleteTransactionAsync(t2.Id, cancellationToken);
-        // }
-
         public async Task ContainsBinaryAttributes(ServiceProvider serviceProvider, CancellationToken cancellationToken)
         {
             using var scope1 = serviceProvider.CreateScope();
@@ -2915,7 +2736,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 { "attr_n", AttributeValueFactory.CreateN("1") },
                 { "attr_b", AttributeValueFactory.CreateB(new MemoryStream(Encoding.UTF8.GetBytes("asdf")))},
                 { "attr_ss", AttributeValueFactory.CreateSS(["a", "b"])},
-                // { "attr_ns", AttributeValueFactory.CreateNS(new List<string> { "1", "2" })}, // TODO Insertion results in reverse order ????
                 {
                     "attr_bs",AttributeValueFactory.CreateBS(
                         [
@@ -3051,7 +2871,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 }
             };
 
-            // prepare a request
             var callerRequestKey = testDynamoDBService.NewKey();
             var callerRequest = new UpdateItemRequest
             {
@@ -3067,13 +2886,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             catch (FailedYourRequestException) { }
             await assertService1.AssertItemNotLockedAsync(testDynamoDBService.GetTableName(), callerRequestKey, false, cancellationToken);
 
-            // The non-failing manager
             var t2 = await client2.ResumeTransactionAsync(t1, cancellationToken);
             await client2.CommitTransactionAsync(t2, cancellationToken);
 
             await assertService1.AssertItemNotLockedAsync(testDynamoDBService.GetTableName(), callerRequestKey, true, cancellationToken);
 
-            // If this attempted to apply again, this would fail because of the failing client
             await client1.CommitTransactionAsync(t1, cancellationToken);
 
             await assertService1.AssertItemNotLockedAsync(testDynamoDBService.GetTableName(), callerRequestKey, true, cancellationToken);
@@ -3241,7 +3058,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             return QuickPutToLockedItemAsync(serviceProvider, "attribute_exists(Id) OR attribute_exists(Nope)", cancellationToken);
         }
 
-        // The transaction that holds the lock must be rolled back, not have its item overwritten while it is active
         private static async Task QuickPutToLockedItemAsync(ServiceProvider serviceProvider, string? condition, CancellationToken cancellationToken)
         {
             using var scope = serviceProvider.CreateScope();
@@ -3286,7 +3102,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             ITestDynamoDBService testDynamoDBService,
             CancellationToken cancellationToken)
         {
-            // dynamodb.reset();
             var t = await transactionService.BeginTransactionAsync(cancellationToken);
             var key0 = testDynamoDBService.NewKey();
             var item0 = ImmutableDictionary<string, AttributeValue>
@@ -3307,39 +3122,5 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             await assertService.AssertItemNotLockedAsync(testDynamoDBService.GetTableName(), key0, item0, true, cancellationToken);
             return new SetupData(key0, item0);
         }
-
-        // private static async Task DeleteAllFromTableAsync(
-        //     string tableName, IAmazonDynamoDB dynamoDB, IAmazonDynamoDBKeyService dynamoDBKeyService, CancellationToken cancellationToken)
-        // {
-        //     while (true)
-        //     {
-        //         cancellationToken.ThrowIfCancellationRequested();
-
-        //         var scanRequest = new ScanRequest { TableName = tableName, Limit = 25 };
-        //         var scanResponse = await dynamoDB.ScanAsync(scanRequest, cancellationToken);
-        //         if (scanResponse.Items.Count == 0)
-        //         {
-        //             return;
-        //         }
-
-        //         var writeRequests = await Task.WhenAll(
-        //             scanResponse
-        //                 .Items
-        //                 .Select(async item => new WriteRequest
-        //                 {
-        //                     DeleteRequest = new DeleteRequest
-        //                     {
-        //                         Key = (await dynamoDBKeyService.CreateKeyMapAsync(scanRequest.TableName, item.ToImmutableDictionary(), cancellationToken)).ToDictionary(k => k.Key, v => v.Value)
-        //                     }
-        //                 }));
-
-        //         await dynamoDB.BatchWriteItemAsync(new BatchWriteItemRequest
-        //         {
-        //             RequestItems = new Dictionary<string, List<WriteRequest>>{
-        //                 { scanRequest.TableName, writeRequests.ToList()}
-        //             }
-        //         }, cancellationToken);
-        //     }
-        // }
     }
 }

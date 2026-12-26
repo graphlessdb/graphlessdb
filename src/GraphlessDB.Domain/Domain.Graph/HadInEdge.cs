@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Globalization;
 
 namespace GraphlessDB.Domain.Graph
@@ -70,7 +62,6 @@ namespace GraphlessDB.Domain.Graph
             return $"{GraphName}#{Name}#{NodeInTypeName}#{EdgeTypeName}#{NodeInId}#{NodeOutId}#{ToText(CreatedAt)}#{ToText(DeletedAt)}";
         }
 
-        // To the tick, as an edge can be deleted, created and deleted again within a second
         private static string ToText(DateTime value)
         {
             return value.ToString("yyyy-MM-dd HH:mm:ss.fffffff'Z'", CultureInfo.InvariantCulture);

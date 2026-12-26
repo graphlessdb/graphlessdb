@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
@@ -51,7 +43,6 @@ namespace GraphlessDB.Domain.Graph.Services
                 var rdfRequest = new QueryRDFTriplesByPartitionAndPredicateRequest(
                     settings.TableName,
                     partition.ToString(CultureInfo.InvariantCulture),
-                    // With the # so as not to find those of a graph with a name that begins with this one's
                     $"{settings.GraphName}#",
                     null,
                     true,
@@ -190,7 +181,7 @@ namespace GraphlessDB.Domain.Graph.Services
             var nodes = rdfResponse
                 .Items
                 .Select(rdfTriple => rdfTriple != null ? new RelayEdge<INode>(
-                    cursorSerializer.Serialize(Cursor.Create(CursorNode.Empty with { HasType = new HasTypeCursor(rdfTriple.Subject, rdfTriple.Partition, []) })), // TODO Check
+                    cursorSerializer.Serialize(Cursor.Create(CursorNode.Empty with { HasType = new HasTypeCursor(rdfTriple.Subject, rdfTriple.Partition, []) })),
                     AsVersionedNode(rdfTriple)) : null)
                 .ToImmutableList();
 
@@ -229,7 +220,6 @@ namespace GraphlessDB.Domain.Graph.Services
                 GetScanIndexForward(request.ConnectionArguments),
                 cancellationToken).ConfigureAwait(false);
 
-            // The index can be out of date. If that matters, the nodes are read from the table.
             var nodes = request.ConsistentRead
                 ? (await TryGetNodesAsync(new TryGetNodesRequest([.. page.Rows.Select(row => row.Item.Subject)], true), cancellationToken).ConfigureAwait(false))
                     .Nodes
@@ -310,19 +300,15 @@ namespace GraphlessDB.Domain.Graph.Services
             return ToConnectionResponse(rowPage, nodes, page);
         }
 
-        // The node that each row of the index is for, or null if the node no longer has the row. The index can be out of
-        // date, and have the row for a property's old value, its new value, or both. IndexedReads.tla shows what can happen.
         private async Task<ImmutableList<INode?>> GetNodesOfRowsAsync(ImmutableList<RDFTriple> rows, bool consistentRead, CancellationToken cancellationToken)
         {
             var nodesById = await GetNodesByIdAsync(rows.Select(row => row.Subject), consistentRead).ConfigureAwait(false);
             if (!consistentRead)
             {
-                // Either could be the one that is out of date. A node is read again for all of its rows, or it could be found twice.
                 var doubtful = rows.Where(row => !HasRow(row)).Select(row => row.Subject).ToImmutableList();
                 nodesById = nodesById.SetItems(await GetNodesByIdAsync(doubtful, true).ConfigureAwait(false));
             }
 
-            // An earlier version of the library could store a value differently, and then the row is still in the table
             var unknown = rows.Where(row => nodesById[row.Subject] != null && !HasRow(row)).Select(row => row.AsKey()).ToImmutableList();
             var stored = unknown.IsEmpty
                 ? []
@@ -333,7 +319,6 @@ namespace GraphlessDB.Domain.Graph.Services
                     .Select(row => row.AsKey())
                     .ToImmutableHashSet();
 
-            // The node may have changed before the row was read. If it is still the same, it has the row.
             var nodesBefore = nodesById;
             nodesById = nodesById.SetItems(await GetNodesByIdAsync(stored.Select(key => key.Subject), true).ConfigureAwait(false));
             return [.. rows
@@ -358,7 +343,6 @@ namespace GraphlessDB.Domain.Graph.Services
             }
         }
 
-        // Nodes that are null are left out, but the next page still follows the last row
         private GetConnectionResponse ToConnectionResponse(RowPage page, ImmutableList<INode?> nodes, ConnectionArguments connectionArguments)
         {
             var cursors = page.Rows.Select(row => ToCursor(row.Item)).ToImmutableList();
@@ -372,7 +356,6 @@ namespace GraphlessDB.Domain.Graph.Services
                 new Connection<RelayEdge<INode>, INode>(edges, ToPageInfo(page, connectionArguments, cursors)));
         }
 
-        // Every partition is read for every filter
         private async Task<RowPage> ReadPartitionsAsync(
             string prefix,
             ImmutableList<(string KeyPrefix, Func<string, bool>? IsMatch)> filters,
@@ -396,7 +379,6 @@ namespace GraphlessDB.Domain.Graph.Services
                                 options.TableName,
                                 partition,
                                 predicateBeginsWith,
-                                // The predicate of a node's row ends with its id
                                 startPredicate != null
                                     ? new RDFTripleKeyWithPartition(startPredicate.Split('#')[^1], startPredicate, partition)
                                     : null,
@@ -412,7 +394,6 @@ namespace GraphlessDB.Domain.Graph.Services
             return RowPages.Merge(pages, forward, limit);
         }
 
-        // Only the beginning of a long value is in the predicate, and a value can contain the # that is after it
         private static (string KeyPrefix, Func<string, bool>? IsMatch) GetValueFilter(PropertyOperator propertyOperator, string propertyValue)
         {
             var value = Utf8Text.ToWellFormed(propertyValue);
@@ -448,8 +429,6 @@ namespace GraphlessDB.Domain.Graph.Services
                 : GetEdgeConnectionAsync(request, [HasInEdge.Name, HasOutEdge.Name], cancellationToken);
         }
 
-        // The edges of each node in turn. Those of one node are in order of the property, if any, and then of their ids.
-        // The key of an edge is the same in both directions, so one from a node to itself is found once.
         private async Task<ToEdgeQueryResponse> GetEdgeConnectionAsync(
             ToEdgeQueryRequest request,
             ImmutableList<string> directions,
@@ -472,7 +451,6 @@ namespace GraphlessDB.Domain.Graph.Services
                 ? GetValueFilter(request.FilterBy.PropertyOperator, request.FilterBy.PropertyValue)
                 : (KeyPrefix: string.Empty, IsMatch: null);
 
-            // The cursor is an edge of one of the nodes. The nodes before that one have been read.
             var nodes = request.NodeConnection.Edges;
             string? cursorKey = null;
             if (GetCursorNode(request.ConnectionArguments) is { EndOfData: null } cursorNode)
@@ -514,7 +492,6 @@ namespace GraphlessDB.Domain.Graph.Services
                 pages.Any(p => p.HasNextPage),
                 limit);
 
-            // The rows are in the order of the nodes, so each belongs to the one that its position says
             var parents = pages.SelectMany((p, i) => p.Rows.Select(_ => nodes[i]));
             var edges = page
                 .Rows
@@ -549,7 +526,6 @@ namespace GraphlessDB.Domain.Graph.Services
                 : HasOutEdgeProp.EdgesByTypeNodeOutTypeEdgeTypeAndPropertyName(options.GraphName, request.NodeTypeName, request.EdgeTypeName, propertyName);
         }
 
-        // The node whose edge it is, and what comes after the prefix in the edge's predicate
         private static (string NodeId, string Key) GetEdgeCursorKey(CursorNode node, ToEdgeQueryRequest request)
         {
             var hasProperty = request.FilterBy != null || request.OrderBy != null;
@@ -603,13 +579,11 @@ namespace GraphlessDB.Domain.Graph.Services
             var checks = request.AllEdgesCheckForNodes.ToImmutableDictionary(node => node.Id);
             var unprotectedIds = request.NoEdgeChecksForNodeIds.ToImmutableHashSet();
 
-            // Every node that is put, checked, or at either end of an edge that is put
             var nodeWrites = await Task.WhenAll(nodes
                 .Keys
                 .Concat(checks.Keys)
                 .Concat(edges.Keys.SelectMany(key => new[] { key.InId, key.OutId }))
                 .Distinct()
-                // Those that need nothing to be read are first, so if several cannot be written, the error is for one of them
                 .OrderBy(id => nodes.TryGetValue(id, out var node) && !GetNodePut(node).is_CreateNode)
                 .Select(id => GetNodeWritesAsync(
                     id,
@@ -629,8 +603,6 @@ namespace GraphlessDB.Domain.Graph.Services
                 cancellationToken).ConfigureAwait(false);
         }
 
-        // What to write for a node, as decided by src/Verification/GraphDecision.dfy. Graph.dfy proves that the graph then
-        // stays consistent, however many puts there are at once.
         private async Task<ImmutableList<WriteRDFTriple>> GetNodeWritesAsync(
             string id,
             INode? node,
@@ -682,7 +654,6 @@ namespace GraphlessDB.Domain.Graph.Services
                     break;
             }
 
-            // The rows are read after the version is known, or by the caller having read the version being replaced
             var stored = operation.is_CreateNode
                 ? []
                 : await GetPropRdfTriplesAsync(id, cancellationToken).ConfigureAwait(false);
@@ -704,7 +675,6 @@ namespace GraphlessDB.Domain.Graph.Services
             ];
         }
 
-        // Its version, and then whether it has edges other than those being put
         private async Task<_INodeRead> ReadBeforeDeleteAsync(
             RDFTripleKey key,
             VersionDetail version,
@@ -735,7 +705,6 @@ namespace GraphlessDB.Domain.Graph.Services
                 RDFTripleKey? startKey = null;
                 while (true)
                 {
-                    // One more than those being put is enough
                     var page = await rdfTripleStore.QueryRDFTriplesAsync(
                         new QueryRDFTriplesRequest(options.TableName, key.Subject, predicateBeginsWith, startKey, true, touchingCount + 1, true, false),
                         cancellationToken).ConfigureAwait(false);
@@ -754,8 +723,6 @@ namespace GraphlessDB.Domain.Graph.Services
             }
         }
 
-        // An edge's row has a stamp, which is different each time that it is written. The property rows are only right to
-        // change if they were read after a stamp that is still there when the change is made.
         private async Task<ImmutableList<WriteRDFTriple>> GetEdgeWritesAsync(IEdge edge, CancellationToken cancellationToken)
         {
             var options = graphSettingsService.GetGraphSettings();
@@ -804,7 +771,6 @@ namespace GraphlessDB.Domain.Graph.Services
             return new VersionDetail(RandomNumberGenerator.GetInt32(int.MaxValue), RandomNumberGenerator.GetInt32(int.MaxValue));
         }
 
-        // The changes that make the stored rows into those that are wanted
         private static ImmutableList<WriteRDFTriple> GetRowChanges(string tableName, ImmutableList<RDFTriple> stored, ImmutableList<RDFTriple> wanted)
         {
             var storedByKey = stored.ToImmutableDictionary(row => row.AsKey());
@@ -874,8 +840,6 @@ namespace GraphlessDB.Domain.Graph.Services
                 cancellationToken);
         }
 
-        // The rows for an edge's properties are among those for all of a node's edges of that type, which can be many. Both
-        // of its nodes have the same rows for it, so this only reads all of those for the node which has fewer.
         private async Task<ImmutableList<RDFTriple>> GetEdgePropRdfTriplesAsync(EdgeKey key, CancellationToken cancellationToken)
         {
             var options = graphSettingsService.GetGraphSettings();
@@ -894,7 +858,6 @@ namespace GraphlessDB.Domain.Graph.Services
                     .AddRange(inPage.Items.Where(row => ToEdgeKey(HasInEdgeProp.Parse(row.Predicate)).Equals(key)))
                     .AddRange(outPage.Items.Where(row => ToEdgeKey(HasOutEdgeProp.Parse(row.Predicate)).Equals(key)));
 
-                // The rows not yet read, which the other node must have
                 var known = rows.Select(row => row.AsKey()).ToImmutableHashSet();
                 var others = rows
                     .Select(row => HasInEdgeProp.IsPredicate(row.Predicate)
@@ -952,7 +915,6 @@ namespace GraphlessDB.Domain.Graph.Services
             return GraphDecisions.ScansForward(connectionArguments?.Last != null, orderDesc);
         }
 
-        // The cursors of the rows that were read, even if a node has since been deleted
         private static PageInfo ToPageInfo(RowPage page, ConnectionArguments? connectionArguments, ImmutableList<string> cursors)
         {
             var more = GraphDecisions.AddMore(More.create(false, false), connectionArguments?.Last == null, page.HasNextPage);
@@ -976,7 +938,6 @@ namespace GraphlessDB.Domain.Graph.Services
             return cursorSerializer.Serialize(Cursor.Create(ToCursorNode(row)));
         }
 
-        // The row is all that is needed to continue. The positions of each query, which used to be here too, are not.
         private static CursorNode ToCursorNode(RDFTriple value)
         {
             if (HasType.IsPredicate(value.Predicate))

@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -682,7 +674,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 return GetItemRequestActionsAsyncFunc(transaction, cancellationToken);
             }
 
-            // One for each item, as the real service has
             private static ImmutableList<ItemRequestDetail> CreateDetails(AmazonDynamoDBRequest request)
             {
                 var count = request switch
@@ -2086,7 +2077,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task RunHouseKeepingAsyncDoesNotReportATransactionThatWasKeptAsRemoved()
         {
-            // Another process changed it after it was listed
             var transaction = Transaction.CreateNew() with { State = TransactionState.Committed, LastUpdateDateTime = DateTime.UtcNow.AddMinutes(-6) };
             var service = CreateService(transactionStore: new MockTransactionStore
             {
@@ -2887,7 +2877,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 Item = [],
                 ConditionalOperator = null
             };
-            request.ConditionalOperator = "AND"; // Set via property
+            request.ConditionalOperator = "AND";
 
             Assert.ThrowsException<NotSupportedException>(() =>
             {
@@ -2953,7 +2943,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             {
                 GetAsyncFunc = (id, consistent, ct) => Task.FromResult(Transaction.CreateNew())
             };
-            var mockEvents = new MockTransactionServiceEvents(); // No OnResumeTransactionFinishAsync set
+            var mockEvents = new MockTransactionServiceEvents();
             var service = CreateService(transactionStore: mockTransactionStore, transactionServiceEvents: mockEvents);
 
             var result = await service.ResumeTransactionAsync(transactionId, CancellationToken.None);

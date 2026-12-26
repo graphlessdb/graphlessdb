@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
@@ -75,7 +67,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 Assert.IsTrue(TestHelpers.AreEqual(expected, cleanedItem));
             }
 
-            // Also verify that it is locked in the transaction record
             if (checkTransaction)
             {
                 var transaction = await transactionStore.GetAsync(new TransactionId(owner), true, cancellationToken);
@@ -170,7 +161,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 Assert.IsTrue(image.AttributeValues.ContainsKey(ItemAttributeName.DATE.Value));
                 Assert.IsFalse(image.AttributeValues.ContainsKey(ItemAttributeName.TRANSIENT.Value));
 
-                // NOTE does not work for Set AttributeValue types (DynamoDB does not preserve ordering)
                 Assert.IsTrue(TestHelpers.AreEqual(item ?? [], image.AttributeValues.ToImmutableDictionary(k => k.Key, v => v.Value.ToAttributeValue())));
             }
             else

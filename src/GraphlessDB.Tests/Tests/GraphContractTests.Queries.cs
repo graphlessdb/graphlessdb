@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -27,9 +19,6 @@ namespace GraphlessDB.Tests
 
         private sealed record Model(ImmutableList<User> Users, ImmutableList<UserLikesUserEdge> Edges);
 
-        // What a query should give, from plain lists.
-        //   Ordered:    the order is known. Otherwise it is any that stays the same.
-        //   HasRepeats: a node that was on one page can be on another, as the cursor does not say which have been returned
         private sealed record NodesQuery(
             string Text,
             Func<FluentGraphQuery<TestGraph>, FluentNodeConnectionQuery<TestGraph, User>> Build,
@@ -46,9 +35,6 @@ namespace GraphlessDB.Tests
             bool HasRepeats,
             bool HasZip);
 
-        /// <summary>
-        /// How many random graphs to query in each part
-        /// </summary>
         protected virtual int RandomGraphCount => 150;
 
         [TestMethod]
@@ -141,7 +127,6 @@ namespace GraphlessDB.Tests
                         $"{left.Text}.Zip({right.Text})",
                         g => left.Build(g).Zip(right.Build(g)),
                         m => Zip([.. left.Expected(m)], [.. right.Expected(m)]).DistinctBy(u => u.Id),
-                        // A node that is repeated in a zip changes whose turn it is
                         left.Ordered && right.Ordered && !left.HasRepeats && !right.HasRepeats,
                         true,
                         true);
@@ -395,7 +380,6 @@ namespace GraphlessDB.Tests
                 expected.Reverse();
             }
 
-            // Backward, the first of several edges to a node is another one
             ordered &= forward || !hasRepeats;
             if (hasRepeats)
             {

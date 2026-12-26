@@ -1,19 +1,8 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using Decision = GraphlessDB.Verified.TransactionDecision;
 
 namespace GraphlessDB.DynamoDB.Transactions.Storage
 {
-    /// <summary>
-    /// Converts to and from the types in src/Verification/TransactionDecision.dfy.
-    /// </summary>
     internal static class VerifiedTransactions
     {
         public static Decision._IState ToVerified(this TransactionState state)
@@ -42,9 +31,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             };
         }
 
-        /// <summary>
-        /// Why a write that depends on the transaction was refused.
-        /// </summary>
         public static Exception ToRefusal(this Transaction transaction, string otherwise, Exception innerException)
         {
             return transaction.State switch

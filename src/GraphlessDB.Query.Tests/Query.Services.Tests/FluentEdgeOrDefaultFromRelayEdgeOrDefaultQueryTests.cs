@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Threading;
@@ -75,12 +67,10 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task GetAsyncWithoutConfigureReturnsNullWhenEdgeNotFound()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
 
-            // Get
             using var scope = services.CreateScope();
             var graphQueryService = scope.ServiceProvider.GetRequiredService<IGraphQueryExecutionService>();
             var query = CreateQuery(graphQueryService, "root");
@@ -93,7 +83,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task GetAsyncWithoutConfigureReturnsEdge()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
@@ -101,14 +90,12 @@ namespace GraphlessDB.Query.Services.Tests
             var car = Car.New("Tesla");
             var edge = UserOwnsCarEdge.New(johnsmith.Id, car.Id);
 
-            // Add
             var scope = services.CreateScope();
             await scope.GraphDB()
             .Graph<TestGraph>()
             .Put(ImmutableList.Create<IEntity>(johnsmith, car, edge))
             .ExecuteAsync(cancellationToken);
 
-            // Get
             var graphQueryService = scope.ServiceProvider.GetRequiredService<IGraphQueryExecutionService>();
 
             var rootKey = "root";
@@ -130,7 +117,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task GetAsyncWithConfigureFuncReturnsEdge()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
@@ -138,14 +124,12 @@ namespace GraphlessDB.Query.Services.Tests
             var car = Car.New("Tesla");
             var edge = UserOwnsCarEdge.New(johnsmith.Id, car.Id);
 
-            // Add
             var scope = services.CreateScope();
             await scope.GraphDB()
             .Graph<TestGraph>()
             .Put(ImmutableList.Create<IEntity>(johnsmith, car, edge))
             .ExecuteAsync(cancellationToken);
 
-            // Get
             var graphQueryService = scope.ServiceProvider.GetRequiredService<IGraphQueryExecutionService>();
 
             var rootKey = "root";

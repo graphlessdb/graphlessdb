@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
@@ -24,20 +16,6 @@ using QueryDecisions = GraphlessDB.Verified.QueryDecision.__default;
 
 namespace GraphlessDB.Query.Services
 {
-    /// <summary>
-    /// Reads the items of any part of a query, a batch at a time and only as far as they are asked for.
-    ///
-    /// Each kind of query is a list of items that is made from the lists of its children. src/Verification/Queries.dfy says
-    /// which list, and proves that reading it in pages, from cursors and in batches of any size gives the same items.
-    ///
-    /// The cursor of an item is all that is needed to go on from it:
-    /// - nodes: the row of the node
-    /// - edges of nodes: the row of the edge, and below it the cursor of the node
-    /// - nodes of edges: the cursor of the edge. If both ends are wanted, which of them it is, and below that the edge's cursor
-    /// - where: a marker, and below it the cursor of the item
-    /// - first, single, and the node of a single edge: the cursor of the item that it comes from
-    /// - zip: which side the item is from, and below it the last item read from each side
-    /// </summary>
     internal sealed class QuerySources(
         ImmutableTree<string, GraphQueryNode> query,
         IGraphQueryExecutionService executionService,
@@ -104,7 +82,6 @@ namespace GraphlessDB.Query.Services
             return query.GetSingleChildNodeKey(key);
         }
 
-        // Only a page is read backward, so "first" is the last item only if there is no other connection above it
         private bool IsChildForward(string key, bool forward)
         {
             return forward || (query.TryGetParentKey(key, out var parentKey) && query.GetNode(parentKey!).IsConnection());
@@ -129,7 +106,6 @@ namespace GraphlessDB.Query.Services
 
         private static async IAsyncEnumerable<QueryBatch<T>> ReadOneAsync<T>(QueryStart start, Func<Task<RelayEdge<T>?>> readAsync)
         {
-            // There is nothing after a single item
             if ((start.Cursor == null || start.IsAt) && await readAsync().ConfigureAwait(false) is { } item)
             {
                 yield return new QueryBatch<T>([item]);
@@ -177,7 +153,6 @@ namespace GraphlessDB.Query.Services
         {
             if (start is { IsAt: true, Cursor: { } nodeCursor })
             {
-                // It may have been deleted since
                 var node = await graphQueryService.TryGetNodeAsync(GetNodeId(Deserialize(nodeCursor)), connectionQuery.ConsistentRead, cancellationToken).ConfigureAwait(false);
                 if (node != null)
                 {
@@ -238,7 +213,6 @@ namespace GraphlessDB.Query.Services
                 startNode = (nodeId, QueryStart.At(Serialize(GetChildCursor(cursor))));
                 if (start.IsAt)
                 {
-                    // It may have been deleted since
                     var edge = await graphQueryService.TryGetEdgeAsync(edgeKey, edgesQuery.ConsistentRead, cancellationToken).ConfigureAwait(false);
                     if (edge != null)
                     {
@@ -259,7 +233,6 @@ namespace GraphlessDB.Query.Services
                     continue;
                 }
 
-                // The first node is the one that the cursor's edge is from, unless it has been deleted
                 var after = isFirst && nodes.Items[0].Node.Id == startNode.Id ? start.Cursor : null;
                 isFirst = false;
                 bool hasMore;
@@ -283,7 +256,6 @@ namespace GraphlessDB.Query.Services
             }
         }
 
-        // The type of the nodes that the edges are from, and how to read their keys
         private (string NodeTypeName, Func<ToEdgeQueryRequest, CancellationToken, Task<ToEdgeQueryResponse>> ReadAsync) GetEdgeReader(ToEdgeConnectionQuery q)
         {
             return q switch
@@ -310,7 +282,6 @@ namespace GraphlessDB.Query.Services
             var response = await graphQueryService.TryGetEdgesAsync(
                 new TryGetEdgesRequest([.. keys.Select(e => e.Node)], q.ConsistentRead), cancellationToken).ConfigureAwait(false);
 
-            // An edge may have been deleted since its key was read, so it is left out
             var edges = response
                 .Edges
                 .Zip(keys)
@@ -334,7 +305,6 @@ namespace GraphlessDB.Query.Services
             var cursorTarget = 0;
             if (start.Cursor != null && targets.Count > 1)
             {
-                // Cursors without an index are from before there was one, when both ends of the edge had been read
                 var cursor = Deserialize(start.Cursor);
                 var index = cursor.GetRootNode().Indexed?.Index;
                 cursorTarget = index ?? (targets.Count - 1);
@@ -476,7 +446,6 @@ namespace GraphlessDB.Query.Services
                 throw NotForThisQuery();
             }
 
-            // A side that nothing was read from is marked, or left out if it is the last
             QueryStart GetStart(int i)
             {
                 return i >= children.Count || IsMarker(children[i])
@@ -534,7 +503,6 @@ namespace GraphlessDB.Query.Services
             return node.HasType?.Subject ?? node.HasProp?.Subject ?? throw NotForThisQuery();
         }
 
-        // The node whose edge it is, and the edge
         private static (string NodeId, EdgeKey Key) GetEdgeOfCursor(CursorNode node)
         {
             return node switch
@@ -573,7 +541,6 @@ namespace GraphlessDB.Query.Services
             return new GraphlessDBOperationException("Invalid cursor for query");
         }
 
-        // One side of a zip: the items that have been read but not taken, and the cursor of the last one taken
         private sealed class ZipReader(IAsyncEnumerable<QueryBatch<INode>> batches, string? lastCursor) : IAsyncDisposable
         {
             private readonly IAsyncEnumerator<QueryBatch<INode>> _batches = batches.GetAsyncEnumerator();

@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Threading;
@@ -58,12 +50,10 @@ namespace GraphlessDB.Storage.FileBased.Tests
 
             public void OnRDFTripleAdded(RDFTriple rdfTriple)
             {
-                // Not used in these tests
             }
 
             public void OnRDFTripleUpdated(RDFTriple rdfTriple)
             {
-                // Not used in these tests
             }
 
             public ImmutableList<RDFTriple> DequeueRDFTripleEvents()
@@ -73,7 +63,6 @@ namespace GraphlessDB.Storage.FileBased.Tests
 
             public void ReturnRDFTripleEvents(ImmutableList<RDFTriple> values)
             {
-                // Not used in these tests
             }
         }
 
@@ -292,7 +281,6 @@ namespace GraphlessDB.Storage.FileBased.Tests
             Assert.AreEqual("node1,node2,node3,node4", string.Join(",", graphEventService.Ids));
         }
 
-        // The handler waits for the first event until another call has had time to handle the second
         [TestMethod]
         public async Task Bug132EventsAreHandledInOrderByCallsAtOnce()
         {

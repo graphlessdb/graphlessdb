@@ -1,13 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics;
@@ -22,10 +13,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// The exact requests that whole transactions make, in order. The specifications say which are enough, but a check of a
-    /// recorded run only fails if the values it records are wrong, and not if a request asks for more, or less, than it should.
-    /// </summary>
     [TestClass]
     public sealed class TransactionRequestTests
     {
@@ -57,7 +44,6 @@ namespace GraphlessDB.Verification.Tests
             return string.Join(",", (row ?? []).OrderBy(a => a.Key, StringComparer.Ordinal).Select(a => $"{a.Key}={Text(a.Value)}"));
         }
 
-        // The expression with its names and values in place, so every one of them has to be there and be right
         private static string With(string? expression, Dictionary<string, string>? names, Dictionary<string, AttributeValue>? values)
         {
             return Regex.Replace(expression ?? "", "[#:][A-Za-z0-9_]+", m => m.Value[0] == '#' ? names?.GetValueOrDefault(m.Value) ?? m.Value : $"'{(values?.GetValueOrDefault(m.Value) is { } v ? Text(v) : m.Value)}'");
@@ -90,7 +76,6 @@ namespace GraphlessDB.Verification.Tests
             return Regex.Replace(text, " +$", "");
         }
 
-        // Locks are released in no particular order
         private static string InAnyOrder(IEnumerable<string> items)
         {
             return string.Join("; ", items.Order(StringComparer.Ordinal));
@@ -210,7 +195,6 @@ namespace GraphlessDB.Verification.Tests
             return count;
         }
 
-        // Replaces the requests chosen by a failure
         private static void Fail(TransactionClient client, Func<object, bool> isFailed, Func<Exception> error)
         {
             var log = client.BeforeRequest;
@@ -493,7 +477,6 @@ namespace GraphlessDB.Verification.Tests
                 get transactions _TxId=tx [] consistent
                 """);
 
-            // Anything else may have worked, so it is for the caller to ask again
             client.BeforeRequest = log;
             Fail(client, r => IsUpdateOf(r, "transactions"), () => new InvalidOperationException("Lost"));
             await Assert.ThrowsExceptionAsync<InvalidOperationException>(() => client.Db.CommitTransactionAsync(id, default));
@@ -508,7 +491,6 @@ namespace GraphlessDB.Verification.Tests
             var id = await client.Db.BeginTransactionAsync(default);
             var log = client.BeforeRequest;
 
-            // Refused as if the transaction had finished, although it has not
             Fail(
                 client,
                 r => r is TransactWriteItemsRequest write && write.TransactItems[^1].ConditionCheck?.TableName == "transactions",
@@ -550,7 +532,6 @@ namespace GraphlessDB.Verification.Tests
                 _log.Add(Show(r));
                 if (!isDone && r is GetItemRequest get && get.TableName == "transactions")
                 {
-                    // It only gets as far as deciding
                     isDone = true;
                     var transaction = _tables.Read("transactions", get.Key);
                     transaction["_TxS"] = new(commits ? "C" : "R");
@@ -752,7 +733,6 @@ namespace GraphlessDB.Verification.Tests
             using var client = Client();
             var id = await client.Db.BeginTransactionAsync(default);
 
-            // One is not backed up, and one is not there to be read
             Fail(client, r => r is TransactGetItemsRequest, () => Cancelled("Mine"));
             Assert.AreEqual("- Mine", Reasons(await Assert.ThrowsExceptionAsync<TransactionCanceledException>(
                 () => client.Db.TransactWriteItemsAsync(id, Write(Check("d", "attribute_exists(v)"), Update("a")), default))));
@@ -814,7 +794,6 @@ namespace GraphlessDB.Verification.Tests
             Fail(client, r => Show(r).StartsWith("release", StringComparison.Ordinal), () => Cancelled("None", code));
             _log.Clear();
 
-            // It committed, and what is left can be done later
             var watch = Stopwatch.StartNew();
             await client.Db.CommitTransactionAsync(id, default);
             Assert.IsTrue(code != "TransactionConflict" || watch.ElapsedMilliseconds >= 60, $"Only waited for {watch.ElapsedMilliseconds} ms");
@@ -848,7 +827,6 @@ namespace GraphlessDB.Verification.Tests
                     return Task.CompletedTask;
                 };
 
-                // The guess that it is there is wrong, so there are two
                 Task Action()
                 {
                     return client.Db.UpdateItemAsync(id, UpdateOne("x"), default);

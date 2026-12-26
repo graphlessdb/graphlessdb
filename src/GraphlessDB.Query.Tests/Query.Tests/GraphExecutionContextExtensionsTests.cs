@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -158,11 +150,8 @@ namespace GraphlessDB.Query.Tests
             var rootKey = "root";
             var childKey = "child1";
             var query = CreateQueryWithChildren(rootKey, childKey);
-            // Note: Parent key exists but result is not in ResultItems
             var context = CreateContextWithResults(query);
 
-            // This will throw because GetResult is called on line 37 when parentKey exists
-            // but the result is not in ResultItems
             Assert.ThrowsException<KeyNotFoundException>(() =>
                 context.TryGetParentResult<TestGraphResult>(childKey));
         }
@@ -638,7 +627,6 @@ namespace GraphlessDB.Query.Tests
             var query = CreateQueryWithChildren(rootKey, childKey1, childKey2, childKey3);
             var context = CreateContextWithResults(query);
 
-            // Search for a key that doesn't exist - this will iterate through all children
             var found = context.TryFindResult(k => k == "nonexistent", out var resultKey);
 
             Assert.IsFalse(found);

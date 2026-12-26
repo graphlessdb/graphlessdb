@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Globalization;
 using Amazon.DynamoDBv2.Model;
 using GraphlessDB.DynamoDB;
@@ -38,7 +30,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                 { nameof(RDFTriple.Subject), AttributeValueFactory.CreateS(value.Subject) },
                 { nameof(RDFTriple.Predicate), AttributeValueFactory.CreateS(value.Predicate) },
                 { nameof(RDFTriple.IndexedObject), AttributeValueFactory.CreateS(value.IndexedObject) },
-                { nameof(RDFTriple.Object), new AttributeValue { S = value.Object } }, // Which can be empty
+                { nameof(RDFTriple.Object), new AttributeValue { S = value.Object } },
                 { nameof(RDFTriple.Partition), AttributeValueFactory.CreateS(value.Partition) },
             };
 

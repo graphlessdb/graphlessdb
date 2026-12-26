@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -23,7 +15,6 @@ namespace GraphlessDB.DynamoDB.Tests
     [TestClass]
     public sealed class BatchWriteItemTests
     {
-        // DynamoDB, apart from anything but batch writes, of which it does only some at first
 #pragma warning disable CA1852 // Reason: DispatchProxy makes a subclass at run time.
         private class BusyDynamoDB : DispatchProxy
 #pragma warning restore CA1852
@@ -87,7 +78,6 @@ namespace GraphlessDB.DynamoDB.Tests
         [Timeout(30000)]
         public async Task Bug140RetriesEndIfDynamoDBStaysBusy()
         {
-            // So that it fails, rather than hangs, if they do not
             using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             var (client, dynamoDB) = Create(int.MaxValue);
             await Assert.ThrowsExceptionAsync<GraphlessDBThroughputExceededException>(
@@ -108,7 +98,6 @@ namespace GraphlessDB.DynamoDB.Tests
                 var request = Deletes(("a", a), ("b", b));
                 var batches = request.ToBatchedRequests(batchSize);
 
-                // Each once, in order, and for its own table
                 foreach (var table in new[] { "a", "b" })
                 {
                     CollectionAssert.AreEqual(
@@ -116,7 +105,6 @@ namespace GraphlessDB.DynamoDB.Tests
                         batches.SelectMany(r => r.RequestItems.GetValueOrDefault(table) ?? []).ToList());
                 }
 
-                // Full apart from the last, which is not empty
                 var sizes = batches.Select(r => r.RequestItems.Sum(t => t.Value.Count)).ToList();
                 Assert.AreEqual((a + b + batchSize - 1) / batchSize, batches.Count);
                 Assert.IsTrue(sizes.SkipLast(1).All(s => s == batchSize) && sizes.All(s => s > 0));

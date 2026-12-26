@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -67,7 +59,6 @@ namespace GraphlessDB.Query.Services
             var orderArguments = TryGetOrderArguments(order);
             if (orderArguments != null && edgeTypeName != null && !queryablePropertyService.IsQueryableProperty(edgeTypeName, orderArguments.PropertyName))
             {
-                // The store has no rows for it, so no edges would be found
                 throw new GraphlessDBOperationException("Cannot order using this property");
             }
 
@@ -89,10 +80,6 @@ namespace GraphlessDB.Query.Services
                 return null;
             }
 
-            // If an order is specified then we must either
-            // - have no filter pushed down the to db
-            // - have a filter which also matches the order arg which can be shared and pushed down to the db
-            // - CANNOT have a order A and a filter B
             var orderArguments = TryGetOrderArguments(order);
             if (orderArguments != null)
             {
@@ -105,7 +92,6 @@ namespace GraphlessDB.Query.Services
                     return TryGetFilterArguments(edgeTypeName ?? throw new NotSupportedException(), matchingValueFilter);
                 }
 
-                // No match so we cant use any of the filters to push down to db
                 return null;
             }
 
@@ -128,7 +114,6 @@ namespace GraphlessDB.Query.Services
 
         private EdgeFilterArguments? TryGetFilterArguments(string typeName, ValueFilterItem valueFilter)
         {
-            // Check if this propert is indexed in the db, if not then we cant push this down to the db level
             if (!queryablePropertyService.IsQueryableProperty(typeName, valueFilter.Name))
             {
                 return null;
@@ -136,7 +121,7 @@ namespace GraphlessDB.Query.Services
 
             return valueFilter.Value switch
             {
-                DateTimeFilter or EnumFilter or IdFilter => null, // Not used to query, only to filter what is read
+                DateTimeFilter or EnumFilter or IdFilter => null,
                 StringFilter typedFilter => TryGetFilterArguments(valueFilter.Name, typedFilter),
                 IntFilter typedFilter => TryGetFilterArguments(valueFilter.Name, typedFilter),
                 _ => throw new NotSupportedException(),

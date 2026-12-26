@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -78,16 +70,13 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task ExecuteAsyncWithoutMutationIdCallsPutAsync()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var user = CreateTestUser("testuser");
             var fluentPut = CreateFluentPutWithEntities(service, user);
             var cancellationToken = CancellationToken.None;
 
-            // Act
             await fluentPut.ExecuteAsync(cancellationToken);
 
-            // Assert
             Assert.AreEqual(1, service.PutAsyncCallCount);
             Assert.IsNotNull(service.LastPutRequest);
             Assert.AreEqual(1, service.LastPutRequest.PutEntities.Count);
@@ -97,15 +86,12 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task ExecuteAsyncWithoutMutationIdCreatesMutationId()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var fluentPut = CreateFluentPut(service);
             var cancellationToken = CancellationToken.None;
 
-            // Act
             await fluentPut.ExecuteAsync(cancellationToken);
 
-            // Assert
             Assert.IsNotNull(service.LastPutRequest);
             Assert.IsNotNull(service.LastPutRequest.MutationId);
         }
@@ -113,17 +99,14 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task ExecuteAsyncWithMutationIdCallsPutAsync()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var user = CreateTestUser("testuser");
             var fluentPut = CreateFluentPutWithEntities(service, user);
             var mutationId = MutationId.Create("test-mutation");
             var cancellationToken = CancellationToken.None;
 
-            // Act
             await fluentPut.ExecuteAsync(mutationId, cancellationToken);
 
-            // Assert
             Assert.AreEqual(1, service.PutAsyncCallCount);
             Assert.IsNotNull(service.LastPutRequest);
             Assert.AreEqual(mutationId, service.LastPutRequest.MutationId);
@@ -133,16 +116,13 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task ExecuteAsyncWithMutationIdUsesMutationId()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var fluentPut = CreateFluentPut(service);
             var mutationId = MutationId.Create("custom-mutation-id");
             var cancellationToken = CancellationToken.None;
 
-            // Act
             await fluentPut.ExecuteAsync(mutationId, cancellationToken);
 
-            // Assert
             Assert.IsNotNull(service.LastPutRequest);
             Assert.AreEqual(mutationId, service.LastPutRequest.MutationId);
         }
@@ -150,7 +130,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task ExecuteAsyncPassesAllEdgesCheckForNodes()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var user = CreateTestUser("testuser");
             var fluentPut = new FluentPut(service, new PutQuery(
@@ -161,10 +140,8 @@ namespace GraphlessDB.Query.Services.Tests
                 false));
             var cancellationToken = CancellationToken.None;
 
-            // Act
             await fluentPut.ExecuteAsync(cancellationToken);
 
-            // Assert
             Assert.IsNotNull(service.LastPutRequest);
             Assert.AreEqual(1, service.LastPutRequest.AllEdgesCheckForNodes.Count);
             Assert.AreEqual(user, service.LastPutRequest.AllEdgesCheckForNodes[0]);
@@ -173,7 +150,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task ExecuteAsyncPassesEdgeByPropChecks()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var check = new EdgeByPropCheck("EdgeType", "inId", "propName", "propValue", true);
             var fluentPut = new FluentPut(service, new PutQuery(
@@ -184,10 +160,8 @@ namespace GraphlessDB.Query.Services.Tests
                 false));
             var cancellationToken = CancellationToken.None;
 
-            // Act
             await fluentPut.ExecuteAsync(cancellationToken);
 
-            // Assert
             Assert.IsNotNull(service.LastPutRequest);
             Assert.AreEqual(1, service.LastPutRequest.EdgeByPropChecks.Count);
             Assert.AreEqual(check, service.LastPutRequest.EdgeByPropChecks[0]);
@@ -196,7 +170,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task ExecuteAsyncPassesNoEdgeChecksForNodeIds()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var nodeId = "node-id-1";
             var fluentPut = new FluentPut(service, new PutQuery(
@@ -207,10 +180,8 @@ namespace GraphlessDB.Query.Services.Tests
                 false));
             var cancellationToken = CancellationToken.None;
 
-            // Act
             await fluentPut.ExecuteAsync(cancellationToken);
 
-            // Assert
             Assert.IsNotNull(service.LastPutRequest);
             Assert.AreEqual(1, service.LastPutRequest.NoEdgeChecksForNodeIds.Count);
             Assert.AreEqual(nodeId, service.LastPutRequest.NoEdgeChecksForNodeIds[0]);
@@ -219,7 +190,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task ExecuteAsyncPassesWithoutNodeEdgeChecks()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var fluentPut = new FluentPut(service, new PutQuery(
                 [],
@@ -229,10 +199,8 @@ namespace GraphlessDB.Query.Services.Tests
                 true));
             var cancellationToken = CancellationToken.None;
 
-            // Act
             await fluentPut.ExecuteAsync(cancellationToken);
 
-            // Assert
             Assert.IsNotNull(service.LastPutRequest);
             Assert.IsTrue(service.LastPutRequest.WithoutNodeEdgeChecks);
         }
@@ -244,16 +212,13 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void WithAllEdgesCheckForNodesWithParamsAddsNodes()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var user1 = CreateTestUser("user1");
             var user2 = CreateTestUser("user2");
             var fluentPut = CreateFluentPut(service);
 
-            // Act
             var result = fluentPut.WithAllEdgesCheckForNodes(user1, user2);
 
-            // Assert
             Assert.IsNotNull(result);
             Assert.AreEqual(2, result.Query.AllEdgesCheckForNodes.Count);
             Assert.AreEqual(user1, result.Query.AllEdgesCheckForNodes[0]);
@@ -263,17 +228,14 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void WithAllEdgesCheckForNodesWithEnumerableAddsNodes()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var user1 = CreateTestUser("user1");
             var user2 = CreateTestUser("user2");
             IEnumerable<INode> nodes = [user1, user2];
             var fluentPut = CreateFluentPut(service);
 
-            // Act
             var result = fluentPut.WithAllEdgesCheckForNodes(nodes);
 
-            // Assert
             Assert.IsNotNull(result);
             Assert.AreEqual(2, result.Query.AllEdgesCheckForNodes.Count);
             Assert.AreEqual(user1, result.Query.AllEdgesCheckForNodes[0]);
@@ -283,7 +245,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void WithAllEdgesCheckForNodesPreservesExistingNodes()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var user1 = CreateTestUser("user1");
             var user2 = CreateTestUser("user2");
@@ -295,10 +256,8 @@ namespace GraphlessDB.Query.Services.Tests
                 [],
                 false));
 
-            // Act
             var result = fluentPut.WithAllEdgesCheckForNodes(user2, user3);
 
-            // Assert
             Assert.IsNotNull(result);
             Assert.AreEqual(3, result.Query.AllEdgesCheckForNodes.Count);
             Assert.AreEqual(user1, result.Query.AllEdgesCheckForNodes[0]);
@@ -309,7 +268,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void WithAllEdgesCheckForNodesPreservesOtherProperties()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var user = CreateTestUser("user");
             var entity = CreateTestUser("entity");
@@ -322,10 +280,8 @@ namespace GraphlessDB.Query.Services.Tests
                 [nodeId],
                 true));
 
-            // Act
             var result = fluentPut.WithAllEdgesCheckForNodes(user);
 
-            // Assert
             Assert.AreEqual(1, result.Query.PutEntities.Count);
             Assert.AreEqual(entity, result.Query.PutEntities[0]);
             Assert.AreEqual(1, result.Query.EdgeByPropChecks.Count);
@@ -342,16 +298,13 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void WithEdgeByPropCheckForNodesWithParamsAddsChecks()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var check1 = new EdgeByPropCheck("EdgeType1", "inId1", "prop1", "value1", true);
             var check2 = new EdgeByPropCheck("EdgeType2", "inId2", "prop2", "value2", false);
             var fluentPut = CreateFluentPut(service);
 
-            // Act
             var result = fluentPut.WithEdgeByPropCheckForNodes(check1, check2);
 
-            // Assert
             Assert.IsNotNull(result);
             Assert.AreEqual(2, result.Query.EdgeByPropChecks.Count);
             Assert.AreEqual(check1, result.Query.EdgeByPropChecks[0]);
@@ -361,17 +314,14 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void WithEdgeByPropCheckForNodesWithEnumerableAddsChecks()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var check1 = new EdgeByPropCheck("EdgeType1", "inId1", "prop1", "value1", true);
             var check2 = new EdgeByPropCheck("EdgeType2", "inId2", "prop2", "value2", false);
             IEnumerable<EdgeByPropCheck> checks = [check1, check2];
             var fluentPut = CreateFluentPut(service);
 
-            // Act
             var result = fluentPut.WithEdgeByPropCheckForNodes(checks);
 
-            // Assert
             Assert.IsNotNull(result);
             Assert.AreEqual(2, result.Query.EdgeByPropChecks.Count);
             Assert.AreEqual(check1, result.Query.EdgeByPropChecks[0]);
@@ -381,7 +331,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void WithEdgeByPropCheckForNodesPreservesExistingChecks()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var check1 = new EdgeByPropCheck("EdgeType1", "inId1", "prop1", "value1", true);
             var check2 = new EdgeByPropCheck("EdgeType2", "inId2", "prop2", "value2", false);
@@ -393,10 +342,8 @@ namespace GraphlessDB.Query.Services.Tests
                 [],
                 false));
 
-            // Act
             var result = fluentPut.WithEdgeByPropCheckForNodes(check2, check3);
 
-            // Assert
             Assert.IsNotNull(result);
             Assert.AreEqual(3, result.Query.EdgeByPropChecks.Count);
             Assert.AreEqual(check1, result.Query.EdgeByPropChecks[0]);
@@ -407,7 +354,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void WithEdgeByPropCheckForNodesPreservesOtherProperties()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var check = new EdgeByPropCheck("EdgeType", "inId", "prop", "value", true);
             var entity = CreateTestUser("entity");
@@ -420,10 +366,8 @@ namespace GraphlessDB.Query.Services.Tests
                 [nodeId],
                 true));
 
-            // Act
             var result = fluentPut.WithEdgeByPropCheckForNodes(check);
 
-            // Assert
             Assert.AreEqual(1, result.Query.PutEntities.Count);
             Assert.AreEqual(entity, result.Query.PutEntities[0]);
             Assert.AreEqual(1, result.Query.AllEdgesCheckForNodes.Count);
@@ -440,16 +384,13 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void WithNoEdgesChecksForNodeIdsWithParamsAddsNodeIds()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var nodeId1 = "node-id-1";
             var nodeId2 = "node-id-2";
             var fluentPut = CreateFluentPut(service);
 
-            // Act
             var result = fluentPut.WithNoEdgesChecksForNodeIds(nodeId1, nodeId2);
 
-            // Assert
             Assert.IsNotNull(result);
             Assert.AreEqual(2, result.Query.NoEdgeChecksForNodeIds.Count);
             Assert.AreEqual(nodeId1, result.Query.NoEdgeChecksForNodeIds[0]);
@@ -459,17 +400,14 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void WithNoEdgesChecksForNodeIdsWithEnumerableAddsNodeIds()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var nodeId1 = "node-id-1";
             var nodeId2 = "node-id-2";
             IEnumerable<string> nodeIds = [nodeId1, nodeId2];
             var fluentPut = CreateFluentPut(service);
 
-            // Act
             var result = fluentPut.WithNoEdgesChecksForNodeIds(nodeIds);
 
-            // Assert
             Assert.IsNotNull(result);
             Assert.AreEqual(2, result.Query.NoEdgeChecksForNodeIds.Count);
             Assert.AreEqual(nodeId1, result.Query.NoEdgeChecksForNodeIds[0]);
@@ -479,7 +417,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void WithNoEdgesChecksForNodeIdsPreservesExistingNodeIds()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var nodeId1 = "node-id-1";
             var nodeId2 = "node-id-2";
@@ -491,10 +428,8 @@ namespace GraphlessDB.Query.Services.Tests
                 [nodeId1],
                 false));
 
-            // Act
             var result = fluentPut.WithNoEdgesChecksForNodeIds(nodeId2, nodeId3);
 
-            // Assert
             Assert.IsNotNull(result);
             Assert.AreEqual(3, result.Query.NoEdgeChecksForNodeIds.Count);
             Assert.AreEqual(nodeId1, result.Query.NoEdgeChecksForNodeIds[0]);
@@ -505,7 +440,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void WithNoEdgesChecksForNodeIdsPreservesOtherProperties()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var nodeId = "node-id";
             var entity = CreateTestUser("entity");
@@ -518,10 +452,8 @@ namespace GraphlessDB.Query.Services.Tests
                 [],
                 true));
 
-            // Act
             var result = fluentPut.WithNoEdgesChecksForNodeIds(nodeId);
 
-            // Assert
             Assert.AreEqual(1, result.Query.PutEntities.Count);
             Assert.AreEqual(entity, result.Query.PutEntities[0]);
             Assert.AreEqual(1, result.Query.AllEdgesCheckForNodes.Count);
@@ -538,14 +470,11 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void WithNoEdgeChecksForAllNodesSetsWithoutNodeEdgeChecksTrue()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var fluentPut = CreateFluentPut(service);
 
-            // Act
             var result = fluentPut.WithNoEdgeChecksForAllNodes();
 
-            // Assert
             Assert.IsNotNull(result);
             Assert.IsTrue(result.Query.WithoutNodeEdgeChecks);
         }
@@ -553,7 +482,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void WithNoEdgeChecksForAllNodesPreservesOtherProperties()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var entity = CreateTestUser("entity");
             var node = CreateTestUser("node");
@@ -566,10 +494,8 @@ namespace GraphlessDB.Query.Services.Tests
                 [nodeId],
                 false));
 
-            // Act
             var result = fluentPut.WithNoEdgeChecksForAllNodes();
 
-            // Assert
             Assert.AreEqual(1, result.Query.PutEntities.Count);
             Assert.AreEqual(entity, result.Query.PutEntities[0]);
             Assert.AreEqual(1, result.Query.AllEdgesCheckForNodes.Count);
@@ -584,7 +510,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void WithNoEdgeChecksForAllNodesOverwritesPreviousValue()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var fluentPut = new FluentPut(service, new PutQuery(
                 [],
@@ -593,10 +518,8 @@ namespace GraphlessDB.Query.Services.Tests
                 [],
                 false));
 
-            // Act
             var result = fluentPut.WithNoEdgeChecksForAllNodes();
 
-            // Assert
             Assert.IsTrue(result.Query.WithoutNodeEdgeChecks);
         }
 
@@ -607,7 +530,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void ChainingMultipleMethodsPreservesAllValues()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var user1 = CreateTestUser("user1");
             var user2 = CreateTestUser("user2");
@@ -616,7 +538,6 @@ namespace GraphlessDB.Query.Services.Tests
             var entity = CreateTestUser("entity");
             var fluentPut = CreateFluentPutWithEntities(service, entity);
 
-            // Act
             var result = fluentPut
                 .WithAllEdgesCheckForNodes(user1)
                 .WithEdgeByPropCheckForNodes(check)
@@ -624,7 +545,6 @@ namespace GraphlessDB.Query.Services.Tests
                 .WithAllEdgesCheckForNodes(user2)
                 .WithNoEdgeChecksForAllNodes();
 
-            // Assert
             Assert.AreEqual(1, result.Query.PutEntities.Count);
             Assert.AreEqual(2, result.Query.AllEdgesCheckForNodes.Count);
             Assert.AreEqual(1, result.Query.EdgeByPropChecks.Count);
@@ -636,15 +556,12 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void WithMethodsReturnNewFluentPutInstance()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var user = CreateTestUser("user");
             var fluentPut = CreateFluentPut(service);
 
-            // Act
             var result = fluentPut.WithAllEdgesCheckForNodes(user);
 
-            // Assert
             Assert.AreNotSame(fluentPut, result);
             Assert.AreSame(service, result.GraphQueryService);
         }
@@ -652,15 +569,12 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void WithMethodsDoNotModifyOriginalFluentPut()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var user = CreateTestUser("user");
             var fluentPut = CreateFluentPut(service);
 
-            // Act
             var result = fluentPut.WithAllEdgesCheckForNodes(user);
 
-            // Assert
             Assert.AreEqual(0, fluentPut.Query.AllEdgesCheckForNodes.Count);
             Assert.AreEqual(1, result.Query.AllEdgesCheckForNodes.Count);
         }
@@ -668,7 +582,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task ExecuteAsyncWithAllPropertiesPassesAllValues()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var user = CreateTestUser("user");
             var entity = CreateTestUser("entity");
@@ -682,10 +595,8 @@ namespace GraphlessDB.Query.Services.Tests
                 true));
             var cancellationToken = CancellationToken.None;
 
-            // Act
             await fluentPut.ExecuteAsync(cancellationToken);
 
-            // Assert
             Assert.IsNotNull(service.LastPutRequest);
             Assert.AreEqual(1, service.LastPutRequest.PutEntities.Count);
             Assert.AreEqual(1, service.LastPutRequest.AllEdgesCheckForNodes.Count);
@@ -701,14 +612,12 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void AllMethodsPreserveGraphQueryService()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var user = CreateTestUser("user");
             var check = new EdgeByPropCheck("EdgeType", "inId", "prop", "value", true);
             var nodeId = "node-id";
             var fluentPut = CreateFluentPut(service);
 
-            // Act & Assert
             Assert.AreSame(service, fluentPut.WithAllEdgesCheckForNodes(user).GraphQueryService);
             Assert.AreSame(service, fluentPut.WithAllEdgesCheckForNodes((IEnumerable<INode>)[user]).GraphQueryService);
             Assert.AreSame(service, fluentPut.WithEdgeByPropCheckForNodes(check).GraphQueryService);
@@ -725,42 +634,33 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void WithAllEdgesCheckForNodesWithEmptyArrayAddsNothing()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var fluentPut = CreateFluentPut(service);
 
-            // Act
             var result = fluentPut.WithAllEdgesCheckForNodes();
 
-            // Assert
             Assert.AreEqual(0, result.Query.AllEdgesCheckForNodes.Count);
         }
 
         [TestMethod]
         public void WithEdgeByPropCheckForNodesWithEmptyArrayAddsNothing()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var fluentPut = CreateFluentPut(service);
 
-            // Act
             var result = fluentPut.WithEdgeByPropCheckForNodes();
 
-            // Assert
             Assert.AreEqual(0, result.Query.EdgeByPropChecks.Count);
         }
 
         [TestMethod]
         public void WithNoEdgesChecksForNodeIdsWithEmptyArrayAddsNothing()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var fluentPut = CreateFluentPut(service);
 
-            // Act
             var result = fluentPut.WithNoEdgesChecksForNodeIds();
 
-            // Assert
             Assert.AreEqual(0, result.Query.NoEdgeChecksForNodeIds.Count);
         }
 

@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Diagnostics.CodeAnalysis;
 using GraphlessDB.Domain.Graph;
 using GraphlessDB.Storage;
@@ -15,9 +7,6 @@ namespace GraphlessDB.Query.Services
 {
     internal static class ValueFilterItemExtensions
     {
-        /// <summary>
-        /// Does the node's or edge's property match? No filter matches a property that has no value.
-        /// </summary>
         public static bool IsMatch(this ValueFilterItem source, INode node)
         {
             return IsMatch(source, node, node.GetType());

@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
@@ -20,7 +12,6 @@ namespace GraphlessDB.Threading.Tests
     {
         private static readonly TimeSpan s_forever = TimeSpan.FromDays(1);
 
-        // Runs with or without a value, which must behave the same
         private static async Task RunAsync(bool hasValue, Func<Task> func, Func<RetryConditionRequest, RetryConditionResponse> condition, CancellationToken cancellationToken)
         {
             var options = new RetryOptions { Condition = condition };
@@ -113,7 +104,6 @@ namespace GraphlessDB.Threading.Tests
                 times.Add(Stopwatch.GetTimestamp());
                 return times.Count < 2 ? throw new InvalidOperationException() : Task.CompletedTask;
             }, _ => new RetryConditionResponse(true, TimeSpan.FromMilliseconds(200)), CancellationToken.None);
-            // The timer may be a little early
             Assert.IsTrue(Stopwatch.GetElapsedTime(times[0], times[1]) >= TimeSpan.FromMilliseconds(150));
         }
 

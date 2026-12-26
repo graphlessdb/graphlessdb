@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Immutable;
 using System.Linq;
 using GraphlessDB.Domain.Graph;
@@ -26,9 +18,6 @@ namespace GraphlessDB.Domain.Graph.Services
     {
         private const int MaxKeyTextLength = 100;
 
-        /// <summary>
-        /// As much of a value as is in the predicate, which limits how much is looked for there.
-        /// </summary>
         public static string GetKeyText(string propertyValue)
         {
             return Utf8Text.Truncate(propertyValue, MaxKeyTextLength);
@@ -62,7 +51,6 @@ namespace GraphlessDB.Domain.Graph.Services
 
         public RDFTriple HasProp(INode node, string propertyName, string propertyValue)
         {
-            // NOTE : The indexed value cannot be an empty string, we must replace it.  Is this appropriate ???
             propertyValue = Utf8Text.ToWellFormed(propertyValue);
             var indexedPropertyValue = GetKeyText(propertyValue);
             if (indexedPropertyValue is { Length: 0 })
@@ -95,7 +83,6 @@ namespace GraphlessDB.Domain.Graph.Services
 
         public RDFTriple HasInEdgeProp(IEdge edge, string propertyName, string propertyValue)
         {
-            // NOTE : The indexed value cannot be an empty string, we must replace it.  Is this appropriate ???
             propertyValue = Utf8Text.ToWellFormed(propertyValue);
             var indexedPropertyValue = GetKeyText(propertyValue);
             if (indexedPropertyValue is { Length: 0 })
@@ -148,7 +135,6 @@ namespace GraphlessDB.Domain.Graph.Services
 
         public RDFTriple HasOutEdgeProp(IEdge edge, string propertyName, string propertyValue)
         {
-            // NOTE : The indexed value cannot be an empty string, we must replace it.  Is this appropriate ???
             propertyValue = Utf8Text.ToWellFormed(propertyValue);
             var indexedPropertyValue = GetKeyText(propertyValue);
             if (indexedPropertyValue is { Length: 0 })
@@ -260,10 +246,6 @@ namespace GraphlessDB.Domain.Graph.Services
             return [HadInEdge(edge), HadOutEdge(edge)];
         }
 
-        // NOTE Currently if DeletedAt and Version were stored, the values would remain after deletion because
-        // the deleted object values for these does not match the data in the database
-        // and thus the update (delete) does not work correctly.  It makes sense that
-        // they are not stored anyway.
         public ImmutableList<RDFTriple> GetHasPropRDFTriples(INode node)
         {
             return [.. node

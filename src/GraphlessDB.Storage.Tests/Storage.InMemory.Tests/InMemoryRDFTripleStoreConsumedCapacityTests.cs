@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System.Threading.Tasks;
+﻿using System.Threading.Tasks;
 using GraphlessDB.Storage.Services.InMemory;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -188,7 +180,6 @@ namespace GraphlessDB.Storage.InMemory.Tests
             await Task.WhenAll([.. addTasks, .. resetTasks]);
 
             var result = consumedCapacity.GetConsumedCapacity();
-            // Result should be valid (either 0 or a multiple of value components)
             Assert.IsTrue(result.CapacityUnits >= 0);
             Assert.IsTrue(result.ReadCapacityUnits >= 0);
             Assert.IsTrue(result.WriteCapacityUnits >= 0);

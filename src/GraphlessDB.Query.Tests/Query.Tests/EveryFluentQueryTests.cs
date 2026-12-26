@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using GraphlessDB.Collections;
@@ -17,9 +9,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Query.Tests
 {
-    /// <summary>
-    /// Which query each method adds, with its default options and with others.
-    /// </summary>
     [TestClass]
     public sealed class EveryFluentQueryTests
     {
@@ -50,7 +39,6 @@ namespace GraphlessDB.Query.Tests
             return options with { Filter = s_edgeFilter, Order = s_edgeOrder, PageSize = 3, Tag = "t" };
         }
 
-        // The query that was added must be the root, and what it was added to must be below it
         private static void Check(GraphQuery expected, IFluentQuery actual, IFluentQuery? child = null, int childCount = 1)
         {
             Assert.AreEqual(actual.Key, actual.Query.GetRootKey());
@@ -75,7 +63,6 @@ namespace GraphlessDB.Query.Tests
             }}"))})";
         }
 
-        // With the default options, and with others
         private static void CheckEdges<TOptions>(
             IFluentQuery source,
             Func<Func<TOptions, TOptions>?, IFluentQuery> add,
@@ -207,7 +194,6 @@ namespace GraphlessDB.Query.Tests
                 Check(whereEdge, edges.Where(_ => true, tag), edges);
                 Check(whereEdge, edges.WhereEdge(_ => true, tag), edges);
 
-                // The same query can be on both sides, and each has its own keys
                 var zip = users.Zip(users, tag);
                 Check(new ZipNodeConnectionQuery(users.Query, s_page, 25, tag), zip, users, 2);
                 Assert.AreEqual(3, zip.Query.Nodes.ByKey.Count);

@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Linq;
 using System.Text.Json;
 using GraphlessDB.Collections;
@@ -302,7 +294,6 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         [TestMethod]
         public void DeserializeHandlesInvalidPropertyType()
         {
-            // Test with a number instead of object for nested property
             var invalidJson = "{\"hasType\":123}";
             Assert.ThrowsException<JsonException>(() =>
             {
@@ -481,7 +472,6 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
                 new HasOutEdgePropCursor("subject", "edgeTypeName", "nodeInId", "propValue"),
                 new IndexedCursor(5),
                 "endOfData");
-            // Not CursorNode.Empty, which is shared and would be changed by the setter.
             var target = new CursorNode(null, null, null, null, null, null, null, null);
             var property = GraphCursorJsonSerializerContext.Default.CursorNode.Properties.Single(p => p.Name == propertyName);
             Assert.IsNotNull(property.Get);
@@ -502,8 +492,6 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
             foreach (var prop in typeInfo.Properties)
             {
                 var attributeProvider = prop.AttributeProvider;
-                // AttributeProvider might be null or not null depending on the property
-                // Just accessing it helps with coverage
                 _ = attributeProvider;
             }
 
@@ -541,11 +529,9 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
                     try
                     {
                         setter(cursor, null);
-                        // If it doesn't throw, that's also valid
                     }
                     catch (InvalidOperationException)
                     {
-                        // Expected for init-only properties
                     }
                 }
             }
@@ -582,7 +568,6 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
             var typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
             Assert.IsNotNull(typeInfo);
 
-            // Access properties which may trigger attribute providers
             foreach (var prop in typeInfo.Properties)
             {
                 _ = prop.AttributeProvider;
@@ -604,7 +589,6 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         [TestMethod]
         public void CursorNodeLazyInitializationWorks()
         {
-            // Access the CursorNode property multiple times to test lazy initialization
             var typeInfo1 = GraphCursorJsonSerializerContext.Default.CursorNode;
             var typeInfo2 = GraphCursorJsonSerializerContext.Default.CursorNode;
 
@@ -664,7 +648,6 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
                 if (getter != null)
                 {
                     _ = getter(node);
-                    // Just accessing the getter is enough for coverage
                 }
             }
 
@@ -674,8 +657,6 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         [TestMethod]
         public void CursorNodeConstructorParameterMetadataIsAccessible()
         {
-            // Creating and using a JsonSerializerOptions with custom configuration
-            // might trigger constructor parameter metadata
             var options = new JsonSerializerOptions();
             var context = new GraphCursorJsonSerializerContext(options);
             var typeInfo = context.CursorNode;
@@ -686,11 +667,9 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         [TestMethod]
         public void CursorNodeTypeInfoFromOptionsGetTypeInfo()
         {
-            // This test attempts to trigger the Options.GetTypeInfo path
             var options = new JsonSerializerOptions();
             var context = new GraphCursorJsonSerializerContext(options);
 
-            // Access through the context to potentially trigger the GetTypeInfo path
             var typeInfo = context.GetTypeInfo(typeof(CursorNode));
 
             Assert.IsNotNull(typeInfo);
@@ -701,13 +680,11 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         {
             var typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
 
-            // Try to access reflection-based attribute information
             foreach (var prop in typeInfo.Properties)
             {
                 var attributeProvider = prop.AttributeProvider;
                 if (attributeProvider != null)
                 {
-                    // Try to get custom attributes to trigger the factory
                     var attributes = attributeProvider.GetCustomAttributes(false);
                     _ = attributes;
                 }
@@ -719,7 +696,6 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         [TestMethod]
         public void CursorNodeTypeInfoCanBeAccessedMultipleTimes()
         {
-            // Access the type info multiple times to ensure caching works
             var typeInfo1 = GraphCursorJsonSerializerContext.Default.CursorNode;
             var typeInfo2 = GraphCursorJsonSerializerContext.Default.CursorNode;
             var typeInfo3 = GraphCursorJsonSerializerContext.Default.CursorNode;
@@ -731,7 +707,6 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         [TestMethod]
         public void AllJsonSerializerContextTypesAccessible()
         {
-            // Access all type infos to ensure full coverage
             _ = GraphCursorJsonSerializerContext.Default.Cursor;
             _ = GraphCursorJsonSerializerContext.Default.CursorNode;
             _ = GraphCursorJsonSerializerContext.Default.HasTypeCursor;

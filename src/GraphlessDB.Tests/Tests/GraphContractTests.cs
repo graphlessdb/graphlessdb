@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
@@ -24,9 +16,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Tests
 {
-    /// <summary>
-    /// What the graph promises, whichever store it uses. The numbers are those in src/Verification/BUGS.md.
-    /// </summary>
     [TestClass]
     public abstract partial class GraphContractTests
     {
@@ -36,13 +25,10 @@ namespace GraphlessDB.Tests
         private readonly HashSet<string> _notQueryable = [];
         private string _graphName = "app";
 
-        // What to do when a write has read what it needs
         private Action? _beforeWrite;
 
-        // What to do after each of the next reads of these types. The requests that it makes are not counted.
         private ImmutableList<(Type Request, Func<Task> RunAsync)> _afterReads = [];
 
-        // The most rows that a query for one node returns
         private int _pageLimit = int.MaxValue;
 
         protected virtual string TableName => "TestTable";
@@ -146,7 +132,6 @@ namespace GraphlessDB.Tests
             Assert.AreEqual(4, edges.Count);
             Assert.AreEqual(4, edges.Distinct().Count());
 
-            // From more than one node
             var several = await ReadPagesOfEdgesAsync(services, (g, r) => g.GetInToEdgeConnectionAsync(r, Token), [users[0], users[1], users[3]], null, null, pageSize, forward);
             Assert.AreEqual(6, several.Distinct().Count());
             Assert.AreEqual(6, several.Count);
@@ -209,7 +194,6 @@ namespace GraphlessDB.Tests
         [DataRow(1, false)]
         public async Task Bug71LongValuesWithTheSameBeginningAreToldApart(int pageSize, bool forward)
         {
-            // Only the first 100 characters are in the key
             var services = CreateServices();
             var start = new string('x', 120);
             var users = Enumerable.Range(0, 9).Select(i => NewUser($"{start}{i % 3}{i}")).ToImmutableList();
@@ -243,7 +227,6 @@ namespace GraphlessDB.Tests
             }
         }
 
-        // It used to read on from the cursor, in the wrong direction
         [TestMethod]
         public async Task Bug147CursorForTheOtherDirectionIsRefused()
         {
@@ -319,7 +302,6 @@ namespace GraphlessDB.Tests
                 }
             }
 
-            // Another row for it, as was left behind by bug 75
             await RunStoreAsync(services, s => s.WriteRDFTriplesAsync(
                 new WriteRDFTriplesRequest(
                     Guid.NewGuid().ToString(),
@@ -334,7 +316,6 @@ namespace GraphlessDB.Tests
         [TestMethod]
         public async Task Bug72LongValueCanEndWithinACharacter()
         {
-            // The first 100 UTF-16 units end between the two that make the emoji
             var services = CreateServices();
             var user = NewUser(new string('x', 99) + "\ud83d\ude00");
             await PutAsync(services, user);
@@ -353,7 +334,6 @@ namespace GraphlessDB.Tests
         [DataRow(3)]
         public async Task Bug73TextIsInTheOrderOfItsBytes(int partitionCount)
         {
-            // UTF-16 puts the emoji first, but UTF-8, which DynamoDB uses, puts it last
             var services = CreateServices(partitionCount);
             for (var i = 0; i < 4; i++)
             {
@@ -373,7 +353,6 @@ namespace GraphlessDB.Tests
         [TestMethod]
         public async Task Bug74EdgeOfABusyNodeCanBeUpdated()
         {
-            // Each edge has 3 properties, so there are more than the 1,000 that are read at a time
             var services = CreateServices();
             var hub = NewUser("hub");
             var others = Enumerable.Range(0, 340).Select(i => NewUser($"u{i:D3}", $"id{i:D3}")).ToImmutableList();
@@ -402,7 +381,6 @@ namespace GraphlessDB.Tests
             await PutWithoutChecksAsync(services, edge);
             await PutWithoutChecksAsync(services, edge with { LikedByUsername = "set later", UpdatedAt = edge.UpdatedAt.AddSeconds(1) });
 
-            // By someone who has not seen the update
             await PutWithoutChecksAsync(services, edge with { DeletedAt = DateTime.UtcNow });
 
             Assert.AreEqual(0, (await CurrentRowsAsync(services, a.Id)).Count(p => p.Contains("Prop#", StringComparison.Ordinal)));
@@ -416,7 +394,6 @@ namespace GraphlessDB.Tests
             var user = NewUser("a");
             await PutAsync(services, user);
 
-            // The schema has changed since
             _notQueryable.Add(Username);
             await PutAsync(services, user.Delete());
             Assert.AreEqual("app#blob#User#0,app#blob#User#1", string.Join(",", await CurrentRowsAsync(services, user.Id)));
@@ -465,7 +442,6 @@ namespace GraphlessDB.Tests
         [TestMethod]
         public async Task Bug85ConcurrentEdgeUpdatesLeaveOneOfThem()
         {
-            // Both read the edge's properties before either writes
             var services = CreateServices();
             var (a, b) = (NewUser("a"), NewUser("b"));
             await PutAsync(services, a, b);
@@ -485,7 +461,6 @@ namespace GraphlessDB.Tests
                 }
                 catch (GraphlessDBConcurrencyException)
                 {
-                    // The other was first
                 }
             }
 
@@ -508,7 +483,6 @@ namespace GraphlessDB.Tests
             var current = (await TryGetAsync(services, a.Id))!;
             await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(() => PutAsync(services, [current.Delete()], [current]));
 
-            // With its edges, it can be
             var deleted = edges.Select(e => (IEntity)(e with { DeletedAt = DateTime.UtcNow }));
             await PutAsync(services, [current.Delete(), .. deleted], [current, (await TryGetAsync(services, b.Id))!, (await TryGetAsync(services, c.Id))!]);
             Assert.IsNull(await TryGetAsync(services, a.Id));
@@ -527,7 +501,6 @@ namespace GraphlessDB.Tests
             await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(() => PutAsync(services, a.Delete()));
             Assert.IsNotNull(await TryGetAsync(services, a.Id));
 
-            // Unless asked not to check that node
             async Task DeleteAsync(params string[] uncheckedIds)
             {
                 await RunAsync(services, async g =>
@@ -545,7 +518,6 @@ namespace GraphlessDB.Tests
         [TestMethod]
         public async Task Bug87DeletedNodeIsLeftOut()
         {
-            // As when a node is deleted after its property was read from the index
             var services = CreateServices();
             var (a, b, c) = (NewUser("a"), NewUser("b"), NewUser("c"));
             await PutAsync(services, a, b, c);
@@ -577,7 +549,6 @@ namespace GraphlessDB.Tests
             Assert.AreEqual(1, edges.Connection.Edges.Count);
         }
 
-        // The edge is created after the call has found that it is not there, and before the call writes
         [TestMethod]
         [DataRow(false)]
         [DataRow(true)]
@@ -598,7 +569,6 @@ namespace GraphlessDB.Tests
             Assert.AreEqual("a", string.Join(",", rows.Select(p => HasInEdgeProp.Parse(p).PropertyValue)));
         }
 
-        // The node is found by its old name, then has another, and then has the old one again. Its row is there both times.
         [TestMethod]
         public async Task Bug150NodeIsNotFoundByAValueThatItDoesNotHave()
         {
@@ -630,13 +600,11 @@ namespace GraphlessDB.Tests
             await PutAsync(services, a, b, c);
             await PutWithoutChecksAsync(services, UserLikesUserEdge.New(a, b));
 
-            // Based on a and c as they were before that edge
             await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(() => PutAsync(services, [UserLikesUserEdge.New(a, c)], [a, c]));
             await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(() => PutAsync(services, [a.Delete()], [a]));
             var current = (await TryGetAsync(services, a.Id))!;
             await PutAsync(services, [UserLikesUserEdge.New(a, c)], [current, c]);
 
-            // An edge must have both its nodes
             await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(() => PutWithoutChecksAsync(services, UserLikesUserEdge.New(a, NewUser("missing"))));
         }
 
@@ -726,7 +694,6 @@ namespace GraphlessDB.Tests
                 }
             }
 
-            // And the current rows are exactly those that the entities need
             foreach (var node in nodes.Values)
             {
                 var rows = (await CurrentRowsAsync(services, node.Id)).Count(p => !p.Contains("#blob#", StringComparison.Ordinal));
@@ -763,7 +730,6 @@ namespace GraphlessDB.Tests
             });
         }
 
-        // Each in its own scope, as the cache lasts for a scope
         protected static async Task<T> RunAsync<T>(ServiceProvider services, Func<IGraphQueryService, Task<T>> run)
         {
             await using var scope = services.CreateAsyncScope();
@@ -810,7 +776,6 @@ namespace GraphlessDB.Tests
             return await run(scope.ServiceProvider.GetRequiredService<IRDFTripleStore>());
         }
 
-        // The predicates stored for a node, without the history of its edges
         private async Task<ImmutableList<string>> CurrentRowsAsync(ServiceProvider services, string id)
         {
             var pageLimit = _pageLimit;
@@ -821,7 +786,6 @@ namespace GraphlessDB.Tests
             return [.. response.Items.Select(i => i.Predicate).Where(p => !p.Contains("#had", StringComparison.Ordinal))];
         }
 
-        // Every page in turn
         private static async Task<ImmutableList<RelayEdge<INode>>> ReadPagesAsync(
             ServiceProvider services,
             Func<IGraphQueryService, ConnectionArguments, Task<GetConnectionResponse>> query,
@@ -928,7 +892,6 @@ namespace GraphlessDB.Tests
             }
         }
 
-        // As SortableInt64String, for a recent date
         private static string SortableDate(DateTime value)
         {
             return $"3{(char)(short.MaxValue + 17)}{value.Ticks}";
@@ -982,7 +945,6 @@ namespace GraphlessDB.Tests
             }
         }
 
-        // The cursor that a node has when it is read by its id
         private static string CursorOf(User node)
         {
             var cursor = Cursor.Create(CursorNode.Empty with { HasType = new HasTypeCursor(node.Id, "0", []) });

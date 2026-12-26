@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -407,7 +399,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         public async Task GetItemRequestDetailsAsyncThrowsNotSupportedExceptionForUnsupportedRequest()
         {
             var service = CreateService();
-            var request = new QueryRequest(); // Unsupported request type
+            var request = new QueryRequest();
 
             await Assert.ThrowsExceptionAsync<NotSupportedException>(
                 async () => await service.GetItemRequestDetailsAsync(request, CancellationToken.None));
@@ -453,7 +445,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             {
                 CreateKeyMapAsyncFunc = (tableName, item, ct) =>
                 {
-                    // Return different keys for different items
                     if (item.TryGetValue("Id", out var idValue))
                     {
                         return Task.FromResult(ImmutableDictionary<string, AttributeValue>.Empty
@@ -507,7 +498,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             Assert.AreEqual(2, result.Count);
 
-            // Find the items by table name (order is not guaranteed)
             var table1Item = result.FirstOrDefault(r => r.Key.TableName == "Table1");
             var table2Item = result.FirstOrDefault(r => r.Key.TableName == "Table2");
 

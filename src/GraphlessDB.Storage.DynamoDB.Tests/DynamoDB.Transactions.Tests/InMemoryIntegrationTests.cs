@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
 using System.Linq;
 using System.Threading.Tasks;
 using GraphlessDB.DynamoDB.Transactions.Storage;
@@ -15,10 +7,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.DynamoDB.Transactions.Tests
 {
-    /// <summary>
-    /// Runs every test in <see cref="DynamoDBTransactionIntegrationTests"/> against <see cref="InMemoryDynamoDB"/>. As
-    /// <see cref="DynamoDBLocalTests"/> runs the same tests, this also shows that the two behave alike.
-    /// </summary>
     [TestClass]
     public sealed class InMemoryIntegrationTests
     {

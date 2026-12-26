@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
 using System.Linq;
 
 namespace GraphlessDB.Collections.Immutable
@@ -20,7 +12,6 @@ namespace GraphlessDB.Collections.Immutable
         {
             unchecked
             {
-                // Equal dictionaries can have their items in a different order
                 return Items.Aggregate(0, (agg, curr) => agg + ((curr.Key.GetHashCode() * 397) ^ (curr.Value?.GetHashCode() ?? 0)));
             }
         }

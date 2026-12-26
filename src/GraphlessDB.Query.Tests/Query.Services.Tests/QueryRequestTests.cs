@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
@@ -25,10 +17,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Query.Services.Tests
 {
-    /// <summary>
-    /// Exactly which requests each query makes to the graph, and what it does with unusual answers and cursors.
-    /// src/Verification/tla/QueryCalls.tla specifies the order of the requests.
-    /// </summary>
     [TestClass]
     public sealed partial class QueryRequestTests : IDisposable
     {
@@ -39,7 +27,6 @@ namespace GraphlessDB.Query.Services.Tests
         private readonly GraphCursorSerializationService _cursors = new();
         private readonly ServiceProvider _services;
 
-        // Changes what is answered, if it is for a request of this type
         private Func<object, object, object> _change = (_, answer) => answer;
         private Action _onAnswer = () => { };
 
@@ -190,7 +177,6 @@ namespace GraphlessDB.Query.Services.Tests
             await scope.GraphDB().Graph<TestGraph>().Put(entities).WithNoEdgeChecksForAllNodes().ExecuteAsync(CancellationToken.None);
         }
 
-        // a, b, c and d, where each likes those after it
         private async Task<User[]> PutFourAsync()
         {
             var users = "abcd".Select(n => NewUser($"{n}")).ToArray();
@@ -222,7 +208,6 @@ namespace GraphlessDB.Query.Services.Tests
             Assert.AreEqual(string.Join("\n", expected), string.Join("\n", _requests));
         }
 
-        // What a page has, and whether there is more either way
         private static void AssertPage<T>(string expected, Connection<RelayEdge<T>, T> actual)
         {
             var items = actual.Edges.Select(e => e.Node switch

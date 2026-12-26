@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
@@ -259,21 +251,6 @@ namespace GraphlessDB.DynamoDB
                 return false;
             }
 
-            // if (!a.AttributesToGet.SequenceEqual(b.AttributesToGet))
-            // {
-            //     return false;
-            // }
-
-            // if (a.ConsistentRead != b.ConsistentRead)
-            // {
-            //     return false;
-            // }
-
-            // if (!a.ExpressionAttributeNames.SequenceEqual(b.ExpressionAttributeNames))
-            // {
-            //     return false;
-            // }
-
             var aKeys = a.Key.Keys.Order().ToImmutableList();
             var bKeys = b.Key.Keys.Order().ToImmutableList();
             var aValues = aKeys.Select(v => ImmutableAttributeValue.Create(a.Key[v])).ToImmutableList();
@@ -282,16 +259,6 @@ namespace GraphlessDB.DynamoDB
             {
                 return false;
             }
-
-            // if (a.ProjectionExpression != b.ProjectionExpression)
-            // {
-            //     return false;
-            // }
-
-            // if (a.ReturnConsumedCapacity != b.ReturnConsumedCapacity)
-            // {
-            //     return false;
-            // }
 
             if (a.TableName != b.TableName)
             {

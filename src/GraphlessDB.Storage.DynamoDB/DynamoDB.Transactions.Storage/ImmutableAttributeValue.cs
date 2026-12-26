@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
@@ -15,8 +7,6 @@ using GraphlessDB.Collections.Immutable;
 
 namespace GraphlessDB.DynamoDB.Transactions.Storage
 {
-    // An immutable class that can be used in map keys.  Does a copy of the attribute value
-    // to prevent any member from being mutated.
     public sealed record ImmutableAttributeValue(
         string? S,
         string? N,
@@ -44,7 +34,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 value.NULL ? true : null);
         }
 
-        // Any of these can be empty, except for sets
         public AttributeValue ToAttributeValue()
         {
             if (S != null)

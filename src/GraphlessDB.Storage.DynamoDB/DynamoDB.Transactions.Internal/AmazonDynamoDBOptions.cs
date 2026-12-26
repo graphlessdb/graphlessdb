@@ -1,18 +1,9 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 
 namespace GraphlessDB.DynamoDB.Transactions.Internal
 {
     public sealed class AmazonDynamoDBOptions
     {
-        // https://aws.amazon.com/about-aws/whats-new/2022/09/amazon-dynamodb-supports-100-actions-per-transaction/
         public static readonly int DefaultTransactGetItemCountMaxValue = 100;
         public static readonly int DefaultTransactWriteItemCountMaxValue = 100;
         public static readonly int DefaultBatchGetItemCountMaxValue = 100;

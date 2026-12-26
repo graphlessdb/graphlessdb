@@ -1,8 +1,3 @@
-// Shows whether the tests notice deliberate faults in the C#. See utils/run-faults.sh.
-//
-//   add ROOT FILE...            puts faults that can be switched on into the files, which are in a copy of src, and builds it
-//   reach TESTS.dll OUT NAMES   says which faults each test reaches
-//   run TESTS.dll REACH OUT N.. switches on each fault in turn, and runs the tests that reach it until one fails
 using System;
 using System.Linq;
 

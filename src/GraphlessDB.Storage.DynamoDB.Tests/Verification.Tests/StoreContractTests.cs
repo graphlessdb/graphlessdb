@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -19,10 +11,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// What StoreContract.dfy says that a store does, checked on each of them. Tests are named after the bugs in
-    /// src/Verification/BUGS.md.
-    /// </summary>
     public abstract class StoreContractTests
     {
         public TestContext TestContext { get; set; } = null!;
@@ -35,7 +23,6 @@ namespace GraphlessDB.Verification.Tests
 
         private const string Replaced = "a\ufffd";
 
-        // Tests share a table on DynamoDB
         private readonly string _run = Guid.NewGuid().ToString("N");
 
         private protected abstract IRDFTripleStore Store { get; }
@@ -82,7 +69,6 @@ namespace GraphlessDB.Verification.Tests
             await WriteAsync(Add("a"), Add("b"), Add("c"), Add("d"));
             var expected = forward ? "a,b,c,d" : "d,c,b,a";
 
-            // ClearAsync deletes what it has read before reading more, for example
             foreach (var byPartition in new[] { false, true })
             {
                 await DeleteAllAsync();
@@ -155,7 +141,6 @@ namespace GraphlessDB.Verification.Tests
             Assert.AreEqual("a", await ShowAsync("a"));
         }
 
-        // DynamoDB is sent UTF-8, in which half of a character becomes U+FFFD
         [TestMethod]
         [DataRow("Increment")]
         [DataRow("Set")]
@@ -218,7 +203,6 @@ namespace GraphlessDB.Verification.Tests
             Assert.AreEqual("b", await ReadAsync("b"));
             Assert.AreEqual($"b,{Replaced}", await ReadAsync("b", Half));
 
-            // Whichever way it is written, a read that need not be consistent sees what this scope wrote
             Assert.AreEqual(Replaced, await ReadAsync(Replaced));
             await WriteAsync(Delete(Half, VersionDetailCondition.None));
             Assert.AreEqual(string.Empty, await ReadAsync(Replaced));

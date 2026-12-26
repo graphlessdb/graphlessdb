@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
@@ -792,7 +784,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             var store = CreateDefaultItemImageStore(amazonDynamoDB: mockAmazonDynamoDB);
 
-            // The caller finds out that the transaction is finished when it next reads it
             await store.AddItemImagesAsync(CreateTransactionVersion("tx-123", 1), [CreateItemRecord()], CancellationToken.None);
 
             Assert.AreEqual(2, captured!.TransactItems.Count);

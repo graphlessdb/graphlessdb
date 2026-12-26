@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Globalization;
 using System.Linq;
 using GraphlessDB.Verified.TextDecision;
@@ -14,18 +6,10 @@ using TextDecisions = GraphlessDB.Verified.TextDecision.__default;
 
 namespace GraphlessDB.Domain.Graph.Services
 {
-    /// <summary>
-    /// Writes numbers as text that sorts in the same order: a sign, one character for the power of ten, and then the
-    /// digits, which are inverted if the number is negative. src/Verification/Numbers.dfy proves that the order is right.
-    /// </summary>
     internal static class SortableNumber
     {
-        // Sorts after every inverted character, as -1.5 is less than -1
         private const char EndOfNegativeFraction = '~';
 
-        /// <summary>
-        /// Encodes a number, given as text in the invariant culture.
-        /// </summary>
         public static string Encode(string number, NumberKind kind)
         {
             var isNegative = number[0] == '-';
@@ -53,9 +37,6 @@ namespace GraphlessDB.Domain.Graph.Services
                 : $"3{ToSize(false, exponent)}{laidOut}";
         }
 
-        /// <summary>
-        /// The number that was encoded, as text in the invariant culture.
-        /// </summary>
         public static string Decode(string value, NumberKind kind)
         {
             var isNegative = value[0] == '1';
@@ -66,8 +47,6 @@ namespace GraphlessDB.Domain.Graph.Services
                 $"{(isNegative ? "-" : string.Empty)}{text}{(TextDecisions.IsScientific(ToKind(kind), exponent) ? $"E{exponent}" : string.Empty)}");
         }
 
-        // The layout depends only on the kind and the exponent, so that the digits line up. It is how .NET writes most
-        // numbers, but without the exponent, which would sort after a point.
         private static string LayOut(string digits, int exponent, NumberKind kind)
         {
             var whole = (int)TextDecisions.DigitsBeforePoint(ToKind(kind), exponent);

@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Globalization;
@@ -30,13 +22,11 @@ namespace GraphlessDB.Tests
         [TestMethod]
         public async Task CanGetNodeByNodeAsync()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var johnsmith = User.New("johnsmith");
 
-            // Add
             await services
                 .CreateScope()
                 .GraphDB()
@@ -44,7 +34,6 @@ namespace GraphlessDB.Tests
                 .Put(johnsmith)
                 .ExecuteAsync(cancellationToken);
 
-            // Get
             var node = await services
                 .CreateScope()
                 .GraphDB()
@@ -54,7 +43,6 @@ namespace GraphlessDB.Tests
 
             Assert.IsNotNull(node);
 
-            // Get
             var nodeByNode = await services
                 .CreateScope()
                 .GraphDB()
@@ -68,13 +56,11 @@ namespace GraphlessDB.Tests
         [TestMethod]
         public async Task CanCreateUpdateAndDeleteNodeAsync()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var johnsmith = User.New("johnsmith");
 
-            // Get
             var cantGetPerson = await services
                 .CreateScope()
                 .GraphDB()
@@ -84,7 +70,6 @@ namespace GraphlessDB.Tests
 
             Assert.IsNull(cantGetPerson);
 
-            // Add
             await services
                 .CreateScope()
                 .GraphDB()
@@ -92,7 +77,6 @@ namespace GraphlessDB.Tests
                 .Put(johnsmith)
                 .ExecuteAsync(cancellationToken);
 
-            // Get
             var newPerson = await services
                 .CreateScope()
                 .GraphDB()
@@ -102,7 +86,6 @@ namespace GraphlessDB.Tests
 
             Assert.IsNotNull(newPerson);
 
-            // Update
             await services
                 .CreateScope()
                 .GraphDB()
@@ -110,7 +93,6 @@ namespace GraphlessDB.Tests
                 .Put(newPerson.Update() with { Username = "johnsmith (Updated!)" })
                 .ExecuteAsync(cancellationToken);
 
-            // Get
             var updatedPerson = await services
                 .CreateScope()
                 .GraphDB()
@@ -121,7 +103,6 @@ namespace GraphlessDB.Tests
             Assert.AreEqual("johnsmith (Updated!)", updatedPerson.Username);
             Assert.AreEqual(newPerson.Version.NodeVersion + 1, updatedPerson.Version.NodeVersion);
 
-            // Delete
             await services
                 .CreateScope()
                 .GraphDB()
@@ -129,7 +110,6 @@ namespace GraphlessDB.Tests
                 .Put(updatedPerson.Delete())
                 .ExecuteAsync(cancellationToken);
 
-            // Get
             var cantGetPersonAfterDelete = await services
                 .CreateScope()
                 .GraphDB()
@@ -138,14 +118,11 @@ namespace GraphlessDB.Tests
                 .GetAsync(true, cancellationToken);
 
             Assert.IsNull(cantGetPersonAfterDelete);
-
-            // GraphlessDBNodeAttribute.CarOrder
         }
 
         [TestMethod]
         public async Task CanCreateUpdateAndDeleteEdgeAsync()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
@@ -211,7 +188,6 @@ namespace GraphlessDB.Tests
 
             var johnsmith = User.New("johnsmith");
 
-            // Add
             await services
                 .CreateScope()
                 .GraphDB()
@@ -219,7 +195,6 @@ namespace GraphlessDB.Tests
                 .Put(johnsmith)
                 .ExecuteAsync(cancellationToken);
 
-            // Get
             var newPerson = await services
                 .CreateScope()
                 .GraphDB()
@@ -229,7 +204,6 @@ namespace GraphlessDB.Tests
 
             Assert.IsNotNull(newPerson);
 
-            // Update
             await services
                 .CreateScope()
                 .GraphDB()
@@ -237,7 +211,6 @@ namespace GraphlessDB.Tests
                 .Put(newPerson.Update() with { Username = "johnsmith (Updated!)" })
                 .ExecuteAsync(cancellationToken);
 
-            // Get
             var updatedPerson = await services
                 .CreateScope()
                 .GraphDB()
@@ -248,7 +221,6 @@ namespace GraphlessDB.Tests
             Assert.AreEqual("johnsmith (Updated!)", updatedPerson.Username);
             Assert.AreEqual(newPerson.Version.NodeVersion + 1, updatedPerson.Version.NodeVersion);
 
-            // Attempt update on stale version
             await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(async () =>
             {
                 await services
@@ -270,7 +242,6 @@ namespace GraphlessDB.Tests
             var johnsmith = User.New("johnsmith");
             var janesmith = User.New("janesmith");
 
-            // Add
             await services
                 .CreateScope()
                 .GraphDB()
@@ -280,7 +251,6 @@ namespace GraphlessDB.Tests
                     janesmith))
                 .ExecuteAsync(cancellationToken);
 
-            // Get
             var newPerson1 = await services
                 .CreateScope()
                 .GraphDB()
@@ -299,7 +269,6 @@ namespace GraphlessDB.Tests
 
             Assert.IsNotNull(newPerson2);
 
-            // Attempted create
             await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(async () =>
             {
                 await services
@@ -311,12 +280,6 @@ namespace GraphlessDB.Tests
             });
         }
 
-        // // ThrowsOnMultiNodeUpdateWithExistingNodeAsync
-
-        // // ThrowsOnMultiNodeUpdateWithStaleNodeAsync
-
-        // // ThrowsOnMultiNodeUpdateWithMissingNodeAsync
-
         [TestMethod]
         public async Task MultiRelatedNodeUpdateAsync()
         {
@@ -327,7 +290,6 @@ namespace GraphlessDB.Tests
             var johnsmith = User.New("johnsmith");
             var janesmith = User.New("janesmith");
 
-            // Add
             await services
                 .CreateScope()
                 .GraphDB()
@@ -337,7 +299,6 @@ namespace GraphlessDB.Tests
                     janesmith))
                 .ExecuteAsync(cancellationToken);
 
-            // Get
             var newPerson1 = await services
                 .CreateScope()
                 .GraphDB()
@@ -356,7 +317,6 @@ namespace GraphlessDB.Tests
 
             Assert.IsNotNull(newPerson2);
 
-            // Relate
             await services
                 .CreateScope()
                 .GraphDB()
@@ -365,7 +325,6 @@ namespace GraphlessDB.Tests
                 .WithAllEdgesCheckForNodes(johnsmith, janesmith)
                 .ExecuteAsync(cancellationToken);
 
-            // Traverse edge
             var friendOfPerson1 = await services
                 .CreateScope()
                 .GraphDB()
@@ -378,7 +337,6 @@ namespace GraphlessDB.Tests
             Assert.IsNotNull(friendOfPerson1);
             Assert.AreEqual("janesmith", friendOfPerson1.Username);
 
-            // Traverse edge in reverse
             var friendOfPerson2 = await services
                 .CreateScope()
                 .GraphDB()
@@ -391,7 +349,6 @@ namespace GraphlessDB.Tests
             Assert.IsNotNull(friendOfPerson2);
             Assert.AreEqual("johnsmith", friendOfPerson2.Username);
 
-            // Delete edge
             var hasFriendEdge = await services
                 .CreateScope()
                 .GraphDB()
@@ -409,7 +366,6 @@ namespace GraphlessDB.Tests
                 .WithNoEdgeChecksForAllNodes()
                 .ExecuteAsync(cancellationToken);
 
-            // Attempt traverse edge
             var noFriendOfPerson1 = await services
                 .CreateScope()
                 .GraphDB()
@@ -421,7 +377,6 @@ namespace GraphlessDB.Tests
 
             Assert.IsNull(noFriendOfPerson1);
 
-            // Attempt traverse edge in reverse
             var noFriendOfPerson2 = await services
                 .CreateScope()
                 .GraphDB()
@@ -433,7 +388,6 @@ namespace GraphlessDB.Tests
 
             Assert.IsNull(noFriendOfPerson2);
 
-            // Attempted create
             await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(async () =>
             {
                 await services
@@ -837,7 +791,6 @@ namespace GraphlessDB.Tests
                 user2.Username, user3.Username,
                 user4.Username);
 
-            // Add
             await services
                 .CreateScope()
                 .GraphDB()
@@ -845,7 +798,6 @@ namespace GraphlessDB.Tests
                 .Put(ImmutableList.Create<IEntity>(user0, user1, user2, user3, user4))
                 .ExecuteAsync(cancellationToken);
 
-            // Get first two
             var firstTwoUsers = await services
                 .CreateScope()
                 .GraphDB()
@@ -904,7 +856,6 @@ namespace GraphlessDB.Tests
             var user3 = User.New("User3");
             var user4 = User.New("User4");
 
-            // Add
             await services
                 .CreateScope()
                 .GraphDB()
@@ -912,7 +863,6 @@ namespace GraphlessDB.Tests
                 .Put(ImmutableList.Create<IEntity>(user0, user1, user2, user3, user4))
                 .ExecuteAsync(cancellationToken);
 
-            // Get first two
             var firstTwoUsers = await services
                 .CreateScope()
                 .GraphDB()
@@ -965,7 +915,6 @@ namespace GraphlessDB.Tests
             var user10 = User.New("User10");
             var user11 = User.New("User11");
 
-            // Add
             await services
                 .CreateScope()
                 .GraphDB()
@@ -973,7 +922,6 @@ namespace GraphlessDB.Tests
                 .Put(ImmutableList.Create<IEntity>(user00, user01, user02, user10, user11))
                 .ExecuteAsync(cancellationToken);
 
-            // Get first two beginning with User1
             var userConnection = await services
                 .CreateScope()
                 .GraphDB()
@@ -1005,7 +953,6 @@ namespace GraphlessDB.Tests
             var user10 = User.New("User10");
             var user11 = User.New("User11");
 
-            // Add
             await services
                 .CreateScope()
                 .GraphDB()
@@ -1013,7 +960,6 @@ namespace GraphlessDB.Tests
                 .Put(ImmutableList.Create<IEntity>(user00, user01, user02, user10, user11))
                 .ExecuteAsync(cancellationToken);
 
-            // Get first two beginning with User1
             var firstTwoUsers = await services
                 .CreateScope()
                 .GraphDB()
@@ -1029,7 +975,6 @@ namespace GraphlessDB.Tests
             Assert.AreEqual("User10", firstTwoUsers.Edges[0].Node.Username);
             Assert.AreEqual("User11", firstTwoUsers.Edges[1].Node.Username);
 
-            // Get first two beginning with User0
             var firstTwoUsersWithUser0 = await services
                 .CreateScope()
                 .GraphDB()
@@ -1130,7 +1075,6 @@ namespace GraphlessDB.Tests
                 car00.Model, car01.Model,
                 car10.Model, car11.Model);
 
-            // Add
             await services
                 .CreateScope()
                 .GraphDB()
@@ -1192,7 +1136,6 @@ namespace GraphlessDB.Tests
             var user4HasFriendUser6 = UserLikesUserEdge.New(user4, user6);
             var user4HasFriendUser7 = UserLikesUserEdge.New(user4, user7);
 
-            // Add
             await services
                 .CreateScope()
                 .GraphDB()
@@ -1203,7 +1146,6 @@ namespace GraphlessDB.Tests
                     user4HasFriendUser5, user4HasFriendUser6, user4HasFriendUser7))
                 .ExecuteAsync(cancellationToken);
 
-            // Get first two friends
             var firstTwoUsers = await services
                 .CreateScope()
                 .GraphDB()
@@ -1215,10 +1157,7 @@ namespace GraphlessDB.Tests
             Assert.AreEqual(2, firstTwoUsers.Edges.Count);
             Assert.IsFalse(firstTwoUsers.PageInfo.HasPreviousPage);
             Assert.IsTrue(firstTwoUsers.PageInfo.HasNextPage);
-            // Assert.AreEqual("User5", firstTwoUsers.Edges[0].Node.UserName);
-            // Assert.AreEqual("User6", firstTwoUsers.Edges[1].Node.UserName);
 
-            // Get last friend
             var lastUser = await services
                 .CreateScope()
                 .GraphDB()
@@ -1230,10 +1169,8 @@ namespace GraphlessDB.Tests
             Assert.AreEqual(1, lastUser.Edges.Count);
             Assert.IsFalse(lastUser.PageInfo.HasPreviousPage);
             Assert.IsFalse(lastUser.PageInfo.HasNextPage);
-            // Assert.AreEqual("User7", lastUser.Edges[0].Node.UserName);
         }
 
-        // [TestMethod]
         public async Task CanFetchInAndOutEdgesAsync()
         {
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
@@ -1323,7 +1260,6 @@ namespace GraphlessDB.Tests
             var user5HasFriendUser6 = UserLikesUserEdge.New(user5, user6);
             var user5HasFriendUser7 = UserLikesUserEdge.New(user5, user7);
 
-            // Add
             await services
                 .CreateScope()
                 .GraphDB()
@@ -1421,7 +1357,7 @@ namespace GraphlessDB.Tests
 
             Assert.AreEqual(0, zipResult1Cursors[0].GetRootNode().Indexed?.Index);
             Assert.AreEqual("UserA0", usernamesById[zipResult1Cursors[0].GetChildNodes(zipResult1Cursors[0].GetRootKey())[0].HasProp?.Subject ?? throw new InvalidOperationException()]);
-            Assert.IsNotNull(zipResult1Cursors[0].GetChildNodes(zipResult1Cursors[0].GetRootKey())[1].EndOfData); // Nothing read yet
+            Assert.IsNotNull(zipResult1Cursors[0].GetChildNodes(zipResult1Cursors[0].GetRootKey())[1].EndOfData);
 
             Assert.AreEqual(1, zipResult1Cursors[1].GetRootNode().Indexed?.Index);
             Assert.AreEqual("UserA0", usernamesById[zipResult1Cursors[1].GetChildNodes(zipResult1Cursors[1].GetRootKey())[0].HasProp?.Subject ?? throw new InvalidOperationException()]);
@@ -2323,7 +2259,7 @@ namespace GraphlessDB.Tests
                 .GraphDB()
                 .Graph<TestGraph>()
                 .Put(user1HasFriendUser3)
-                .WithAllEdgesCheckForNodes(user1, user2, user3) // NOTE: Include user2
+                .WithAllEdgesCheckForNodes(user1, user2, user3)
                 .ExecuteAsync(cancellationToken);
         }
 
@@ -2362,7 +2298,7 @@ namespace GraphlessDB.Tests
                     .GraphDB()
                     .Graph<TestGraph>()
                     .Put(user1HasFriendUser3)
-                    .WithAllEdgesCheckForNodes(user1, user2, user3) // NOTE: Include user2
+                    .WithAllEdgesCheckForNodes(user1, user2, user3)
                     .ExecuteAsync(cancellationToken));
         }
 

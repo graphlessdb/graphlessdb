@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -19,10 +11,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// Reads at each isolation level while other transactions are part way through, over an in-memory DynamoDB. Bug
-    /// numbers refer to src/Verification/BUGS.md.
-    /// </summary>
     [TestClass]
     public sealed class ReadProtocolTests
     {
@@ -61,7 +49,6 @@ namespace GraphlessDB.Verification.Tests
             var idOfB = oneTransaction ? id : await client.Db.BeginTransactionAsync(Token);
             await client.Db.UpdateItemAsync(idOfB, SetValue("b", "new"), Token);
 
-            // DynamoDB leaves out items that do not exist, and returns the rest in any order
             Assert.AreEqual("a=old,b=old", await BatchReadAsync(reader, null, "missing", "a", "b"));
         }
 
@@ -164,7 +151,6 @@ namespace GraphlessDB.Verification.Tests
             await client.Db.DeleteItemAsync(id, new DeleteItemRequest { TableName = "items", Key = Key("b") }, Token);
             Assert.AreEqual("a=old,b=old", await TransactReadAsync(reader, IsolationLevel.Committed));
 
-            // Stop after committing, but before releasing the locks
             client.Events.OnDoCommitBeginAsync = (_, _) => Task.FromResult(true);
             await client.Db.CommitTransactionAsync(id, Token);
             Assert.AreEqual(TransactionState.Committing, await client.StateAsync(id, Token));
@@ -198,7 +184,6 @@ namespace GraphlessDB.Verification.Tests
             var id = await client.Db.BeginTransactionAsync(Token);
             await client.Db.UpdateItemAsync(id, SetValue("a", "new"), Token);
 
-            // Locks a key that does not exist, which saves a placeholder
             _tables.Write([new RowWrite("items", Key("b"), _ => true, _ => null)]);
             await client.Db.GetItemAsync(id, new GetItemRequest { TableName = "items", Key = Key("b") }, Token);
 
@@ -221,9 +206,6 @@ namespace GraphlessDB.Verification.Tests
             Assert.AreEqual("a=old", Show(response.Responses["items"]));
         }
 
-        /// <summary>
-        /// Commits or rolls back between every pair of requests the reader makes, with every kind of lock.
-        /// </summary>
         [TestMethod]
         public async Task TransactReadIsAllOrNothingWheneverTheTransactionFinishes()
         {
@@ -247,7 +229,6 @@ namespace GraphlessDB.Verification.Tests
                                 var interrupted = true;
                                 for (var interruptAt = 1; interrupted; interruptAt++)
                                 {
-                                    // Replaces the items, and with them any locks left by the last schedule
                                     AddItems();
                                     interrupted = false;
                                     using var client = new TransactionClient(_tables);
@@ -266,7 +247,6 @@ namespace GraphlessDB.Verification.Tests
                                             await runSecondAsync(client, id, "b");
                                         }
 
-                                        // Leaves the locks in place
                                         client.Events.OnDoCommitBeginAsync = (_, _) => Task.FromResult(stopEarly);
                                         await (commit ? client.Db.CommitTransactionAsync(id, Token) : client.Db.RollbackTransactionAsync(id, Token));
                                     }
@@ -311,7 +291,6 @@ namespace GraphlessDB.Verification.Tests
             using var other = new TransactionClient(_tables);
             var id = await client.Db.BeginTransactionAsync(Token);
 
-            // The client stalls between locking the item and backing it up
             var stalled = false;
             client.BeforeRequest = async request =>
             {

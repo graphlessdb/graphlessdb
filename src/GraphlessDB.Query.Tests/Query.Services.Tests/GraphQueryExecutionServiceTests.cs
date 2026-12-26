@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Net.Http;
 using System.Threading;
@@ -555,7 +547,6 @@ namespace GraphlessDB.Query.Services.Tests
 
             await cancellationTokenSource.CancelAsync();
 
-            // As .NET code expects, and with the token, so that a caller can tell that it was their own
             var tries = 0;
             var error = await Assert.ThrowsExceptionAsync<OperationCanceledException>(async () =>
             {

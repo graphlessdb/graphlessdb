@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
@@ -71,7 +63,6 @@ namespace GraphlessDB.Storage.FileBased.Tests
             return new RDFTriple(subject, predicate, indexedObject, obj, partition, versionDetail);
         }
 
-        // Bug 9 in src/Verification/BUGS.md. Paging relies on ordinal order, in which upper case comes first.
         [TestMethod]
         public async Task QueryByPartitionReturnsPredicatesInOrdinalOrder()
         {
@@ -79,7 +70,6 @@ namespace GraphlessDB.Storage.FileBased.Tests
             Assert.AreEqual("B,D,a,c", predicates);
         }
 
-        // Bug 10 in src/Verification/BUGS.md
         [TestMethod]
         public async Task QueryByPartitionBackwardsContinuesFromCursor()
         {

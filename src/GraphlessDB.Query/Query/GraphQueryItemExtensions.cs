@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using GraphlessDB.Domain.Graph;
 using GraphlessDB.Query;
 
@@ -48,9 +40,6 @@ namespace GraphlessDB.Query
             };
         }
 
-        /// <summary>
-        /// Can the query give more than one item?
-        /// </summary>
         internal static bool IsConnection(this GraphQueryNode source)
         {
             return source.Query is FromEdgeConnectionQuery || source.SupportsConnectionArguments();

@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Immutable;
 using System.Linq;
 using GraphlessDB.Verified.CollectionDecision;
@@ -208,19 +200,16 @@ namespace GraphlessDB.Collections
         public static ImmutableTree<TKey, TNode> AddSubTree<TKey, TNode>(this ImmutableTree<TKey, TNode> source, TKey key, ImmutableTree<TKey, TNode> childTree)
             where TKey : notnull
         {
-            // Copy across the nodes
             foreach (var kv in childTree.Nodes.ByKey)
             {
                 source = source.AddNode(kv.Key, kv.Value);
             }
 
-            // Copy across the edges
             foreach (var edge in childTree.Edges.ByInKey.Values.SelectMany(v => v))
             {
                 source = source.AddEdge(edge.OutKey, edge.InKey);
             }
 
-            // Connect the two trees
             var childTreeRootKey = childTree.GetRootKey();
             return source.AddEdge(childTreeRootKey, key);
         }
@@ -260,9 +249,6 @@ namespace GraphlessDB.Collections
             };
         }
 
-        /// <summary>
-        /// Is the key that of the ancestor, or of a node somewhere below it?
-        /// </summary>
         private static bool IsAtOrBelow<TKey, TNode>(ImmutableTree<TKey, TNode> source, TKey key, TKey ancestorKey)
             where TKey : notnull
         {
@@ -279,9 +265,6 @@ namespace GraphlessDB.Collections
             return true;
         }
 
-        /// <summary>
-        /// Gives the nodes other keys, which must all be different. The order of children is kept.
-        /// </summary>
         public static ImmutableTree<TKey, TNode> WithKeys<TKey, TNode>(this ImmutableTree<TKey, TNode> source, Func<TKey, TKey> keySelector)
             where TKey : notnull
         {

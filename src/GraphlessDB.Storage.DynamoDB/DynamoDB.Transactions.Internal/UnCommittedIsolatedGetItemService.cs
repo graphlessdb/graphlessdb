@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -66,12 +58,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
 
             return new BatchGetItemResponse
             {
-                // As DynamoDB does, leave out items that do not exist
                 Responses = response
                     .Responses
                     .ToDictionary(k => k.Key, v => v.Value.Select(GetItem).Where(item => item.Count > 0).ToList()),
 
-                // These are for the caller to request again, so must not include what was added to the request
                 UnprocessedKeys = (response.UnprocessedKeys ?? [])
                     .ToDictionary(k => k.Key, v => new KeysAndAttributes
                     {
@@ -114,7 +104,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             };
         }
 
-        // The item without its transaction attributes. A placeholder, saved to lock an item that does not exist, is left out.
         private Dictionary<string, AttributeValue> GetItem(Dictionary<string, AttributeValue>? item)
         {
             var (itemRecord, transactionState) = versionedItemStore.GetItemRecordAndTransactionState(item ?? []);

@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -21,9 +13,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Tests
 {
-    /// <summary>
-    /// One test for each bug found in queries. See src/Verification/BUGS.md.
-    /// </summary>
     public abstract partial class GraphContractTests
     {
         private static readonly UserOrder s_byUsername = new() { Username = OrderDirection.Asc };
@@ -49,7 +38,6 @@ namespace GraphlessDB.Tests
         [TestMethod]
         public async Task Bug92TextIsComparedInTheOrderOfTheStore()
         {
-            // The first is U+FFEE and the second U+1F600, which .NET sorts the other way round
             var services = await CreateLikesAsync("\uffee \U0001F600");
             Assert.AreEqual("\uffee,\U0001F600", await ReadUsersAsync(services, 5, g => g.Users(s_byUsername)));
             Assert.AreEqual("\U0001F600", await ReadUsersAsync(services, 5, g => g.Users(s_byUsername, new UserFilter { Username = new StringFilter { Gt = "\uffee" } })));
@@ -165,7 +153,6 @@ namespace GraphlessDB.Tests
 
             Assert.AreEqual("a,b,c", await ReadUsersAsync(services, 5, Nodes));
 
-            // Each page only knows of the nodes on it, so the node that has both edges comes again
             Assert.AreEqual("a,b,a,c", await ReadUsersAsync(services, 1, Nodes));
         }
 
@@ -177,7 +164,6 @@ namespace GraphlessDB.Tests
                 .InToEdges<UserLikesUserEdge, User>(c => c with { Order = s_byLikes })
                 .GetAsync(c => c.WithConnectionArguments(ConnectionArguments.GetFirst(1)).WithConsistentRead(true), Timeout()));
 
-            // They were the cursor of the edge, once the nodes at both of its ends had been returned
             var next = await RunQueryAsync(services, g => FirstUser(g)
                 .InToEdges<UserLikesUserEdge, User>(c => c with { Order = s_byLikes })
                 .InAndOutFromEdges()
@@ -237,7 +223,6 @@ namespace GraphlessDB.Tests
                 Assert.IsFalse(users.PageInfo.HasNextPage, $"Read {preFilteredSize} at once");
             }
 
-            // Both edges are to the same node, so there is nothing else
             var liked = await RunQueryAsync(services, g => g
                 .Users(s_byUsername)
                 .InToEdges<UserLikesUserEdge, User>()
@@ -258,7 +243,6 @@ namespace GraphlessDB.Tests
         [TestMethod]
         public async Task Bug102DeletedEdgeIsLeftOut()
         {
-            // As when an edge is deleted after its row was read from an index
             var services = await CreateLikesAsync("a>b a>c");
             var (a, b) = (GlobalId.Get<User>("a"), GlobalId.Get<User>("b"));
             await DeleteRowAsync(services, a, $"{_graphName}#{HasInEdge.Name}#{nameof(User)}#{nameof(UserLikesUserEdge)}#{a}#{b}");
@@ -326,7 +310,6 @@ namespace GraphlessDB.Tests
             Assert.AreEqual(nameof(UserLikesUserEdge), new UserLikesUserEdgeFilter().GetEdgeFilter()?.EdgeTypeName);
         }
 
-        // "a b>c" is node a, and nodes b and c with an edge from b to c. Each id is the name.
         private async Task<ServiceProvider> CreateLikesAsync(string graph)
         {
             var parts = graph.Split(' ');
@@ -351,7 +334,6 @@ namespace GraphlessDB.Tests
                 var users = g.Nodes<User>(c => c with { Order = s_byUsername });
                 return users.Zip(users);
             }));
-            // The two take turns
             Assert.AreEqual("b,d,c", await ReadUsersAsync(services, 5, g =>
             {
                 var user = FirstUser(g);
@@ -424,7 +406,6 @@ namespace GraphlessDB.Tests
             public IEdgeFilter? Likes { get; set; }
         }
 
-        // The node that is liked
         private sealed class EdgeEndFilter(INodeFilter filter) : IEdgeFilter
         {
             public EdgeFilter? GetEdgeFilter()

@@ -1,11 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -21,10 +14,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// Records what is tried again after an error, for TLC to check that Retries.tla allows it.
-    /// utils/run-traces.sh runs this and then TLC. Otherwise the recordings are only checked for what they cover.
-    /// </summary>
     [TestClass]
     public sealed class RetryTraceTests
     {
@@ -49,9 +38,6 @@ namespace GraphlessDB.Verification.Tests
             Assert.IsTrue(recordings.Any(r => r.IsLastErrorThrownOnCancel), "None was cancelled at the end of a wait");
         }
 
-        /// <summary>
-        /// A caller who does several things in turn, with a clock that only goes on when it waits.
-        /// </summary>
         private sealed class Recording(int seed) : TimeProvider
         {
             private sealed record Waiting(long Milliseconds);
@@ -75,7 +61,6 @@ namespace GraphlessDB.Verification.Tests
                 return _now;
             }
 
-            // A wait, which can be cancelled while it goes on or just as it ends
             public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
             {
                 var token = _token;
@@ -102,7 +87,6 @@ namespace GraphlessDB.Verification.Tests
 
                     if (how == 1)
                     {
-                        // What is registered last is called first, and by then it is cancelled
                         await Task.Delay(20);
                         await using var _ = token.Register(() => End(true));
                         _cancel();
@@ -121,7 +105,6 @@ namespace GraphlessDB.Verification.Tests
                 var index = _waits.Count;
                 Lines.Add(() =>
                 {
-                    // How long the next one is, if there was one before something else began
                     var next = index < _waits.Count && _waits[index] is Waiting after ? after.Milliseconds : milliseconds;
                     return $"[by |-> 1, kind |-> \"Waited\", wait |-> {milliseconds}, next |-> {next}]";
                 });
@@ -178,7 +161,6 @@ namespace GraphlessDB.Verification.Tests
                         var value = isMutation ? await MutateAsync(graph, hasValue) : await RetryAsync(hasValue);
                         Add("Ended", $"how |-> \"value\", number |-> {value ?? _number}");
                     }
-                    // A wait that is cancelled throws this, and otherwise nothing was tried
                     catch (TaskCanceledException)
                     {
                         Add("Ended", "how |-> \"cancelled\"");

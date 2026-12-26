@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -19,10 +11,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// Runs the real transaction code over an in-memory DynamoDB, including the schedules in
-    /// src/Verification/Counterexamples.dfy which used to corrupt data. Bug numbers refer to src/Verification/BUGS.md.
-    /// </summary>
     [TestClass]
     public sealed class LockProtocolTests
     {
@@ -246,7 +234,6 @@ namespace GraphlessDB.Verification.Tests
 
             using var other = new TransactionClient(_tables);
 
-            // Any further request first applies the outstanding write, using the backup which is already there
             await other.Db.GetItemAsync(
                 id,
                 new GetItemRequest { TableName = "items", Key = new() { ["id"] = new AttributeValue("another") } },
@@ -286,7 +273,6 @@ namespace GraphlessDB.Verification.Tests
             var owning = await owner.Db.BeginTransactionAsync(Token);
             await owner.Db.UpdateItemAsync(owning, SetAmount(Written), Token);
 
-            // The owner looks abandoned, so the client tries to roll it back, but it commits just before that
             using var client = new TransactionClient(_tables, TimeSpan.Zero);
             client.BeforeRequest = async request =>
             {

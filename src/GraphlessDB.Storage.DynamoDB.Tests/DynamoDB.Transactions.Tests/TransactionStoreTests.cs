@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
@@ -64,7 +56,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 return DeleteItemAsyncFunc(request, cancellationToken);
             }
 
-            // Not implemented methods (required by interface)
             public Amazon.Runtime.IClientConfig Config => throw new NotImplementedException();
             public Task<BatchExecuteStatementResponse> BatchExecuteStatementAsync(BatchExecuteStatementRequest request, CancellationToken cancellationToken = default)
             {
@@ -1232,7 +1223,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var store = CreateStore(client: client);
             await store.UpdateAsync(transaction, CancellationToken.None);
 
-            // Test passes if no exception is thrown
             Assert.IsTrue(true);
         }
 
@@ -1249,7 +1239,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var store = CreateStore(client: client);
             await store.UpdateAsync(transaction, CancellationToken.None);
 
-            // Test passes if no exception is thrown
             Assert.IsTrue(true);
         }
 
@@ -1266,7 +1255,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var store = CreateStore(client: client);
             await store.UpdateAsync(transaction, CancellationToken.None);
 
-            // Test passes if no exception is thrown
             Assert.IsTrue(true);
         }
 
@@ -1283,7 +1271,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             var store = CreateStore(client: client);
             await store.UpdateAsync(transaction, CancellationToken.None);
 
-            // Test passes if no exception is thrown
             Assert.IsTrue(true);
         }
 
@@ -1291,7 +1278,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         public async Task UpdateAsyncWithInvalidStateThrowsNotSupportedException()
         {
             var txId = Guid.NewGuid().ToString();
-            // Use an invalid enum value by casting
             var transaction = new Transaction(txId, (TransactionState)999, 2, DateTime.UtcNow, []);
             var client = new MockAmazonDynamoDB
             {

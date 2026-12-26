@@ -1,21 +1,10 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using Microsoft.Extensions.Options;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// Answers every call to an interface with one function, which is given the name of the method and its arguments.
-    /// </summary>
 #pragma warning disable CA1852 // Reason: DispatchProxy makes a subclass at run time.
     internal class Fake : DispatchProxy
 #pragma warning restore CA1852

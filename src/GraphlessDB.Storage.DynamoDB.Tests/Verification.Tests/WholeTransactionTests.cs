@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -20,10 +12,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// Whole transactions, with requests of every kind. Run both on the in-memory DynamoDB and on DynamoDB Local, so that
-    /// a bug found on one is known to exist on the other. Bug numbers refer to src/Verification/BUGS.md.
-    /// </summary>
     public abstract class WholeTransactionTests
     {
         private static readonly string[] s_conditionValues = ["old", "x"];
@@ -32,7 +20,6 @@ namespace GraphlessDB.Verification.Tests
 
         protected CancellationToken Token => TestContext.CancellationTokenSource.Token;
 
-        /// <summary>The database itself, without transactions.</summary>
         protected abstract IAmazonDynamoDB DynamoDB { get; }
 
         protected abstract string TablePrefix { get; }
@@ -204,7 +191,6 @@ namespace GraphlessDB.Verification.Tests
             using var other = CreateClient();
             var id = await client.Db.BeginTransactionAsync(Token);
 
-            // Just before the write, the transaction is rolled back and another one commits
             client.Events.OnApplyRequestAsync = async (_, _, _) =>
             {
                 client.Events.OnApplyRequestAsync = null;
@@ -385,7 +371,6 @@ namespace GraphlessDB.Verification.Tests
             var id = await client.Db.BeginTransactionAsync(Token);
             await client.Db.UpdateItemAsync(id, SetV("a", "new"), Token);
 
-            // While the other process makes sure that a has been written, a request to write b is added but not applied
             other.Events.OnAcquireLockAsync = async (_, _, _) =>
             {
                 other.Events.OnAcquireLockAsync = null;
@@ -465,7 +450,6 @@ namespace GraphlessDB.Verification.Tests
             using var other = CreateClient();
             var id = await client.Db.BeginTransactionAsync(Token);
 
-            // Another process applies the request just before this one locks the item
             client.Events.OnAcquireLockAsync = async (_, _, _) =>
             {
                 client.Events.OnAcquireLockAsync = null;
@@ -517,7 +501,6 @@ namespace GraphlessDB.Verification.Tests
             var abandoned = await client.Db.BeginTransactionAsync(Token);
             await client.Db.UpdateItemAsync(abandoned, SetV("b", "new"), Token);
 
-            // Finished transactions are kept for a day, so are not dealt with. Other tests leave some unfinished.
             using var housekeeper = CreateClient();
             var log = new List<string>();
             for (var i = 0; i < 50 && !log.Contains($"{abandoned.Id} RolledBack"); i++)
@@ -567,7 +550,6 @@ namespace GraphlessDB.Verification.Tests
             return new TransactWriteItemsRequest { TransactItems = [.. items] };
         }
 
-        // Too large for one DynamoDB transaction, so it uses locks
         private TransactWriteItemsRequest LargeWrite(TransactWriteItem last)
         {
             return Write([.. Enumerable
@@ -596,7 +578,6 @@ namespace GraphlessDB.Verification.Tests
             using var other = CreateClient();
             var id = await client.Db.BeginTransactionAsync(Token);
 
-            // The client stalls after reading the item and before saving the backup
             client.Events.OnBackupItemImagesAsync = (_, _) => other.Db.RollbackTransactionAsync(id, Token);
             client.Events.OnReleaseLockFromOtherTransactionAsync = (_, _, _) => crashes ? throw new InvalidOperationException("Crash") : Task.CompletedTask;
             if (crashes)
@@ -613,9 +594,6 @@ namespace GraphlessDB.Verification.Tests
             Assert.AreEqual("old", await ReadVAsync("a"));
         }
 
-        /// <summary>
-        /// As DynamoDB does, there is a reason for each item in the order they were given, and the item as the caller knows it if asked for.
-        /// </summary>
         [TestMethod]
         [DataRow("quick", "a", true)]
         [DataRow("quick", "a", false)]
@@ -641,7 +619,6 @@ namespace GraphlessDB.Verification.Tests
                 new() { Update = new() { TableName = Items, Key = Key(id), UpdateExpression = "SET v = :x", ConditionExpression = Condition, ExpressionAttributeValues = x, ReturnValuesOnConditionCheckFailure = returns } },
             })
             {
-                // What is done to the first item is left until later, so it is not in the request that fails
                 var request = Write(new TransactWriteItem { Delete = new() { TableName = Items, Key = Key("b") } }, item);
                 if (way == "large")
                 {
@@ -703,7 +680,6 @@ namespace GraphlessDB.Verification.Tests
             }
         }
 
-        /// <summary>The value belongs to another transaction, which may never commit.</summary>
         [TestMethod]
         [DataRow("one", "")]
         [DataRow("one", "v")]
@@ -733,7 +709,6 @@ namespace GraphlessDB.Verification.Tests
             Assert.AreEqual("old", await ReadVAsync("a"));
         }
 
-        /// <summary>The lock is left by a transaction whose record is gone. The caller gave no condition, so none can have failed.</summary>
         [TestMethod]
         [DataRow("one")]
         [DataRow("many")]

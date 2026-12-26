@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
@@ -86,7 +78,6 @@ namespace GraphlessDB.Query.Services
 
         private OrderArguments? TryGetDataLayerNodeOrder(string type, NodeFilter filter, NodeOrder order)
         {
-            // Use the order first
             if (order.Item != null)
             {
                 if (!queryablePropertyService.IsQueryableProperty(type, order.Item.Name))
@@ -97,7 +88,6 @@ namespace GraphlessDB.Query.Services
                 return new OrderArguments(order.Item.Name, order.Item.Value);
             }
 
-            // If there is no order then use a filter if available
             var queryableFilterItem = filter
                 .ValueFilterItems
                 .FirstOrDefault(v => IsFilterPushdownSupported(type, v));
@@ -109,7 +99,6 @@ namespace GraphlessDB.Query.Services
 
         private NodeFilterArguments? TryGetDataLayerNodeFilter(OrderArguments order, NodeFilter filter)
         {
-            // Return a matching filter if there is one and if the operator and value are supported at the database level
             var matchingValueFilter = filter
                 .ValueFilterItems
                 .FirstOrDefault(v => v.Name == order.PropertyName && TryGetPropertyOperator(v.Value) != null);
@@ -273,7 +262,6 @@ namespace GraphlessDB.Query.Services
         {
             if (!filter.ValueFilterItems.IsEmpty)
             {
-                // The filter does not say which of the node's edges it means
                 throw new NotSupportedException("Filtering nodes by the properties of their edges is not supported");
             }
 
@@ -287,7 +275,6 @@ namespace GraphlessDB.Query.Services
                 node, filter.NodeInTypeName, filter.EdgeTypeName, graphDataQueryService.GetInToEdgeConnectionAsync, e => e.OutId, filter.NodeOutFilter, consistentRead, cancellationToken).ConfigureAwait(false);
         }
 
-        // Is there a node at the other end of the edges, and do all of them match?
         private async Task<bool> AreAllMatchesAsync(
             INode node,
             string nodeTypeName,
@@ -307,7 +294,6 @@ namespace GraphlessDB.Query.Services
                 var edges = (await getEdgesAsync(
                     new ToEdgeQueryRequest(nodeTypeName, edgeTypeName, nodes, null, null, page, consistentRead), cancellationToken).ConfigureAwait(false)).Connection;
 
-                // A node may be missing, as when following the edges
                 var others = (await graphDataQueryService.TryGetNodesAsync(
                         new TryGetNodesRequest([.. edges.Edges.Select(e => getOtherId(e.Node))], consistentRead), cancellationToken).ConfigureAwait(false))
                     .Nodes
@@ -332,18 +318,9 @@ namespace GraphlessDB.Query.Services
 
         private string GetNodeByIdCursor(INode node)
         {
-            // TODO Check partition logic here
             var cursor = Cursor.Create(CursorNode.Empty with { HasType = new HasTypeCursor(node.Id, "0", []) });
             return cursorSerializer.Serialize(cursor);
         }
-
-        // private static Connection<RelayEdge<INode>, INode> AsConnection(INode node)
-        // {
-        //     var cursor = CursorSerializer.Serialize(new Cursor(ImmutableList.Create(new CursorItem(new HasTypeCursor(node.Id), null, null, null, null, null))));
-        //     return new Connection<RelayEdge<INode>, INode>(
-        //         ImmutableList.Create(new RelayEdge<INode>(cursor, node)),
-        //         new PageInfo(false, false, cursor, cursor));
-        // }
 
         public static NodeFilter AsEntityFilter(INodeFilter? source)
         {
@@ -391,14 +368,6 @@ namespace GraphlessDB.Query.Services
                 .WhereNotNull()
                 .ToImmutableList();
 
-            // if (source is IEdgeFilter edgeFilter)
-            // {
-            //     return new EntityFilter(
-            //         valueFilterItems.AddRange(otherValueFilterItems),
-            //         edgeFilter.GetNodeInFilter(),
-            //         edgeFilter.GetNodeOutFilter());
-            // }
-
             return new NodeFilter(
                 valueFilterItems.AddRange(otherValueFilterItems),
                 edgeFilterItems);
@@ -410,11 +379,6 @@ namespace GraphlessDB.Query.Services
             {
                 return NodeOrder.Empty;
             }
-
-            // if (source is EntityOrder entityOrder)
-            // {
-            //     return entityOrder;
-            // }
 
             var orderItems = source
                 .GetType()

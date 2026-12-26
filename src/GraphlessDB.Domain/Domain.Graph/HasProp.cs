@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using GraphlessDB.Storage;
 using TextDecisions = GraphlessDB.Verified.TextDecision.__default;
 
@@ -16,7 +8,6 @@ namespace GraphlessDB.Domain.Graph
     {
         public const string Name = "prop";
 
-        // NOTE Subject is required for sorting when query results have the same propertyValue
         public HasProp(string graphName, string typeName, string propertyName, string propertyValue, string subject)
         {
             if (string.IsNullOrWhiteSpace(graphName) || graphName.Contains('#', StringComparison.Ordinal))
@@ -70,7 +61,6 @@ namespace GraphlessDB.Domain.Graph
                 throw new GraphlessDBOperationException("Invalid format");
             }
 
-            // The value is the only part that can contain a #
             return new HasProp(parts[0], parts[2], parts[3], string.Join('#', parts[4..^1]), parts[^1]);
         }
 
@@ -89,7 +79,6 @@ namespace GraphlessDB.Domain.Graph
             return $"{graphName}#{Name}#{typeName}#{propertyName}#";
         }
 
-        // Finds the values that begin with this one
         public static string PropertiesByTypePropertyNameAndValue(string graphName, string typeName, string propertyName, string propertyValue)
         {
             return $"{graphName}#{Name}#{typeName}#{propertyName}#{propertyValue}";

@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -104,8 +96,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 }
             };
 
-            // Whoever finishes a transaction deletes its images, and nothing looks for them after that. So none can be
-            // added once its outcome is decided.
             var request = new TransactWriteItemsRequest
             {
                 TransactItems =
@@ -124,9 +114,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 }
                 catch (TransactionCanceledException ex) when (ex.CancellationReasons?.Any(r => r.Code == ConditionalCheckFailed) == true)
                 {
-                    // Either the transaction is no longer active, which the caller checks next, or another process has
-                    // already saved the images for this request, perhaps before stopping part way through. They were
-                    // saved before any of its writes were applied, and the items have been locked since, so keep them.
                     return;
                 }
                 catch (TransactionCanceledException ex) when (

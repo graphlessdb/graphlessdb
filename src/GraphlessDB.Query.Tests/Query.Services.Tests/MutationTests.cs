@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Net.Http;
@@ -21,10 +13,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Query.Services.Tests
 {
-    /// <summary>
-    /// When a mutation is tried again, and how long it waits first, with a clock that only goes on when it waits.
-    /// src/Verification/tla/Retries.tla specifies the same.
-    /// </summary>
     [TestClass]
     public sealed class MutationTests
     {
@@ -43,7 +31,6 @@ namespace GraphlessDB.Query.Services.Tests
                 return _now.Ticks;
             }
 
-            // It is cancelled when the wait has just ended
             public CancellationTokenSource? CancelledAfterWait { get; set; }
 
             public void Add(TimeSpan time)
@@ -58,7 +45,6 @@ namespace GraphlessDB.Query.Services.Tests
                 OnWait();
                 if (CancelledAfterWait is { } source)
                 {
-                    // What was registered last runs first, so the wait has ended when it hears of it
                     return new Timer(_ =>
                     {
                         source.Token.Register(() => callback(state));
@@ -138,7 +124,6 @@ namespace GraphlessDB.Query.Services.Tests
             {
                 return service.MutateAsync(() =>
             {
-                // The wait of 0.2 seconds ends at exactly a minute, or just after it
                 clock.Add(TimeSpan.FromSeconds(59.8) + (isLate ? TimeSpan.FromTicks(1) : TimeSpan.Zero));
                 return count++ == 0 ? throw new GraphlessDBConcurrencyException() : Task.CompletedTask;
             }, CancellationToken.None);
@@ -198,7 +183,6 @@ namespace GraphlessDB.Query.Services.Tests
             var started = Stopwatch.GetTimestamp();
             await WithServiceAsync(null, service => service.MutateAsync(
                 () => count++ == 0 ? throw new GraphlessDBConcurrencyException() : Task.CompletedTask, CancellationToken.None));
-            // The timer may be a little early
             Assert.IsTrue(Stopwatch.GetElapsedTime(started) >= TimeSpan.FromMilliseconds(150));
         }
     }

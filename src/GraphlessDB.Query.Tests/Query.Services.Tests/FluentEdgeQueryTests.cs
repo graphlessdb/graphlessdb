@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Threading;
@@ -62,7 +54,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task GetAsyncWithUseConsistentReadReturnsEdge()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
@@ -70,7 +61,6 @@ namespace GraphlessDB.Query.Services.Tests
             var user2 = User.New("user2");
             var edge = UserLikesUserEdge.New(user1, user2);
 
-            // Add
             await services
                 .CreateScope()
                 .GraphDB()
@@ -78,7 +68,6 @@ namespace GraphlessDB.Query.Services.Tests
                 .Put(ImmutableList.Create<IEntity>(user1, user2, edge))
                 .ExecuteAsync(cancellationToken);
 
-            // Get
             var result = await services
                 .CreateScope()
                 .GraphDB()
@@ -94,7 +83,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task GetAsyncWithoutUseConsistentReadReturnsEdge()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
@@ -102,7 +90,6 @@ namespace GraphlessDB.Query.Services.Tests
             var user2 = User.New("user2");
             var edge = UserLikesUserEdge.New(user1, user2);
 
-            // Add
             await services
                 .CreateScope()
                 .GraphDB()
@@ -110,7 +97,6 @@ namespace GraphlessDB.Query.Services.Tests
                 .Put(ImmutableList.Create<IEntity>(user1, user2, edge))
                 .ExecuteAsync(cancellationToken);
 
-            // Get
             var result = await services
                 .CreateScope()
                 .GraphDB()
@@ -126,7 +112,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task GetAsyncWithConnectionSizesReturnsEdge()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
@@ -134,7 +119,6 @@ namespace GraphlessDB.Query.Services.Tests
             var user2 = User.New("user2");
             var edge = UserLikesUserEdge.New(user1, user2);
 
-            // Add
             await services
                 .CreateScope()
                 .GraphDB()
@@ -142,7 +126,6 @@ namespace GraphlessDB.Query.Services.Tests
                 .Put(ImmutableList.Create<IEntity>(user1, user2, edge))
                 .ExecuteAsync(cancellationToken);
 
-            // Get
             var result = await services
                 .CreateScope()
                 .GraphDB()
@@ -158,7 +141,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task GetAsyncWithConfigureReturnsEdge()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
@@ -166,7 +148,6 @@ namespace GraphlessDB.Query.Services.Tests
             var user2 = User.New("user2");
             var edge = UserLikesUserEdge.New(user1, user2);
 
-            // Add
             await services
                 .CreateScope()
                 .GraphDB()
@@ -174,7 +155,6 @@ namespace GraphlessDB.Query.Services.Tests
                 .Put(ImmutableList.Create<IEntity>(user1, user2, edge))
                 .ExecuteAsync(cancellationToken);
 
-            // Get
             var result = await services
                 .CreateScope()
                 .GraphDB()
@@ -190,7 +170,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task InFromEdgeReturnsFluentNodeQuery()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
@@ -198,7 +177,6 @@ namespace GraphlessDB.Query.Services.Tests
             var user2 = User.New("user2");
             var edge = UserLikesUserEdge.New(user1, user2);
 
-            // Add
             await services
                 .CreateScope()
                 .GraphDB()
@@ -206,7 +184,6 @@ namespace GraphlessDB.Query.Services.Tests
                 .Put(ImmutableList.Create<IEntity>(user1, user2, edge))
                 .ExecuteAsync(cancellationToken);
 
-            // Get node from edge
             var result = await services
                 .CreateScope()
                 .GraphDB()
@@ -222,7 +199,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task InFromEdgeWithTagReturnsFluentNodeQuery()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
@@ -230,7 +206,6 @@ namespace GraphlessDB.Query.Services.Tests
             var user2 = User.New("user2");
             var edge = UserLikesUserEdge.New(user1, user2);
 
-            // Add
             await services
                 .CreateScope()
                 .GraphDB()
@@ -238,7 +213,6 @@ namespace GraphlessDB.Query.Services.Tests
                 .Put(ImmutableList.Create<IEntity>(user1, user2, edge))
                 .ExecuteAsync(cancellationToken);
 
-            // Get node from edge with tag
             var result = await services
                 .CreateScope()
                 .GraphDB()
@@ -254,7 +228,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task OutFromEdgeReturnsFluentNodeQuery()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
@@ -262,7 +235,6 @@ namespace GraphlessDB.Query.Services.Tests
             var user2 = User.New("user2");
             var edge = UserLikesUserEdge.New(user1, user2);
 
-            // Add
             await services
                 .CreateScope()
                 .GraphDB()
@@ -270,7 +242,6 @@ namespace GraphlessDB.Query.Services.Tests
                 .Put(ImmutableList.Create<IEntity>(user1, user2, edge))
                 .ExecuteAsync(cancellationToken);
 
-            // Get node from edge
             var result = await services
                 .CreateScope()
                 .GraphDB()
@@ -286,7 +257,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task OutFromEdgeWithTagReturnsFluentNodeQuery()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
@@ -294,7 +264,6 @@ namespace GraphlessDB.Query.Services.Tests
             var user2 = User.New("user2");
             var edge = UserLikesUserEdge.New(user1, user2);
 
-            // Add
             await services
                 .CreateScope()
                 .GraphDB()
@@ -302,7 +271,6 @@ namespace GraphlessDB.Query.Services.Tests
                 .Put(ImmutableList.Create<IEntity>(user1, user2, edge))
                 .ExecuteAsync(cancellationToken);
 
-            // Get node from edge with tag
             var result = await services
                 .CreateScope()
                 .GraphDB()

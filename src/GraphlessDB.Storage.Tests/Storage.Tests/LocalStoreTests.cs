@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.IO;
@@ -24,9 +16,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Storage.Tests
 {
-    /// <summary>
-    /// What the in-memory and the file store do alike: the text of requests, and the events of writes.
-    /// </summary>
     [TestClass]
     public sealed class LocalStoreTests
     {
@@ -87,7 +76,6 @@ namespace GraphlessDB.Storage.Tests
             await store.WriteRDFTriplesAsync(Write(Add(Item(Bad, type + Bad, Bad, Bad))), default);
             var expected = Item(Good, type + Good, Good, Good);
 
-            // As it is given to those who handle its event, and as it is read
             Assert.AreEqual(expected, (isFile ? file.DequeueRDFTripleEvents() : memory.DequeueRDFTripleEvents()).Single());
             Assert.AreEqual(expected, (await store.GetRDFTriplesAsync(new GetRDFTriplesRequest(Table, [new RDFTripleKey(Bad, type + Bad)], false), default)).Items.Single());
             Assert.AreEqual(expected, (await store.QueryRDFTriplesAsync(new QueryRDFTriplesRequest(Table, Bad, type + Bad, null, true, 9, false, false), default)).Items.Single());
@@ -244,7 +232,6 @@ namespace GraphlessDB.Storage.Tests
             await process(source.Token);
             Assert.AreEqual(1, handled);
 
-            // The version before it is read consistently, and has no version of its edges
             var request = requests.Single();
             Assert.AreEqual((Table, true, new RDFTripleKey("a", new HasBlob("g", "User", 4).ToString())), (request.TableName, request.ConsistentRead, request.Keys.Single()));
             Assert.AreEqual(2, made.Count);

@@ -1,13 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -23,10 +14,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Domain.Graph.Services.Tests
 {
-    /// <summary>
-    /// Exactly which requests each call makes to the store, and what it does with unusual responses and arguments.
-    /// src/Verification/tla/GraphCalls.tla specifies the order of the requests.
-    /// </summary>
     [TestClass]
     public sealed class EveryRequestTests : IDisposable
     {
@@ -91,7 +78,6 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
                 "index 0 app# forward 1000 uncached",
                 "write 2 separately");
 
-            // A page can be empty, and then there is nothing to delete
             await AssertRequestsAsync(() => Graph.ClearAsync(Token),
                 "index 0 app# forward 1000 uncached");
 
@@ -132,7 +118,6 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
                     $"{get} app#in#User#UserLikesUserEdge#<a>#<b>");
             }
 
-            // Not consistent unless it says so
             await AssertRequestsAsync(() => Graph.GetVersionedNodeAsync(new(a.Id, 0), Token),
                 "get <a> app#blob#User#0");
             await AssertRequestsAsync(() => Graph.TryGetVersionedNodeAsync(new(a.Id, 0), Token),
@@ -140,7 +125,6 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
             await AssertRequestsAsync(() => Graph.TryGetEdgeAsync(edge.ToEdgeKey(), Token),
                 "get app#in#User#UserLikesUserEdge#<a>#<b>");
 
-            // Nothing is read for nothing
             await AssertRequestsAsync(() => Graph.TryGetNodesAsync(new([], true), Token));
             await AssertRequestsAsync(() => Graph.TryGetVersionedNodesAsync(new([], true), Token));
             await AssertRequestsAsync(() => Graph.TryGetEdgesAsync(new([], true), Token));
@@ -185,7 +169,6 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
                 "index 0 app#prop#User#Username# backward 1 consistent",
                 "get app#type#User#<b>");
 
-            // The index has a row that is no longer there, and one that is there, for the same node
             var row = _store.LastRows[0];
             _store.IndexRows = [row, row with { Predicate = row.Predicate.Replace("#b#", "#c#", StringComparison.Ordinal) }, row with { Predicate = row.Predicate.Replace("#b#", "#d#", StringComparison.Ordinal) }];
             await AssertRequestsAsync(async () =>
@@ -210,7 +193,6 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
             stored = stored with { Predicate = stored.Predicate.Replace("#a#", "#b#", StringComparison.Ordinal) };
             await _store.WriteRDFTriplesAsync(new WriteRDFTriplesRequest("token", false, [WriteRDFTriple.Create(new AddRDFTriple("T", stored))]), Token);
 
-            // The second is for a node that is not there, and needs no more to be read
             var (missing, c) = (GlobalId.Get<User>("c"), stored with { Subject = GlobalId.Get<User>("c") });
             _store.IndexRows = [stored, c with { Predicate = c.Predicate.Replace(a.Id, missing, StringComparison.Ordinal) }];
             await AssertRequestsAsync(
@@ -248,7 +230,6 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
             _store.PageLimit = 1;
             var page = ConnectionArguments.GetFirst(3);
 
-            // One request, and what is wanted is all on it, so the next page starts there
             await AssertRequestsAsync(async () =>
             {
                 var response = await Graph.GetConnectionByTypePropertyNameAndValueAsync(new(nameof(User), Username, PropertyOperator.StartsWith, "a", false, page, true), Token);
@@ -264,7 +245,6 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
                 "index 0 app#prop#User#Username#a# forward 3 consistent",
                 "get consistent app#type#User#<a>");
 
-            // A page can be empty and not be the last. There is then nowhere to read on from.
             _store.IndexRows = [];
             _store.HasNextPage = true;
             var empty = await Graph.GetConnectionByTypePropertyNameAndValueAsync(new(nameof(User), Username, PropertyOperator.Equals, "a", false, page, true), Token);
@@ -417,13 +397,11 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
             var removed = edges.Select(e => (IEntity)(e with { DeletedAt = e.CreatedAt.AddSeconds(1) })).ToImmutableList();
             var ends = users.Skip(1).Select(u => u.Id).ToImmutableList();
 
-            // An edge that is not deleted, or is added
             await AssertRefusedAsync("A node cannot be deleted while it has edges, unless they are deleted in the same request", [stored.Delete(), .. removed.Skip(1)], [], ends);
             await AssertRefusedAsync(
                 "A node cannot be deleted while it has edges, unless they are deleted in the same request",
                 [stored.Delete(), .. removed.Skip(1), edges[0] with { UpdatedAt = edges[0].CreatedAt.AddSeconds(1) }], [], ends);
 
-            // The number of its edges matters only if the caller gives it
             var stale = stored with { Version = stored.Version with { AllEdgesVersion = 0 } };
             await AssertRequestsAsync(() => Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(() => PutAsync([stale.Delete()], [stale], [], false)),
                 "get consistent app#type#User#<u0>");
@@ -468,7 +446,6 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
             _store.PageLimit = 2;
             foreach (var edge in edges.Reverse())
             {
-                // The first two pages of each. All of those for the other node have then been read, and give the rest of the busy one's.
                 var name = $"<{edge.LikesUsername}>";
                 var rest = name == "<u1>" ? ["LikesUsername#u1"] : new[] { "LikedByUsername#u0", $"LikesUsername#{name.Trim('<', '>')}" };
                 await AssertRequestsAsync(
@@ -582,9 +559,6 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
             }
         }
 
-        /// <summary>
-        /// Writes down each request, with the names of users for their ids. Can also give few rows at a time, or other rows.
-        /// </summary>
         private sealed class LoggingStore : IRDFTripleStore
         {
             public IRDFTripleStore Inner { get; set; } = null!;
@@ -599,7 +573,6 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
 
             public bool HasNextPage { get; set; }
 
-            // Queries for what begins with this find nothing, but say that there is more
             public string? EmptyPrefix { get; set; }
 
             public ImmutableList<RDFTriple> LastRows { get; private set; } = [];

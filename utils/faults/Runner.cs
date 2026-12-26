@@ -13,10 +13,8 @@ using System.Threading.Tasks;
 
 namespace GraphlessDB.Faults;
 
-/// <summary>What one test reaches, and how long it takes.</summary>
 internal sealed record Reached(string Test, double Milliseconds, int[] Faults);
 
-/// <summary>Runs MSTest's tests in this process. It is started with the dependencies of the tests, so does not refer to MSTest.</summary>
 internal static class Runner
 {
     private sealed record Test(string Name, Type Type, MethodInfo Method, object?[]? Data);
@@ -24,7 +22,6 @@ internal static class Runner
     private static List<FieldInfo> _current = [];
     private static List<FieldInfo> _reached = [];
 
-    // names: the start of the full names of the tests, or parts of them if they begin with ~, or all but those if they begin with !
     public static int Reach(string dll, string output, string names)
     {
         var results = new List<Reached>();
@@ -45,7 +42,6 @@ internal static class Runner
                 continue;
             }
 
-            // Only once for each number, although each project has its own switch
             results.Add(new Reached(test.Name, watch.Elapsed.TotalMilliseconds, [.. _reached
                 .SelectMany(f => ((int[])f.GetValue(null)!).Select((n, i) => n != 0 ? i : -1)).Where(i => i >= 0).Distinct()]));
         }
@@ -56,7 +52,6 @@ internal static class Runner
         return 0;
     }
 
-    // Writes a line for each fault: its number, and the test that noticed or nothing. Stops early, for a new process to go on, if anything could be left over.
     public static int Run(string dll, string reach, string output, int[] faults)
     {
         var tests = Load(dll, []).ToDictionary(t => t.Name);
@@ -135,7 +130,6 @@ internal static class Runner
             return (IEnumerable<object?[]>)source.GetType().GetMethod("GetData")!.Invoke(source, [method])!;
         }
 
-        // This attribute only works in MSTest's own runner, so find the member it names
         var arguments = method.CustomAttributes.Single(a => a.AttributeType.Name == "DynamicDataAttribute").ConstructorArguments;
         var type = arguments.Select(a => a.Value).OfType<Type>().FirstOrDefault() ?? method.DeclaringType!;
         const BindingFlags Any = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -155,7 +149,6 @@ internal static class Runner
 
     private static Type? _contextType;
 
-    // MSTest's class is abstract, so this makes one that does nothing but hold a source of cancellation
     private static object MakeContext(Type type)
     {
         lock (Initialized)
@@ -189,7 +182,6 @@ internal static class Runner
 
     private static readonly HashSet<Type> Initialized = [];
 
-    // Its error, or null if it passed. One that has not finished in time is left running.
     private static Exception? RunTest(Test test, int milliseconds)
     {
         var task = Task.Factory.StartNew(() => RunAsync(test), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap();

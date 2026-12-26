@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
@@ -23,10 +15,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// Records what the graph asks its store for, for TLC to check that GraphCalls.tla allows it.
-    /// utils/run-traces.sh runs this and then TLC. Otherwise the recordings are only checked for what they cover.
-    /// </summary>
     [TestClass]
     public sealed class GraphCallTraceTests
     {
@@ -44,7 +32,6 @@ namespace GraphlessDB.Verification.Tests
             var recordings = Enumerable.Range(StoreCallTraceTests.FirstSeed, RunCount).Select(seed => new Recording(seed)).ToList();
             await Task.WhenAll(recordings.Select(r => r.RunAsync()));
 
-            // Rows and contents have the same numbers in every run
             var names = new Names(recordings);
             var runs = recordings.ConvertAll(r => r.Lines.ConvertAll(line => line(names)));
             await StoreCallTraceTests.WriteAsync("TraceGraph", "TraceGraphCalls", runs, """
@@ -56,9 +43,6 @@ namespace GraphlessDB.Verification.Tests
                 runs, "Other", "BeginPut", "BeginPage", "BeginGet", "BeginClear", "Read", "Query", "Write", "Wrote", "Failed", "Page", "Got", "NotFound", "Cleared");
         }
 
-        /// <summary>
-        /// Numbers for rows, in the order of their predicates, and for what they contain.
-        /// </summary>
         private sealed class Names
         {
             private readonly ImmutableDictionary<RDFTripleKey, int> _keys;
@@ -84,7 +68,6 @@ namespace GraphlessDB.Verification.Tests
                 RecordedRows == TLCEval(<<{string.Join(", ", _contents.OrderBy(c => c.Value).Select(c => ToSet(_rowsOf.GetValueOrDefault(c.Key, []))))}>>)
                 """;
 
-            // What comes after the prefix of a query for edges is the same in both directions
             private static string GetRankText(string predicate)
             {
                 var parts = predicate.Split('#');
@@ -128,7 +111,6 @@ namespace GraphlessDB.Verification.Tests
                 return content == null ? 0 : _contents[content];
             }
 
-            // The content, and the two numbers of the version
             public string ToRow(Contents? row)
             {
                 return row == null ? "<<0,0,0>>" : $"<<{ToContent(row.Text)},{row.Version?.NodeVersion ?? -1},{row.Version?.AllEdgesVersion ?? -1}>>";
@@ -152,9 +134,6 @@ namespace GraphlessDB.Verification.Tests
 
         private sealed record Contents(string Text, VersionDetail? Version);
 
-        /// <summary>
-        /// Three callers at once, which run freely, of a graph with a few users who like each other.
-        /// </summary>
         private sealed class Recording
         {
             private static readonly DateTime s_start = new(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -170,7 +149,6 @@ namespace GraphlessDB.Verification.Tests
             private readonly IGraphPartitionService _partitions;
             private readonly IGraphCursorSerializationService _cursors;
 
-            // What each row has been. The last is what it is.
             private readonly Dictionary<RDFTripleKey, List<RDFTriple?>> _rows = [];
             private readonly HashSet<string> _usedIds = [];
             private int _time;
@@ -206,7 +184,6 @@ namespace GraphlessDB.Verification.Tests
 
             public HashSet<string> Prefixes { get; } = [];
 
-            // The rows that a user with each content has for its properties
             public Dictionary<string, ImmutableList<RDFTripleKey>> RowsOf { get; } = [];
 
             public async Task RunAsync()
@@ -217,7 +194,6 @@ namespace GraphlessDB.Verification.Tests
                     _by.Value = by;
                     if (by == 1)
                     {
-                        // The others start with some of the users there
                         await PutAsync(true);
                         started.SetResult();
                     }
@@ -246,7 +222,6 @@ namespace GraphlessDB.Verification.Tests
                 Add("Cleared");
             }
 
-            // Nodes or edges by their keys, some of which are there and some not
             private async Task GetAsync()
             {
                 var (kind, consistent, must) = (Next(3), Next(2) == 0, Next(2) == 0);
@@ -313,7 +288,6 @@ namespace GraphlessDB.Verification.Tests
                 }, first);
             }
 
-            // The edges of some users, in either direction or both
             private async Task PageOfEdgesAsync()
             {
                 var (consistent, descending, first, limit) = (Next(2) == 0, Next(2) == 0, Next(2) == 0, 1 + Next(4));
@@ -374,7 +348,6 @@ namespace GraphlessDB.Verification.Tests
                     first);
             }
 
-            // Some pages, each after the last
             private async Task PagesAsync(
                 string mode,
                 Func<RDFTripleKey?, ImmutableList<ImmutableList<Query>>> getGroups,
@@ -396,7 +369,6 @@ namespace GraphlessDB.Verification.Tests
                             Prefixes.Add(query.Prefix + query.Filter.KeyPrefix);
                         }
 
-                        // Where the query starts, which might not have a row
                         if (start != null)
                         {
                             Know([new RDFTripleKey(query.Subject ?? start.Subject, query.Prefix + GetRest(start.Predicate, query.Prefix))]);
@@ -425,13 +397,11 @@ namespace GraphlessDB.Verification.Tests
                     + $"filtered |-> {ToText(query.Filter.IsMatch != null)}, fits |-> {(query.Filter.IsMatch == null ? "{}" : names.ToFits(query.Filter.IsMatch))}]";
             }
 
-            // What follows as many parts as the prefix has
             private static string GetRest(string predicate, string prefix)
             {
                 return string.Join('#', predicate.Split('#')[(prefix.Split('#').Length - 1)..]);
             }
 
-            // Only the first 100 characters of a value are in a key
             private (PropertyOperator Operator, string Value, Filter Filter) PickFilter(bool isEquals)
             {
                 var value = PickName();
@@ -463,7 +433,6 @@ namespace GraphlessDB.Verification.Tests
                         }
                     }
 
-                    // Mostly between users who are there or are put
                     var ids = _rows.Where(r => HasType.IsPredicate(r.Key.Predicate) && r.Value[^1] != null).Select(r => r.Key.Subject)
                         .Concat(nodes.Keys).Except(nodes.Values.Where(n => n.DeletedAt != DateTime.MinValue).Select(n => n.Id)).Distinct().ToImmutableList();
                     foreach (var _ in Enumerable.Range(0, nodes.Count == 0 ? 1 : Next(3)))
@@ -480,7 +449,6 @@ namespace GraphlessDB.Verification.Tests
                         };
                     }
 
-                    // Often with all the edges of what is deleted
                     foreach (var id in nodes.Values.Where(n => n.DeletedAt != DateTime.MinValue && Next(4) > 0).Select(n => n.Id))
                     {
                         foreach (var row in _rows.Where(r => r.Key.Subject == id && r.Value[^1] != null).Select(r => r.Key.Predicate).ToList())
@@ -503,7 +471,6 @@ namespace GraphlessDB.Verification.Tests
                     }
                 }
 
-                // Mostly without checks for the nodes that have none, as otherwise most are refused
                 var withoutChecks = Next(3) == 0;
                 var unprotected = edges.Keys.SelectMany(e => new[] { e.InId, e.OutId }).Distinct().Where(id => !nodes.ContainsKey(id) && Next(20) > 0)
                     .Concat(nodes.Keys.Where(_ => Next(5) == 0)).ToImmutableList();
@@ -556,7 +523,6 @@ namespace GraphlessDB.Verification.Tests
                 var (inPrefix, outPrefix) = ($"{Graph}#{HasInEdgeProp.Name}#{nameof(User)}#{key.TypeName}#", $"{Graph}#{HasOutEdgeProp.Name}#{nameof(User)}#{key.TypeName}#");
                 return n =>
                 {
-                    // Every row for a property of the edge in one direction has one in the other
                     var tails = Keys.Where(k => (OfSubject(edge.InId, inPrefix)(k) || OfSubject(edge.OutId, outPrefix)(k))
                         && k.Predicate.EndsWith($"#{edge.InId}#{edge.OutId}", StringComparison.Ordinal)).Select(k => GetRest(k.Predicate, inPrefix)).Distinct();
                     var pairs = tails.Select(t => (n.ToNumber(new RDFTripleKey(edge.InId, inPrefix + t)), n.ToNumber(new RDFTripleKey(edge.OutId, outPrefix + t))));
@@ -628,7 +594,6 @@ namespace GraphlessDB.Verification.Tests
                 return Next(6) switch { 0 => "a", 1 => "ab", 2 => "b", 3 => s_longName, 4 => $"{s_longName}1", _ => $"{s_longName}2" };
             }
 
-            // Mostly as it is, but sometimes as it was
             private User? PickUser(string id)
             {
                 lock (_locker)
@@ -650,7 +615,6 @@ namespace GraphlessDB.Verification.Tests
                     {
                         Keys.Add(key);
 
-                        // Every row has a node
                         Keys.Add(ToNodeKey(key.Subject));
                     }
                 }
@@ -663,7 +627,6 @@ namespace GraphlessDB.Verification.Tests
                 return list;
             }
 
-            // Of a node, without its version, which the store changes separately
             private Contents ToContents(IEntity entity)
             {
                 if (entity is not INode node)
@@ -689,7 +652,6 @@ namespace GraphlessDB.Verification.Tests
                     return ToContents(_factory.GetNode(row with { VersionDetail = version })) with { Version = row.VersionDetail };
                 }
 
-                // The value of a property begins with =, so that those which fit a filter can be found
                 var isProperty = HasProp.IsPredicate(row.Predicate) || HasInEdgeProp.IsPredicate(row.Predicate) || HasOutEdgeProp.IsPredicate(row.Predicate);
                 return Know(new Contents(isProperty ? $"={row.Object}" : row.Object, row.VersionDetail));
             }
@@ -703,8 +665,6 @@ namespace GraphlessDB.Verification.Tests
 
                 return contents;
             }
-
-            // ---------------------------------------------------------------------------------------------- The store
 
             private void Set(RDFTripleKey key, RDFTriple? row)
             {
@@ -722,7 +682,6 @@ namespace GraphlessDB.Verification.Tests
                 return !_rows.TryGetValue(key, out var rows) ? null : lags && _random.Next(4) == 0 ? rows[_random.Next(rows.Count)] : rows[^1];
             }
 
-            // Rows as an earlier version of the library wrote them: some for properties have other keys, and edges have no stamp
             private void MakeOld()
             {
                 if (_random.Next(12) > 0)
@@ -742,7 +701,6 @@ namespace GraphlessDB.Verification.Tests
                 {
                     var other = new RDFTripleKey(edge.Predicate.Split('#')[^1], edge.Predicate.Replace($"#{HasInEdge.Name}#", $"#{HasOutEdge.Name}#", StringComparison.Ordinal));
 
-                    // It is not there while the graph is being cleared
                     if (Read(other, false) is { } otherRow)
                     {
                         Change(edge.AsKey(), edge with { VersionDetail = null });
@@ -779,7 +737,6 @@ namespace GraphlessDB.Verification.Tests
             {
                 lock (_locker)
                 {
-                    // Most runs have fewer than 300. One that gets this far never ends.
                     Assert.IsTrue(Lines.Count < 3000, "The calls do not finish");
                     MakeOld();
                     if (start != null)
@@ -796,7 +753,6 @@ namespace GraphlessDB.Verification.Tests
                         .Order(Comparer<RDFTriple>.Create((a, b) => forward ? Compare(a.AsKey(), b.AsKey()) : Compare(b.AsKey(), a.AsKey())))
                         .ToList();
 
-                    // Those who want every row have to read on
                     var count = Math.Min(rows.Count, limit == 1000 && _random.Next(2) == 0 ? _random.Next(1, 4) : limit);
                     var more = count < rows.Count;
                     var items = rows.Take(count).ToImmutableList();
@@ -893,9 +849,6 @@ namespace GraphlessDB.Verification.Tests
                 }
             }
 
-            /// <summary>
-            /// Does each request at one moment, which other requests can come before.
-            /// </summary>
             private sealed class Store(Recording recording) : IRDFTripleStore
             {
                 public Task<GetRDFTriplesResponse> GetRDFTriplesAsync(GetRDFTriplesRequest request, CancellationToken cancellationToken)
@@ -950,7 +903,6 @@ namespace GraphlessDB.Verification.Tests
             }
         }
 
-        // The beginning of the keys that are wanted, and which values are if the keys do not say
         private sealed record Filter(string KeyPrefix, Func<string, bool>? IsMatch);
 
         private sealed record Query(Func<RDFTripleKey, bool> IsWanted, string? Subject, string Prefix, Filter Filter);

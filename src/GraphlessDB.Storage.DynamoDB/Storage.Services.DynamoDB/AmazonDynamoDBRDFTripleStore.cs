@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
@@ -36,7 +28,6 @@ namespace GraphlessDB.Storage.Services.DynamoDB
            GetRDFTriplesRequest request, CancellationToken cancellationToken)
         {
             request = request.ToWellFormed();
-            // DynamoDB does not allow a key to be repeated
             var responses = await Task.WhenAll(request
                 .Keys
                 .Distinct()
@@ -169,9 +160,6 @@ namespace GraphlessDB.Storage.Services.DynamoDB
             return new QueryRDFTriplesResponse(items, hasNextPage, consumedCapacity);
         }
 
-        // Reads until the page is full, as DynamoDB returns fewer items if they are large, or if some of them are only
-        // locks on items that do not exist. It also says that there may be more items whenever the limit is reached, so
-        // this reads one more than was asked for to find out. StoreReads in StoreContract.dfy proves the result exact.
         private async Task<(ImmutableList<RDFTriple> Items, bool HasNextPage, RDFTripleStoreConsumedCapacity ConsumedCapacity)> GetPageAsync(
             int limit,
             Func<Dictionary<string, AttributeValue>?, int, Task<(List<Dictionary<string, AttributeValue>> Items, Dictionary<string, AttributeValue>? LastEvaluatedKey, ConsumedCapacity? ConsumedCapacity)>> readAsync)
@@ -192,7 +180,6 @@ namespace GraphlessDB.Storage.Services.DynamoDB
             return ([.. items.Take(limit)], items.Count > limit, consumedCapacity);
         }
 
-        // DynamoDB does not allow an empty prefix
         private static string GetKeyCondition(string keyName, string predicateBeginsWith)
         {
             var condition = $"#{keyName} = :{keyName}";
@@ -236,7 +223,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                     ? dataModelMapper.ToAttributeMap(request.ExclusiveStartKey)
                     : null,
                 ScanIndexForward = request.ScanIndexForward,
-                ConsistentRead = false, // NOT ALLOWED ON GLOBAL SECONDARY INDEXES
+                ConsistentRead = false,
                 ReturnConsumedCapacity = GetReturnConsumedCapacity()
             };
         }
@@ -462,7 +449,6 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                 };
             }
 
-            // One with no operation has already been refused
             var check = value.CheckRDFTripleVersion!;
             return new TransactWriteItem
             {

@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -23,9 +15,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Storage.Tests
 {
-    /// <summary>
-    /// The tests that src/Verification/LEDGER.csv names for the files that it says are Tested, which cover every case of each.
-    /// </summary>
     [TestClass]
     public sealed class EveryCaseTests
     {
@@ -80,7 +69,6 @@ namespace GraphlessDB.Storage.Tests
                 new QueryRDFTriplesByPartitionAndPredicateRequest("t", Replaced + "q", Replaced + "p", PartitionKey(Replaced), true, 3, false, true),
                 new QueryRDFTriplesByPartitionAndPredicateRequest("t", Half + "q", Half + "p", PartitionKey(Half), true, 3, false, true).ToWellFormed());
 
-            // Without a start
             var scan = new ScanRDFTriplesRequest("t", null, 3, true, false);
             var query = new QueryRDFTriplesRequest("t", "s", "p", null, true, 3, false, true);
             var byPartition = new QueryRDFTriplesByPartitionAndPredicateRequest("t", "q", "p", null, true, 3, false, true);
@@ -122,7 +110,6 @@ namespace GraphlessDB.Storage.Tests
         [TestMethod]
         public void EveryPartOfAPredicateIsFound()
         {
-            // The first two parts can be empty too
             Assert.AreEqual(("c", "d"), (Predicate.ParseTypeName("a##c#d"), Predicate.ParsePropName("a##c#d")));
             Assert.AreEqual(("c", "d"), (Predicate.ParseTypeName("##c#d"), Predicate.ParsePropName("##c#d")));
             foreach (var type in new[] { "Type", "T", "" })
@@ -154,7 +141,6 @@ namespace GraphlessDB.Storage.Tests
                 total.ResetConsumedCapacity();
                 Assert.AreEqual(new RDFTripleStoreConsumedCapacity(0, 0, 0), total.GetConsumedCapacity());
 
-                // At once
                 await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() =>
                 {
                     for (var i = 0; i < 10000; i++)
@@ -230,7 +216,6 @@ namespace GraphlessDB.Storage.Tests
                         Expect(writes[4], holds, () => WithEdges(6), version == null);
                         Expect(writes[5], holds, () => before);
 
-                        // Without a transaction, a delete has no condition, and nothing else is allowed
                         AssertItems(before == null ? items : [other], table.Write(Request(writes[2]) with { DisableTransaction = true }));
                         foreach (var write in writes.Where((_, i) => i != 2))
                         {
@@ -254,7 +239,6 @@ namespace GraphlessDB.Storage.Tests
                                 AssertItems(new[] { other, add, after() }.OfType<RDFTriple>(), table.Write(request));
                             }
 
-                            // The table is replaced, never changed
                             AssertItems(items, table);
                         }
                     }
@@ -267,7 +251,6 @@ namespace GraphlessDB.Storage.Tests
             Assert.ThrowsException<GraphlessDBResourceNotFoundException>(() => valid.Write(Request(EveryWrite("missing", written, s_anyVersion)[0])));
             Assert.ThrowsException<ArgumentException>(() => valid.Write(Request(EveryWrite("t", written with { Subject = " " }, s_anyVersion)[0])));
 
-            // The first conflict says why
             var full = InMemoryRDFTripleStoreTable.Create("t", [other]);
             var (add, remove) = (WriteRDFTriple.Create(new AddRDFTriple("t", other)), WriteRDFTriple.Create(new DeleteRDFTriple("t", written.AsKey(), s_anyVersion)));
             Assert.AreEqual("Item already exists", Assert.ThrowsException<GraphlessDBConcurrencyException>(() => full.Write(Request(add, remove))).Message);
@@ -275,7 +258,6 @@ namespace GraphlessDB.Storage.Tests
                 "Item does not exist, or does not have the version expected",
                 Assert.ThrowsException<GraphlessDBConcurrencyException>(() => full.Write(Request(remove, add))).Message);
 
-            // In every index
             static void AssertItems(IEnumerable<RDFTriple> expected, InMemoryRDFTripleStoreTable table)
             {
                 var sorted = expected.OrderBy(i => i.Predicate, StringComparer.Ordinal).ToList();
@@ -363,7 +345,6 @@ namespace GraphlessDB.Storage.Tests
             Assert.ThrowsException<OperationCanceledException>(
                 () => table.Scan(new ScanRDFTriplesRequest("t", null, 1, true, true), new CancellationToken(true)));
 
-            // Of another table
             Assert.ThrowsException<GraphlessDBResourceNotFoundException>(() => table.Get(new GetRDFTriplesRequest("other", [], true)));
             Assert.ThrowsException<GraphlessDBResourceNotFoundException>(
                 () => table.Scan(new ScanRDFTriplesRequest("other", null, 1, true, true), CancellationToken.None));
@@ -372,7 +353,6 @@ namespace GraphlessDB.Storage.Tests
             Assert.ThrowsException<GraphlessDBResourceNotFoundException>(
                 () => table.Query(new QueryRDFTriplesByPartitionAndPredicateRequest("other", "x", "", null, true, 1, true, true), CancellationToken.None));
 
-            // Text of which the order is that of the bytes, whatever the library does
             static string Bytes(string text)
             {
                 return string.Concat(Encoding.UTF8.GetBytes(text).Select(b => (char)(b + 1)));

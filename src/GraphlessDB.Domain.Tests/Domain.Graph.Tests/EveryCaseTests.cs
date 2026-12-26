@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -19,17 +11,11 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Domain.Graph.Tests
 {
-    /// <summary>
-    /// Every case of the files that src/Verification/LEDGER.csv says are tested. They make no requests, and the
-    /// decisions that they make are proved.
-    /// </summary>
     [TestClass]
     public sealed class EveryCaseTests
     {
         private static readonly DateTime s_day1 = new(2024, 1, 2, 3, 4, 5, DateTimeKind.Utc);
         private static readonly DateTime s_day2 = s_day1.AddTicks(1);
-
-        // --- Predicates ---
 
         private static readonly string[] s_bad = [null!, "", "  ", "a#b"];
 
@@ -61,7 +47,6 @@ namespace GraphlessDB.Domain.Graph.Tests
                 null, null, v => [v.GraphName, v.NodeOutTypeName, v.EdgeTypeName, v.NodeInId, v.NodeOutId, $"{v.CreatedAt.Ticks} {v.DeletedAt.Ticks}"], -1, $"{s_day1.Ticks} {s_day2.Ticks}");
         }
 
-        // value: which part is the value of a property, and can be anything
         private static void CheckPredicate<T>(
             string[] parts, Func<string[], T> create, string text, Func<string, bool>? isPredicate, Func<string, T>? parse, Func<T, string[]> read, int value, params string[] others)
             where T : IPredicate
@@ -90,7 +75,6 @@ namespace GraphlessDB.Domain.Graph.Tests
                 return;
             }
 
-            // Too few parts, too many, and the name of another kind
             CollectionAssert.AreEqual(parts, read(parse(text)));
             var all = text.Split('#');
             string[] wrong = [string.Join('#', all[..^1]), text.Replace($"#{all[1]}#", "#other#", StringComparison.Ordinal), "", "#"];
@@ -144,8 +128,6 @@ namespace GraphlessDB.Domain.Graph.Tests
             Assert.IsFalse(HasBlob.IsHasBlob("app", "app2#blob#User#1"));
         }
 
-        // --- Ids and keys ---
-
         [TestMethod]
         public void EveryIdIsWrittenAndReadBackOrRefused()
         {
@@ -170,7 +152,6 @@ namespace GraphlessDB.Domain.Graph.Tests
             {
                 for (var j = 0; j < keys.Count; j++)
                 {
-                    // Another with the same parts
                     var (a, b) = (keys[i], new EdgeKey(keys[j].TypeName, keys[j].InId, keys[j].OutId));
                     Assert.AreEqual(Math.Sign(i - j), Math.Sign(a.CompareTo(b)), $"{a} and {b}");
                     bool[] expected = [i < j, i > j, i <= j, i >= j, i == j, i != j];
@@ -218,7 +199,6 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void EveryMutationTokenFitsAndIsDifferent()
         {
-            // 0- and 34 characters is the most that fits
             foreach (var length in new[] { 0, 1, 33, 34, 35, 36, 80 })
             {
                 var text = new string('x', length);
@@ -251,9 +231,6 @@ namespace GraphlessDB.Domain.Graph.Tests
             Assert.AreEqual(node with { Version = new VersionDetail(5, 7), DeletedAt = deleted.DeletedAt }, deleted);
         }
 
-        // --- Partitions, numbers and values ---
-
-        // Worked out separately, as rows would not be found if a node's partition changed
         [TestMethod]
         [DataRow("", 757602046)]
         [DataRow("a", -842352707)]
@@ -307,7 +284,6 @@ namespace GraphlessDB.Domain.Graph.Tests
             Assert.AreEqual(string.Empty, service.GetPropertyAsString(null));
         }
 
-        // A type of the caller's own that is written differently in each language
         private sealed record Bracketed(double Value) : IFormattable
         {
             public string ToString(string? format, IFormatProvider? formatProvider)
@@ -316,7 +292,6 @@ namespace GraphlessDB.Domain.Graph.Tests
             }
         }
 
-        // The exact text, for each layout: digits only, zeros added, a point among them or before them, and one digit before it
         [TestMethod]
         public void EveryLayoutOfANumberIsWrittenAndReadBack()
         {
@@ -358,8 +333,6 @@ namespace GraphlessDB.Domain.Graph.Tests
             Assert.ThrowsException<NotSupportedException>(() => SortableNumber.Encode("1", (NumberKind)9));
         }
 
-        // --- Entities ---
-
         [TestMethod]
         public void EveryEntityIsWrittenAndReadBackByTheRightContext()
         {
@@ -377,7 +350,6 @@ namespace GraphlessDB.Domain.Graph.Tests
             Assert.ThrowsException<GraphlessDBOperationException>(() => service.DeserializeNode("null", typeof(User)));
             Assert.ThrowsException<GraphlessDBOperationException>(() => service.DeserializeEdge("null", typeof(UserLikesUserEdge)));
 
-            // Only for the type that it is for
             options.JsonContextOverrides[typeof(User)] = new GraphlessDBTestContext(new System.Text.Json.JsonSerializerOptions());
             StringAssert.Contains(service.SerializeNode(a, typeof(User)), "\"Username\":\"a\"", StringComparison.Ordinal);
             Assert.AreEqual(link, service.SerializeEdge(edge, typeof(UserLikesUserEdge)));
@@ -404,7 +376,6 @@ namespace GraphlessDB.Domain.Graph.Tests
             Assert.AreEqual(user with { Version = new VersionDetail(9, 9) }, factory.GetNode(typeRow with { VersionDetail = new VersionDetail(9, 9) }));
             Assert.ThrowsException<GraphlessDBOperationException>(() => factory.GetNode(blob));
 
-            // Only those that can be queried have rows, and some never do
             Assert.AreEqual(0, factory.GetHasPropRDFTriples(user).Count);
             queryable.UnionWith(["User.Username", "User.CreatedAt", "User.DeletedAt", "User.Version", "User.Id"]);
             Assert.AreEqual("CreatedAt,Id,Username", string.Join(",", factory.GetHasPropRDFTriples(user).Select(r => HasProp.Parse(r.Predicate).PropertyName).Order(StringComparer.Ordinal)));
@@ -438,7 +409,6 @@ namespace GraphlessDB.Domain.Graph.Tests
                 },
                 factory.GetHadEdgeRDFTriples(gone));
 
-            // Empty, short, as long as fits, too long, and with a character that is cut or broken
             foreach (var (value, stored, key) in new[]
             {
                 ("", "", ""), ("v#", "v#", "v#"), (new string('v', 100), new string('v', 100), new string('v', 100)), (new string('v', 101), new string('v', 101), new string('v', 100)),
@@ -452,8 +422,6 @@ namespace GraphlessDB.Domain.Graph.Tests
                 Assert.AreEqual(new RDFTriple(car.Id, $"app#outProp#Car#UserOwnsCarEdge#At#{key}#{u}#{car.Id}", indexed, stored, "p-" + car.Id, null), factory.HasOutEdgeProp(edge, "At", value));
             }
         }
-
-        // --- Cursors ---
 
         [TestMethod]
         public void EveryKindOfCursorIsWrittenAndReadBack()
@@ -489,7 +457,6 @@ namespace GraphlessDB.Domain.Graph.Tests
 
         private static string Show(CursorNode node)
         {
-            // The lists are equal only if they are the same list
             var lists = string.Join(";", (node.HasType?.QueryCursors.Select(c => $"{c}") ?? []).Concat(node.HasProp?.QueryCursors.Select(c => $"{c}") ?? []));
             return $"{node with { HasType = node.HasType is { } t ? t with { QueryCursors = [] } : null, HasProp = node.HasProp is { } p ? p with { QueryCursors = [] } : null }} {lists}";
         }
@@ -531,8 +498,6 @@ namespace GraphlessDB.Domain.Graph.Tests
             Assert.AreEqual("a(c(a(c())))", Names(joined, "[0]"));
             Assert.AreEqual("n(a(c(a(c()))))", Names(joined.AddAsParentToRoot(Node("n")), "[0]"));
         }
-
-        // --- Pages ---
 
         [TestMethod]
         public void EveryCombinationOfPageArgumentsIsKeptOrRefused()
@@ -616,12 +581,10 @@ namespace GraphlessDB.Domain.Graph.Tests
                 Assert.ThrowsException<GraphlessDBOperationException>(() => page.GetPagedConnection(ConnectionArguments.GetFirst(1, cursor)));
             }
 
-            // Its cursors can be those of rows whose nodes have been deleted, so they are kept if nothing is left out
             var wider = Letters("ab") with { PageInfo = new PageInfo(true, false, "0", "z") };
             Assert.AreSame(wider, wider.Truncate(ConnectionArguments.GetFirst(2)));
             Assert.AreSame(wider, wider.Truncate(ConnectionArguments.GetFirst(3)));
 
-            // Cursors are not in order, as they are encoded
             Assert.AreEqual("ac a-c previous", Show(Letters("dbac").GetPagedConnection(ConnectionArguments.GetFirst(1, "b"))));
 
             foreach (var (next, previous) in new[] { (false, false), (false, true), (true, false), (true, true) })
@@ -638,7 +601,6 @@ namespace GraphlessDB.Domain.Graph.Tests
                 Assert.AreEqual("AB a-b" + flags, Show(two.Select<string, string>(e => new RelayEdge<string>(e.Cursor.ToUpperInvariant(), e.Cursor.ToUpperInvariant() + "!"))));
                 Assert.AreEqual("01 a-b" + flags, Show(two.Select<string, string>((e, i) => new RelayEdge<string>($"{i}", $"{i}!"))));
 
-                // Whether there was more already is kept, and what is left out is more
                 foreach (var count in new[] { 2, 3 })
                 {
                     Assert.AreEqual("ab a-b" + flags, Show(two.Truncate(ConnectionArguments.GetFirst(count))));
@@ -656,7 +618,6 @@ namespace GraphlessDB.Domain.Graph.Tests
                 Assert.AreEqual("b b-b previous" + (next ? " next" : ""), Show(two.GetPagedConnection(ConnectionArguments.GetFirst(1, "a"))));
                 Assert.AreEqual(" - previous" + (next ? " next" : ""), Show(two.GetPagedConnection(ConnectionArguments.GetFirst(1, "b"))));
 
-                // What there was already is kept
                 Assert.AreEqual(("ab a-b" + flags, "ab a-b" + flags), (Show(two.FromCursorInclusive("a")), Show(two.ToCursorInclusive("b"))));
                 Assert.AreEqual("b b-b previous" + (next ? " next" : ""), Show(two.FromCursorExclusive("a")));
                 Assert.AreEqual("a a-a" + (previous ? " previous" : "") + " next", Show(two.ToCursorExclusive("b")));

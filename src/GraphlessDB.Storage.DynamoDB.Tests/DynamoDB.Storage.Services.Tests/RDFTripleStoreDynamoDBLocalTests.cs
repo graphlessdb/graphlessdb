@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -24,10 +16,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.DynamoDB.Storage.Services.Tests
 {
-    /// <summary>
-    /// Makes the same random requests to <see cref="InMemoryRDFTripleStore"/> and to the DynamoDB store on DynamoDB
-    /// Local, and checks that they respond alike. Skipped unless GRAPHLESSDB_DYNAMODB_ENDPOINT is set.
-    /// </summary>
     [TestClass]
     public sealed class RDFTripleStoreDynamoDBLocalTests
     {

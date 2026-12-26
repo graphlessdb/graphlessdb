@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -20,14 +12,8 @@ using StoreDecisions = GraphlessDB.Verified.StoreDecision.__default;
 
 namespace GraphlessDB.Storage.Services.InMemory
 {
-    /// <summary>
-    /// The items in a store, which behave as they do in DynamoDB. A table is never modified, only replaced, so a write
-    /// that fails part way through changes nothing. The decisions are src/Verification/StoreDecision.dfy, from which the
-    /// C# is generated, and StoreContract.dfy proves what follows from them.
-    /// </summary>
     internal sealed class InMemoryRDFTripleStoreTable
     {
-        // Sorted by byte value, as DynamoDB sorts strings
         private static readonly Comparer<RDFTripleKey> s_bySubject = Comparer<RDFTripleKey>.Create((a, b) =>
             Compare((a.Subject, b.Subject), (a.Predicate, b.Predicate)));
 
@@ -51,9 +37,6 @@ namespace GraphlessDB.Storage.Services.InMemory
             _keysByPartition = keysByPartition;
         }
 
-        /// <summary>
-        /// The items, in order of subject and then predicate.
-        /// </summary>
         public IEnumerable<RDFTriple> Items => _keysBySubject.Select(key => _items[key]);
 
         public static InMemoryRDFTripleStoreTable Create(string name, IReadOnlyCollection<RDFTriple> items)
@@ -126,9 +109,6 @@ namespace GraphlessDB.Storage.Services.InMemory
             return new QueryRDFTriplesResponse(items, hasNextPage, RDFTripleStoreConsumedCapacity.None());
         }
 
-        /// <summary>
-        /// The table after the write. Every item is decided on the table as it was before, as in DynamoDB.
-        /// </summary>
         public InMemoryRDFTripleStoreTable Write(WriteRDFTriplesRequest request)
         {
             request.CheckItemsAreDistinct();
@@ -208,7 +188,6 @@ namespace GraphlessDB.Storage.Services.InMemory
             return value == null ? Option<BigInteger>.create_None() : Option<BigInteger>.create_Some(value.Value);
         }
 
-        // The keys that match must be next to each other in the index, and none that match can be before the lower bound
         private (ImmutableList<RDFTriple> Items, bool HasNextPage) GetPage<TKey>(
             ImmutableSortedSet<TKey> index,
             TKey lowerBound,

@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
@@ -20,11 +12,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// Checks on the library what Transactions.tla says about callers. Clients write to the same items at once, while DynamoDB
-    /// cancels requests because items are busy, clients crash, and housekeeping removes transactions as soon as they finish.
-    /// Whoever is told that a write succeeded must find all of it, and whoever is told that it failed must find none.
-    /// </summary>
     [TestClass]
     public sealed class BusyTransactionTests
     {
@@ -52,7 +39,6 @@ namespace GraphlessDB.Verification.Tests
                 }
             });
 
-            // Otherwise this would show nothing
             Assert.IsTrue(outcomes[true] > 1000, $"Only {outcomes[true]} succeeded");
             Assert.IsTrue(outcomes[false] > 1000, $"Only {outcomes[false]} failed");
         }
@@ -65,7 +51,6 @@ namespace GraphlessDB.Verification.Tests
                 .Add("transactions", TransactionAttributeName.TXID.Value)
                 .Add("images", ImageAttributeName.ImageId.Value));
 
-            // Each write adds a different power of 2, so an item's value shows which writes it has
             var random = new Random(seed);
             var writes = Enumerable
                 .Range(0, 9)
@@ -157,7 +142,6 @@ namespace GraphlessDB.Verification.Tests
             }
             catch (CrashException)
             {
-                // No one is told anything
             }
             catch (Exception ex)
             {

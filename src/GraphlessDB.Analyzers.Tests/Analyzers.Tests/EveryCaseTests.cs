@@ -1,13 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-
-extern alias Analyzers;
+﻿extern alias Analyzers;
 
 using System;
 using System.Collections.Generic;
@@ -20,9 +11,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Analyzers.Tests
 {
-    /// <summary>
-    /// Covers every case of the files that LEDGER.csv has as Tested, except for the code that is generated. See GeneratedCodeTests.
-    /// </summary>
     [TestClass]
     public sealed class EveryCaseTests
     {
@@ -54,7 +42,6 @@ namespace GraphlessDB.Analyzers.Tests
 
             Assert.AreNotEqual(new ImmutableDictionarySequence<int, string?>(ByPosition([null])), new ImmutableDictionarySequence<int, string?>(ImmutableDictionary<int, string?>.Empty.Add(2, null)));
 
-            // Others mostly have other hash codes. A null at the start is not counted
             Assert.IsTrue(lists.Select(l => l.ToImmutableListSequence().GetHashCode()).Distinct().Count() > 25);
             Assert.IsTrue(lists.Select(l => new ImmutableDictionarySequence<int, string?>(ByPosition(l)).GetHashCode()).Distinct().Count() > 35);
 
@@ -93,7 +80,6 @@ namespace GraphlessDB.Analyzers.Tests
             var pathField = typeof(GeneratorLogging).GetField("s_logFilePath", BindingFlags.NonPublic | BindingFlags.Static)!;
             try
             {
-                // Nothing is logged unless there is a path
                 GeneratorLogging.SetLoggingLevel(LoggingLevel.Info);
                 Assert.AreEqual(LoggingLevel.Info, GeneratorLogging.CurrentLevel);
                 GeneratorLogging.LogMessage(path, LoggingLevel.Error);
@@ -144,7 +130,6 @@ namespace GraphlessDB.Analyzers.Tests
                 ("node A {\nCreated: DateTime\n}", "Graph node 'A' must have 'CreatedAt: DateTime'"),
                 ("edge E {\nin X: A\nout Y: A\n}\nedge F {\nin Q: A\nout X: B\n}", "Graph node had duplicate edge name 'A.X on 'E,F''"),
                 ("edge E {\nin X: A\nout Y: A\n}\nedge F {\nin Z: B\nout X: C\n}\nedge G {\nin Q: A\nout Y: B\n}", "Graph node had duplicate edge name 'A.Y on 'E,G''"),
-                // The first, if there are several
                 ("edge E {\nin X: A\nout Y: B\n}\nedge F {\nin X: A\nout Y: B\n}", "Graph node had duplicate edge name 'A.Y on 'E,F''"),
                 ($"node A {{\n{At}\n}}\nnode B {{\n{At}\n}}\nnode B {{\n{At}\n}}\nnode A {{\n{At}\n}}", "Graph had more than one 'A'"),
                 ("node A {\n}\nnode B {\n}", "Graph node 'A' must have 'CreatedAt: DateTime'"),

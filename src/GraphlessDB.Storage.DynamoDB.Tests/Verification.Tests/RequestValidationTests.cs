@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -19,9 +11,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// Which requests a transaction refuses, before it asks DynamoDB for anything, for every kind of request.
-    /// </summary>
     [TestClass]
     public sealed class RequestValidationTests
     {
@@ -32,7 +21,6 @@ namespace GraphlessDB.Verification.Tests
 
         private static readonly string s_lock = ItemAttributeName.TXID.Value;
 
-        // The parts that requests have in common
         private sealed record Parts(
             string Table, Dictionary<string, AttributeValue> Key, string? Condition, string? Expression, Dictionary<string, string>? Names);
 
@@ -59,7 +47,6 @@ namespace GraphlessDB.Verification.Tests
             ["TransactDelete"] = p => Write(new() { Delete = new Delete { TableName = p.Table, Key = p.Key, ConditionExpression = p.Condition, ExpressionAttributeNames = p.Names } }),
         };
 
-        // Why it was refused, or nothing if it got as far as asking for the transaction
         private static async Task<string> SendAsync(AmazonDynamoDBRequest request)
         {
             using var client = new TransactionClient(new InMemoryTables(ImmutableDictionary<string, string>.Empty.Add("items", "id")));

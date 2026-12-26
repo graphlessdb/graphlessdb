@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-#pragma warning disable RS1035 // Reason: this writes a log for debugging the generator, and only if it is given a file.
+﻿#pragma warning disable RS1035 // Reason: this writes a log for debugging the generator, and only if it is given a file.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -17,13 +9,9 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Collections.Tests
 {
-    /// <summary>
-    /// Covers every case of the files that LEDGER.csv has as Tested, which make no requests.
-    /// </summary>
     [TestClass]
     public sealed class EveryCaseTests
     {
-        // Every list of up to three of these, so that every way to differ is there
         private static ImmutableList<ImmutableList<string?>> Lists()
         {
             string?[] items = [null, "a", "b"];
@@ -54,7 +42,6 @@ namespace GraphlessDB.Collections.Tests
                 }
             }
 
-            // Other lists mostly have other hash codes, or finding them would be slow. A null at the start is not counted
             Assert.IsTrue(lists.Select(l => l.ToImmutableListSequence().GetHashCode()).Distinct().Count() > 25);
             Assert.AreEqual(0, ImmutableListSequence<string>.Empty.Items.Count);
             Assert.AreEqual(1, ImmutableList.Create("a").AddIf(false, "b").Count);
@@ -80,7 +67,6 @@ namespace GraphlessDB.Collections.Tests
             }
         }
 
-        // Every dictionary of up to two of these
         private static ImmutableList<ImmutableDictionary<string, string?>> Dictionaries()
         {
             string?[] values = ["none", null, "x", "y"];
@@ -92,7 +78,6 @@ namespace GraphlessDB.Collections.Tests
             ];
         }
 
-        // The keys have the same hash code, so that the order they are added in is the order they are read in
         private sealed class SameHash : IEqualityComparer<string>
         {
             public bool Equals(string? x, string? y)
@@ -178,7 +163,6 @@ namespace GraphlessDB.Collections.Tests
                 Assert.IsTrue(values[i] == null || comparer.GetHashCode(values[i]!) == comparer.GetHashCode(copies[i]!), $"{i}");
             }
 
-            // Lists that differ only in order, or that have an item twice, can have the same hash code
             Assert.IsTrue(values.OfType<object>().Select(comparer.GetHashCode).Distinct().Count() > 20);
         }
 
@@ -202,7 +186,6 @@ namespace GraphlessDB.Collections.Tests
             Assert.ThrowsException<ArgumentException>(() => nodes.AddEdge('a', 'x', "ax"));
             Assert.ThrowsException<ArgumentException>(() => nodes.AddEdge('x', 'a', "xa"));
 
-            // Those that are not the start of any edge
             Assert.AreEqual("c", string.Concat(graph.GetRootKeys()));
             Assert.AreEqual("C", string.Concat(graph.GetRootNodes()));
 
@@ -225,7 +208,6 @@ namespace GraphlessDB.Collections.Tests
             Assert.IsFalse(graph.Edges.Equals("x", ImmutableStructuralEqualityComparer.Default));
         }
 
-        // Each node and its children in order, from the root. Fails if an edge is not known from both of its ends
         private static string Show(ImmutableTree<string, string> tree)
         {
             if (tree.Nodes.ByKey.IsEmpty)
@@ -264,7 +246,6 @@ namespace GraphlessDB.Collections.Tests
             Assert.AreEqual("a!1(b!2(d!4(e!5()))c!3())", Show(tree.WithKeys(k => k + "!")));
             Assert.ThrowsException<ArgumentException>(() => tree.WithKeys(_ => "same"));
 
-            // Whatever would not be a tree
             Assert.ThrowsException<ArgumentException>(() => tree.AddNode("a", "9"));
             Assert.ThrowsException<ArgumentException>(() => tree.AddNode("a", "1"));
             var two = root.AddNode("b", "2");
@@ -306,7 +287,6 @@ namespace GraphlessDB.Collections.Tests
             Assert.IsFalse(tree.TryGetParentKey("a", out var missing));
             Assert.AreEqual(("b", null), (parent, missing));
 
-            // The first from the start, going down before going across
             foreach (var (wanted, start, expected) in new[] { ("ab", "a", "a"), ("cd", "a", "d"), ("c", "a", "c"), ("c", "b", null), ("a", "b", null) })
             {
                 Assert.AreEqual(expected != null, tree.TryFind(wanted.Contains, start, out var found));
@@ -336,7 +316,6 @@ namespace GraphlessDB.Collections.Tests
 #pragma warning restore RCS1196
             Assert.AreEqual((2, 1, 2), (dictionary.Count, dictionary["a"], dictionary["b"]));
 
-            // Whether a batch is full is decided by CollectionDecision.dfy
             foreach (var (count, size, expected) in new[] { (0, 2, ""), (1, 2, "1"), (2, 2, "12"), (3, 2, "12 3"), (4, 2, "12 34"), (2, 1, "1 2"), (2, 0, "1 2") })
             {
                 var items = Enumerable.Range(1, count);

@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Immutable;
 using System.Linq;
 using GraphlessDB.Domain.Graph;
@@ -19,7 +11,6 @@ namespace GraphlessDB.Query.Tests
     [TestClass]
     public sealed class GraphResultExtensionsTests
     {
-        // Mock GraphResult type for testing unsupported cases
         private sealed record MockGraphResult(
             string? ChildCursor,
             string Cursor,
