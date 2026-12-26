@@ -9,8 +9,8 @@
     <DebugType>embedded</DebugType>
     <IsTrimmable>true</IsTrimmable>
     <RunAnalyzers>false</RunAnalyzers>
-    <!-- All of the code here is generated, so analyzer findings could not be fixed in it. -->
-    <GuardrailsSuppress>$(GuardrailsSuppress);GR0003</GuardrailsSuppress>
+    <!-- All of the code here is generated, so what analyzers and nullable checks find could not be fixed in it. -->
+    <GuardrailsSuppress>$(GuardrailsSuppress);GR0003;GR0006</GuardrailsSuppress>
   </PropertyGroup>
 
   <ItemGroup>

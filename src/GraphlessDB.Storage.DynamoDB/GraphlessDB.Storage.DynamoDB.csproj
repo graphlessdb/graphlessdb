@@ -2,13 +2,10 @@
 
   <PropertyGroup>
     <TargetFramework>$(GuardrailsTargetFramework)</TargetFramework>
-    <Nullable>enable</Nullable>
     <RootNamespace>GraphlessDB</RootNamespace>
     <OutputType>Library</OutputType>
     <DebugType>embedded</DebugType>
     <IsTrimmable>true</IsTrimmable>
-    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-    <AnalysisLevel>latest-Recommended</AnalysisLevel>
   </PropertyGroup>
 
   <ItemGroup>
