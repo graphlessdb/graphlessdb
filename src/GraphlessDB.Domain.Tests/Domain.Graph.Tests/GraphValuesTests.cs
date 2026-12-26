@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -7,7 +7,6 @@
  */
 
 using System;
-using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq;
 using System.Numerics;
@@ -37,9 +36,15 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void Bug78EveryChildOfACursorIsKept()
         {
-            static CursorNode Node(string id) => CursorNode.Empty with { HasType = new HasTypeCursor(id, "0", []) };
-            static string Show(Cursor cursor, string key) =>
-                $"{cursor.GetSubTree(key).GetRootNode().HasType!.Subject}({string.Join(",", cursor.GetChildNodeKeys(key).Select(k => Show(cursor, k)))})";
+            static CursorNode Node(string id)
+            {
+                return CursorNode.Empty with { HasType = new HasTypeCursor(id, "0", []) };
+            }
+
+            static string Show(Cursor cursor, string key)
+            {
+                return $"{cursor.GetSubTree(key).GetRootNode().HasType!.Subject}({string.Join(",", cursor.GetChildNodeKeys(key).Select(k => Show(cursor, k)))})";
+            }
 
             var cursor = Cursor.Create(Node("root"));
             cursor = cursor.AddChildNode(Node("a"), cursor.GetRootKey(), out var a);
@@ -108,7 +113,10 @@ namespace GraphlessDB.Domain.Graph.Tests
             CheckOrder(Create(() => (float)(random.Next(-300, 300) * Math.Pow(10, random.Next(-12, 22)))));
             CheckOrder(Create(() => new decimal(random.Next(), random.Next() >> random.Next(31), random.Next() >> random.Next(31), random.Next(2) == 0, (byte)random.Next(29))));
 
-            static T[] Create<T>(Func<T> next) => Enumerable.Range(0, 5000).Select(_ => next()).Distinct().Order().ToArray();
+            static T[] Create<T>(Func<T> next)
+            {
+                return Enumerable.Range(0, 5000).Select(_ => next()).Distinct().Order().ToArray();
+            }
         }
 
         // Each language writes some of these differently, and the same text must be stored whichever it is
@@ -157,9 +165,15 @@ namespace GraphlessDB.Domain.Graph.Tests
         {
             private readonly CultureInfo _before = CultureInfo.CurrentCulture;
 
-            public InvariantLanguage() => CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            public InvariantLanguage()
+            {
+                CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            }
 
-            public void Dispose() => CultureInfo.CurrentCulture = _before;
+            public void Dispose()
+            {
+                CultureInfo.CurrentCulture = _before;
+            }
         }
 
         // Changing how a number is stored means that rows already stored are not found
@@ -188,23 +202,30 @@ namespace GraphlessDB.Domain.Graph.Tests
         public void RandomKeysAreReadBackAsTheyWereWritten()
         {
             var random = new Random(70);
-            string Text(string characters, int min) => new([.. Enumerable.Range(0, random.Next(min, 5)).Select(_ => characters[random.Next(characters.Length)])]);
+            string Text(string characters, int min)
+            {
+                return new([.. Enumerable.Range(0, random.Next(min, 5)).Select(_ => characters[random.Next(characters.Length)])]);
+            }
+
             for (var i = 0; i < 2000; i++)
             {
                 var (graph, type, edge, name) = (Text("ab", 1), Text("ab", 1), Text("ab", 1), Text("ab", 1));
                 var (id, other, value) = (Text("ab-", 1), Text("ab-", 1), Text("ab# ~", 0));
-                Check(new HasType(graph, type, id).ToString(), key => HasType.Parse(key));
-                Check(new HasProp(graph, type, name, value, id).ToString(), key => HasProp.Parse(key));
-                Check(new HasInEdge(graph, type, edge, id, other).ToString(), key => HasInEdge.Parse(key));
-                Check(new HasOutEdge(graph, type, edge, id, other).ToString(), key => HasOutEdge.Parse(key));
-                Check(new HasInEdgeProp(graph, type, edge, name, value, id, other).ToString(), key => HasInEdgeProp.Parse(key));
-                Check(new HasOutEdgeProp(graph, type, edge, name, value, id, other).ToString(), key => HasOutEdgeProp.Parse(key));
+                Check(new HasType(graph, type, id).ToString(), HasType.Parse);
+                Check(new HasProp(graph, type, name, value, id).ToString(), HasProp.Parse);
+                Check(new HasInEdge(graph, type, edge, id, other).ToString(), HasInEdge.Parse);
+                Check(new HasOutEdge(graph, type, edge, id, other).ToString(), HasOutEdge.Parse);
+                Check(new HasInEdgeProp(graph, type, edge, name, value, id, other).ToString(), HasInEdgeProp.Parse);
+                Check(new HasOutEdgeProp(graph, type, edge, name, value, id, other).ToString(), HasOutEdgeProp.Parse);
                 Assert.AreEqual(value, HasProp.Parse(new HasProp(graph, type, name, value, id).ToString()).PropertyValue);
                 Assert.AreEqual(value, HasInEdgeProp.Parse(new HasInEdgeProp(graph, type, edge, name, value, id, other).ToString()).PropertyValue);
                 Assert.AreEqual(value, HasOutEdgeProp.Parse(new HasOutEdgeProp(graph, type, edge, name, value, id, other).ToString()).PropertyValue);
             }
 
-            static void Check(string key, Func<string, object> parse) => Assert.AreEqual(key, parse(key).ToString());
+            static void Check(string key, Func<string, object> parse)
+            {
+                Assert.AreEqual(key, parse(key).ToString());
+            }
         }
 
         private static void CheckOrder<T>(params T[] values)
@@ -222,14 +243,17 @@ namespace GraphlessDB.Domain.Graph.Tests
             Assert.IsTrue(values.Cast<object>().SequenceEqual(readBack), typeof(T).Name);
         }
 
-        private static object Read(object value, string text) => value switch
+        private static object Read(object value, string text)
         {
-            short => SortableInt16String.ToInt16(text),
-            int => SortableInt32String.ToInt32(text),
-            long => SortableInt64String.ToInt64(text),
-            float => SortableSingleString.ToSingle(text),
-            double => SortableDoubleString.ToDouble(text),
-            _ => SortableDecimalString.ToDecimal(text),
-        };
+            return value switch
+            {
+                short => SortableInt16String.ToInt16(text),
+                int => SortableInt32String.ToInt32(text),
+                long => SortableInt64String.ToInt64(text),
+                float => SortableSingleString.ToSingle(text),
+                double => SortableDoubleString.ToDouble(text),
+                _ => SortableDecimalString.ToDecimal(text),
+            };
+        }
     }
 }

@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -35,7 +35,7 @@ namespace GraphlessDB.Verification.Tests
         private const string Table = "t";
         private const int Partitions = 2;
         private const string Username = nameof(User.Username);
-        private static readonly string LongName = new('c', 100);
+        private static readonly string s_longName = new('c', 100);
 
         [TestMethod]
         [Timeout(120000)]
@@ -93,31 +93,61 @@ namespace GraphlessDB.Verification.Tests
                     : predicate;
             }
 
-            public int ToNumber(RDFTripleKey? key) => key == null ? 0 : _keys[key];
+            public int ToNumber(RDFTripleKey? key)
+            {
+                return key == null ? 0 : _keys[key];
+            }
 
-            public int ToRank(string predicate) => _ranks[GetRankText(predicate)];
+            public int ToRank(string predicate)
+            {
+                return _ranks[GetRankText(predicate)];
+            }
 
-            public string ToSet(IEnumerable<RDFTripleKey> keys) => $"{{{string.Join(",", keys.Select(ToNumber))}}}";
+            public string ToSet(IEnumerable<RDFTripleKey> keys)
+            {
+                return $"{{{string.Join(",", keys.Select(ToNumber))}}}";
+            }
 
-            public string ToSequence(IEnumerable<RDFTripleKey> keys) => $"<<{string.Join(",", keys.Select(ToNumber))}>>";
+            public string ToSequence(IEnumerable<RDFTripleKey> keys)
+            {
+                return $"<<{string.Join(",", keys.Select(ToNumber))}>>";
+            }
 
-            public string ToSet(Func<RDFTripleKey, bool> isWanted) => ToSet(_keys.Keys.Where(isWanted));
+            public string ToSet(Func<RDFTripleKey, bool> isWanted)
+            {
+                return ToSet(_keys.Keys.Where(isWanted));
+            }
 
             public string ToFits(Func<string, bool> isMatch)
             {
-                return $"{{{string.Join(",", _contents.Where(c => c.Key.StartsWith('=') && isMatch(c.Key[1..])).Select(c => c.Value))}}}";
+                return $"{{{string.Join(",", _contents.Where(c => c.Key.StartsWith('=', StringComparison.Ordinal) && isMatch(c.Key[1..])).Select(c => c.Value))}}}";
             }
 
-            public int ToContent(string? content) => content == null ? 0 : _contents[content];
+            public int ToContent(string? content)
+            {
+                return content == null ? 0 : _contents[content];
+            }
 
             // The content, and the two numbers of the version
-            public string ToRow(Contents? row) => row == null ? "<<0,0,0>>" : $"<<{ToContent(row.Text)},{row.Version?.NodeVersion ?? -1},{row.Version?.AllEdgesVersion ?? -1}>>";
+            public string ToRow(Contents? row)
+            {
+                return row == null ? "<<0,0,0>>" : $"<<{ToContent(row.Text)},{row.Version?.NodeVersion ?? -1},{row.Version?.AllEdgesVersion ?? -1}>>";
+            }
 
-            public string ToPairs(IEnumerable<(RDFTripleKey Key, Contents Row)> rows) => $"<<{ToItems(rows)}>>";
+            public string ToPairs(IEnumerable<(RDFTripleKey Key, Contents Row)> rows)
+            {
+                return $"<<{ToItems(rows)}>>";
+            }
 
-            public string ToPairSet(IEnumerable<(RDFTripleKey Key, Contents Row)> rows) => $"{{{ToItems(rows)}}}";
+            public string ToPairSet(IEnumerable<(RDFTripleKey Key, Contents Row)> rows)
+            {
+                return $"{{{ToItems(rows)}}}";
+            }
 
-            private string ToItems(IEnumerable<(RDFTripleKey Key, Contents Row)> rows) => string.Join(",", rows.Select(r => $"<<{ToNumber(r.Key)},{ToRow(r.Row)}>>"));
+            private string ToItems(IEnumerable<(RDFTripleKey Key, Contents Row)> rows)
+            {
+                return string.Join(",", rows.Select(r => $"<<{ToNumber(r.Key)},{ToRow(r.Row)}>>"));
+            }
         }
 
         private sealed record Contents(string Text, VersionDetail? Version);
@@ -127,8 +157,8 @@ namespace GraphlessDB.Verification.Tests
         /// </summary>
         private sealed class Recording
         {
-            private static readonly DateTime Start = new(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-            private static readonly CancellationToken Token = CancellationToken.None;
+            private static readonly DateTime s_start = new(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            private static readonly CancellationToken s_token = CancellationToken.None;
 
             private readonly Random _random;
             private readonly Lock _locker = new();
@@ -213,7 +243,7 @@ namespace GraphlessDB.Verification.Tests
             private async Task ClearAsync()
             {
                 Add("BeginClear", n => $"partitions |-> <<{string.Join(", ", GetPartitions().Select(p => n.ToSet(IsWanted(p, $"{Graph}#"))))}>>");
-                await _graph.ClearAsync(Token);
+                await _graph.ClearAsync(s_token);
                 Add("Cleared");
             }
 
@@ -238,18 +268,18 @@ namespace GraphlessDB.Verification.Tests
                 {
                     ImmutableList<IEntity?> found = (kind, must, isOne) switch
                     {
-                        (0, false, false) => [.. (await _graph.TryGetNodesAsync(new TryGetNodesRequest(ids, consistent), Token)).Nodes.Select(e => e?.Node)],
-                        (0, true, false) => [.. (await _graph.GetNodesAsync(new GetNodesRequest(ids, consistent), Token)).Nodes.Select(e => e.Node)],
-                        (0, false, true) => [(await _graph.TryGetNodeAsync(ids[0], consistent, Token))?.Node],
-                        (0, true, true) => [(await _graph.GetNodeAsync(ids[0], consistent, Token)).Node],
-                        (1, false, false) => [.. (await _graph.TryGetVersionedNodesAsync(new TryGetVersionedNodesRequest(versions, consistent), Token)).Nodes.Select(e => e?.Node)],
-                        (1, true, false) => [.. (await _graph.GetVersionedNodesAsync(new GetVersionedNodesRequest(versions, consistent), Token)).Nodes.Select(e => e.Node)],
-                        (1, false, true) => [(await _graph.TryGetVersionedNodeAsync(versions[0], Token))?.Node],
-                        (1, true, true) => [(await _graph.GetVersionedNodeAsync(versions[0], consistent, Token)).Node],
-                        (_, false, false) => [.. (await _graph.TryGetEdgesAsync(new TryGetEdgesRequest(edges, consistent), Token)).Edges.Select(e => e?.Node)],
-                        (_, true, false) => [.. (await _graph.GetEdgesAsync(new GetEdgesRequest(edges, consistent), Token)).Edges.Select(e => e.Node)],
-                        (_, false, true) => [(await _graph.TryGetEdgeAsync(edges[0], consistent, Token))?.Node],
-                        (_, true, true) => [(await _graph.GetEdgeAsync(edges[0], consistent, Token)).Node],
+                        (0, false, false) => [.. (await _graph.TryGetNodesAsync(new TryGetNodesRequest(ids, consistent), s_token)).Nodes.Select(e => e?.Node)],
+                        (0, true, false) => [.. (await _graph.GetNodesAsync(new GetNodesRequest(ids, consistent), s_token)).Nodes.Select(e => e.Node)],
+                        (0, false, true) => [(await _graph.TryGetNodeAsync(ids[0], consistent, s_token))?.Node],
+                        (0, true, true) => [(await _graph.GetNodeAsync(ids[0], consistent, s_token)).Node],
+                        (1, false, false) => [.. (await _graph.TryGetVersionedNodesAsync(new TryGetVersionedNodesRequest(versions, consistent), s_token)).Nodes.Select(e => e?.Node)],
+                        (1, true, false) => [.. (await _graph.GetVersionedNodesAsync(new GetVersionedNodesRequest(versions, consistent), s_token)).Nodes.Select(e => e.Node)],
+                        (1, false, true) => [(await _graph.TryGetVersionedNodeAsync(versions[0], s_token))?.Node],
+                        (1, true, true) => [(await _graph.GetVersionedNodeAsync(versions[0], consistent, s_token)).Node],
+                        (_, false, false) => [.. (await _graph.TryGetEdgesAsync(new TryGetEdgesRequest(edges, consistent), s_token)).Edges.Select(e => e?.Node)],
+                        (_, true, false) => [.. (await _graph.GetEdgesAsync(new GetEdgesRequest(edges, consistent), s_token)).Edges.Select(e => e.Node)],
+                        (_, false, true) => [(await _graph.TryGetEdgeAsync(edges[0], consistent, s_token))?.Node],
+                        (_, true, true) => [(await _graph.GetEdgeAsync(edges[0], consistent, s_token)).Node],
                     };
                     Add("Got", n => $"contents |-> <<{string.Join(",", found.Select(e => n.ToContent(e == null ? null : ToContents(e).Text)))}>>");
                 }
@@ -266,19 +296,19 @@ namespace GraphlessDB.Verification.Tests
                 var filters = Enumerable.Range(0, kind == 3 ? 2 : 1).Select(_ => PickFilter(isEquals)).ToImmutableList();
                 var forward = first != (descending && kind != 0);
                 var prefix = kind == 0 ? $"{Graph}#{HasType.Name}#{nameof(User)}#" : $"{Graph}#{HasProp.Name}#{nameof(User)}#{Username}#";
-                IEnumerable<Filter> all = kind < 2 ? [new Filter(string.Empty, null)] : filters.Select(f => f.Filter);
+                var all = kind < 2 ? Enumerable.Repeat(new Filter(string.Empty, null), 1) : filters.Select(f => f.Filter);
                 var queries = GetPartitions().SelectMany(p => all.Select(f => new Query(IsWanted(p, prefix + f.KeyPrefix), null, prefix, f))).ToImmutableList();
                 await PagesAsync(kind > 0 ? "value" : consistent ? "type" : "copies", _ => [queries], forward, limit, consistent, async cursor =>
                 {
                     var page = first ? ConnectionArguments.GetFirst(limit, cursor) : ConnectionArguments.GetLast(limit, cursor);
                     var response = kind switch
                     {
-                        0 => await _graph.GetConnectionByTypeAsync(new(nameof(User), page, consistent), Token),
-                        1 => await _graph.GetConnectionByTypeAndPropertyNameAsync(new(nameof(User), Username, descending, page, consistent), Token),
+                        0 => await _graph.GetConnectionByTypeAsync(new(nameof(User), page, consistent), s_token),
+                        1 => await _graph.GetConnectionByTypeAndPropertyNameAsync(new(nameof(User), Username, descending, page, consistent), s_token),
                         2 => await _graph.GetConnectionByTypePropertyNameAndValueAsync(
-                            new(nameof(User), Username, filters[0].Operator, filters[0].Value, descending, page, consistent), Token),
+                            new(nameof(User), Username, filters[0].Operator, filters[0].Value, descending, page, consistent), s_token),
                         _ => await _graph.GetConnectionByTypePropertyNameAndValuesAsync(
-                            new(nameof(User), Username, filters[0].Operator, [.. filters.Select(f => f.Value)], descending, page, consistent), Token),
+                            new(nameof(User), Username, filters[0].Operator, [.. filters.Select(f => f.Value)], descending, page, consistent), s_token),
                     };
                     return ([.. response.Connection.Edges.Select(e => (FromCursor(e.Cursor), (Contents?)ToContents(e.Node)))], response.Connection.PageInfo);
                 }, first);
@@ -330,13 +360,13 @@ namespace GraphlessDB.Verification.Tests
                             consistent);
                         var response = await (direction switch
                         {
-                            0 => _graph.GetInToEdgeConnectionAsync(request, Token),
-                            1 => _graph.GetOutToEdgeConnectionAsync(request, Token),
-                            _ => _graph.GetInAndOutToEdgeConnectionAsync(request, Token),
+                            0 => _graph.GetInToEdgeConnectionAsync(request, s_token),
+                            1 => _graph.GetOutToEdgeConnectionAsync(request, s_token),
+                            _ => _graph.GetInAndOutToEdgeConnectionAsync(request, s_token),
                         });
                         foreach (var edge in response.Connection.Edges)
                         {
-                            StringAssert.EndsWith(FromCursor(edge.Cursor).Predicate, $"#{edge.Node.InId}#{edge.Node.OutId}");
+                            StringAssert.EndsWith(FromCursor(edge.Cursor).Predicate, $"#{edge.Node.InId}#{edge.Node.OutId}", StringComparison.Ordinal);
                             Assert.AreEqual(nameof(UserLikesUserEdge), edge.Node.TypeName);
                         }
 
@@ -397,7 +427,10 @@ namespace GraphlessDB.Verification.Tests
             }
 
             // What follows as many parts as the prefix has
-            private static string GetRest(string predicate, string prefix) => string.Join('#', predicate.Split('#')[(prefix.Split('#').Length - 1)..]);
+            private static string GetRest(string predicate, string prefix)
+            {
+                return string.Join('#', predicate.Split('#')[(prefix.Split('#').Length - 1)..]);
+            }
 
             // Only the first 100 characters of a value are in a key
             private (PropertyOperator Operator, string Value, Filter Filter) PickFilter(bool isEquals)
@@ -438,7 +471,7 @@ namespace GraphlessDB.Verification.Tests
                     {
                         var (inId, outId) = ids.IsEmpty || Next(12) == 0 ? (PickId(), PickId()) : (ids[Next(ids.Count)], ids[Next(ids.Count)]);
                         var key = new EdgeKey(nameof(UserLikesUserEdge), inId, outId);
-                        var created = new UserLikesUserEdge(Start, Start, DateTime.MinValue, inId, outId, PickName(), "x");
+                        var created = new UserLikesUserEdge(s_start, s_start, DateTime.MinValue, inId, outId, PickName(), "x");
                         var isThere = _rows.TryGetValue(new RDFTripleKey(inId, ToPredicate(true, key)), out var rows) && rows[^1] != null;
                         edges[key] = (isThere ? Next(12) / 3 : 3 * Next(12)) switch
                         {
@@ -457,7 +490,7 @@ namespace GraphlessDB.Verification.Tests
                             {
                                 var ends = row.Split('#')[^2..];
                                 edges[new EdgeKey(nameof(UserLikesUserEdge), ends[0], ends[1])] =
-                                    new UserLikesUserEdge(Start, Start, GetTime(), ends[0], ends[1], "x", "x");
+                                    new UserLikesUserEdge(s_start, s_start, GetTime(), ends[0], ends[1], "x", "x");
                             }
                         }
                     }
@@ -483,7 +516,7 @@ namespace GraphlessDB.Verification.Tests
                 try
                 {
                     await _graph.PutAsync(
-                        new PutRequest(MutationId.Create("m"), [.. nodes.Values, .. edges.Values], [.. checks.Values], [], unprotected, withoutChecks), Token);
+                        new PutRequest(MutationId.Create("m"), [.. nodes.Values, .. edges.Values], [.. checks.Values], [], unprotected, withoutChecks), s_token);
                     Add("Wrote");
                 }
                 catch (Exception ex) when (ex is GraphlessDBConcurrencyException or GraphlessDBOperationException)
@@ -535,7 +568,10 @@ namespace GraphlessDB.Verification.Tests
                 };
             }
 
-            private static IEnumerable<string> GetPartitions() => Enumerable.Range(0, Partitions).Select(p => p.ToString(CultureInfo.InvariantCulture));
+            private static IEnumerable<string> GetPartitions()
+            {
+                return Enumerable.Range(0, Partitions).Select(p => p.ToString(CultureInfo.InvariantCulture));
+            }
 
             private Func<RDFTripleKey, bool> IsWanted(string partition, string prefix)
             {
@@ -547,7 +583,10 @@ namespace GraphlessDB.Verification.Tests
                 return k => k.Subject == subject && k.Predicate.StartsWith(prefix, StringComparison.Ordinal);
             }
 
-            private static RDFTripleKey ToNodeKey(string id) => new(id, new HasType(Graph, nameof(User), id).ToString());
+            private static RDFTripleKey ToNodeKey(string id)
+            {
+                return new(id, new HasType(Graph, nameof(User), id).ToString());
+            }
 
             private static string ToPredicate(bool isIn, EdgeKey key)
             {
@@ -570,13 +609,25 @@ namespace GraphlessDB.Verification.Tests
                 };
             }
 
-            private static User ToUser(string id, string name) => new(id, new VersionDetail(0, 0), Start, Start, DateTime.MinValue, name);
+            private static User ToUser(string id, string name)
+            {
+                return new(id, new VersionDetail(0, 0), s_start, s_start, DateTime.MinValue, name);
+            }
 
-            private DateTime GetTime() => Start.AddSeconds(Interlocked.Increment(ref _time));
+            private DateTime GetTime()
+            {
+                return s_start.AddSeconds(Interlocked.Increment(ref _time));
+            }
 
-            private string PickId() => GlobalId.Get<User>($"{Next(4)}");
+            private string PickId()
+            {
+                return GlobalId.Get<User>($"{Next(4)}");
+            }
 
-            private string PickName() => Next(6) switch { 0 => "a", 1 => "ab", 2 => "b", 3 => LongName, 4 => $"{LongName}1", _ => $"{LongName}2" };
+            private string PickName()
+            {
+                return Next(6) switch { 0 => "a", 1 => "ab", 2 => "b", 3 => s_longName, 4 => $"{s_longName}1", _ => $"{s_longName}2" };
+            }
 
             // Mostly as it is, but sometimes as it was
             private User? PickUser(string id)
@@ -680,14 +731,14 @@ namespace GraphlessDB.Verification.Tests
                 }
 
                 var there = _rows.Where(r => r.Value[^1] != null).Select(r => r.Value[^1]!).ToList();
-                if (there.Where(r => HasProp.IsPredicate(r.Predicate) && r.Predicate.Contains($"#{Username}#a", StringComparison.Ordinal)).FirstOrDefault() is { } row)
+                if (there.FirstOrDefault(r => HasProp.IsPredicate(r.Predicate) && r.Predicate.Contains($"#{Username}#a", StringComparison.Ordinal)) is { } row)
                 {
                     Change(row.AsKey(), null);
                     var old = row with { Predicate = row.Predicate.Replace($"#{Username}#a", $"#{Username}#A", StringComparison.Ordinal) };
                     Change(old.AsKey(), old);
                 }
 
-                if (there.Where(r => HasInEdge.IsPredicate(r.Predicate) && r.VersionDetail != null).FirstOrDefault() is { } edge)
+                if (there.FirstOrDefault(r => HasInEdge.IsPredicate(r.Predicate) && r.VersionDetail != null) is { } edge)
                 {
                     var other = new RDFTripleKey(edge.Predicate.Split('#')[^1], edge.Predicate.Replace($"#{HasInEdge.Name}#", $"#{HasOutEdge.Name}#", StringComparison.Ordinal));
 
@@ -780,7 +831,7 @@ namespace GraphlessDB.Verification.Tests
                             { Update: { } update } => (update.VersionDetailCondition, "put", update.Item),
                             { Delete: { } delete } => (delete.VersionDetailCondition, "remove", null),
                             { UpdateAllEdgesVersion: { } update } => (update.VersionDetailCondition, "edges", WithEdges(old, update.AllEdgesVersion)),
-                            { IncrementAllEdgesVersion: { } increment } => (increment.VersionDetailCondition, "count", WithEdges(old, old?.VersionDetail?.AllEdgesVersion + 1 ?? 0)),
+                            { IncrementAllEdgesVersion: { } increment } => (increment.VersionDetailCondition, "count", WithEdges(old, (old?.VersionDetail?.AllEdgesVersion + 1) ?? 0)),
                             { CheckRDFTripleVersion: { } check } => (check.VersionDetailCondition, "check", old),
                             _ => throw new NotSupportedException(),
                         };
@@ -821,7 +872,10 @@ namespace GraphlessDB.Verification.Tests
             }
 #pragma warning restore CA5394
 
-            private static string ToText(bool value) => value ? "TRUE" : "FALSE";
+            private static string ToText(bool value)
+            {
+                return value ? "TRUE" : "FALSE";
+            }
 
             private void Add(string kind, Func<Names, string>? fields = null)
             {
@@ -834,7 +888,10 @@ namespace GraphlessDB.Verification.Tests
 
             private sealed class Settings : IGraphSettingsService
             {
-                public GraphSettings GetGraphSettings() => new(Table, Graph, Partitions, "byPredicate", "byObject");
+                public GraphSettings GetGraphSettings()
+                {
+                    return new(Table, Graph, Partitions, "byPredicate", "byObject");
+                }
             }
 
             /// <summary>
@@ -874,9 +931,15 @@ namespace GraphlessDB.Verification.Tests
                     return DoAsync(() => recording.Write(request));
                 }
 
-                public Task<ScanRDFTriplesResponse> ScanRDFTriplesAsync(ScanRDFTriplesRequest request, CancellationToken cancellationToken) => throw new NotSupportedException();
+                public Task<ScanRDFTriplesResponse> ScanRDFTriplesAsync(ScanRDFTriplesRequest request, CancellationToken cancellationToken)
+                {
+                    throw new NotSupportedException();
+                }
 
-                public Task RunHouseKeepingAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+                public Task RunHouseKeepingAsync(CancellationToken cancellationToken)
+                {
+                    throw new NotSupportedException();
+                }
 
                 private static async Task<T> DoAsync<T>(Func<T> handle)
                 {

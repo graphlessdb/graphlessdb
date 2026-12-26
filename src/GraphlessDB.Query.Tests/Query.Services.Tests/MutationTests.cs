@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -14,7 +14,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using GraphlessDB.Domain.Graph;
 using GraphlessDB.Domain.Graph.Services;
-using GraphlessDB.Storage;
 using GraphlessDB.Tests;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -39,12 +38,18 @@ namespace GraphlessDB.Query.Services.Tests
 
             public override long TimestampFrequency => TimeSpan.TicksPerSecond;
 
-            public override long GetTimestamp() => _now.Ticks;
+            public override long GetTimestamp()
+            {
+                return _now.Ticks;
+            }
 
             // It is cancelled when the wait has just ended
             public CancellationTokenSource? CancelledAfterWait { get; set; }
 
-            public void Add(TimeSpan time) => _now += time;
+            public void Add(TimeSpan time)
+            {
+                _now += time;
+            }
 
             public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
             {
@@ -65,7 +70,7 @@ namespace GraphlessDB.Query.Services.Tests
             }
         }
 
-        private static readonly Func<Exception>[] Retried =
+        private static readonly Func<Exception>[] s_retried =
         [
             () => new GraphlessDBThroughputExceededException(),
             () => new GraphlessDBConcurrencyException(),
@@ -105,7 +110,7 @@ namespace GraphlessDB.Query.Services.Tests
                 {
                     clock.Waits.Clear();
                     var count = 0;
-                    await service.MutateAsync(() => count++ < 3 ? throw Retried[error]() : Task.CompletedTask, CancellationToken.None);
+                    await service.MutateAsync(() => count++ < 3 ? throw s_retried[error]() : Task.CompletedTask, CancellationToken.None);
                     Assert.AreEqual(4, count);
                     Assert.AreEqual(3, clock.Waits.Count);
                     Assert.AreEqual(TimeSpan.FromSeconds(0.2), clock.Waits[0]);
@@ -129,12 +134,15 @@ namespace GraphlessDB.Query.Services.Tests
         public async Task ItIsNotTriedAgainAfterAMinute(bool isLate)
         {
             var (clock, count) = (new Clock(), 0);
-            Task Mutate(IGraphQueryExecutionService service) => service.MutateAsync(() =>
+            Task Mutate(IGraphQueryExecutionService service)
+            {
+                return service.MutateAsync(() =>
             {
                 // The wait of 0.2 seconds ends at exactly a minute, or just after it
                 clock.Add(TimeSpan.FromSeconds(59.8) + (isLate ? TimeSpan.FromTicks(1) : TimeSpan.Zero));
                 return count++ == 0 ? throw new GraphlessDBConcurrencyException() : Task.CompletedTask;
             }, CancellationToken.None);
+            }
 
             await WithServiceAsync(clock, service => isLate ? Assert.ThrowsExceptionAsync<TimeoutException>(() => Mutate(service)) : Mutate(service));
             Assert.AreEqual(isLate ? 1 : 2, count);
@@ -152,7 +160,7 @@ namespace GraphlessDB.Query.Services.Tests
             await WithServiceAsync(clock, service => Assert.ThrowsExceptionAsync<TaskCanceledException>(() => service.MutateAsync(() =>
             {
                 count++;
-                throw Retried[error]();
+                throw s_retried[error]();
             }, source.Token)));
             Assert.AreEqual(1, count);
         }
@@ -166,7 +174,7 @@ namespace GraphlessDB.Query.Services.Tests
         {
             using var source = new CancellationTokenSource();
             using var log = new MessageLog();
-            var expected = Retried[error]();
+            var expected = s_retried[error]();
             await WithServiceAsync(new Clock { CancelledAfterWait = source }, async service =>
             {
                 try

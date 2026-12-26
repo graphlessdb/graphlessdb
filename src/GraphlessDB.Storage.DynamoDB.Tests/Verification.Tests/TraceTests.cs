@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -223,7 +223,10 @@ namespace GraphlessDB.Verification.Tests
                         var other => throw new NotSupportedException(other.ToString()),
                     });
 
-                char? After(char symbol) => text.Contains(symbol, StringComparison.Ordinal) ? text[text.IndexOf(symbol, StringComparison.Ordinal) + 1] : null;
+                char? After(char symbol)
+                {
+                    return text.Contains(symbol, StringComparison.Ordinal) ? text[text.IndexOf(symbol, StringComparison.Ordinal) + 1] : null;
+                }
             }
         }
 
@@ -276,6 +279,17 @@ namespace GraphlessDB.Verification.Tests
 
         private sealed class CrashException : Exception
         {
+            public CrashException(string message) : base(message)
+            {
+            }
+
+            public CrashException(string message, Exception innerException) : base(message, innerException)
+            {
+            }
+
+            public CrashException() : base()
+            {
+            }
         }
 
         /// <summary>
@@ -309,7 +323,7 @@ namespace GraphlessDB.Verification.Tests
                     .Except(scenario.Missing)
                     .Select(i => new RowWrite("items", KeyOf(i), _ => true, row => new(row) { ["n"] = new() { N = "0" } }))]);
 
-                var calls = _clients.Select(c => CallAsync(c)).Concat(scenario.Readers.Select(ReadAsync)).ToList();
+                var calls = _clients.Select(CallAsync).Concat(scenario.Readers.Select(ReadAsync)).ToList();
                 var housekeeping = KeepHouseAsync(calls);
                 var turn = 0;
                 while (!housekeeping.IsCompleted)
@@ -615,12 +629,11 @@ namespace GraphlessDB.Verification.Tests
                 var failed = exception switch
                 {
                     ConditionalCheckFailedException one => [(Index: 0, one.Item)],
-                    TransactionCanceledException many => many
+                    TransactionCanceledException many => [.. many
                         .CancellationReasons
                         .Select((r, i) => (Index: i, r.Item, r.Code))
                         .Where(r => r.Code == "ConditionalCheckFailed")
-                        .Select(r => (r.Index, r.Item))
-                        .ToImmutableList(),
+                        .Select(r => (r.Index, r.Item))],
                     _ => ImmutableList<(int Index, Dictionary<string, AttributeValue> Item)>.Empty,
                 };
                 return exception is TransactionNotFoundException ? ("unknown", "None")
@@ -820,8 +833,16 @@ namespace GraphlessDB.Verification.Tests
                     }
                 };
                 var oneIn = 2 << _random.Next(7);
-                bool HaveFinished() => calls.All(c => c.IsCompleted);
-                bool HasSomethingHappened() => _tables.RunAlone(() => _lines.Count > 0 && _lines[^1].Kind != Kind.Scan);
+                bool HaveFinished()
+                {
+                    return calls.All(c => c.IsCompleted);
+                }
+
+                bool HasSomethingHappened()
+                {
+                    return _tables.RunAlone(() => _lines.Count > 0 && _lines[^1].Kind != Kind.Scan);
+                }
+
                 while (!HaveFinished() || _tables.ReadAll("transactions").Count > 0)
                 {
                     if (HaveFinished() || (HasSomethingHappened() && Chance(oneIn)))

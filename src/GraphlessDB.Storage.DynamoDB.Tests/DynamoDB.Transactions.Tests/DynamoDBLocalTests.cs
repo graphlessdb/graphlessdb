@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -27,15 +27,15 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
     {
         private const string EndpointVariable = "GRAPHLESSDB_DYNAMODB_ENDPOINT";
 
-        private static readonly string Suffix = Guid.NewGuid().ToString("N");
-        private static readonly string ItemTable = $"items-{Suffix}";
-        private static readonly string TransactionTable = $"transactions-{Suffix}";
-        private static readonly string ImageTable = $"images-{Suffix}";
+        private static readonly string s_suffix = Guid.NewGuid().ToString("N");
+        private static readonly string s_itemTable = $"items-{s_suffix}";
+        private static readonly string s_transactionTable = $"transactions-{s_suffix}";
+        private static readonly string s_imageTable = $"images-{s_suffix}";
 
-        private static AmazonDynamoDBClient? _client;
+        private static AmazonDynamoDBClient? s_client;
 
         [ClassInitialize]
-        public static async Task ClassInitializeAsync(TestContext context)
+        public static async Task ClassInitializeAsync(TestContext _)
         {
             var endpoint = Environment.GetEnvironmentVariable(EndpointVariable);
             if (string.IsNullOrEmpty(endpoint))
@@ -44,24 +44,24 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             }
 
             // The credentials are not real, so this cannot reach an AWS account
-            _client = new AmazonDynamoDBClient(
+            s_client = new AmazonDynamoDBClient(
                 new BasicAWSCredentials("local", "local"),
                 new AmazonDynamoDBConfig { ServiceURL = endpoint });
 
-            await CreateTableAsync(_client, ItemTable, "Id", "FooAttribute");
-            await CreateTableAsync(_client, TransactionTable, TransactionAttributeName.TXID.Value);
-            await CreateTableAsync(_client, ImageTable, ImageAttributeName.ImageId.Value);
+            await CreateTableAsync(s_client, s_itemTable, "Id", "FooAttribute");
+            await CreateTableAsync(s_client, s_transactionTable, TransactionAttributeName.TXID.Value);
+            await CreateTableAsync(s_client, s_imageTable, ImageAttributeName.ImageId.Value);
         }
 
         [ClassCleanup]
         public static async Task ClassCleanupAsync()
         {
-            if (_client != null)
+            if (s_client != null)
             {
-                await _client.DeleteTableAsync(ItemTable);
-                await _client.DeleteTableAsync(TransactionTable);
-                await _client.DeleteTableAsync(ImageTable);
-                _client.Dispose();
+                await s_client.DeleteTableAsync(s_itemTable);
+                await s_client.DeleteTableAsync(s_transactionTable);
+                await s_client.DeleteTableAsync(s_imageTable);
+                s_client.Dispose();
             }
         }
 
@@ -69,12 +69,12 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         [DynamicData(nameof(IntegrationTestRunner.TestNames), typeof(IntegrationTestRunner))]
         public async Task RunAsync(string name)
         {
-            if (_client == null)
+            if (s_client == null)
             {
                 Assert.Inconclusive($"{EndpointVariable} is not set");
             }
 
-            await IntegrationTestRunner.RunAsync(name, _client, ItemTable, TransactionTable, ImageTable);
+            await IntegrationTestRunner.RunAsync(name, s_client, s_itemTable, s_transactionTable, s_imageTable);
         }
 
         private static async Task CreateTableAsync(AmazonDynamoDBClient client, string name, string key, string? indexKey = null)

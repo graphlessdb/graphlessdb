@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -277,7 +277,7 @@ namespace GraphlessDB.Query.Services.Tests
             Assert.IsNotNull(result);
             Assert.IsNotNull(result.Filter);
             // Should return the first queryable filter found
-            Assert.IsTrue(result.Filter.PropertyName == "Name" || result.Filter.PropertyName == "Status");
+            Assert.IsTrue(result.Filter.PropertyName is "Name" or "Status");
         }
 
         [TestMethod]
@@ -367,7 +367,7 @@ namespace GraphlessDB.Query.Services.Tests
         {
             public EdgeFilter? GetEdgeFilter()
             {
-                return new EdgeFilter("TestEdge", "NodeIn", "NodeOut", null, null, ImmutableList<ValueFilterItem>.Empty);
+                return new EdgeFilter("TestEdge", "NodeIn", "NodeOut", null, null, []);
             }
         }
 
@@ -375,7 +375,7 @@ namespace GraphlessDB.Query.Services.Tests
         {
             public EdgeFilter? GetEdgeFilter()
             {
-                return new EdgeFilter("TestEdge", "NodeIn", "NodeOut", new TestNodeFilter(), null, ImmutableList<ValueFilterItem>.Empty);
+                return new EdgeFilter("TestEdge", "NodeIn", "NodeOut", new TestNodeFilter(), null, []);
             }
         }
 
@@ -383,7 +383,7 @@ namespace GraphlessDB.Query.Services.Tests
         {
             public EdgeFilter? GetEdgeFilter()
             {
-                return new EdgeFilter("TestEdge", "NodeIn", "NodeOut", null, new TestNodeFilter(), ImmutableList<ValueFilterItem>.Empty);
+                return new EdgeFilter("TestEdge", "NodeIn", "NodeOut", null, new TestNodeFilter(), []);
             }
         }
 
@@ -391,7 +391,7 @@ namespace GraphlessDB.Query.Services.Tests
         {
             public EdgeFilter? GetEdgeFilter()
             {
-                return new EdgeFilter("TestEdge", "NodeIn", "NodeOut", new TestNodeFilter(), new TestNodeFilter(), ImmutableList<ValueFilterItem>.Empty);
+                return new EdgeFilter("TestEdge", "NodeIn", "NodeOut", new TestNodeFilter(), new TestNodeFilter(), []);
             }
         }
 
@@ -568,7 +568,7 @@ namespace GraphlessDB.Query.Services.Tests
                     now,
                     DateTime.MinValue);
                 var edge = new RelayEdge<INode>("cursor", node);
-                return Task.FromResult(new TryGetNodesResponse(ImmutableList.Create<RelayEdge<INode>?>(edge)));
+                return Task.FromResult(new TryGetNodesResponse([edge]));
             }
 
             public Task ClearAsync(CancellationToken cancellationToken)
@@ -627,14 +627,9 @@ namespace GraphlessDB.Query.Services.Tests
             }
         }
 
-        private sealed class MockQueryablePropertyService : IGraphQueryablePropertyService
+        private sealed class MockQueryablePropertyService(bool isQueryable = true) : IGraphQueryablePropertyService
         {
-            private readonly bool _isQueryable;
-
-            public MockQueryablePropertyService(bool isQueryable = true)
-            {
-                _isQueryable = isQueryable;
-            }
+            private readonly bool _isQueryable = isQueryable;
 
             public bool IsQueryableProperty(string typeName, string propertyName)
             {

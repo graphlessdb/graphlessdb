@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -22,15 +22,14 @@ using GraphlessDB.Tests;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using EdgesQuery = GraphlessDB.Query.FluentEdgeConnectionQuery<GraphlessDB.Tests.TestGraph, GraphlessDB.Tests.UserLikesUserEdge, GraphlessDB.Tests.User, GraphlessDB.Tests.User>;
+using GraphQuery = GraphlessDB.Query.FluentGraphQuery<GraphlessDB.Tests.TestGraph>;
+using NodeOrDefaultQuery = GraphlessDB.Query.FluentNodeOrDefaultQuery<GraphlessDB.Tests.TestGraph, GraphlessDB.Tests.User>;
+using NodesQuery = GraphlessDB.Query.FluentNodeConnectionQuery<GraphlessDB.Tests.TestGraph, GraphlessDB.Tests.User>;
+using QueryTree = GraphlessDB.Collections.ImmutableTree<string, GraphlessDB.Query.GraphQueryNode>;
 
 namespace GraphlessDB.Verification.Tests
 {
-    using EdgesQuery = FluentEdgeConnectionQuery<TestGraph, UserLikesUserEdge, User, User>;
-    using GraphQuery = FluentGraphQuery<TestGraph>;
-    using NodeOrDefaultQuery = FluentNodeOrDefaultQuery<TestGraph, User>;
-    using NodesQuery = FluentNodeConnectionQuery<TestGraph, User>;
-    using QueryTree = ImmutableTree<string, GraphQueryNode>;
-
     /// <summary>
     /// Records what queries ask the graph for, for TLC to check that QueryCalls.tla allows it.
     /// utils/run-traces.sh runs this and then TLC. Otherwise the recordings are only checked for what they cover.
@@ -81,7 +80,7 @@ namespace GraphlessDB.Verification.Tests
                     var rows = _rows.Values.OrderBy(r => r.Number).Select(r => GetOwner(r.Node)).ToList();
                     var nodes = rows.ConvertAll(r => ToKey(r.NodeId));
                     var edges = rows.ConvertAll(r => r.Edge == null ? 0 : ToKey(r.Edge));
-                    var ends = _keys.Keys.OfType<EdgeKey>().ToList().ToDictionary(e => ToKey(e), e => (In: ToKey(e.InId), Out: ToKey(e.OutId)));
+                    var ends = _keys.Keys.OfType<EdgeKey>().ToList().ToDictionary(ToKey, e => (In: ToKey(e.InId), Out: ToKey(e.OutId)));
                     var keys = Enumerable.Range(1, _keys.Count).ToList();
                     return $"""
                         RecordedIn == TLCEval({ToSequence(keys, k => $"{ends.GetValueOrDefault(k).In}")})
@@ -93,18 +92,24 @@ namespace GraphlessDB.Verification.Tests
                 }
             }
 
-            private static CursorNode GetRowOf(string id) => CursorNode.Empty with { HasType = new HasTypeCursor(id, "0", []) };
-
-            private static (string NodeId, EdgeKey? Edge) GetOwner(CursorNode node) => node switch
+            private static CursorNode GetRowOf(string id)
             {
-                { HasType: { } c } => (c.Subject, null),
-                { HasProp: { } c } => (c.Subject, null),
-                { HasInEdge: { } c } => (c.Subject, new EdgeKey(c.EdgeTypeName, c.Subject, c.NodeOutId)),
-                { HasInEdgeProp: { } c } => (c.Subject, new EdgeKey(c.EdgeTypeName, c.Subject, c.NodeOutId)),
-                { HasOutEdge: { } c } => (c.Subject, new EdgeKey(c.EdgeTypeName, c.NodeInId, c.Subject)),
-                { HasOutEdgeProp: { } c } => (c.Subject, new EdgeKey(c.EdgeTypeName, c.NodeInId, c.Subject)),
-                _ => throw new NotSupportedException(),
-            };
+                return CursorNode.Empty with { HasType = new HasTypeCursor(id, "0", []) };
+            }
+
+            private static (string NodeId, EdgeKey? Edge) GetOwner(CursorNode node)
+            {
+                return node switch
+                {
+                    { HasType: { } c } => (c.Subject, null),
+                    { HasProp: { } c } => (c.Subject, null),
+                    { HasInEdge: { } c } => (c.Subject, new EdgeKey(c.EdgeTypeName, c.Subject, c.NodeOutId)),
+                    { HasInEdgeProp: { } c } => (c.Subject, new EdgeKey(c.EdgeTypeName, c.Subject, c.NodeOutId)),
+                    { HasOutEdge: { } c } => (c.Subject, new EdgeKey(c.EdgeTypeName, c.NodeInId, c.Subject)),
+                    { HasOutEdgeProp: { } c } => (c.Subject, new EdgeKey(c.EdgeTypeName, c.NodeInId, c.Subject)),
+                    _ => throw new NotSupportedException(),
+                };
+            }
 
             public int ToKey(object key)
             {
@@ -121,9 +126,15 @@ namespace GraphlessDB.Verification.Tests
                 return _keys.TryGetValue(key, out var number) ? number : _keys[key] = _keys.Count + 1;
             }
 
-            public int ToContent(IEntity? entity) => entity == null ? 0 : _contents[entity];
+            public int ToContent(IEntity? entity)
+            {
+                return entity == null ? 0 : _contents[entity];
+            }
 
-            public string ToFits(Func<IEntity, bool> isMatch) => $"{{{string.Join(",", _contents.Where(c => isMatch(c.Key)).Select(c => c.Value))}}}";
+            public string ToFits(Func<IEntity, bool> isMatch)
+            {
+                return $"{{{string.Join(",", _contents.Where(c => isMatch(c.Key)).Select(c => c.Value))}}}";
+            }
 
             private int ToRow(CursorNode node)
             {
@@ -144,16 +155,31 @@ namespace GraphlessDB.Verification.Tests
                 return [part, children.Count, .. children.SelectMany(ToParts)];
             }
 
-            public string ToItem(string? cursor, object key, IEntity? entity) => $"[cur |-> {ToCursor(cursor)}, key |-> {ToKey(key)}, val |-> {ToContent(entity)}]";
+            public string ToItem(string? cursor, object key, IEntity? entity)
+            {
+                return $"[cur |-> {ToCursor(cursor)}, key |-> {ToKey(key)}, val |-> {ToContent(entity)}]";
+            }
         }
 
-        private static string ToSequence<T>(IEnumerable<T> items, Func<T, string> toText) => $"<<{string.Join(",", items.Select(toText))}>>";
+        private static string ToSequence<T>(IEnumerable<T> items, Func<T, string> toText)
+        {
+            return $"<<{string.Join(",", items.Select(toText))}>>";
+        }
 
-        private static string ToText(bool value) => value ? "TRUE" : "FALSE";
+        private static string ToText(bool value)
+        {
+            return value ? "TRUE" : "FALSE";
+        }
 
-        private static EdgeKey GetEdgeKey(IEdge edge) => new(edge.GetType().Name, edge.InId, edge.OutId);
+        private static EdgeKey GetEdgeKey(IEdge edge)
+        {
+            return new(edge.GetType().Name, edge.InId, edge.OutId);
+        }
 
-        private static object GetKey(IEntity entity) => entity switch { IEdge edge => GetEdgeKey(edge), INode node => node.Id, _ => throw new NotSupportedException() };
+        private static object GetKey(IEntity entity)
+        {
+            return entity switch { IEdge edge => GetEdgeKey(edge), INode node => node.Id, _ => throw new NotSupportedException() };
+        }
 
         /// <summary>
         /// A part of a query, as the specification has it.
@@ -199,7 +225,10 @@ namespace GraphlessDB.Verification.Tests
 
         private sealed record Step(string Type, string What, bool IsIn, Fit Filter)
         {
-            public string ToText(Names names) => $"[type |-> \"{Type}\", what |-> \"{What}\", isIn |-> {QueryCallTraceTests.ToText(IsIn)}, filter |-> {Filter.ToText(names)}]";
+            public string ToText(Names names)
+            {
+                return $"[type |-> \"{Type}\", what |-> \"{What}\", isIn |-> {QueryCallTraceTests.ToText(IsIn)}, filter |-> {Filter.ToText(names)}]";
+            }
         }
 
         private sealed record Nodes(Part Part, Func<GraphQuery, NodesQuery> Build);
@@ -245,8 +274,8 @@ namespace GraphlessDB.Verification.Tests
         /// </summary>
         private sealed class Recording
         {
-            private static readonly string[] Usernames = ["a", "ab", "b", "ba"];
-            private static readonly CancellationToken Token = CancellationToken.None;
+            private static readonly string[] s_usernames = ["a", "ab", "b", "ba"];
+            private static readonly CancellationToken s_token = CancellationToken.None;
 
             private readonly Random _random;
             private readonly Lock _locker = new();
@@ -312,8 +341,8 @@ namespace GraphlessDB.Verification.Tests
                     {
                         await (Next(20) switch
                         {
-                            0 => PassAsync("clear", g => g.Graph<TestGraph>().Clear().ExecuteAsync(Token)),
-                            1 => PassAsync("housekeeping", g => g.HouseKeepingService.RunHouseKeepingAsync(Token)),
+                            0 => PassAsync("clear", g => g.Graph<TestGraph>().Clear().ExecuteAsync(s_token)),
+                            1 => PassAsync("housekeeping", g => g.HouseKeepingService.RunHouseKeepingAsync(s_token)),
                             < 5 => PutAsync(false),
                             < 10 => PageAsync(RandomNodes(2)),
                             < 14 => PageAsync(RandomEdges(2)),
@@ -333,7 +362,10 @@ namespace GraphlessDB.Verification.Tests
                 }
             }
 
-            private T Pick<T>(params ReadOnlySpan<T> items) => items[Next(items.Length)];
+            private T Pick<T>(params ReadOnlySpan<T> items)
+            {
+                return items[Next(items.Length)];
+            }
 
             private void Add(string kind, Func<Names, string>? fields = null)
             {
@@ -398,8 +430,8 @@ namespace GraphlessDB.Verification.Tests
                 var entities = (isFirst && there.IsEmpty ? 0 : Next(5)) switch
                 {
                     0 => ids.ConvertAll<IEntity>(id => there.GetValueOrDefault(id) is { } u
-                        ? u with { Username = Pick<string>(Usernames), UpdatedAt = u.UpdatedAt.AddSeconds(1) }
-                        : User.New(Pick<string>(Usernames)) with { Id = id }),
+                        ? u with { Username = Pick<string>(s_usernames), UpdatedAt = u.UpdatedAt.AddSeconds(1) }
+                        : User.New(Pick<string>(s_usernames)) with { Id = id }),
                     1 when !isFirst => [.. users.Take(1).Select(u => u with { DeletedAt = DateTime.UtcNow })],
                     _ => [.. users.SelectMany(a => users.Where(_ => Next(3) == 0).Select(b => UserLikesUserEdge.New(a, b)))
                         .Select(e => Next(8) == 0 ? e with { DeletedAt = DateTime.UtcNow } : e).DistinctBy(e => e.ToKey())],
@@ -414,16 +446,16 @@ namespace GraphlessDB.Verification.Tests
                 await PassAsync(what, async g =>
                 {
                     var graph = g.Graph<TestGraph>();
-                    var put = isList ? graph.Put(entities) : graph.Put(entities.ToArray());
-                    put = !all ? put : isSpread ? put.WithAllEdgesCheckForNodes([.. checkedNodes]) : put.WithAllEdgesCheckForNodes((IEnumerable<INode>)checkedNodes);
-                    put = !byProp ? put : isSpread ? put.WithEdgeByPropCheckForNodes([.. checks]) : put.WithEdgeByPropCheckForNodes((IEnumerable<EdgeByPropCheck>)checks);
+                    var put = isList ? graph.Put(entities) : graph.Put((IEntity[])[.. entities]);
+                    put = !all ? put : isSpread ? put.WithAllEdgesCheckForNodes([.. checkedNodes]) : put.WithAllEdgesCheckForNodes(checkedNodes);
+                    put = !byProp ? put : isSpread ? put.WithEdgeByPropCheckForNodes([.. checks]) : put.WithEdgeByPropCheckForNodes(checks);
                     put = without switch
                     {
                         0 => put.WithNoEdgeChecksForAllNodes(),
-                        1 => isSpread ? put.WithNoEdgesChecksForNodeIds([.. ids]) : put.WithNoEdgesChecksForNodeIds((IEnumerable<string>)ids),
+                        1 => isSpread ? put.WithNoEdgesChecksForNodeIds([.. ids]) : put.WithNoEdgesChecksForNodeIds(ids),
                         _ => put,
                     };
-                    await (hasId ? put.ExecuteAsync(id, Token) : put.ExecuteAsync(Token));
+                    await (hasId ? put.ExecuteAsync(id, s_token) : put.ExecuteAsync(s_token));
                 });
             }
 
@@ -443,7 +475,11 @@ namespace GraphlessDB.Verification.Tests
                     number = _givenIds.GetValueOrDefault(request.MutationId);
                 }
 
-                string Show(IEntity e) => $"{(e is IEdge edge ? $"{edge.InId}>{edge.OutId}" : $"{((User)e).Id}:{((User)e).Username}")}{(e.DeletedAt == DateTime.MinValue ? "" : "-")}";
+                static string Show(IEntity e)
+                {
+                    return $"{(e is IEdge edge ? $"{edge.InId}>{edge.OutId}" : $"{((User)e).Id}:{((User)e).Username}")}{(e.DeletedAt == DateTime.MinValue ? "" : "-")}";
+                }
+
                 return $"put {number} {string.Join(",", request.PutEntities.Select(Show))}; {string.Join(",", request.AllEdgesCheckForNodes.Select(Show))}; " +
                     $"{string.Join(",", request.EdgeByPropChecks.Select(c => c.InId))}; {string.Join(",", request.NoEdgeChecksForNodeIds)}; {request.WithoutNodeEdgeChecks}";
             }
@@ -453,7 +489,7 @@ namespace GraphlessDB.Verification.Tests
             private async Task<ImmutableDictionary<string, User>> Unrecorded(IGraphDB graph, ImmutableList<string> ids)
             {
                 _isHidden.Value = true;
-                var users = await Task.WhenAll(ids.Select(id => graph.Graph<TestGraph>().UserOrDefault(id).GetAsync(true, Token)));
+                var users = await Task.WhenAll(ids.Select(id => graph.Graph<TestGraph>().UserOrDefault(id).GetAsync(true, s_token)));
                 _isHidden.Value = false;
                 return users.OfType<User>().ToImmutableDictionary(u => u.Id);
             }
@@ -477,7 +513,10 @@ namespace GraphlessDB.Verification.Tests
             // -----------------------------------------------------------------
             // Queries, and what the specification has for each
 
-            private static string FilterFields(Fit? fit, Names names) => $"isFiltered |-> {ToText(fit != null)}, filter |-> {(fit ?? Fit.Always).ToText(names)}";
+            private static string FilterFields(Fit? fit, Names names)
+            {
+                return $"isFiltered |-> {ToText(fit != null)}, filter |-> {(fit ?? Fit.Always).ToText(names)}";
+            }
 
             private Nodes RandomNodes(int depth)
             {
@@ -487,7 +526,7 @@ namespace GraphlessDB.Verification.Tests
                         var direction = Pick<OrderDirection?>(null, OrderDirection.Asc, OrderDirection.Desc);
                         var (filter, fit, condition) = RandomNodeFilter(1);
                         // The rows of the property are read if there is an order, or something in the filter that the store can do
-                        var what = direction == null && condition == "" ? nameof(User) : $"{nameof(User)}/Username/{direction ?? OrderDirection.Asc}/{condition}";
+                        var what = direction == null && string.IsNullOrEmpty(condition) ? nameof(User) : $"{nameof(User)}/Username/{direction ?? OrderDirection.Asc}/{condition}";
                         var order = direction == null ? null : new UserOrder { Username = direction };
                         return new(
                             new("list", [], n => $"what |-> \"{what}\", {FilterFields(fit, n)}"),
@@ -496,20 +535,27 @@ namespace GraphlessDB.Verification.Tests
                                 : g => g.Nodes<User>(c => c with { Filter = filter, Order = order }));
                     case 2:
                         var below = RandomNodes(depth - 1);
-                        var (value, how) = (Pick<string>(Usernames), Next(4));
+                        var (value, how) = (Pick<string>(s_usernames), Next(4));
                         var isAsked = how < 2;
-                        bool isMatch(IEntity e) => e is User u && u.Username != value;
-                        var kept = isAsked ? new Fit(null, [new Step("ask", "", false, new Fit(isMatch))]) : new Fit(isMatch);
-                        async Task<bool> askAsync(GraphQuery g, User user, bool consistent) =>
-                            await g.UserOrDefault(user.Id).GetAsync(consistent, Token) is { } u && isMatch(u);
+                        bool IsMatch(IEntity e)
+                        {
+                            return e is User u && u.Username != value;
+                        }
+
+                        var kept = isAsked ? new Fit(null, [new Step("ask", "", false, new Fit(IsMatch))]) : new Fit(IsMatch);
+                        async Task<bool> AskAsync(GraphQuery g, User user, bool consistent)
+                        {
+                            return await g.UserOrDefault(user.Id).GetAsync(consistent, s_token) is { } u && IsMatch(u);
+                        }
+
                         return new(
                             new("where", [below.Part], n => FilterFields(kept, n)),
                             g => how switch
                             {
-                                0 => below.Build(g).WhereAsync(c => askAsync(c.Graph, c.Item.Node, c.UseConsistentRead)),
-                                1 => below.Build(g).WhereNodeAsync(c => askAsync(c.Graph, c.Item, c.UseConsistentRead)),
-                                2 => below.Build(g).Where(c => isMatch(c.Item.Node)),
-                                _ => below.Build(g).WhereNode(c => isMatch(c.Item)),
+                                0 => below.Build(g).WhereAsync(c => AskAsync(c.Graph, c.Item.Node, c.UseConsistentRead)),
+                                1 => below.Build(g).WhereNodeAsync(c => AskAsync(c.Graph, c.Item, c.UseConsistentRead)),
+                                2 => below.Build(g).Where(c => IsMatch(c.Item.Node)),
+                                _ => below.Build(g).WhereNode(c => IsMatch(c.Item)),
                             });
                     case 3:
                         var (left, right) = (RandomNodes(depth - 1), RandomNodes(depth - 1));
@@ -519,7 +565,7 @@ namespace GraphlessDB.Verification.Tests
                         var kind = Next(3);
                         var (endFilter, endFit, _) = kind == 2 ? RandomNodeFilter(1) : (null, null, "");
                         return new(
-                            new("ends", [edges.Part], n => $"targets |-> {(kind switch { 0 => "<<1>>", 1 => "<<2>>", _ => "<<1, 2>>" })}, isOne |-> FALSE, {FilterFields(endFit, n)}"),
+                            new("ends", [edges.Part], n => $"targets |-> {kind switch { 0 => "<<1>>", 1 => "<<2>>", _ => "<<1, 2>>" }}, isOne |-> FALSE, {FilterFields(endFit, n)}"),
                             g => kind switch
                             {
                                 0 => edges.Build(g).InFromEdges(),
@@ -534,16 +580,20 @@ namespace GraphlessDB.Verification.Tests
                 if (depth > 0 && Next(5) == 0)
                 {
                     var below = RandomEdges(depth - 1);
-                    var (value, how) = (Pick<string>(Usernames), Next(4));
-                    bool isMatch(IEntity e) => e is UserLikesUserEdge u && u.LikesUsername != value;
+                    var (value, how) = (Pick<string>(s_usernames), Next(4));
+                    bool IsMatch(IEntity e)
+                    {
+                        return e is UserLikesUserEdge u && u.LikesUsername != value;
+                    }
+
                     return new(
-                        new("where", [below.Part], n => FilterFields(new Fit(isMatch), n)),
+                        new("where", [below.Part], n => FilterFields(new Fit(IsMatch), n)),
                         g => how switch
                         {
-                            0 => below.Build(g).WhereAsync(c => Task.FromResult(isMatch(c.Item.Node))),
-                            1 => below.Build(g).WhereEdgeAsync(c => Task.FromResult(isMatch(c.Item))),
-                            2 => below.Build(g).Where(c => isMatch(c.Item.Node)),
-                            _ => below.Build(g).WhereEdge(c => isMatch(c.Item)),
+                            0 => below.Build(g).WhereAsync(c => Task.FromResult(IsMatch(c.Item.Node))),
+                            1 => below.Build(g).WhereEdgeAsync(c => Task.FromResult(IsMatch(c.Item))),
+                            2 => below.Build(g).Where(c => IsMatch(c.Item.Node)),
+                            _ => below.Build(g).WhereEdge(c => IsMatch(c.Item)),
                         });
                 }
 
@@ -552,11 +602,26 @@ namespace GraphlessDB.Verification.Tests
                 var order = Pick<UserLikesUserEdgeOrder?>(null, new() { LikesUsername = OrderDirection.Asc }, new() { LikesUsername = OrderDirection.Desc });
                 var (filter, fit, condition) = RandomEdgeFilter();
                 var orderText = order == null ? "" : $"LikesUsername {order.LikesUsername}";
-                Part GetPart(Part below, string type) =>
-                    new("edges", [below], n => $"what |-> \"{(kind switch { 0 => "In", 1 => "Out", _ => "InAndOut" })}/{nameof(User)}/{type}/{orderText}/{condition}\", {FilterFields(fit, n)}");
-                ToEdgeConnectionOptions With(ToEdgeConnectionOptions c) => c with { Order = order, Filter = filter };
-                EdgeConnectionOptions WithEdge(EdgeConnectionOptions c) => c with { Order = order, Filter = filter };
-                EdgeConnectionOptions<LikesFilter, UserLikesUserEdgeOrder> WithTyped(EdgeConnectionOptions<LikesFilter, UserLikesUserEdgeOrder> c) => c with { Order = order, Filter = filter };
+                Part GetPart(Part below, string type)
+                {
+                    return new("edges", [below], n => $"what |-> \"{kind switch { 0 => "In", 1 => "Out", _ => "InAndOut" }}/{nameof(User)}/{type}/{orderText}/{condition}\", {FilterFields(fit, n)}");
+                }
+
+                ToEdgeConnectionOptions With(ToEdgeConnectionOptions c)
+                {
+                    return c with { Order = order, Filter = filter };
+                }
+
+                EdgeConnectionOptions WithEdge(EdgeConnectionOptions c)
+                {
+                    return c with { Order = order, Filter = filter };
+                }
+
+                EdgeConnectionOptions<LikesFilter, UserLikesUserEdgeOrder> WithTyped(EdgeConnectionOptions<LikesFilter, UserLikesUserEdgeOrder> c)
+                {
+                    return c with { Order = order, Filter = filter };
+                }
+
                 if (Next(3) == 0)
                 {
                     var node = RandomNode(depth);
@@ -590,7 +655,10 @@ namespace GraphlessDB.Verification.Tests
                 });
             }
 
-            private static FluentNodeOrDefaultFromRelayNodeOrDefaultQuery<TestGraph, User> FromRelay(NodeOrDefaultQuery query) => new(query.GraphQueryService, query.Query, query.Key);
+            private static FluentNodeOrDefaultFromRelayNodeOrDefaultQuery<TestGraph, User> FromRelay(NodeOrDefaultQuery query)
+            {
+                return new(query.GraphQueryService, query.Query, query.Key);
+            }
 
             private Node RandomNode(int depth)
             {
@@ -679,11 +747,11 @@ namespace GraphlessDB.Verification.Tests
                     ]);
                 }
 
-                var likes = RandomEnds();
+                var (likesFilter, steps) = RandomEnds();
                 var likedBy = Next(2) == 0 ? RandomEnds() : (null, []);
                 return (
-                    new UserWithEdgesFilter { Username = filter, Likes = likes.Filter, LikedBy = likedBy.Filter },
-                    new Fit(isValueMatch, [likes.Steps, .. likedBy.Filter == null ? [] : new[] { likedBy.Steps }]),
+                    new UserWithEdgesFilter { Username = filter, Likes = likesFilter, LikedBy = likedBy.Filter },
+                    new Fit(isValueMatch, [steps, .. likedBy.Filter == null ? [] : new[] { likedBy.Steps }]),
                     condition);
             }
 
@@ -706,7 +774,7 @@ namespace GraphlessDB.Verification.Tests
                     new LikesFilter { LikesUsername = filter, In = inFilter, Out = outFilter },
                     new Fit(filter == null ? null : e => e is UserLikesUserEdge u && isMatch(u.LikesUsername), steps),
                     // The store cannot look for one of several beginnings of an edge's property
-                    condition.Contains(',', StringComparison.Ordinal) || condition == "" ? "" : $"LikesUsername {condition}");
+                    condition.Contains(',', StringComparison.Ordinal) || string.IsNullOrEmpty(condition) ? "" : $"LikesUsername {condition}");
             }
 
             // -----------------------------------------------------------------
@@ -716,14 +784,20 @@ namespace GraphlessDB.Verification.Tests
             {
                 public ConnectionArguments Page => Forward ? ConnectionArguments.GetFirst(Size, Cursor) : ConnectionArguments.GetLast(Size, Cursor);
 
-                public QueryTree Configure(QueryTree query) => query
+                public QueryTree Configure(QueryTree query)
+                {
+                    return query
                     .WithConsistentRead(Consistent)
                     .WithConnectionArguments(Page)
                     .WithIntermediateConnectionSize(Inner)
                     .WithPreFilteredConnectionSize(Filtered);
+                }
             }
 
-            private Reading RandomReading() => new(Next(2) == 0, Next(3) > 0, 1 + Next(4), 1 + Next(4), 1 + Next(4), null);
+            private Reading RandomReading()
+            {
+                return new(Next(2) == 0, Next(3) > 0, 1 + Next(4), 1 + Next(4), 1 + Next(4), null);
+            }
 
             private void Begin(Part part, Reading r, bool isNeeded)
             {
@@ -768,30 +842,33 @@ namespace GraphlessDB.Verification.Tests
                 }
             }
 
-            private static bool IsFailure(Exception ex) => ex is GraphlessDBOperationException or NodesNotFoundException or EdgesNotFoundException or NotSupportedException;
+            private static bool IsFailure(Exception ex)
+            {
+                return ex is GraphlessDBOperationException or NodesNotFoundException or EdgesNotFoundException or NotSupportedException;
+            }
 
             private Task PageAsync(Nodes nodes)
             {
                 var how = Next(3);
                 return Next(8) == 0
-                    ? FindAsync(nodes.Part, true, (g, r) => nodes.Build(g).GetEntitiesAsync(r.Consistent, r.Page, Token))
-                    : Next(8) == 0 ? AnyAsync(nodes.Part, (g, r) => nodes.Build(g).AnyAsync(r.Consistent, Token))
+                    ? FindAsync(nodes.Part, true, (g, r) => nodes.Build(g).GetEntitiesAsync(r.Consistent, r.Page, s_token))
+                    : Next(8) == 0 ? AnyAsync(nodes.Part, (g, r) => nodes.Build(g).AnyAsync(r.Consistent, s_token))
                     : PageAsync(nodes.Part, (g, r) => (how, r.Inner, r.Filtered) switch
                     {
-                        (_, 25, 25) => nodes.Build(g).GetAsync(r.Consistent, r.Page, Token),
-                        (0, _, _) => nodes.Build(g).GetAsync(r.Consistent, r.Page, r.Inner, r.Filtered, Token),
-                        _ => nodes.Build(g).GetAsync(r.Configure, Token),
+                        (_, 25, 25) => nodes.Build(g).GetAsync(r.Consistent, r.Page, s_token),
+                        (0, _, _) => nodes.Build(g).GetAsync(r.Consistent, r.Page, r.Inner, r.Filtered, s_token),
+                        _ => nodes.Build(g).GetAsync(r.Configure, s_token),
                     });
             }
 
             private Task PageAsync(Edges edges)
             {
                 return Next(8) == 0
-                    ? FindAsync(edges.Part, true, (g, r) => edges.Build(g).GetEntitiesAsync(r.Consistent, r.Page, Token))
-                    : Next(8) == 0 ? AnyAsync(edges.Part, (g, r) => edges.Build(g).AnyAsync(r.Consistent, Token))
+                    ? FindAsync(edges.Part, true, (g, r) => edges.Build(g).GetEntitiesAsync(r.Consistent, r.Page, s_token))
+                    : Next(8) == 0 ? AnyAsync(edges.Part, (g, r) => edges.Build(g).AnyAsync(r.Consistent, s_token))
                     : PageAsync(edges.Part, (g, r) => r is { Inner: 25, Filtered: 25 }
-                        ? edges.Build(g).GetAsync(r.Consistent, r.Page, Token)
-                        : edges.Build(g).GetAsync(r.Configure, Token));
+                        ? edges.Build(g).GetAsync(r.Consistent, r.Page, s_token)
+                        : edges.Build(g).GetAsync(r.Configure, s_token));
             }
 
             private async Task AnyAsync(Part part, Func<GraphQuery, Reading, Task<bool>> anyAsync)
@@ -837,27 +914,31 @@ namespace GraphlessDB.Verification.Tests
             private Task OneAsync(Node node)
             {
                 var how = Next(5);
-                static QueryTree Inside(QueryTree query, Reading r) => query
+                static QueryTree Inside(QueryTree query, Reading r)
+                {
+                    return query
                     .WithConsistentRead(r.Consistent).WithIntermediateConnectionSize(r.Inner).WithPreFilteredConnectionSize(r.Filtered);
+                }
+
                 return FindAsync(
                     node.Part,
                     false,
                     (g, r) => node.Build != null
                         ? ToListAsync<User>((how switch
                         {
-                            0 => node.Build(g).GetAsync(r.Consistent, Token),
-                            1 => new FluentNodeFromRelayNodeQuery<User>(node.Build(g).GraphQueryService, node.Build(g).Query, node.Build(g).Key).GetAsync(r.Consistent, Token),
-                            2 => node.Build(g).GetAsync(r.Consistent, r.Inner, r.Filtered, Token),
-                            _ => node.Build(g).GetAsync(c => Inside(c, r), Token),
+                            0 => node.Build(g).GetAsync(r.Consistent, s_token),
+                            1 => new FluentNodeFromRelayNodeQuery<User>(node.Build(g).GraphQueryService, node.Build(g).Query, node.Build(g).Key).GetAsync(r.Consistent, s_token),
+                            2 => node.Build(g).GetAsync(r.Consistent, r.Inner, r.Filtered, s_token),
+                            _ => node.Build(g).GetAsync(c => Inside(c, r), s_token),
                         })!)
                         : ToListAsync(how switch
                         {
-                            0 => node.BuildOrDefault!(g).GetAsync(r.Consistent, Token),
+                            0 => node.BuildOrDefault!(g).GetAsync(r.Consistent, s_token),
                             1 => new FluentNodeOrDefaultFromRelayNodeOrDefaultQuery<TestGraph, User>(
-                                g.GraphQueryService, node.BuildOrDefault!(g).Query.WithConsistentRead(r.Consistent), "").GetAsync(Token),
-                            2 => node.BuildOrDefault!(g).GetAsync(r.Consistent, r.Inner, r.Filtered, Token),
-                            3 => FromRelay(node.BuildOrDefault!(g)).GetAsync(c => Inside(c, r), Token),
-                            _ => node.BuildOrDefault!(g).GetAsync(c => Inside(c, r), Token),
+                                g.GraphQueryService, node.BuildOrDefault!(g).Query.WithConsistentRead(r.Consistent), "").GetAsync(s_token),
+                            2 => node.BuildOrDefault!(g).GetAsync(r.Consistent, r.Inner, r.Filtered, s_token),
+                            3 => FromRelay(node.BuildOrDefault!(g)).GetAsync(c => Inside(c, r), s_token),
+                            _ => node.BuildOrDefault!(g).GetAsync(c => Inside(c, r), s_token),
                         }),
                     node.Build != null,
                     how < 2);
@@ -866,8 +947,12 @@ namespace GraphlessDB.Verification.Tests
             private Task OneAsync(Edge edge)
             {
                 var how = Next(4);
-                static QueryTree Inside(QueryTree query, Reading r) => query
+                static QueryTree Inside(QueryTree query, Reading r)
+                {
+                    return query
                     .WithConsistentRead(r.Consistent).WithIntermediateConnectionSize(r.Inner).WithPreFilteredConnectionSize(r.Filtered);
+                }
+
                 return FindAsync(
                     edge.Part,
                     false,
@@ -878,33 +963,39 @@ namespace GraphlessDB.Verification.Tests
                             var query = edge.Build(g);
                             return how switch
                             {
-                                0 => ToListAsync<UserLikesUserEdge>(query.GetAsync(r.Consistent, Token)!),
-                                1 => ToListAsync<UserLikesUserEdge>(query.GetAsync(r.Consistent, r.Inner, r.Filtered, Token)!),
-                                2 => ToListAsync<UserLikesUserEdge>(new FluentEdgeFromRelayEdgeQuery<UserLikesUserEdge>(query.GraphQueryService, query.Query, query.Key).GetAsync(c => Inside(c, r), Token)!),
-                                _ => ToListAsync<UserLikesUserEdge>(AsLikesAsync(new FluentEdgeFromRelayEdgeQuery(query.GraphQueryService, query.Query, query.Key).GetAsync(c => Inside(c, r), Token))),
+                                0 => ToListAsync<UserLikesUserEdge>(query.GetAsync(r.Consistent, s_token)!),
+                                1 => ToListAsync<UserLikesUserEdge>(query.GetAsync(r.Consistent, r.Inner, r.Filtered, s_token)!),
+                                2 => ToListAsync<UserLikesUserEdge>(new FluentEdgeFromRelayEdgeQuery<UserLikesUserEdge>(query.GraphQueryService, query.Query, query.Key).GetAsync(c => Inside(c, r), s_token)!),
+                                _ => ToListAsync<UserLikesUserEdge>(AsLikesAsync(new FluentEdgeFromRelayEdgeQuery(query.GraphQueryService, query.Query, query.Key).GetAsync(c => Inside(c, r), s_token))),
                             };
                         }
 
                         var orDefault = edge.BuildOrDefault!(g);
                         return ToListAsync(how switch
                         {
-                            0 => orDefault.GetAsync(r.Consistent, Token),
-                            1 => orDefault.GetAsync(r.Consistent, r.Inner, r.Filtered, Token),
-                            2 => orDefault.GetAsync(c => Inside(c, r), Token),
-                            _ => new FluentEdgeOrDefaultFromRelayEdgeOrDefaultQuery<UserLikesUserEdge>(orDefault.GraphQueryService, orDefault.Query, orDefault.Key).GetAsync(c => Inside(c, r), Token),
+                            0 => orDefault.GetAsync(r.Consistent, s_token),
+                            1 => orDefault.GetAsync(r.Consistent, r.Inner, r.Filtered, s_token),
+                            2 => orDefault.GetAsync(c => Inside(c, r), s_token),
+                            _ => new FluentEdgeOrDefaultFromRelayEdgeOrDefaultQuery<UserLikesUserEdge>(orDefault.GraphQueryService, orDefault.Query, orDefault.Key).GetAsync(c => Inside(c, r), s_token),
                         });
                     },
                     edge.Build != null,
                     how == 0);
 
-                static async Task<UserLikesUserEdge?> AsLikesAsync(Task<IEdge> edge) => (UserLikesUserEdge)await edge;
+                static async Task<UserLikesUserEdge?> AsLikesAsync(Task<IEdge> edge)
+                {
+                    return (UserLikesUserEdge)await edge;
+                }
             }
 #pragma warning restore CA5394
         }
 
         private sealed class Settings : IGraphSettingsService
         {
-            public GraphSettings GetGraphSettings() => new("t", "g", 2, "byPredicate", "byObject");
+            public GraphSettings GetGraphSettings()
+            {
+                return new("t", "g", 2, "byPredicate", "byObject");
+            }
         }
 
         /// <summary>
@@ -912,63 +1003,105 @@ namespace GraphlessDB.Verification.Tests
         /// </summary>
         private sealed class Graph(Recording recording, IGraphQueryService graph) : IGraphQueryService
         {
-            public Task ClearAsync(CancellationToken cancellationToken) => recording.SendAsync("clear", () => graph.ClearAsync(cancellationToken));
+            public Task ClearAsync(CancellationToken cancellationToken)
+            {
+                return recording.SendAsync("clear", () => graph.ClearAsync(cancellationToken));
+            }
 
-            public Task PutAsync(PutRequest request, CancellationToken cancellationToken) => recording.SendAsync(recording.Describe(request), () => graph.PutAsync(request, cancellationToken));
+            public Task PutAsync(PutRequest request, CancellationToken cancellationToken)
+            {
+                return recording.SendAsync(recording.Describe(request), () => graph.PutAsync(request, cancellationToken));
+            }
 
-            private static string ByKey(Names n, IEnumerable<(object Key, string? Cursor, IEntity? Entity)> items) =>
-                $"[items |-> {ToSequence(items, i => n.ToItem(i.Cursor, i.Key, i.Entity))}, more |-> FALSE, end |-> <<>>]";
+            private static string ByKey(Names n, IEnumerable<(object Key, string? Cursor, IEntity? Entity)> items)
+            {
+                return $"[items |-> {ToSequence(items, i => n.ToItem(i.Cursor, i.Key, i.Entity))}, more |-> FALSE, end |-> <<>>]";
+            }
 
-            public Task<TryGetNodesResponse> TryGetNodesAsync(TryGetNodesRequest request, CancellationToken cancellationToken) => recording.AskAsync(
+            public Task<TryGetNodesResponse> TryGetNodesAsync(TryGetNodesRequest request, CancellationToken cancellationToken)
+            {
+                return recording.AskAsync(
                 () => graph.TryGetNodesAsync(request, cancellationToken),
                 n => $"type |-> \"nodes\", ids |-> {ToSequence(request.Ids, id => $"{n.ToKey(id)}")}, consistent |-> {ToText(request.ConsistentRead)}",
                 r => r.Nodes.Select(e => e?.Node),
                 (r, n) => ByKey(n, request.Ids.Zip(r.Nodes, (id, e) => ((object)id, e?.Cursor, (IEntity?)e?.Node))));
+            }
 
-            public Task<TryGetVersionedNodesResponse> TryGetVersionedNodesAsync(TryGetVersionedNodesRequest request, CancellationToken cancellationToken) => recording.AskAsync(
+            public Task<TryGetVersionedNodesResponse> TryGetVersionedNodesAsync(TryGetVersionedNodesRequest request, CancellationToken cancellationToken)
+            {
+                return recording.AskAsync(
                 () => graph.TryGetVersionedNodesAsync(request, cancellationToken),
                 n => $"type |-> \"version\", id |-> {n.ToKey(request.Keys.Single().Id)}, version |-> {request.Keys.Single().Version}, consistent |-> {ToText(request.ConsistentRead)}",
                 r => r.Nodes.Select(e => e?.Node),
                 (r, n) => ByKey(n, request.Keys.Zip(r.Nodes, (k, e) => ((object)k.Id, e?.Cursor, (IEntity?)e?.Node))));
+            }
 
-            public Task<TryGetEdgesResponse> TryGetEdgesAsync(TryGetEdgesRequest request, CancellationToken cancellationToken) => recording.AskAsync(
+            public Task<TryGetEdgesResponse> TryGetEdgesAsync(TryGetEdgesRequest request, CancellationToken cancellationToken)
+            {
+                return recording.AskAsync(
                 () => graph.TryGetEdgesAsync(request, cancellationToken),
                 n => $"type |-> \"edges\", keys |-> {ToSequence(request.Keys, k => $"{n.ToKey(k)}")}, consistent |-> {ToText(request.ConsistentRead)}",
                 r => r.Edges.Select(e => e?.Node),
                 (r, n) => ByKey(n, request.Keys.Zip(r.Edges, (k, e) => ((object)k, e?.Cursor, (IEntity?)e?.Node))));
+            }
 
-            private static string ToPage(Names n, ConnectionArguments page, bool consistent) =>
-                $"after |-> {n.ToCursor(page.CursorOrDefault())}, size |-> {page.Count()}, forward |-> {ToText(page.First != null)}, consistent |-> {ToText(consistent)}";
+            private static string ToPage(Names n, ConnectionArguments page, bool consistent)
+            {
+                return $"after |-> {n.ToCursor(page.CursorOrDefault())}, size |-> {page.Count()}, forward |-> {ToText(page.First != null)}, consistent |-> {ToText(consistent)}";
+            }
 
-            private Task<GetConnectionResponse> ListAsync(Func<Task<GetConnectionResponse>> askAsync, string what, ConnectionArguments page, bool consistent) => recording.AskAsync(
+            private Task<GetConnectionResponse> ListAsync(Func<Task<GetConnectionResponse>> askAsync, string what, ConnectionArguments page, bool consistent)
+            {
+                return recording.AskAsync(
                 askAsync,
                 n => $"type |-> \"list\", what |-> \"{what}\", {ToPage(n, page, consistent)}",
                 r => r.Connection.Edges.Select(e => e.Node),
                 (r, n) => $"[items |-> {ToSequence(r.Connection.Edges, e => n.ToItem(e.Cursor, e.Node.Id, e.Node))}, {ToRest(n, r.Connection.PageInfo, page)}]");
+            }
 
-            private static string ToRest(Names n, PageInfo info, ConnectionArguments page) =>
-                $"more |-> {ToText(page.First != null ? info.HasNextPage : info.HasPreviousPage)}, end |-> {n.ToCursor(info.EndCursor)}";
+            private static string ToRest(Names n, PageInfo info, ConnectionArguments page)
+            {
+                return $"more |-> {ToText(page.First != null ? info.HasNextPage : info.HasPreviousPage)}, end |-> {n.ToCursor(info.EndCursor)}";
+            }
 
-            private static OrderDirection ToDirection(bool isDescending) => isDescending ? OrderDirection.Desc : OrderDirection.Asc;
+            private static OrderDirection ToDirection(bool isDescending)
+            {
+                return isDescending ? OrderDirection.Desc : OrderDirection.Asc;
+            }
 
-            private static string ToOperator(PropertyOperator value) => value == PropertyOperator.Equals ? "Equals" : value == PropertyOperator.StartsWith ? "StartsWith" : "?";
+            private static string ToOperator(PropertyOperator value)
+            {
+                return value == PropertyOperator.Equals ? "Equals" : value == PropertyOperator.StartsWith ? "StartsWith" : "?";
+            }
 
-            public Task<GetConnectionResponse> GetConnectionByTypeAsync(GetConnectionByTypeRequest request, CancellationToken cancellationToken) => ListAsync(
+            public Task<GetConnectionResponse> GetConnectionByTypeAsync(GetConnectionByTypeRequest request, CancellationToken cancellationToken)
+            {
+                return ListAsync(
                 () => graph.GetConnectionByTypeAsync(request, cancellationToken), request.TypeName, request.ConnectionArguments, request.ConsistentRead);
+            }
 
-            public Task<GetConnectionResponse> GetConnectionByTypeAndPropertyNameAsync(GetConnectionByTypeAndPropertyNameRequest request, CancellationToken cancellationToken) => ListAsync(
+            public Task<GetConnectionResponse> GetConnectionByTypeAndPropertyNameAsync(GetConnectionByTypeAndPropertyNameRequest request, CancellationToken cancellationToken)
+            {
+                return ListAsync(
                 () => graph.GetConnectionByTypeAndPropertyNameAsync(request, cancellationToken),
                 $"{request.TypeName}/{request.PropertyName}/{ToDirection(request.OrderDesc)}/", request.ConnectionArguments, request.ConsistentRead);
+            }
 
-            public Task<GetConnectionResponse> GetConnectionByTypePropertyNameAndValueAsync(GetConnectionByTypePropertyNameAndValueRequest request, CancellationToken cancellationToken) => ListAsync(
+            public Task<GetConnectionResponse> GetConnectionByTypePropertyNameAndValueAsync(GetConnectionByTypePropertyNameAndValueRequest request, CancellationToken cancellationToken)
+            {
+                return ListAsync(
                 () => graph.GetConnectionByTypePropertyNameAndValueAsync(request, cancellationToken),
                 $"{request.TypeName}/{request.PropertyName}/{ToDirection(request.OrderDesc)}/{ToOperator(request.PropertyOperator)} {request.PropertyValue}",
                 request.ConnectionArguments, request.ConsistentRead);
+            }
 
-            public Task<GetConnectionResponse> GetConnectionByTypePropertyNameAndValuesAsync(GetConnectionByTypePropertyNameAndValuesRequest request, CancellationToken cancellationToken) => ListAsync(
+            public Task<GetConnectionResponse> GetConnectionByTypePropertyNameAndValuesAsync(GetConnectionByTypePropertyNameAndValuesRequest request, CancellationToken cancellationToken)
+            {
+                return ListAsync(
                 () => graph.GetConnectionByTypePropertyNameAndValuesAsync(request, cancellationToken),
                 $"{request.TypeName}/{request.PropertyName}/{ToDirection(request.OrderDesc)}/{ToOperator(request.PropertyOperator)} {string.Join(",", request.PropertyValues)}",
                 request.ConnectionArguments, request.ConsistentRead);
+            }
 
             private Task<ToEdgeQueryResponse> KeysAsync(string direction, Func<ToEdgeQueryRequest, CancellationToken, Task<ToEdgeQueryResponse>> askAsync, ToEdgeQueryRequest request, CancellationToken cancellationToken)
             {
@@ -983,14 +1116,20 @@ namespace GraphlessDB.Verification.Tests
                     (r, n) => $"[items |-> {ToSequence(r.Connection.Edges, e => $"[cur |-> {n.ToCursor(e.Cursor)}, key |-> {n.ToKey(e.Node)}, val |-> 1]")}, {ToRest(n, r.Connection.PageInfo, page)}]");
             }
 
-            public Task<ToEdgeQueryResponse> GetInToEdgeConnectionAsync(ToEdgeQueryRequest request, CancellationToken cancellationToken) =>
-                KeysAsync("In", graph.GetInToEdgeConnectionAsync, request, cancellationToken);
+            public Task<ToEdgeQueryResponse> GetInToEdgeConnectionAsync(ToEdgeQueryRequest request, CancellationToken cancellationToken)
+            {
+                return KeysAsync("In", graph.GetInToEdgeConnectionAsync, request, cancellationToken);
+            }
 
-            public Task<ToEdgeQueryResponse> GetOutToEdgeConnectionAsync(ToEdgeQueryRequest request, CancellationToken cancellationToken) =>
-                KeysAsync("Out", graph.GetOutToEdgeConnectionAsync, request, cancellationToken);
+            public Task<ToEdgeQueryResponse> GetOutToEdgeConnectionAsync(ToEdgeQueryRequest request, CancellationToken cancellationToken)
+            {
+                return KeysAsync("Out", graph.GetOutToEdgeConnectionAsync, request, cancellationToken);
+            }
 
-            public Task<ToEdgeQueryResponse> GetInAndOutToEdgeConnectionAsync(ToEdgeQueryRequest request, CancellationToken cancellationToken) =>
-                KeysAsync("InAndOut", graph.GetInAndOutToEdgeConnectionAsync, request, cancellationToken);
+            public Task<ToEdgeQueryResponse> GetInAndOutToEdgeConnectionAsync(ToEdgeQueryRequest request, CancellationToken cancellationToken)
+            {
+                return KeysAsync("InAndOut", graph.GetInAndOutToEdgeConnectionAsync, request, cancellationToken);
+            }
         }
 
         /// <summary>

@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -9,6 +9,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
@@ -252,8 +253,12 @@ namespace GraphlessDB.Tests
                 await PutAsync(services, NewUser($"name{i}", $"id{i}"));
             }
 
-            Task<string> ReadAsync(ConnectionArguments page) => RunAsync(
+            Task<string> ReadAsync(ConnectionArguments page)
+            {
+                return RunAsync(
                 services, async g => Show((await g.GetConnectionByTypeAsync(new(nameof(User), page, true), Token)).Connection.Edges));
+            }
+
             var cursor = (await RunAsync(services, g => g.GetConnectionByTypeAsync(new(nameof(User), ConnectionArguments.GetFirst(3), true), Token))).Connection.PageInfo.EndCursor;
             Assert.AreEqual("name3,name4", await ReadAsync(new ConnectionArguments(first: 2, after: cursor)));
             Assert.AreEqual("name1,name0", await ReadAsync(new ConnectionArguments(last: 2, before: cursor)));
@@ -456,6 +461,7 @@ namespace GraphlessDB.Tests
             }
         }
 
+        [SuppressMessage("Reliability", "CA2025:Ensure tasks using IDisposable instances complete before the instances are disposed", Justification = "Every task is awaited before the end of the test.")]
         [TestMethod]
         public async Task Bug85ConcurrentEdgeUpdatesLeaveOneOfThem()
         {
@@ -522,11 +528,15 @@ namespace GraphlessDB.Tests
             Assert.IsNotNull(await TryGetAsync(services, a.Id));
 
             // Unless asked not to check that node
-            async Task DeleteAsync(params string[] uncheckedIds) => await RunAsync(services, async g =>
+            async Task DeleteAsync(params string[] uncheckedIds)
+            {
+                await RunAsync(services, async g =>
             {
                 await g.PutAsync(new PutRequest(MutationId.Create(Guid.NewGuid().ToString()), [a.Delete()], [], [], [.. uncheckedIds], false), Token);
                 return 0;
             });
+            }
+
             await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(() => DeleteAsync(b.Id));
             await DeleteAsync(a.Id);
             Assert.IsNull(await TryGetAsync(services, a.Id));
@@ -810,7 +820,7 @@ namespace GraphlessDB.Tests
             var response = await RunStoreAsync(services, s => s.QueryRDFTriplesAsync(
                 new QueryRDFTriplesRequest(TableName, id, string.Empty, null, true, 1000, true, true), Token));
             _pageLimit = pageLimit;
-            return response.Items.Select(i => i.Predicate).Where(p => !p.Contains("#had", StringComparison.Ordinal)).ToImmutableList();
+            return [.. response.Items.Select(i => i.Predicate).Where(p => !p.Contains("#had", StringComparison.Ordinal))];
         }
 
         // Every page in turn

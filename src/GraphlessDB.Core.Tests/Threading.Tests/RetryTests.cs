@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -18,7 +18,7 @@ namespace GraphlessDB.Threading.Tests
     [TestClass]
     public sealed class RetryTests
     {
-        private static readonly TimeSpan Forever = TimeSpan.FromDays(1);
+        private static readonly TimeSpan s_forever = TimeSpan.FromDays(1);
 
         // Runs with or without a value, which must behave the same
         private static async Task RunAsync(bool hasValue, Func<Task> func, Func<RetryConditionRequest, RetryConditionResponse> condition, CancellationToken cancellationToken)
@@ -135,7 +135,7 @@ namespace GraphlessDB.Threading.Tests
                 _ =>
                 {
                     source.CancelAfter(10);
-                    return new RetryConditionResponse(true, Forever);
+                    return new RetryConditionResponse(true, s_forever);
                 },
                 source.Token));
             Assert.AreEqual(1, count);

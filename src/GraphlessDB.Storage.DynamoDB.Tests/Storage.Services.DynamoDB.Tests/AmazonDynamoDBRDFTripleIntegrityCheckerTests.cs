@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -28,7 +28,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
         [TestMethod]
         public async Task CheckIntegrityAsyncHandlesEmptyDatabase()
         {
-            var (checker, _) = CreateChecker(ImmutableList<RDFTriple>.Empty);
+            var (checker, _) = CreateChecker([]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
@@ -102,7 +102,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
         public async Task CheckIntegrityAsyncIdentifiesOrphanedProperties()
         {
             var orphanedProp = CreateRDFTriple("node1", new HasProp("TestGraph", "TestNode", "prop1", "value1", "node1").ToString(), "value1");
-            var (checker, _) = CreateChecker(ImmutableList<RDFTriple>.Empty.Add(orphanedProp));
+            var (checker, _) = CreateChecker([orphanedProp]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
@@ -114,7 +114,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
         public async Task CheckIntegrityAsyncAllowsValidNode()
         {
             var typeTriple = CreateRDFTriple("node1", new HasType("TestGraph", "TestNode", "node1").ToString(), "TestNode");
-            var (checker, _) = CreateChecker(ImmutableList<RDFTriple>.Empty.Add(typeTriple));
+            var (checker, _) = CreateChecker([typeTriple]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
@@ -127,12 +127,12 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
         public async Task CheckIntegrityAsyncDetectsInvalidNodeType()
         {
             var typeTriple = CreateRDFTriple("node1", new HasType("TestGraph", "InvalidNode", "node1").ToString(), "InvalidNode");
-            var (checker, _) = CreateChecker(ImmutableList<RDFTriple>.Empty.Add(typeTriple));
+            var (checker, _) = CreateChecker([typeTriple]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
             Assert.AreEqual(1, report.NodeIntegrityErrors.Count);
-            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("InvalidNode")));
+            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("InvalidNode", StringComparison.Ordinal)));
         }
 
         [TestMethod]
@@ -142,7 +142,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
             var subject2 = "node2";
             var typeTriple = CreateRDFTriple(subject1, new HasType("TestGraph", "TestNode", subject1).ToString(), "TestNode");
             var inEdge = CreateRDFTriple(subject1, new HasInEdge("TestGraph", "TestNode", "TestEdge", subject1, subject2).ToString(), subject2);
-            var (checker, _) = CreateChecker(ImmutableList<RDFTriple>.Empty.Add(typeTriple).Add(inEdge));
+            var (checker, _) = CreateChecker([typeTriple, inEdge]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
@@ -156,7 +156,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
             var subject2 = "node2";
             var typeTriple = CreateRDFTriple(subject1, new HasType("TestGraph", "TestNode", subject1).ToString(), "TestNode");
             var outEdge = CreateRDFTriple(subject1, new HasOutEdge("TestGraph", "TestNode", "TestEdge", subject2, subject1).ToString(), subject2);
-            var (checker, _) = CreateChecker(ImmutableList<RDFTriple>.Empty.Add(typeTriple).Add(outEdge));
+            var (checker, _) = CreateChecker([typeTriple, outEdge]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
@@ -183,12 +183,12 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 .Add(inEdge2);
 
             var edgeSchema = new EdgeSchema("TestEdge", "TestNode", EdgeCardinality.ZeroOrOne, "SourceNode", EdgeCardinality.ZeroOrOne);
-            var (checker, _) = CreateChecker(triples, ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker(triples, [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
             Assert.AreEqual(1, report.NodeIntegrityErrors.Count);
-            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too many")));
+            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too many", StringComparison.Ordinal)));
         }
 
         [TestMethod]
@@ -198,12 +198,12 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
             var typeTriple = CreateRDFTriple(subject1, new HasType("TestGraph", "TestNode", subject1).ToString(), "TestNode");
 
             var edgeSchema = new EdgeSchema("TestEdge", "TestNode", EdgeCardinality.One, "SourceNode", EdgeCardinality.One);
-            var (checker, _) = CreateChecker(ImmutableList<RDFTriple>.Empty.Add(typeTriple), ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker([typeTriple], [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
             Assert.AreEqual(1, report.NodeIntegrityErrors.Count);
-            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too few")));
+            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too few", StringComparison.Ordinal)));
         }
 
         [TestMethod]
@@ -213,7 +213,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
             var typeTriple = CreateRDFTriple(subject1, new HasType("TestGraph", "TestNode", subject1).ToString(), "TestNode");
 
             var edgeSchema = new EdgeSchema("TestEdge", "TestNode", EdgeCardinality.ZeroOrMany, "TargetNode", EdgeCardinality.ZeroOrMany);
-            var (checker, _) = CreateChecker(ImmutableList<RDFTriple>.Empty.Add(typeTriple), ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker([typeTriple], [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
@@ -232,7 +232,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
 
             var triples = ImmutableList<RDFTriple>.Empty.Add(typeTriple1).Add(typeTriple2).Add(outEdge).Add(inEdge);
             var edgeSchema = new EdgeSchema("TestEdge", "TargetNode", EdgeCardinality.OneOrMany, "TestNode", EdgeCardinality.OneOrMany);
-            var (checker, _) = CreateChecker(triples, ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker(triples, [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
@@ -256,7 +256,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 .Add(outEdge);
 
             var edgeSchema = new EdgeSchema("TestEdge", "TestNode", EdgeCardinality.ZeroOrOne, "SourceNode", EdgeCardinality.ZeroOrOne);
-            var (checker, _) = CreateChecker(triples, ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker(triples, [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
@@ -280,7 +280,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 .Add(outEdge);
 
             var edgeSchema = new EdgeSchema("TestEdge", "TestNode", EdgeCardinality.One, "SourceNode", EdgeCardinality.One);
-            var (checker, _) = CreateChecker(triples, ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker(triples, [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
@@ -311,7 +311,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 .Add(outEdge2);
 
             var edgeSchema = new EdgeSchema("TestEdge", "TestNode", EdgeCardinality.OneOrMany, "SourceNode", EdgeCardinality.OneOrMany);
-            var (checker, _) = CreateChecker(triples, ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker(triples, [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
@@ -335,7 +335,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 .Add(inEdge);
 
             var edgeSchema = new EdgeSchema("TestEdge", "TargetNode", EdgeCardinality.ZeroOrOne, "TestNode", EdgeCardinality.ZeroOrOne);
-            var (checker, _) = CreateChecker(triples, ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker(triples, [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
@@ -359,7 +359,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 .Add(inEdge);
 
             var edgeSchema = new EdgeSchema("TestEdge", "TargetNode", EdgeCardinality.One, "TestNode", EdgeCardinality.One);
-            var (checker, _) = CreateChecker(triples, ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker(triples, [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
@@ -390,7 +390,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 .Add(inEdge2);
 
             var edgeSchema = new EdgeSchema("TestEdge", "TargetNode", EdgeCardinality.OneOrMany, "TestNode", EdgeCardinality.OneOrMany);
-            var (checker, _) = CreateChecker(triples, ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker(triples, [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
@@ -404,12 +404,12 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
             var typeTriple = CreateRDFTriple(subject1, new HasType("TestGraph", "TestNode", subject1).ToString(), "TestNode");
 
             var edgeSchema = new EdgeSchema("TestEdge", "TargetNode", EdgeCardinality.One, "TestNode", EdgeCardinality.One);
-            var (checker, _) = CreateChecker(ImmutableList<RDFTriple>.Empty.Add(typeTriple), ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker([typeTriple], [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
             Assert.AreEqual(1, report.NodeIntegrityErrors.Count);
-            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too few")));
+            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too few", StringComparison.Ordinal)));
         }
 
         [TestMethod]
@@ -436,12 +436,12 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 .Add(inEdge2);
 
             var edgeSchema = new EdgeSchema("TestEdge", "TargetNode", EdgeCardinality.ZeroOrOne, "TestNode", EdgeCardinality.ZeroOrOne);
-            var (checker, _) = CreateChecker(triples, ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker(triples, [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
             Assert.AreEqual(1, report.NodeIntegrityErrors.Count);
-            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too many")));
+            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too many", StringComparison.Ordinal)));
         }
 
         [TestMethod]
@@ -536,12 +536,12 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 .Add(outEdge2);
 
             var edgeSchema = new EdgeSchema("TestEdge", "TestNode", EdgeCardinality.One, "SourceNode", EdgeCardinality.One);
-            var (checker, _) = CreateChecker(triples, ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker(triples, [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
             Assert.AreEqual(1, report.NodeIntegrityErrors.Count);
-            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too many")));
+            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too many", StringComparison.Ordinal)));
         }
 
         [TestMethod]
@@ -551,12 +551,12 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
             var typeTriple = CreateRDFTriple(subject1, new HasType("TestGraph", "TestNode", subject1).ToString(), "TestNode");
 
             var edgeSchema = new EdgeSchema("TestEdge", "TestNode", EdgeCardinality.OneOrMany, "SourceNode", EdgeCardinality.OneOrMany);
-            var (checker, _) = CreateChecker(ImmutableList<RDFTriple>.Empty.Add(typeTriple), ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker([typeTriple], [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
             Assert.AreEqual(1, report.NodeIntegrityErrors.Count);
-            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too few")));
+            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too few", StringComparison.Ordinal)));
         }
 
         [TestMethod]
@@ -583,12 +583,12 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 .Add(inEdge2);
 
             var edgeSchema = new EdgeSchema("TestEdge", "TargetNode", EdgeCardinality.One, "TestNode", EdgeCardinality.One);
-            var (checker, _) = CreateChecker(triples, ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker(triples, [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
             Assert.AreEqual(1, report.NodeIntegrityErrors.Count);
-            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too many")));
+            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too many", StringComparison.Ordinal)));
         }
 
         [TestMethod]
@@ -598,12 +598,12 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
             var typeTriple = CreateRDFTriple(subject1, new HasType("TestGraph", "TestNode", subject1).ToString(), "TestNode");
 
             var edgeSchema = new EdgeSchema("TestEdge", "TargetNode", EdgeCardinality.OneOrMany, "TestNode", EdgeCardinality.OneOrMany);
-            var (checker, _) = CreateChecker(ImmutableList<RDFTriple>.Empty.Add(typeTriple), ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker([typeTriple], [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
             Assert.AreEqual(1, report.NodeIntegrityErrors.Count);
-            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too few")));
+            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too few", StringComparison.Ordinal)));
         }
 
         [TestMethod]
@@ -611,7 +611,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
         {
             var triple1 = CreateRDFTriple("node1", "pred1", "obj1");
             var triple2 = CreateRDFTriple("node2", "pred2", "obj2");
-            var (checker, mockClient) = CreateChecker(ImmutableList<RDFTriple>.Empty.Add(triple1).Add(triple2));
+            var (checker, mockClient) = CreateChecker([triple1, triple2]);
 
             await checker.ClearAllDataAsync(CancellationToken.None);
 
@@ -621,7 +621,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
         [TestMethod]
         public async Task ClearAllDataAsyncHandlesEmptyTable()
         {
-            var (checker, mockClient) = CreateChecker(ImmutableList<RDFTriple>.Empty);
+            var (checker, mockClient) = CreateChecker([]);
 
             await checker.ClearAllDataAsync(CancellationToken.None);
 
@@ -633,9 +633,9 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
         {
             var triple1 = CreateRDFTriple("node1", "pred1", "obj1");
             var triple2 = CreateRDFTriple("node2", "pred2", "obj2");
-            var (checker, mockClient) = CreateChecker(ImmutableList<RDFTriple>.Empty.Add(triple1).Add(triple2));
+            var (checker, mockClient) = CreateChecker([triple1, triple2]);
 
-            await checker.RemoveRdfTriplesAsync(ImmutableList<RDFTriple>.Empty.Add(triple1), CancellationToken.None);
+            await checker.RemoveRdfTriplesAsync([triple1], CancellationToken.None);
 
             Assert.AreEqual(1, mockClient.ItemCount);
         }
@@ -647,7 +647,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
             var subject2 = "node2";
             var typeTriple = CreateRDFTriple(subject1, new HasType("TestGraph", "TestNode", subject1).ToString(), "TestNode");
             var inEdgeProp = CreateRDFTriple(subject1, new HasInEdgeProp("TestGraph", "TestNode", "TestEdge", "prop1", "value", subject1, subject2).ToString(), "value");
-            var (checker, _) = CreateChecker(ImmutableList<RDFTriple>.Empty.Add(typeTriple).Add(inEdgeProp));
+            var (checker, _) = CreateChecker([typeTriple, inEdgeProp]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
@@ -661,7 +661,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
             var subject2 = "node2";
             var typeTriple = CreateRDFTriple(subject1, new HasType("TestGraph", "TestNode", subject1).ToString(), "TestNode");
             var outEdgeProp = CreateRDFTriple(subject1, new HasOutEdgeProp("TestGraph", "TestNode", "TestEdge", "prop1", "value", subject2, subject1).ToString(), "value");
-            var (checker, _) = CreateChecker(ImmutableList<RDFTriple>.Empty.Add(typeTriple).Add(outEdgeProp));
+            var (checker, _) = CreateChecker([typeTriple, outEdgeProp]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
@@ -675,7 +675,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
             var typeTriple = CreateRDFTriple(subject1, new HasType("TestGraph", "TestNode", subject1).ToString(), "TestNode");
 
             var edgeSchema = new EdgeSchema("TestEdge", "TestNode", EdgeCardinality.ZeroOrMany, "SourceNode", EdgeCardinality.ZeroOrMany);
-            var (checker, _) = CreateChecker(ImmutableList<RDFTriple>.Empty.Add(typeTriple), ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker([typeTriple], [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
@@ -702,7 +702,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 .Add(inEdge2);
 
             var edgeSchema = new EdgeSchema("TestEdge", "TestNode", EdgeCardinality.ZeroOrMany, "SourceNode", EdgeCardinality.ZeroOrMany);
-            var (checker, _) = CreateChecker(triples, ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker(triples, [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
@@ -733,12 +733,12 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 .Add(outEdge2);
 
             var edgeSchema = new EdgeSchema("TestEdge", "TestNode", EdgeCardinality.One, "SourceNode", EdgeCardinality.One);
-            var (checker, _) = CreateChecker(triples, ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker(triples, [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
             Assert.AreEqual(1, report.NodeIntegrityErrors.Count);
-            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too many")));
+            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too many", StringComparison.Ordinal)));
         }
 
         [TestMethod]
@@ -753,7 +753,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
 
             var triples = ImmutableList<RDFTriple>.Empty.Add(typeTriple1).Add(typeTriple2).Add(inEdge).Add(outEdge);
             var edgeSchema = new EdgeSchema("TestEdge", "TestNode", EdgeCardinality.One, "SourceNode", EdgeCardinality.One);
-            var (checker, _) = CreateChecker(triples, ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker(triples, [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
@@ -767,12 +767,12 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
             var typeTriple = CreateRDFTriple(subject1, new HasType("TestGraph", "TestNode", subject1).ToString(), "TestNode");
 
             var edgeSchema = new EdgeSchema("TestEdge", "TestNode", EdgeCardinality.OneOrMany, "SourceNode", EdgeCardinality.OneOrMany);
-            var (checker, _) = CreateChecker(ImmutableList<RDFTriple>.Empty.Add(typeTriple), ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker([typeTriple], [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
             Assert.AreEqual(1, report.NodeIntegrityErrors.Count);
-            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too few")));
+            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too few", StringComparison.Ordinal)));
         }
 
         [TestMethod]
@@ -799,7 +799,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 .Add(outEdge2);
 
             var edgeSchema = new EdgeSchema("TestEdge", "TestNode", EdgeCardinality.OneOrMany, "SourceNode", EdgeCardinality.OneOrMany);
-            var (checker, _) = CreateChecker(triples, ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker(triples, [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
@@ -826,12 +826,12 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 .Add(outEdge2);
 
             var edgeSchema = new EdgeSchema("TestEdge", "TargetNode", EdgeCardinality.ZeroOrOne, "TestNode", EdgeCardinality.ZeroOrOne);
-            var (checker, _) = CreateChecker(triples, ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker(triples, [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
             Assert.AreEqual(1, report.NodeIntegrityErrors.Count);
-            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too many")));
+            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too many", StringComparison.Ordinal)));
         }
 
         [TestMethod]
@@ -841,7 +841,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
             var typeTriple = CreateRDFTriple(subject1, new HasType("TestGraph", "TestNode", subject1).ToString(), "TestNode");
 
             var edgeSchema = new EdgeSchema("TestEdge", "TargetNode", EdgeCardinality.ZeroOrMany, "TestNode", EdgeCardinality.ZeroOrMany);
-            var (checker, _) = CreateChecker(ImmutableList<RDFTriple>.Empty.Add(typeTriple), ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker([typeTriple], [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
@@ -868,7 +868,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 .Add(outEdge2);
 
             var edgeSchema = new EdgeSchema("TestEdge", "TargetNode", EdgeCardinality.ZeroOrMany, "TestNode", EdgeCardinality.ZeroOrMany);
-            var (checker, _) = CreateChecker(triples, ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker(triples, [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
@@ -899,12 +899,12 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 .Add(inEdge2);
 
             var edgeSchema = new EdgeSchema("TestEdge", "TargetNode", EdgeCardinality.One, "TestNode", EdgeCardinality.One);
-            var (checker, _) = CreateChecker(triples, ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker(triples, [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
             Assert.AreEqual(1, report.NodeIntegrityErrors.Count);
-            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too many")));
+            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too many", StringComparison.Ordinal)));
         }
 
         [TestMethod]
@@ -919,7 +919,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
 
             var triples = ImmutableList<RDFTriple>.Empty.Add(typeTriple1).Add(typeTriple2).Add(outEdge).Add(inEdge);
             var edgeSchema = new EdgeSchema("TestEdge", "TargetNode", EdgeCardinality.One, "TestNode", EdgeCardinality.One);
-            var (checker, _) = CreateChecker(triples, ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker(triples, [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
@@ -933,12 +933,12 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
             var typeTriple = CreateRDFTriple(subject1, new HasType("TestGraph", "TestNode", subject1).ToString(), "TestNode");
 
             var edgeSchema = new EdgeSchema("TestEdge", "TargetNode", EdgeCardinality.One, "TestNode", EdgeCardinality.One);
-            var (checker, _) = CreateChecker(ImmutableList<RDFTriple>.Empty.Add(typeTriple), ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker([typeTriple], [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
             Assert.AreEqual(1, report.NodeIntegrityErrors.Count);
-            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too few")));
+            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too few", StringComparison.Ordinal)));
         }
 
         [TestMethod]
@@ -948,12 +948,12 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
             var typeTriple = CreateRDFTriple(subject1, new HasType("TestGraph", "TestNode", subject1).ToString(), "TestNode");
 
             var edgeSchema = new EdgeSchema("TestEdge", "TargetNode", EdgeCardinality.OneOrMany, "TestNode", EdgeCardinality.OneOrMany);
-            var (checker, _) = CreateChecker(ImmutableList<RDFTriple>.Empty.Add(typeTriple), ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker([typeTriple], [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
             Assert.AreEqual(1, report.NodeIntegrityErrors.Count);
-            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too few")));
+            Assert.IsTrue(report.NodeIntegrityErrors[0].Errors.Any(e => e.Message.Contains("Too few", StringComparison.Ordinal)));
         }
 
         [TestMethod]
@@ -980,7 +980,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 .Add(inEdge2);
 
             var edgeSchema = new EdgeSchema("TestEdge", "TargetNode", EdgeCardinality.OneOrMany, "TestNode", EdgeCardinality.OneOrMany);
-            var (checker, _) = CreateChecker(triples, ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker(triples, [edgeSchema]);
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
@@ -1020,7 +1020,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
             var typeTriple = CreateRDFTriple(subject1, new HasType("TestGraph", "TestNode", subject1).ToString(), "TestNode");
 
             var edgeSchema = new EdgeSchema("TestEdge", "TestNode", (EdgeCardinality)999, "SourceNode", EdgeCardinality.One);
-            var (checker, _) = CreateChecker(ImmutableList<RDFTriple>.Empty.Add(typeTriple), ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker([typeTriple], [edgeSchema]);
 
             await Assert.ThrowsExceptionAsync<NotSupportedException>(async () =>
                 await checker.CheckIntegrityAsync(CancellationToken.None));
@@ -1033,7 +1033,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
             var typeTriple = CreateRDFTriple(subject1, new HasType("TestGraph", "TestNode", subject1).ToString(), "TestNode");
 
             var edgeSchema = new EdgeSchema("TestEdge", "TargetNode", EdgeCardinality.One, "TestNode", (EdgeCardinality)999);
-            var (checker, _) = CreateChecker(ImmutableList<RDFTriple>.Empty.Add(typeTriple), ImmutableList<EdgeSchema>.Empty.Add(edgeSchema));
+            var (checker, _) = CreateChecker([typeTriple], [edgeSchema]);
 
             await Assert.ThrowsExceptionAsync<NotSupportedException>(async () =>
                 await checker.CheckIntegrityAsync(CancellationToken.None));
@@ -1054,7 +1054,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
             var mockClient = new MockDynamoDBClient(initialData);
             var dataModelMapper = new MockDataModelMapper();
 
-            var edgeSchemas = edges ?? ImmutableList<EdgeSchema>.Empty;
+            var edgeSchemas = edges ?? [];
 
             // Define valid node types - only these are considered valid in the schema
             var validNodeTypes = ImmutableList<string>.Empty
@@ -1080,7 +1080,10 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
 
         private sealed class MockGraphSettingsService(GraphSettings settings) : IGraphSettingsService
         {
-            public GraphSettings GetGraphSettings() => settings;
+            public GraphSettings GetGraphSettings()
+            {
+                return settings;
+            }
         }
 
         private sealed class MockKeyService : IAmazonDynamoDBKeyService
@@ -1107,14 +1110,9 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
             }
         }
 
-        private sealed class MockDynamoDBClient : IAmazonDynamoDB
+        private sealed class MockDynamoDBClient(ImmutableList<RDFTriple> initialItems) : IAmazonDynamoDB
         {
-            private readonly List<RDFTriple> _items;
-
-            public MockDynamoDBClient(ImmutableList<RDFTriple> initialItems)
-            {
-                _items = initialItems.ToList();
-            }
+            private readonly List<RDFTriple> _items = [.. initialItems];
 
             public int ItemCount => _items.Count;
 
@@ -1170,7 +1168,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 return Task.FromResult(new ScanResponse
                 {
                     Items = attributeMaps,
-                    LastEvaluatedKey = lastKey ?? new Dictionary<string, AttributeValue>()
+                    LastEvaluatedKey = lastKey ?? []
                 });
             }
 
@@ -1219,85 +1217,401 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
 
             // Unused interface members
             public Amazon.Runtime.IClientConfig Config => throw new System.NotImplementedException();
-            public Task<BatchExecuteStatementResponse> BatchExecuteStatementAsync(BatchExecuteStatementRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<BatchGetItemResponse> BatchGetItemAsync(Dictionary<string, KeysAndAttributes> requestItems, ReturnConsumedCapacity returnConsumedCapacity, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<BatchGetItemResponse> BatchGetItemAsync(Dictionary<string, KeysAndAttributes> requestItems, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<BatchGetItemResponse> BatchGetItemAsync(BatchGetItemRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<BatchWriteItemResponse> BatchWriteItemAsync(Dictionary<string, List<WriteRequest>> requestItems, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<CreateBackupResponse> CreateBackupAsync(CreateBackupRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<CreateGlobalTableResponse> CreateGlobalTableAsync(CreateGlobalTableRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<CreateTableResponse> CreateTableAsync(string tableName, List<KeySchemaElement> keySchema, List<AttributeDefinition> attributeDefinitions, ProvisionedThroughput provisionedThroughput, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<CreateTableResponse> CreateTableAsync(CreateTableRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<DeleteBackupResponse> DeleteBackupAsync(DeleteBackupRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<DeleteItemResponse> DeleteItemAsync(string tableName, Dictionary<string, AttributeValue> key, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<DeleteItemResponse> DeleteItemAsync(string tableName, Dictionary<string, AttributeValue> key, ReturnValue returnValues, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<DeleteItemResponse> DeleteItemAsync(DeleteItemRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<DeleteResourcePolicyResponse> DeleteResourcePolicyAsync(DeleteResourcePolicyRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<DeleteTableResponse> DeleteTableAsync(string tableName, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<DeleteTableResponse> DeleteTableAsync(DeleteTableRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<DescribeBackupResponse> DescribeBackupAsync(DescribeBackupRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<DescribeContinuousBackupsResponse> DescribeContinuousBackupsAsync(DescribeContinuousBackupsRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<DescribeContributorInsightsResponse> DescribeContributorInsightsAsync(DescribeContributorInsightsRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<DescribeEndpointsResponse> DescribeEndpointsAsync(DescribeEndpointsRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<DescribeExportResponse> DescribeExportAsync(DescribeExportRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<DescribeGlobalTableResponse> DescribeGlobalTableAsync(DescribeGlobalTableRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<DescribeGlobalTableSettingsResponse> DescribeGlobalTableSettingsAsync(DescribeGlobalTableSettingsRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<DescribeImportResponse> DescribeImportAsync(DescribeImportRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<DescribeKinesisStreamingDestinationResponse> DescribeKinesisStreamingDestinationAsync(DescribeKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<DescribeLimitsResponse> DescribeLimitsAsync(DescribeLimitsRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<DescribeTableResponse> DescribeTableAsync(string tableName, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<DescribeTableResponse> DescribeTableAsync(DescribeTableRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<DescribeTableReplicaAutoScalingResponse> DescribeTableReplicaAutoScalingAsync(DescribeTableReplicaAutoScalingRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<DescribeTimeToLiveResponse> DescribeTimeToLiveAsync(DescribeTimeToLiveRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<DescribeTimeToLiveResponse> DescribeTimeToLiveAsync(string tableName, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Amazon.Runtime.Endpoints.Endpoint DetermineServiceOperationEndpoint(Amazon.Runtime.AmazonWebServiceRequest request) => throw new System.NotImplementedException();
-            public Task<DisableKinesisStreamingDestinationResponse> DisableKinesisStreamingDestinationAsync(DisableKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<EnableKinesisStreamingDestinationResponse> EnableKinesisStreamingDestinationAsync(EnableKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<ExecuteStatementResponse> ExecuteStatementAsync(ExecuteStatementRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<ExecuteTransactionResponse> ExecuteTransactionAsync(ExecuteTransactionRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<ExportTableToPointInTimeResponse> ExportTableToPointInTimeAsync(ExportTableToPointInTimeRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<GetItemResponse> GetItemAsync(string tableName, Dictionary<string, AttributeValue> key, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<GetItemResponse> GetItemAsync(string tableName, Dictionary<string, AttributeValue> key, bool consistentRead, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<GetItemResponse> GetItemAsync(GetItemRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<GetResourcePolicyResponse> GetResourcePolicyAsync(GetResourcePolicyRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<ImportTableResponse> ImportTableAsync(ImportTableRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<ListBackupsResponse> ListBackupsAsync(ListBackupsRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<ListContributorInsightsResponse> ListContributorInsightsAsync(ListContributorInsightsRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<ListExportsResponse> ListExportsAsync(ListExportsRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<ListGlobalTablesResponse> ListGlobalTablesAsync(ListGlobalTablesRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<ListImportsResponse> ListImportsAsync(ListImportsRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<ListTablesResponse> ListTablesAsync(CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<ListTablesResponse> ListTablesAsync(string exclusiveStartTableName, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<ListTablesResponse> ListTablesAsync(string exclusiveStartTableName, int limit, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<ListTablesResponse> ListTablesAsync(int limit, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<ListTablesResponse> ListTablesAsync(ListTablesRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<ListTagsOfResourceResponse> ListTagsOfResourceAsync(ListTagsOfResourceRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<PutItemResponse> PutItemAsync(string tableName, Dictionary<string, AttributeValue> item, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<PutItemResponse> PutItemAsync(string tableName, Dictionary<string, AttributeValue> item, ReturnValue returnValues, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<PutItemResponse> PutItemAsync(PutItemRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<PutResourcePolicyResponse> PutResourcePolicyAsync(PutResourcePolicyRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<QueryResponse> QueryAsync(QueryRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<RestoreTableFromBackupResponse> RestoreTableFromBackupAsync(RestoreTableFromBackupRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<RestoreTableToPointInTimeResponse> RestoreTableToPointInTimeAsync(RestoreTableToPointInTimeRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<ScanResponse> ScanAsync(string tableName, List<string> attributesToGet, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<ScanResponse> ScanAsync(string tableName, Dictionary<string, Condition> scanFilter, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<ScanResponse> ScanAsync(string tableName, List<string> attributesToGet, Dictionary<string, Condition> scanFilter, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<TagResourceResponse> TagResourceAsync(TagResourceRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<TransactGetItemsResponse> TransactGetItemsAsync(TransactGetItemsRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<TransactWriteItemsResponse> TransactWriteItemsAsync(TransactWriteItemsRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<UntagResourceResponse> UntagResourceAsync(UntagResourceRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<UpdateContinuousBackupsResponse> UpdateContinuousBackupsAsync(UpdateContinuousBackupsRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<UpdateContributorInsightsResponse> UpdateContributorInsightsAsync(UpdateContributorInsightsRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<UpdateGlobalTableResponse> UpdateGlobalTableAsync(UpdateGlobalTableRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<UpdateGlobalTableSettingsResponse> UpdateGlobalTableSettingsAsync(UpdateGlobalTableSettingsRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<UpdateItemResponse> UpdateItemAsync(string tableName, Dictionary<string, AttributeValue> key, Dictionary<string, AttributeValueUpdate> attributeUpdates, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<UpdateItemResponse> UpdateItemAsync(string tableName, Dictionary<string, AttributeValue> key, Dictionary<string, AttributeValueUpdate> attributeUpdates, ReturnValue returnValues, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<UpdateItemResponse> UpdateItemAsync(UpdateItemRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<UpdateKinesisStreamingDestinationResponse> UpdateKinesisStreamingDestinationAsync(UpdateKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<UpdateTableResponse> UpdateTableAsync(string tableName, ProvisionedThroughput provisionedThroughput, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<UpdateTableResponse> UpdateTableAsync(UpdateTableRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<UpdateTableReplicaAutoScalingResponse> UpdateTableReplicaAutoScalingAsync(UpdateTableReplicaAutoScalingRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
-            public Task<UpdateTimeToLiveResponse> UpdateTimeToLiveAsync(UpdateTimeToLiveRequest request, CancellationToken cancellationToken = default) => throw new System.NotImplementedException();
+            public Task<BatchExecuteStatementResponse> BatchExecuteStatementAsync(BatchExecuteStatementRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<BatchGetItemResponse> BatchGetItemAsync(Dictionary<string, KeysAndAttributes> requestItems, ReturnConsumedCapacity returnConsumedCapacity, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<BatchGetItemResponse> BatchGetItemAsync(Dictionary<string, KeysAndAttributes> requestItems, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<BatchGetItemResponse> BatchGetItemAsync(BatchGetItemRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<BatchWriteItemResponse> BatchWriteItemAsync(Dictionary<string, List<WriteRequest>> requestItems, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<CreateBackupResponse> CreateBackupAsync(CreateBackupRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<CreateGlobalTableResponse> CreateGlobalTableAsync(CreateGlobalTableRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<CreateTableResponse> CreateTableAsync(string tableName, List<KeySchemaElement> keySchema, List<AttributeDefinition> attributeDefinitions, ProvisionedThroughput provisionedThroughput, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<CreateTableResponse> CreateTableAsync(CreateTableRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<DeleteBackupResponse> DeleteBackupAsync(DeleteBackupRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<DeleteItemResponse> DeleteItemAsync(string tableName, Dictionary<string, AttributeValue> key, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<DeleteItemResponse> DeleteItemAsync(string tableName, Dictionary<string, AttributeValue> key, ReturnValue returnValues, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<DeleteItemResponse> DeleteItemAsync(DeleteItemRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<DeleteResourcePolicyResponse> DeleteResourcePolicyAsync(DeleteResourcePolicyRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<DeleteTableResponse> DeleteTableAsync(string tableName, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<DeleteTableResponse> DeleteTableAsync(DeleteTableRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<DescribeBackupResponse> DescribeBackupAsync(DescribeBackupRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<DescribeContinuousBackupsResponse> DescribeContinuousBackupsAsync(DescribeContinuousBackupsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<DescribeContributorInsightsResponse> DescribeContributorInsightsAsync(DescribeContributorInsightsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<DescribeEndpointsResponse> DescribeEndpointsAsync(DescribeEndpointsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<DescribeExportResponse> DescribeExportAsync(DescribeExportRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<DescribeGlobalTableResponse> DescribeGlobalTableAsync(DescribeGlobalTableRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<DescribeGlobalTableSettingsResponse> DescribeGlobalTableSettingsAsync(DescribeGlobalTableSettingsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<DescribeImportResponse> DescribeImportAsync(DescribeImportRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<DescribeKinesisStreamingDestinationResponse> DescribeKinesisStreamingDestinationAsync(DescribeKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<DescribeLimitsResponse> DescribeLimitsAsync(DescribeLimitsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<DescribeTableResponse> DescribeTableAsync(string tableName, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<DescribeTableResponse> DescribeTableAsync(DescribeTableRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<DescribeTableReplicaAutoScalingResponse> DescribeTableReplicaAutoScalingAsync(DescribeTableReplicaAutoScalingRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<DescribeTimeToLiveResponse> DescribeTimeToLiveAsync(DescribeTimeToLiveRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<DescribeTimeToLiveResponse> DescribeTimeToLiveAsync(string tableName, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Amazon.Runtime.Endpoints.Endpoint DetermineServiceOperationEndpoint(Amazon.Runtime.AmazonWebServiceRequest request)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<DisableKinesisStreamingDestinationResponse> DisableKinesisStreamingDestinationAsync(DisableKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<EnableKinesisStreamingDestinationResponse> EnableKinesisStreamingDestinationAsync(EnableKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<ExecuteStatementResponse> ExecuteStatementAsync(ExecuteStatementRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<ExecuteTransactionResponse> ExecuteTransactionAsync(ExecuteTransactionRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<ExportTableToPointInTimeResponse> ExportTableToPointInTimeAsync(ExportTableToPointInTimeRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<GetItemResponse> GetItemAsync(string tableName, Dictionary<string, AttributeValue> key, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<GetItemResponse> GetItemAsync(string tableName, Dictionary<string, AttributeValue> key, bool consistentRead, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<GetItemResponse> GetItemAsync(GetItemRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<GetResourcePolicyResponse> GetResourcePolicyAsync(GetResourcePolicyRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<ImportTableResponse> ImportTableAsync(ImportTableRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<ListBackupsResponse> ListBackupsAsync(ListBackupsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<ListContributorInsightsResponse> ListContributorInsightsAsync(ListContributorInsightsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<ListExportsResponse> ListExportsAsync(ListExportsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<ListGlobalTablesResponse> ListGlobalTablesAsync(ListGlobalTablesRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<ListImportsResponse> ListImportsAsync(ListImportsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<ListTablesResponse> ListTablesAsync(CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<ListTablesResponse> ListTablesAsync(string exclusiveStartTableName, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<ListTablesResponse> ListTablesAsync(string exclusiveStartTableName, int limit, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<ListTablesResponse> ListTablesAsync(int limit, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<ListTablesResponse> ListTablesAsync(ListTablesRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<ListTagsOfResourceResponse> ListTagsOfResourceAsync(ListTagsOfResourceRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<PutItemResponse> PutItemAsync(string tableName, Dictionary<string, AttributeValue> item, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<PutItemResponse> PutItemAsync(string tableName, Dictionary<string, AttributeValue> item, ReturnValue returnValues, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<PutItemResponse> PutItemAsync(PutItemRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<PutResourcePolicyResponse> PutResourcePolicyAsync(PutResourcePolicyRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<QueryResponse> QueryAsync(QueryRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<RestoreTableFromBackupResponse> RestoreTableFromBackupAsync(RestoreTableFromBackupRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<RestoreTableToPointInTimeResponse> RestoreTableToPointInTimeAsync(RestoreTableToPointInTimeRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<ScanResponse> ScanAsync(string tableName, List<string> attributesToGet, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<ScanResponse> ScanAsync(string tableName, Dictionary<string, Condition> scanFilter, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<ScanResponse> ScanAsync(string tableName, List<string> attributesToGet, Dictionary<string, Condition> scanFilter, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<TagResourceResponse> TagResourceAsync(TagResourceRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<TransactGetItemsResponse> TransactGetItemsAsync(TransactGetItemsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<TransactWriteItemsResponse> TransactWriteItemsAsync(TransactWriteItemsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<UntagResourceResponse> UntagResourceAsync(UntagResourceRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<UpdateContinuousBackupsResponse> UpdateContinuousBackupsAsync(UpdateContinuousBackupsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<UpdateContributorInsightsResponse> UpdateContributorInsightsAsync(UpdateContributorInsightsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<UpdateGlobalTableResponse> UpdateGlobalTableAsync(UpdateGlobalTableRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<UpdateGlobalTableSettingsResponse> UpdateGlobalTableSettingsAsync(UpdateGlobalTableSettingsRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<UpdateItemResponse> UpdateItemAsync(string tableName, Dictionary<string, AttributeValue> key, Dictionary<string, AttributeValueUpdate> attributeUpdates, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<UpdateItemResponse> UpdateItemAsync(string tableName, Dictionary<string, AttributeValue> key, Dictionary<string, AttributeValueUpdate> attributeUpdates, ReturnValue returnValues, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<UpdateItemResponse> UpdateItemAsync(UpdateItemRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<UpdateKinesisStreamingDestinationResponse> UpdateKinesisStreamingDestinationAsync(UpdateKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<UpdateTableResponse> UpdateTableAsync(string tableName, ProvisionedThroughput provisionedThroughput, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<UpdateTableResponse> UpdateTableAsync(UpdateTableRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<UpdateTableReplicaAutoScalingResponse> UpdateTableReplicaAutoScalingAsync(UpdateTableReplicaAutoScalingRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
+            public Task<UpdateTimeToLiveResponse> UpdateTimeToLiveAsync(UpdateTimeToLiveRequest request, CancellationToken cancellationToken = default)
+            {
+                throw new System.NotImplementedException();
+            }
+
             public Amazon.DynamoDBv2.Model.IDynamoDBv2PaginatorFactory Paginators => throw new System.NotImplementedException();
             public void Dispose() { }
         }

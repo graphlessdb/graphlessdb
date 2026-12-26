@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -87,7 +87,7 @@ namespace GraphlessDB.Query.Services.Tests
         public void GetPropertyValuesWithEnumFilterNoEqReturnsEmpty()
         {
             var service = CreateService();
-            var filter = new EnumFilter { In = new object[] { TestEnum.Value1 } };
+            var filter = new EnumFilter { In = [TestEnum.Value1] };
             var result = service.GetPropertyValues(filter);
             Assert.AreEqual(0, result.Count);
         }
@@ -135,7 +135,7 @@ namespace GraphlessDB.Query.Services.Tests
         public void GetPropertyValuesWithStringFilterBeginsWithAnyReturnsMultipleSerializedValues()
         {
             var service = CreateService();
-            var filter = new StringFilter { BeginsWithAny = new[] { "prefix1", "prefix2", "prefix3" } };
+            var filter = new StringFilter { BeginsWithAny = ["prefix1", "prefix2", "prefix3"] };
             var result = service.GetPropertyValues(filter);
             Assert.AreEqual(3, result.Count);
             Assert.AreEqual("prefix1", result[0]);
@@ -421,7 +421,7 @@ namespace GraphlessDB.Query.Services.Tests
         {
             var service = CreateService();
             var node = TestNode.New("option2");
-            var filter = new TestNodeFilterWithStringProperty { StringProperty = new StringFilter { In = new[] { "option1", "option2", "option3" } } };
+            var filter = new TestNodeFilterWithStringProperty { StringProperty = new StringFilter { In = ["option1", "option2", "option3"] } };
             var result = await service.IsFilterMatchAsync(node, filter, false, CancellationToken.None);
             Assert.IsTrue(result);
         }
@@ -441,7 +441,7 @@ namespace GraphlessDB.Query.Services.Tests
         {
             var service = CreateService();
             var node = TestNode.New("test-value");
-            var filter = new TestNodeFilterWithIdProperty { Id = new IdFilter { In = new[] { "id1", node.Id, "id3" } } };
+            var filter = new TestNodeFilterWithIdProperty { Id = new IdFilter { In = ["id1", node.Id, "id3"] } };
             var result = await service.IsFilterMatchAsync(node, filter, false, CancellationToken.None);
             Assert.IsTrue(result);
         }
@@ -907,7 +907,7 @@ namespace GraphlessDB.Query.Services.Tests
                 queryablePropertyService,
                 new GraphSerializationService());
 
-            var filter = new TestNodeFilterWithEnumProperty { EnumProperty = new EnumFilter { In = new object[] { TestEnum.Value1 } } };
+            var filter = new TestNodeFilterWithEnumProperty { EnumProperty = new EnumFilter { In = [TestEnum.Value1] } };
             var order = new TestNodeOrder { CreatedAt = OrderDirection.Asc };
             var result = service.TryGetNodePushdownQueryData("TestType", filter, order, CancellationToken.None);
 
@@ -927,7 +927,7 @@ namespace GraphlessDB.Query.Services.Tests
                 queryablePropertyService,
                 new GraphSerializationService());
 
-            var filter = new TestNodeFilterWithStringProperty { StringProperty = new StringFilter { In = new[] { "test" } } };
+            var filter = new TestNodeFilterWithStringProperty { StringProperty = new StringFilter { In = ["test"] } };
             var order = new TestNodeOrder { CreatedAt = OrderDirection.Asc };
             var result = service.TryGetNodePushdownQueryData("TestType", filter, order, CancellationToken.None);
 
@@ -1020,7 +1020,7 @@ namespace GraphlessDB.Query.Services.Tests
             INodeOrder? nullOrder = null;
             var result = typeof(GraphNodeFilterService)
                 .GetMethod("AsOrder", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
-                ?.Invoke(null, new object?[] { nullOrder });
+                ?.Invoke(null, [nullOrder]);
 
             Assert.IsNotNull(result);
         }
@@ -1031,7 +1031,7 @@ namespace GraphlessDB.Query.Services.Tests
             var order = new TestNodeOrder { CreatedAt = OrderDirection.Asc };
             var result = typeof(GraphNodeFilterService)
                 .GetMethod("AsOrder", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
-                ?.Invoke(null, new object?[] { order });
+                ?.Invoke(null, [order]);
 
             Assert.IsNotNull(result);
         }
@@ -1162,7 +1162,7 @@ namespace GraphlessDB.Query.Services.Tests
                 queryablePropertyService,
                 new GraphSerializationService());
 
-            var filter = new TestNodeFilterWithEnumProperty { EnumProperty = new EnumFilter { In = new object[] { TestEnum.Value1 } } };
+            var filter = new TestNodeFilterWithEnumProperty { EnumProperty = new EnumFilter { In = [TestEnum.Value1] } };
             var order = new TestNodeOrderWithEnumProperty { EnumProperty = OrderDirection.Asc };
             var result = service.TryGetNodePushdownQueryData("TestType", filter, order, CancellationToken.None);
 
@@ -1213,13 +1213,13 @@ namespace GraphlessDB.Query.Services.Tests
                 "TryGetPropertyOperator",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static,
                 null,
-                new[] { typeof(IValueFilter) },
+                [typeof(IValueFilter)],
                 null);
 
             Assert.IsNotNull(method);
             Assert.ThrowsException<System.Reflection.TargetInvocationException>(() =>
             {
-                method.Invoke(null, new object[] { unsupportedFilter });
+                method.Invoke(null, [unsupportedFilter]);
             });
         }
 
@@ -1296,18 +1296,6 @@ namespace GraphlessDB.Query.Services.Tests
             public TestEdgeFilter? TestEdge { get; set; }
         }
 
-        private sealed class TestNodeFilterWithEdgeFilterThrowsOnNull : INodeFilter
-        {
-            public DateTimeFilter? CreatedAt { get; set; }
-            public TestEdgeFilterThrowsOnNull? TestEdge { get; set; }
-        }
-
-        private sealed class TestNodeFilterWithEdgeFilterThrowsOnNullOut : INodeFilter
-        {
-            public DateTimeFilter? CreatedAt { get; set; }
-            public TestEdgeFilterThrowsOnNullOut? TestEdge { get; set; }
-        }
-
         private sealed class TestEdgeFilter : IEdgeFilter
         {
             public INodeFilter? NodeInFilter { get; set; }
@@ -1321,7 +1309,7 @@ namespace GraphlessDB.Query.Services.Tests
                     "TestNodeOutType",
                     NodeInFilter,
                     NodeOutFilter,
-                    ImmutableList<ValueFilterItem>.Empty);
+                    []);
             }
         }
 
@@ -1345,38 +1333,6 @@ namespace GraphlessDB.Query.Services.Tests
 
         private sealed class UnsupportedGetValueFilter : IValueFilter
         {
-        }
-
-        private sealed class TestEdgeFilterThrowsOnNull : IEdgeFilter
-        {
-            public INodeFilter? NodeInFilter { get; set; }
-
-            public EdgeFilter? GetEdgeFilter()
-            {
-                return new EdgeFilter(
-                    "TestEdgeType",
-                    "TestNodeInType",
-                    "TestNodeOutType",
-                    NodeInFilter,
-                    null,
-                    ImmutableList<ValueFilterItem>.Empty);
-            }
-        }
-
-        private sealed class TestEdgeFilterThrowsOnNullOut : IEdgeFilter
-        {
-            public INodeFilter? NodeOutFilter { get; set; }
-
-            public EdgeFilter? GetEdgeFilter()
-            {
-                return new EdgeFilter(
-                    "TestEdgeType",
-                    "TestNodeInType",
-                    "TestNodeOutType",
-                    null,
-                    NodeOutFilter,
-                    ImmutableList<ValueFilterItem>.Empty);
-            }
         }
 
         private sealed class TestNodeFilterWithNullableEnumProperty : INodeFilter
@@ -1437,14 +1393,9 @@ namespace GraphlessDB.Query.Services.Tests
         }
     }
 
-    internal sealed class TestGraphQueryablePropertyService : IGraphQueryablePropertyService
+    internal sealed class TestGraphQueryablePropertyService(bool isQueryable) : IGraphQueryablePropertyService
     {
-        private readonly bool _isQueryable;
-
-        public TestGraphQueryablePropertyService(bool isQueryable)
-        {
-            _isQueryable = isQueryable;
-        }
+        private readonly bool _isQueryable = isQueryable;
 
         public bool IsQueryableProperty(string typeName, string propertyName)
         {
@@ -1608,7 +1559,7 @@ namespace GraphlessDB.Query.Services.Tests
         {
             var edge = new RelayEdge<EdgeKey>("cursor", new EdgeKey("TestEdgeType", "in-id", "out-id"));
             var connection = new Connection<RelayEdge<EdgeKey>, EdgeKey>(
-                ImmutableList.Create(edge),
+                [edge],
                 new PageInfo(false, false, "cursor", "cursor"));
             return Task.FromResult(new ToEdgeQueryResponse(connection));
         }
@@ -1617,7 +1568,7 @@ namespace GraphlessDB.Query.Services.Tests
         {
             var edge = new RelayEdge<EdgeKey>("cursor", new EdgeKey("TestEdgeType", "in-id", "out-id"));
             var connection = new Connection<RelayEdge<EdgeKey>, EdgeKey>(
-                ImmutableList.Create(edge),
+                [edge],
                 new PageInfo(false, false, "cursor", "cursor"));
             return Task.FromResult(new ToEdgeQueryResponse(connection));
         }
@@ -1642,7 +1593,7 @@ namespace GraphlessDB.Query.Services.Tests
 
         public Task<TryGetNodesResponse> TryGetNodesAsync(TryGetNodesRequest request, CancellationToken cancellationToken)
         {
-            return Task.FromResult(new TryGetNodesResponse(ImmutableList<RelayEdge<INode>?>.Empty));
+            return Task.FromResult(new TryGetNodesResponse([]));
         }
 
         public Task<TryGetVersionedNodesResponse> TryGetVersionedNodesAsync(TryGetVersionedNodesRequest request, CancellationToken cancellationToken)
@@ -1678,7 +1629,7 @@ namespace GraphlessDB.Query.Services.Tests
         public Task<ToEdgeQueryResponse> GetInToEdgeConnectionAsync(ToEdgeQueryRequest request, CancellationToken cancellationToken)
         {
             var connection = new Connection<RelayEdge<EdgeKey>, EdgeKey>(
-                ImmutableList<RelayEdge<EdgeKey>>.Empty,
+                [],
                 new PageInfo(false, false, string.Empty, string.Empty));
             return Task.FromResult(new ToEdgeQueryResponse(connection));
         }
@@ -1686,79 +1637,8 @@ namespace GraphlessDB.Query.Services.Tests
         public Task<ToEdgeQueryResponse> GetOutToEdgeConnectionAsync(ToEdgeQueryRequest request, CancellationToken cancellationToken)
         {
             var connection = new Connection<RelayEdge<EdgeKey>, EdgeKey>(
-                ImmutableList<RelayEdge<EdgeKey>>.Empty,
+                [],
                 new PageInfo(false, false, string.Empty, string.Empty));
-            return Task.FromResult(new ToEdgeQueryResponse(connection));
-        }
-
-        public Task<ToEdgeQueryResponse> GetInAndOutToEdgeConnectionAsync(ToEdgeQueryRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task PutAsync(PutRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-    }
-
-    internal sealed class MockGraphQueryServiceEmptyConnectionThrows : IGraphQueryService
-    {
-        public Task ClearAsync(CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<TryGetNodesResponse> TryGetNodesAsync(TryGetNodesRequest request, CancellationToken cancellationToken)
-        {
-            return Task.FromResult(new TryGetNodesResponse(ImmutableList<RelayEdge<INode>?>.Empty));
-        }
-
-        public Task<TryGetVersionedNodesResponse> TryGetVersionedNodesAsync(TryGetVersionedNodesRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<TryGetEdgesResponse> TryGetEdgesAsync(TryGetEdgesRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<GetConnectionResponse> GetConnectionByTypeAsync(GetConnectionByTypeRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<GetConnectionResponse> GetConnectionByTypeAndPropertyNameAsync(GetConnectionByTypeAndPropertyNameRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<GetConnectionResponse> GetConnectionByTypePropertyNameAndValueAsync(GetConnectionByTypePropertyNameAndValueRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<GetConnectionResponse> GetConnectionByTypePropertyNameAndValuesAsync(GetConnectionByTypePropertyNameAndValuesRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<ToEdgeQueryResponse> GetInToEdgeConnectionAsync(ToEdgeQueryRequest request, CancellationToken cancellationToken)
-        {
-            var edge = new RelayEdge<EdgeKey>("cursor", new EdgeKey("TestEdgeType", "in-id", "out-id"));
-            var connection = new Connection<RelayEdge<EdgeKey>, EdgeKey>(
-                ImmutableList.Create(edge),
-                new PageInfo(false, false, "cursor", "cursor"));
-            return Task.FromResult(new ToEdgeQueryResponse(connection));
-        }
-
-        public Task<ToEdgeQueryResponse> GetOutToEdgeConnectionAsync(ToEdgeQueryRequest request, CancellationToken cancellationToken)
-        {
-            var edge = new RelayEdge<EdgeKey>("cursor", new EdgeKey("TestEdgeType", "in-id", "out-id"));
-            var connection = new Connection<RelayEdge<EdgeKey>, EdgeKey>(
-                ImmutableList.Create(edge),
-                new PageInfo(false, false, "cursor", "cursor"));
             return Task.FromResult(new ToEdgeQueryResponse(connection));
         }
 
@@ -1801,38 +1681,6 @@ namespace GraphlessDB.Query.Services.Tests
         public IdFilter? Id { get; set; }
         public DateTimeFilter? CreatedAt { get; set; }
         public UnsupportedValueFilter? BoolProp { get; set; }
-    }
-
-    internal sealed class TestNodeFilterWithDateTimeFilterNoEq : INodeFilter
-    {
-        public DateTimeFilter? CreatedAt { get; set; }
-    }
-
-    internal sealed class TestNodeFilterWithEnumFilterNoEq : INodeFilter
-    {
-        public DateTimeFilter? CreatedAt { get; set; }
-        public EnumFilter? Status { get; set; }
-    }
-
-    internal sealed class TestNodeFilterWithIdFilterNoEq : INodeFilter
-    {
-        public DateTimeFilter? CreatedAt { get; set; }
-        public IdFilter? Id { get; set; }
-        public IdFilter? OtherId { get; set; }
-    }
-
-    internal sealed class TestNodeFilterWithStringFilterNoEqNoBeginsWith : INodeFilter
-    {
-        public DateTimeFilter? CreatedAt { get; set; }
-        public StringFilter? Name { get; set; }
-    }
-
-    internal sealed class NonQueryablePropertyService : IGraphQueryablePropertyService
-    {
-        public bool IsQueryableProperty(string typeName, string propertyName)
-        {
-            return false;
-        }
     }
 
     internal sealed record TestNodeWithNullableString(

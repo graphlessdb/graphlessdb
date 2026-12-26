@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -237,7 +237,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
             await _store.WriteRDFTriplesAsync(new WriteRDFTriplesRequest("token", false, [WriteRDFTriple.Create(new AddRDFTriple("T", blob))]), Token);
             _log.Messages.Clear();
             await Assert.ThrowsExceptionAsync<System.Text.Json.JsonException>(() => Graph.GetVersionedNodeAsync(new(a.Id, 5), Token));
-            StringAssert.StartsWith(_log.Messages.Single(), "Could not covert RDFTriple to versioned node");
+            StringAssert.StartsWith(_log.Messages.Single(), "Could not covert RDFTriple to versioned node", StringComparison.Ordinal);
         }
 
         [TestMethod]

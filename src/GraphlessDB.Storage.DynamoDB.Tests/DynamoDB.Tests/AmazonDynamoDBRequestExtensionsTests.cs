@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -7,7 +7,6 @@
  */
 
 using System;
-using System.Collections.Generic;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -54,13 +53,12 @@ namespace GraphlessDB.DynamoDB.Tests
         {
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Put = new Put { TableName = "TestTable" }
                     }
-                }
+                ]
             };
             var result = request.GetTableName();
             Assert.AreEqual("TestTable", result);
@@ -71,13 +69,12 @@ namespace GraphlessDB.DynamoDB.Tests
         {
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Update = new Update { TableName = "TestTable" }
                     }
-                }
+                ]
             };
             var result = request.GetTableName();
             Assert.AreEqual("TestTable", result);
@@ -88,13 +85,12 @@ namespace GraphlessDB.DynamoDB.Tests
         {
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Delete = new Delete { TableName = "TestTable" }
                     }
-                }
+                ]
             };
             var result = request.GetTableName();
             Assert.AreEqual("TestTable", result);
@@ -105,13 +101,12 @@ namespace GraphlessDB.DynamoDB.Tests
         {
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         ConditionCheck = new ConditionCheck { TableName = "TestTable" }
                     }
-                }
+                ]
             };
             var result = request.GetTableName();
             Assert.AreEqual("TestTable", result);
@@ -122,21 +117,18 @@ namespace GraphlessDB.DynamoDB.Tests
         {
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Put = new Put { TableName = "TestTable" }
                     },
-                    new TransactWriteItem
-                    {
+                    new() {
                         Update = new Update { TableName = "TestTable" }
                     },
-                    new TransactWriteItem
-                    {
+                    new() {
                         Delete = new Delete { TableName = "TestTable" }
                     }
-                }
+                ]
             };
             var result = request.GetTableName();
             Assert.AreEqual("TestTable", result);
@@ -156,10 +148,10 @@ namespace GraphlessDB.DynamoDB.Tests
         {
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem()
-                }
+                TransactItems =
+                [
+                    new()
+                ]
             };
             request.GetTableName();
         }
@@ -170,17 +162,15 @@ namespace GraphlessDB.DynamoDB.Tests
         {
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Put = new Put { TableName = "TestTable1" }
                     },
-                    new TransactWriteItem
-                    {
+                    new() {
                         Put = new Put { TableName = "TestTable2" }
                     }
-                }
+                ]
             };
             request.GetTableName();
         }
@@ -222,13 +212,12 @@ namespace GraphlessDB.DynamoDB.Tests
         {
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Put = new Put { TableName = "TestTable" }
                     }
-                }
+                ]
             };
             var result = request.GetReturnValues();
             Assert.IsNull(result);

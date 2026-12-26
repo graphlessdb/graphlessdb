@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -29,11 +29,6 @@ namespace GraphlessDB.Query.Tests
         private static User CreateTestUser(string username)
         {
             return User.New(username);
-        }
-
-        private static Car CreateTestCar(string model)
-        {
-            return Car.New(model);
         }
 
         private static UserOwnsCarEdge CreateTestEdge(string inId, string outId)
@@ -167,7 +162,7 @@ namespace GraphlessDB.Query.Tests
             var connection = CreateConnection(relayEdge);
             var result = new EdgeConnectionResult(null, "cursor", false, false, connection);
 
-            Assert.ThrowsException<NotSupportedException>(() => result.GetConnection<User>());
+            Assert.ThrowsException<NotSupportedException>(result.GetConnection<User>);
         }
 
         [TestMethod]
@@ -177,7 +172,7 @@ namespace GraphlessDB.Query.Tests
             var relayEdge = CreateRelayEdge<IEdge>(edge, "cursor1");
             var result = new EdgeResult(null, "cursor", false, false, relayEdge);
 
-            Assert.ThrowsException<NotSupportedException>(() => result.GetConnection<User>());
+            Assert.ThrowsException<NotSupportedException>(result.GetConnection<User>);
         }
 
         #endregion
@@ -230,7 +225,7 @@ namespace GraphlessDB.Query.Tests
             var connection = CreateConnection(relayEdge);
             var result = new NodeConnectionResult(null, "cursor", false, false, connection);
 
-            Assert.ThrowsException<NotSupportedException>(() => result.GetEdgeConnection<UserOwnsCarEdge>());
+            Assert.ThrowsException<NotSupportedException>(result.GetEdgeConnection<UserOwnsCarEdge>);
         }
 
         [TestMethod]
@@ -240,7 +235,7 @@ namespace GraphlessDB.Query.Tests
             var relayEdge = CreateRelayEdge<INode>(user, "cursor1");
             var result = new NodeResult(null, "cursor", false, false, relayEdge);
 
-            Assert.ThrowsException<NotSupportedException>(() => result.GetEdgeConnection<UserOwnsCarEdge>());
+            Assert.ThrowsException<NotSupportedException>(result.GetEdgeConnection<UserOwnsCarEdge>);
         }
 
         #endregion
@@ -284,7 +279,7 @@ namespace GraphlessDB.Query.Tests
             var relayEdge = CreateRelayEdge<INode>(user, "cursor1");
             var result = new NodeResult(null, "cursor", false, false, relayEdge);
 
-            Assert.ThrowsException<NotSupportedException>(() => result.GetPageInfo());
+            Assert.ThrowsException<NotSupportedException>(result.GetPageInfo);
         }
 
         [TestMethod]
@@ -294,7 +289,7 @@ namespace GraphlessDB.Query.Tests
             var relayEdge = CreateRelayEdge<IEdge>(edge, "cursor1");
             var result = new EdgeResult(null, "cursor", false, false, relayEdge);
 
-            Assert.ThrowsException<NotSupportedException>(() => result.GetPageInfo());
+            Assert.ThrowsException<NotSupportedException>(result.GetPageInfo);
         }
 
         #endregion
@@ -332,7 +327,7 @@ namespace GraphlessDB.Query.Tests
             var connection = CreateConnection(relayEdge);
             var result = new NodeConnectionResult(null, "cursor", false, false, connection);
 
-            Assert.ThrowsException<NotSupportedException>(() => result.TryGetRelayEdge<User>());
+            Assert.ThrowsException<NotSupportedException>(result.TryGetRelayEdge<User>);
         }
 
         [TestMethod]
@@ -343,7 +338,7 @@ namespace GraphlessDB.Query.Tests
             var connection = CreateConnection(relayEdge);
             var result = new EdgeConnectionResult(null, "cursor", false, false, connection);
 
-            Assert.ThrowsException<NotSupportedException>(() => result.TryGetRelayEdge<User>());
+            Assert.ThrowsException<NotSupportedException>(result.TryGetRelayEdge<User>);
         }
 
         [TestMethod]
@@ -353,7 +348,7 @@ namespace GraphlessDB.Query.Tests
             var relayEdge = CreateRelayEdge<IEdge>(edge, "cursor1");
             var result = new EdgeResult(null, "cursor", false, false, relayEdge);
 
-            Assert.ThrowsException<NotSupportedException>(() => result.TryGetRelayEdge<User>());
+            Assert.ThrowsException<NotSupportedException>(result.TryGetRelayEdge<User>);
         }
 
         #endregion
@@ -391,7 +386,7 @@ namespace GraphlessDB.Query.Tests
             var connection = CreateConnection(relayEdge);
             var result = new NodeConnectionResult(null, "cursor", false, false, connection);
 
-            Assert.ThrowsException<NotSupportedException>(() => result.TryGetRelayEdgeEdge<UserOwnsCarEdge>());
+            Assert.ThrowsException<NotSupportedException>(result.TryGetRelayEdgeEdge<UserOwnsCarEdge>);
         }
 
         [TestMethod]
@@ -402,7 +397,7 @@ namespace GraphlessDB.Query.Tests
             var connection = CreateConnection(relayEdge);
             var result = new EdgeConnectionResult(null, "cursor", false, false, connection);
 
-            Assert.ThrowsException<NotSupportedException>(() => result.TryGetRelayEdgeEdge<UserOwnsCarEdge>());
+            Assert.ThrowsException<NotSupportedException>(result.TryGetRelayEdgeEdge<UserOwnsCarEdge>);
         }
 
         [TestMethod]
@@ -412,7 +407,7 @@ namespace GraphlessDB.Query.Tests
             var relayEdge = CreateRelayEdge<INode>(user, "cursor1");
             var result = new NodeResult(null, "cursor", false, false, relayEdge);
 
-            Assert.ThrowsException<NotSupportedException>(() => result.TryGetRelayEdgeEdge<UserOwnsCarEdge>());
+            Assert.ThrowsException<NotSupportedException>(result.TryGetRelayEdgeEdge<UserOwnsCarEdge>);
         }
 
         #endregion
@@ -437,7 +432,7 @@ namespace GraphlessDB.Query.Tests
         {
             var result = new NodeResult(null, "cursor", false, false, null);
 
-            Assert.ThrowsException<GraphlessDBOperationException>(() => result.GetRelayEdge<User>());
+            Assert.ThrowsException<GraphlessDBOperationException>(result.GetRelayEdge<User>);
         }
 
         [TestMethod]
@@ -448,7 +443,7 @@ namespace GraphlessDB.Query.Tests
             var connection = CreateConnection(relayEdge);
             var result = new NodeConnectionResult(null, "cursor", false, false, connection);
 
-            Assert.ThrowsException<NotSupportedException>(() => result.GetRelayEdge<User>());
+            Assert.ThrowsException<NotSupportedException>(result.GetRelayEdge<User>);
         }
 
         [TestMethod]
@@ -459,7 +454,7 @@ namespace GraphlessDB.Query.Tests
             var connection = CreateConnection(relayEdge);
             var result = new EdgeConnectionResult(null, "cursor", false, false, connection);
 
-            Assert.ThrowsException<NotSupportedException>(() => result.GetRelayEdge<User>());
+            Assert.ThrowsException<NotSupportedException>(result.GetRelayEdge<User>);
         }
 
         [TestMethod]
@@ -469,7 +464,7 @@ namespace GraphlessDB.Query.Tests
             var relayEdge = CreateRelayEdge<IEdge>(edge, "cursor1");
             var result = new EdgeResult(null, "cursor", false, false, relayEdge);
 
-            Assert.ThrowsException<NotSupportedException>(() => result.GetRelayEdge<User>());
+            Assert.ThrowsException<NotSupportedException>(result.GetRelayEdge<User>);
         }
 
         #endregion
@@ -494,7 +489,7 @@ namespace GraphlessDB.Query.Tests
         {
             var result = new EdgeResult(null, "cursor", false, false, null);
 
-            Assert.ThrowsException<GraphlessDBOperationException>(() => result.GetRelayEdgeEdge<UserOwnsCarEdge>());
+            Assert.ThrowsException<GraphlessDBOperationException>(result.GetRelayEdgeEdge<UserOwnsCarEdge>);
         }
 
         [TestMethod]
@@ -505,7 +500,7 @@ namespace GraphlessDB.Query.Tests
             var connection = CreateConnection(relayEdge);
             var result = new NodeConnectionResult(null, "cursor", false, false, connection);
 
-            Assert.ThrowsException<NotSupportedException>(() => result.GetRelayEdgeEdge<UserOwnsCarEdge>());
+            Assert.ThrowsException<NotSupportedException>(result.GetRelayEdgeEdge<UserOwnsCarEdge>);
         }
 
         [TestMethod]
@@ -516,7 +511,7 @@ namespace GraphlessDB.Query.Tests
             var connection = CreateConnection(relayEdge);
             var result = new EdgeConnectionResult(null, "cursor", false, false, connection);
 
-            Assert.ThrowsException<NotSupportedException>(() => result.GetRelayEdgeEdge<UserOwnsCarEdge>());
+            Assert.ThrowsException<NotSupportedException>(result.GetRelayEdgeEdge<UserOwnsCarEdge>);
         }
 
         [TestMethod]
@@ -526,7 +521,7 @@ namespace GraphlessDB.Query.Tests
             var relayEdge = CreateRelayEdge<INode>(user, "cursor1");
             var result = new NodeResult(null, "cursor", false, false, relayEdge);
 
-            Assert.ThrowsException<NotSupportedException>(() => result.GetRelayEdgeEdge<UserOwnsCarEdge>());
+            Assert.ThrowsException<NotSupportedException>(result.GetRelayEdgeEdge<UserOwnsCarEdge>);
         }
 
         #endregion

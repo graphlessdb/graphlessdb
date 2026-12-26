@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -25,13 +25,22 @@ namespace GraphlessDB.Linq.Tests
         // Text cannot be sorted by this key, and every key has the same hash
         private sealed record Key(string Name)
         {
-            public override int GetHashCode() => 1;
+            public override int GetHashCode()
+            {
+                return 1;
+            }
         }
 
-        private static ImmutableTree<string, string> Tree(params string[] nodes) => nodes
+        private static ImmutableTree<string, string> Tree(params string[] nodes)
+        {
+            return nodes
             .Aggregate(ImmutableTree<string, string>.Empty, (tree, node) => tree.AddNode(node, node));
+        }
 
-        private static bool AreEqual(object? x, object? y) => ImmutableStructuralEqualityComparer.Default.Equals(x, y);
+        private static bool AreEqual(object? x, object? y)
+        {
+            return ImmutableStructuralEqualityComparer.Default.Equals(x, y);
+        }
 
         [TestMethod]
         public void Bug109TreesWithDifferentNodesAreDifferent()

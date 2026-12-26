@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -6,8 +6,8 @@
  *
  */
 
-using System.Linq;
 using System;
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Storage.Tests
@@ -42,7 +42,10 @@ namespace GraphlessDB.Storage.Tests
             // Nothing comes before any key
             Assert.IsTrue(new RDFTripleKey("a", "a").CompareTo(null) > 0);
 
-            static RDFTripleKey[] Keys(string a) => [new RDFTripleKey(a, "p"), new RDFTripleKey("s", a)];
+            static RDFTripleKey[] Keys(string a)
+            {
+                return [new RDFTripleKey(a, "p"), new RDFTripleKey("s", a)];
+            }
         }
 
         [TestMethod]

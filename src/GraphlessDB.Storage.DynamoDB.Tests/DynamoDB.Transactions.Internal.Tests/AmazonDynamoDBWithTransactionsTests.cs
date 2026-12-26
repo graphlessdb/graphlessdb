@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -88,94 +88,419 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             public Func<UpdateTableReplicaAutoScalingRequest, CancellationToken, Task<UpdateTableReplicaAutoScalingResponse>> UpdateTableReplicaAutoScalingAsyncFunc { get; set; } = (req, ct) => Task.FromResult(new UpdateTableReplicaAutoScalingResponse());
             public Func<UpdateTimeToLiveRequest, CancellationToken, Task<UpdateTimeToLiveResponse>> UpdateTimeToLiveAsyncFunc { get; set; } = (req, ct) => Task.FromResult(new UpdateTimeToLiveResponse());
 
-            public Task<BatchGetItemResponse> BatchGetItemAsync(Dictionary<string, KeysAndAttributes> requestItems, ReturnConsumedCapacity returnConsumedCapacity, CancellationToken cancellationToken = default) => BatchGetItemAsyncFunc(new BatchGetItemRequest { RequestItems = requestItems, ReturnConsumedCapacity = returnConsumedCapacity }, cancellationToken);
-            public Task<BatchGetItemResponse> BatchGetItemAsync(Dictionary<string, KeysAndAttributes> requestItems, CancellationToken cancellationToken = default) => BatchGetItemAsyncFunc(new BatchGetItemRequest { RequestItems = requestItems }, cancellationToken);
-            public Task<BatchGetItemResponse> BatchGetItemAsync(BatchGetItemRequest request, CancellationToken cancellationToken = default) => BatchGetItemAsyncFunc(request, cancellationToken);
-            public Task<BatchWriteItemResponse> BatchWriteItemAsync(Dictionary<string, List<WriteRequest>> requestItems, CancellationToken cancellationToken = default) => BatchWriteItemAsyncFunc(new BatchWriteItemRequest { RequestItems = requestItems }, cancellationToken);
-            public Task<BatchWriteItemResponse> BatchWriteItemAsync(BatchWriteItemRequest request, CancellationToken cancellationToken = default) => BatchWriteItemAsyncFunc(request, cancellationToken);
-            public Task<DeleteItemResponse> DeleteItemAsync(string tableName, Dictionary<string, AttributeValue> key, CancellationToken cancellationToken = default) => DeleteItemAsyncFunc(new DeleteItemRequest { TableName = tableName, Key = key }, cancellationToken);
-            public Task<DeleteItemResponse> DeleteItemAsync(string tableName, Dictionary<string, AttributeValue> key, ReturnValue returnValues, CancellationToken cancellationToken = default) => DeleteItemAsyncFunc(new DeleteItemRequest { TableName = tableName, Key = key, ReturnValues = returnValues }, cancellationToken);
-            public Task<DeleteItemResponse> DeleteItemAsync(DeleteItemRequest request, CancellationToken cancellationToken = default) => DeleteItemAsyncFunc(request, cancellationToken);
-            public Task<GetItemResponse> GetItemAsync(string tableName, Dictionary<string, AttributeValue> key, CancellationToken cancellationToken = default) => GetItemAsyncFunc(new GetItemRequest { TableName = tableName, Key = key }, cancellationToken);
-            public Task<GetItemResponse> GetItemAsync(string tableName, Dictionary<string, AttributeValue> key, bool consistentRead, CancellationToken cancellationToken = default) => GetItemAsyncFunc(new GetItemRequest { TableName = tableName, Key = key, ConsistentRead = consistentRead }, cancellationToken);
-            public Task<GetItemResponse> GetItemAsync(GetItemRequest request, CancellationToken cancellationToken = default) => GetItemAsyncFunc(request, cancellationToken);
-            public Task<PutItemResponse> PutItemAsync(string tableName, Dictionary<string, AttributeValue> item, CancellationToken cancellationToken = default) => PutItemAsyncFunc(new PutItemRequest { TableName = tableName, Item = item }, cancellationToken);
-            public Task<PutItemResponse> PutItemAsync(string tableName, Dictionary<string, AttributeValue> item, ReturnValue returnValues, CancellationToken cancellationToken = default) => PutItemAsyncFunc(new PutItemRequest { TableName = tableName, Item = item, ReturnValues = returnValues }, cancellationToken);
-            public Task<PutItemResponse> PutItemAsync(PutItemRequest request, CancellationToken cancellationToken = default) => PutItemAsyncFunc(request, cancellationToken);
-            public Task<QueryResponse> QueryAsync(QueryRequest request, CancellationToken cancellationToken = default) => QueryAsyncFunc(request, cancellationToken);
-            public Task<ScanResponse> ScanAsync(ScanRequest request, CancellationToken cancellationToken = default) => ScanAsyncFunc(request, cancellationToken);
-            public Task<ScanResponse> ScanAsync(string tableName, List<string> attributesToGet, CancellationToken cancellationToken = default) => ScanAsyncFunc(new ScanRequest { TableName = tableName, AttributesToGet = attributesToGet }, cancellationToken);
-            public Task<ScanResponse> ScanAsync(string tableName, Dictionary<string, Condition> scanFilter, CancellationToken cancellationToken = default) => ScanAsyncFunc(new ScanRequest { TableName = tableName, ScanFilter = scanFilter }, cancellationToken);
-            public Task<ScanResponse> ScanAsync(string tableName, List<string> attributesToGet, Dictionary<string, Condition> scanFilter, CancellationToken cancellationToken = default) => ScanAsyncFunc(new ScanRequest { TableName = tableName, AttributesToGet = attributesToGet, ScanFilter = scanFilter }, cancellationToken);
-            public Task<UpdateItemResponse> UpdateItemAsync(string tableName, Dictionary<string, AttributeValue> key, Dictionary<string, AttributeValueUpdate> attributeUpdates, CancellationToken cancellationToken = default) => UpdateItemAsyncFunc(new UpdateItemRequest { TableName = tableName, Key = key, AttributeUpdates = attributeUpdates }, cancellationToken);
-            public Task<UpdateItemResponse> UpdateItemAsync(string tableName, Dictionary<string, AttributeValue> key, Dictionary<string, AttributeValueUpdate> attributeUpdates, ReturnValue returnValues, CancellationToken cancellationToken = default) => UpdateItemAsyncFunc(new UpdateItemRequest { TableName = tableName, Key = key, AttributeUpdates = attributeUpdates, ReturnValues = returnValues }, cancellationToken);
-            public Task<UpdateItemResponse> UpdateItemAsync(UpdateItemRequest request, CancellationToken cancellationToken = default) => UpdateItemAsyncFunc(request, cancellationToken);
-            public Task<TransactWriteItemsResponse> TransactWriteItemsAsync(TransactWriteItemsRequest request, CancellationToken cancellationToken = default) => TransactWriteItemsAsyncFunc(request, cancellationToken);
-            public Task<TransactGetItemsResponse> TransactGetItemsAsync(TransactGetItemsRequest request, CancellationToken cancellationToken = default) => TransactGetItemsAsyncFunc(request, cancellationToken);
+            public Task<BatchGetItemResponse> BatchGetItemAsync(Dictionary<string, KeysAndAttributes> requestItems, ReturnConsumedCapacity returnConsumedCapacity, CancellationToken cancellationToken = default)
+            {
+                return BatchGetItemAsyncFunc(new BatchGetItemRequest { RequestItems = requestItems, ReturnConsumedCapacity = returnConsumedCapacity }, cancellationToken);
+            }
 
-            public Task<BatchExecuteStatementResponse> BatchExecuteStatementAsync(BatchExecuteStatementRequest request, CancellationToken cancellationToken = default) => BatchExecuteStatementAsyncFunc(request, cancellationToken);
-            public Task<CreateBackupResponse> CreateBackupAsync(CreateBackupRequest request, CancellationToken cancellationToken = default) => CreateBackupAsyncFunc(request, cancellationToken);
-            public Task<CreateGlobalTableResponse> CreateGlobalTableAsync(CreateGlobalTableRequest request, CancellationToken cancellationToken = default) => CreateGlobalTableAsyncFunc(request, cancellationToken);
-            public Task<CreateTableResponse> CreateTableAsync(string tableName, List<KeySchemaElement> keySchema, List<AttributeDefinition> attributeDefinitions, ProvisionedThroughput provisionedThroughput, CancellationToken cancellationToken = default) => CreateTableAsyncFunc(new CreateTableRequest { TableName = tableName, KeySchema = keySchema, AttributeDefinitions = attributeDefinitions, ProvisionedThroughput = provisionedThroughput }, cancellationToken);
-            public Task<CreateTableResponse> CreateTableAsync(CreateTableRequest request, CancellationToken cancellationToken = default) => CreateTableAsyncFunc(request, cancellationToken);
-            public Task<DeleteBackupResponse> DeleteBackupAsync(DeleteBackupRequest request, CancellationToken cancellationToken = default) => DeleteBackupAsyncFunc(request, cancellationToken);
-            public Task<DeleteResourcePolicyResponse> DeleteResourcePolicyAsync(DeleteResourcePolicyRequest request, CancellationToken cancellationToken = default) => DeleteResourcePolicyAsyncFunc(request, cancellationToken);
-            public Task<DeleteTableResponse> DeleteTableAsync(string tableName, CancellationToken cancellationToken = default) => DeleteTableAsyncFunc(new DeleteTableRequest { TableName = tableName }, cancellationToken);
-            public Task<DeleteTableResponse> DeleteTableAsync(DeleteTableRequest request, CancellationToken cancellationToken = default) => DeleteTableAsyncFunc(request, cancellationToken);
-            public Task<DescribeBackupResponse> DescribeBackupAsync(DescribeBackupRequest request, CancellationToken cancellationToken = default) => DescribeBackupAsyncFunc(request, cancellationToken);
-            public Task<DescribeContinuousBackupsResponse> DescribeContinuousBackupsAsync(DescribeContinuousBackupsRequest request, CancellationToken cancellationToken = default) => DescribeContinuousBackupsAsyncFunc(request, cancellationToken);
-            public Task<DescribeContributorInsightsResponse> DescribeContributorInsightsAsync(DescribeContributorInsightsRequest request, CancellationToken cancellationToken = default) => DescribeContributorInsightsAsyncFunc(request, cancellationToken);
-            public Task<DescribeEndpointsResponse> DescribeEndpointsAsync(DescribeEndpointsRequest request, CancellationToken cancellationToken = default) => DescribeEndpointsAsyncFunc(request, cancellationToken);
-            public Task<DescribeExportResponse> DescribeExportAsync(DescribeExportRequest request, CancellationToken cancellationToken = default) => DescribeExportAsyncFunc(request, cancellationToken);
-            public Task<DescribeGlobalTableResponse> DescribeGlobalTableAsync(DescribeGlobalTableRequest request, CancellationToken cancellationToken = default) => DescribeGlobalTableAsyncFunc(request, cancellationToken);
-            public Task<DescribeGlobalTableSettingsResponse> DescribeGlobalTableSettingsAsync(DescribeGlobalTableSettingsRequest request, CancellationToken cancellationToken = default) => DescribeGlobalTableSettingsAsyncFunc(request, cancellationToken);
-            public Task<DescribeImportResponse> DescribeImportAsync(DescribeImportRequest request, CancellationToken cancellationToken = default) => DescribeImportAsyncFunc(request, cancellationToken);
-            public Task<DescribeKinesisStreamingDestinationResponse> DescribeKinesisStreamingDestinationAsync(DescribeKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default) => DescribeKinesisStreamingDestinationAsyncFunc(request, cancellationToken);
-            public Task<DescribeLimitsResponse> DescribeLimitsAsync(DescribeLimitsRequest request, CancellationToken cancellationToken = default) => DescribeLimitsAsyncFunc(request, cancellationToken);
-            public Task<DescribeTableResponse> DescribeTableAsync(string tableName, CancellationToken cancellationToken = default) => DescribeTableAsyncFunc(new DescribeTableRequest { TableName = tableName }, cancellationToken);
-            public Task<DescribeTableResponse> DescribeTableAsync(DescribeTableRequest request, CancellationToken cancellationToken = default) => DescribeTableAsyncFunc(request, cancellationToken);
-            public Task<DescribeTableReplicaAutoScalingResponse> DescribeTableReplicaAutoScalingAsync(DescribeTableReplicaAutoScalingRequest request, CancellationToken cancellationToken = default) => DescribeTableReplicaAutoScalingAsyncFunc(request, cancellationToken);
-            public Task<DescribeTimeToLiveResponse> DescribeTimeToLiveAsync(string tableName, CancellationToken cancellationToken = default) => DescribeTimeToLiveAsyncFunc(new DescribeTimeToLiveRequest { TableName = tableName }, cancellationToken);
-            public Task<DescribeTimeToLiveResponse> DescribeTimeToLiveAsync(DescribeTimeToLiveRequest request, CancellationToken cancellationToken = default) => DescribeTimeToLiveAsyncFunc(request, cancellationToken);
-            public Amazon.Runtime.Endpoints.Endpoint DetermineServiceOperationEndpoint(AmazonWebServiceRequest request) => new Amazon.Runtime.Endpoints.Endpoint("https://dynamodb.us-east-1.amazonaws.com");
-            public Task<DisableKinesisStreamingDestinationResponse> DisableKinesisStreamingDestinationAsync(DisableKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default) => DisableKinesisStreamingDestinationAsyncFunc(request, cancellationToken);
+            public Task<BatchGetItemResponse> BatchGetItemAsync(Dictionary<string, KeysAndAttributes> requestItems, CancellationToken cancellationToken = default)
+            {
+                return BatchGetItemAsyncFunc(new BatchGetItemRequest { RequestItems = requestItems }, cancellationToken);
+            }
+
+            public Task<BatchGetItemResponse> BatchGetItemAsync(BatchGetItemRequest request, CancellationToken cancellationToken = default)
+            {
+                return BatchGetItemAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<BatchWriteItemResponse> BatchWriteItemAsync(Dictionary<string, List<WriteRequest>> requestItems, CancellationToken cancellationToken = default)
+            {
+                return BatchWriteItemAsyncFunc(new BatchWriteItemRequest { RequestItems = requestItems }, cancellationToken);
+            }
+
+            public Task<BatchWriteItemResponse> BatchWriteItemAsync(BatchWriteItemRequest request, CancellationToken cancellationToken = default)
+            {
+                return BatchWriteItemAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DeleteItemResponse> DeleteItemAsync(string tableName, Dictionary<string, AttributeValue> key, CancellationToken cancellationToken = default)
+            {
+                return DeleteItemAsyncFunc(new DeleteItemRequest { TableName = tableName, Key = key }, cancellationToken);
+            }
+
+            public Task<DeleteItemResponse> DeleteItemAsync(string tableName, Dictionary<string, AttributeValue> key, ReturnValue returnValues, CancellationToken cancellationToken = default)
+            {
+                return DeleteItemAsyncFunc(new DeleteItemRequest { TableName = tableName, Key = key, ReturnValues = returnValues }, cancellationToken);
+            }
+
+            public Task<DeleteItemResponse> DeleteItemAsync(DeleteItemRequest request, CancellationToken cancellationToken = default)
+            {
+                return DeleteItemAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<GetItemResponse> GetItemAsync(string tableName, Dictionary<string, AttributeValue> key, CancellationToken cancellationToken = default)
+            {
+                return GetItemAsyncFunc(new GetItemRequest { TableName = tableName, Key = key }, cancellationToken);
+            }
+
+            public Task<GetItemResponse> GetItemAsync(string tableName, Dictionary<string, AttributeValue> key, bool consistentRead, CancellationToken cancellationToken = default)
+            {
+                return GetItemAsyncFunc(new GetItemRequest { TableName = tableName, Key = key, ConsistentRead = consistentRead }, cancellationToken);
+            }
+
+            public Task<GetItemResponse> GetItemAsync(GetItemRequest request, CancellationToken cancellationToken = default)
+            {
+                return GetItemAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<PutItemResponse> PutItemAsync(string tableName, Dictionary<string, AttributeValue> item, CancellationToken cancellationToken = default)
+            {
+                return PutItemAsyncFunc(new PutItemRequest { TableName = tableName, Item = item }, cancellationToken);
+            }
+
+            public Task<PutItemResponse> PutItemAsync(string tableName, Dictionary<string, AttributeValue> item, ReturnValue returnValues, CancellationToken cancellationToken = default)
+            {
+                return PutItemAsyncFunc(new PutItemRequest { TableName = tableName, Item = item, ReturnValues = returnValues }, cancellationToken);
+            }
+
+            public Task<PutItemResponse> PutItemAsync(PutItemRequest request, CancellationToken cancellationToken = default)
+            {
+                return PutItemAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<QueryResponse> QueryAsync(QueryRequest request, CancellationToken cancellationToken = default)
+            {
+                return QueryAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ScanResponse> ScanAsync(ScanRequest request, CancellationToken cancellationToken = default)
+            {
+                return ScanAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ScanResponse> ScanAsync(string tableName, List<string> attributesToGet, CancellationToken cancellationToken = default)
+            {
+                return ScanAsyncFunc(new ScanRequest { TableName = tableName, AttributesToGet = attributesToGet }, cancellationToken);
+            }
+
+            public Task<ScanResponse> ScanAsync(string tableName, Dictionary<string, Condition> scanFilter, CancellationToken cancellationToken = default)
+            {
+                return ScanAsyncFunc(new ScanRequest { TableName = tableName, ScanFilter = scanFilter }, cancellationToken);
+            }
+
+            public Task<ScanResponse> ScanAsync(string tableName, List<string> attributesToGet, Dictionary<string, Condition> scanFilter, CancellationToken cancellationToken = default)
+            {
+                return ScanAsyncFunc(new ScanRequest { TableName = tableName, AttributesToGet = attributesToGet, ScanFilter = scanFilter }, cancellationToken);
+            }
+
+            public Task<UpdateItemResponse> UpdateItemAsync(string tableName, Dictionary<string, AttributeValue> key, Dictionary<string, AttributeValueUpdate> attributeUpdates, CancellationToken cancellationToken = default)
+            {
+                return UpdateItemAsyncFunc(new UpdateItemRequest { TableName = tableName, Key = key, AttributeUpdates = attributeUpdates }, cancellationToken);
+            }
+
+            public Task<UpdateItemResponse> UpdateItemAsync(string tableName, Dictionary<string, AttributeValue> key, Dictionary<string, AttributeValueUpdate> attributeUpdates, ReturnValue returnValues, CancellationToken cancellationToken = default)
+            {
+                return UpdateItemAsyncFunc(new UpdateItemRequest { TableName = tableName, Key = key, AttributeUpdates = attributeUpdates, ReturnValues = returnValues }, cancellationToken);
+            }
+
+            public Task<UpdateItemResponse> UpdateItemAsync(UpdateItemRequest request, CancellationToken cancellationToken = default)
+            {
+                return UpdateItemAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<TransactWriteItemsResponse> TransactWriteItemsAsync(TransactWriteItemsRequest request, CancellationToken cancellationToken = default)
+            {
+                return TransactWriteItemsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<TransactGetItemsResponse> TransactGetItemsAsync(TransactGetItemsRequest request, CancellationToken cancellationToken = default)
+            {
+                return TransactGetItemsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<BatchExecuteStatementResponse> BatchExecuteStatementAsync(BatchExecuteStatementRequest request, CancellationToken cancellationToken = default)
+            {
+                return BatchExecuteStatementAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<CreateBackupResponse> CreateBackupAsync(CreateBackupRequest request, CancellationToken cancellationToken = default)
+            {
+                return CreateBackupAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<CreateGlobalTableResponse> CreateGlobalTableAsync(CreateGlobalTableRequest request, CancellationToken cancellationToken = default)
+            {
+                return CreateGlobalTableAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<CreateTableResponse> CreateTableAsync(string tableName, List<KeySchemaElement> keySchema, List<AttributeDefinition> attributeDefinitions, ProvisionedThroughput provisionedThroughput, CancellationToken cancellationToken = default)
+            {
+                return CreateTableAsyncFunc(new CreateTableRequest { TableName = tableName, KeySchema = keySchema, AttributeDefinitions = attributeDefinitions, ProvisionedThroughput = provisionedThroughput }, cancellationToken);
+            }
+
+            public Task<CreateTableResponse> CreateTableAsync(CreateTableRequest request, CancellationToken cancellationToken = default)
+            {
+                return CreateTableAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DeleteBackupResponse> DeleteBackupAsync(DeleteBackupRequest request, CancellationToken cancellationToken = default)
+            {
+                return DeleteBackupAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DeleteResourcePolicyResponse> DeleteResourcePolicyAsync(DeleteResourcePolicyRequest request, CancellationToken cancellationToken = default)
+            {
+                return DeleteResourcePolicyAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DeleteTableResponse> DeleteTableAsync(string tableName, CancellationToken cancellationToken = default)
+            {
+                return DeleteTableAsyncFunc(new DeleteTableRequest { TableName = tableName }, cancellationToken);
+            }
+
+            public Task<DeleteTableResponse> DeleteTableAsync(DeleteTableRequest request, CancellationToken cancellationToken = default)
+            {
+                return DeleteTableAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeBackupResponse> DescribeBackupAsync(DescribeBackupRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeBackupAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeContinuousBackupsResponse> DescribeContinuousBackupsAsync(DescribeContinuousBackupsRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeContinuousBackupsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeContributorInsightsResponse> DescribeContributorInsightsAsync(DescribeContributorInsightsRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeContributorInsightsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeEndpointsResponse> DescribeEndpointsAsync(DescribeEndpointsRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeEndpointsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeExportResponse> DescribeExportAsync(DescribeExportRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeExportAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeGlobalTableResponse> DescribeGlobalTableAsync(DescribeGlobalTableRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeGlobalTableAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeGlobalTableSettingsResponse> DescribeGlobalTableSettingsAsync(DescribeGlobalTableSettingsRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeGlobalTableSettingsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeImportResponse> DescribeImportAsync(DescribeImportRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeImportAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeKinesisStreamingDestinationResponse> DescribeKinesisStreamingDestinationAsync(DescribeKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeKinesisStreamingDestinationAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeLimitsResponse> DescribeLimitsAsync(DescribeLimitsRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeLimitsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeTableResponse> DescribeTableAsync(string tableName, CancellationToken cancellationToken = default)
+            {
+                return DescribeTableAsyncFunc(new DescribeTableRequest { TableName = tableName }, cancellationToken);
+            }
+
+            public Task<DescribeTableResponse> DescribeTableAsync(DescribeTableRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeTableAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeTableReplicaAutoScalingResponse> DescribeTableReplicaAutoScalingAsync(DescribeTableReplicaAutoScalingRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeTableReplicaAutoScalingAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<DescribeTimeToLiveResponse> DescribeTimeToLiveAsync(string tableName, CancellationToken cancellationToken = default)
+            {
+                return DescribeTimeToLiveAsyncFunc(new DescribeTimeToLiveRequest { TableName = tableName }, cancellationToken);
+            }
+
+            public Task<DescribeTimeToLiveResponse> DescribeTimeToLiveAsync(DescribeTimeToLiveRequest request, CancellationToken cancellationToken = default)
+            {
+                return DescribeTimeToLiveAsyncFunc(request, cancellationToken);
+            }
+
+            public Amazon.Runtime.Endpoints.Endpoint DetermineServiceOperationEndpoint(AmazonWebServiceRequest request)
+            {
+                return new("https://dynamodb.us-east-1.amazonaws.com");
+            }
+
+            public Task<DisableKinesisStreamingDestinationResponse> DisableKinesisStreamingDestinationAsync(DisableKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default)
+            {
+                return DisableKinesisStreamingDestinationAsyncFunc(request, cancellationToken);
+            }
+
             public void Dispose() { }
-            public Task<EnableKinesisStreamingDestinationResponse> EnableKinesisStreamingDestinationAsync(EnableKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default) => EnableKinesisStreamingDestinationAsyncFunc(request, cancellationToken);
-            public Task<ExecuteStatementResponse> ExecuteStatementAsync(ExecuteStatementRequest request, CancellationToken cancellationToken = default) => ExecuteStatementAsyncFunc(request, cancellationToken);
-            public Task<ExecuteTransactionResponse> ExecuteTransactionAsync(ExecuteTransactionRequest request, CancellationToken cancellationToken = default) => ExecuteTransactionAsyncFunc(request, cancellationToken);
-            public Task<ExportTableToPointInTimeResponse> ExportTableToPointInTimeAsync(ExportTableToPointInTimeRequest request, CancellationToken cancellationToken = default) => ExportTableToPointInTimeAsyncFunc(request, cancellationToken);
-            public Task<GetResourcePolicyResponse> GetResourcePolicyAsync(GetResourcePolicyRequest request, CancellationToken cancellationToken = default) => GetResourcePolicyAsyncFunc(request, cancellationToken);
-            public Task<ImportTableResponse> ImportTableAsync(ImportTableRequest request, CancellationToken cancellationToken = default) => ImportTableAsyncFunc(request, cancellationToken);
-            public Task<ListBackupsResponse> ListBackupsAsync(ListBackupsRequest request, CancellationToken cancellationToken = default) => ListBackupsAsyncFunc(request, cancellationToken);
-            public Task<ListContributorInsightsResponse> ListContributorInsightsAsync(ListContributorInsightsRequest request, CancellationToken cancellationToken = default) => ListContributorInsightsAsyncFunc(request, cancellationToken);
-            public Task<ListExportsResponse> ListExportsAsync(ListExportsRequest request, CancellationToken cancellationToken = default) => ListExportsAsyncFunc(request, cancellationToken);
-            public Task<ListGlobalTablesResponse> ListGlobalTablesAsync(ListGlobalTablesRequest request, CancellationToken cancellationToken = default) => ListGlobalTablesAsyncFunc(request, cancellationToken);
-            public Task<ListImportsResponse> ListImportsAsync(ListImportsRequest request, CancellationToken cancellationToken = default) => ListImportsAsyncFunc(request, cancellationToken);
-            public Task<ListTablesResponse> ListTablesAsync(CancellationToken cancellationToken = default) => ListTablesAsyncFunc(new ListTablesRequest(), cancellationToken);
-            public Task<ListTablesResponse> ListTablesAsync(string exclusiveStartTableName, CancellationToken cancellationToken = default) => ListTablesAsyncFunc(new ListTablesRequest { ExclusiveStartTableName = exclusiveStartTableName }, cancellationToken);
-            public Task<ListTablesResponse> ListTablesAsync(string exclusiveStartTableName, int limit, CancellationToken cancellationToken = default) => ListTablesAsyncFunc(new ListTablesRequest { ExclusiveStartTableName = exclusiveStartTableName, Limit = limit }, cancellationToken);
-            public Task<ListTablesResponse> ListTablesAsync(int limit, CancellationToken cancellationToken = default) => ListTablesAsyncFunc(new ListTablesRequest { Limit = limit }, cancellationToken);
-            public Task<ListTablesResponse> ListTablesAsync(ListTablesRequest request, CancellationToken cancellationToken = default) => ListTablesAsyncFunc(request, cancellationToken);
-            public Task<ListTagsOfResourceResponse> ListTagsOfResourceAsync(ListTagsOfResourceRequest request, CancellationToken cancellationToken = default) => ListTagsOfResourceAsyncFunc(request, cancellationToken);
-            public Task<PutResourcePolicyResponse> PutResourcePolicyAsync(PutResourcePolicyRequest request, CancellationToken cancellationToken = default) => PutResourcePolicyAsyncFunc(request, cancellationToken);
-            public Task<RestoreTableFromBackupResponse> RestoreTableFromBackupAsync(RestoreTableFromBackupRequest request, CancellationToken cancellationToken = default) => RestoreTableFromBackupAsyncFunc(request, cancellationToken);
-            public Task<RestoreTableToPointInTimeResponse> RestoreTableToPointInTimeAsync(RestoreTableToPointInTimeRequest request, CancellationToken cancellationToken = default) => RestoreTableToPointInTimeAsyncFunc(request, cancellationToken);
-            public Task<TagResourceResponse> TagResourceAsync(TagResourceRequest request, CancellationToken cancellationToken = default) => TagResourceAsyncFunc(request, cancellationToken);
-            public Task<UntagResourceResponse> UntagResourceAsync(UntagResourceRequest request, CancellationToken cancellationToken = default) => UntagResourceAsyncFunc(request, cancellationToken);
-            public Task<UpdateContinuousBackupsResponse> UpdateContinuousBackupsAsync(UpdateContinuousBackupsRequest request, CancellationToken cancellationToken = default) => UpdateContinuousBackupsAsyncFunc(request, cancellationToken);
-            public Task<UpdateContributorInsightsResponse> UpdateContributorInsightsAsync(UpdateContributorInsightsRequest request, CancellationToken cancellationToken = default) => UpdateContributorInsightsAsyncFunc(request, cancellationToken);
-            public Task<UpdateGlobalTableResponse> UpdateGlobalTableAsync(UpdateGlobalTableRequest request, CancellationToken cancellationToken = default) => UpdateGlobalTableAsyncFunc(request, cancellationToken);
-            public Task<UpdateGlobalTableSettingsResponse> UpdateGlobalTableSettingsAsync(UpdateGlobalTableSettingsRequest request, CancellationToken cancellationToken = default) => UpdateGlobalTableSettingsAsyncFunc(request, cancellationToken);
-            public Task<UpdateKinesisStreamingDestinationResponse> UpdateKinesisStreamingDestinationAsync(UpdateKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default) => UpdateKinesisStreamingDestinationAsyncFunc(request, cancellationToken);
-            public Task<UpdateTableResponse> UpdateTableAsync(string tableName, ProvisionedThroughput provisionedThroughput, CancellationToken cancellationToken = default) => UpdateTableAsyncFunc(new UpdateTableRequest { TableName = tableName, ProvisionedThroughput = provisionedThroughput }, cancellationToken);
-            public Task<UpdateTableResponse> UpdateTableAsync(UpdateTableRequest request, CancellationToken cancellationToken = default) => UpdateTableAsyncFunc(request, cancellationToken);
-            public Task<UpdateTableReplicaAutoScalingResponse> UpdateTableReplicaAutoScalingAsync(UpdateTableReplicaAutoScalingRequest request, CancellationToken cancellationToken = default) => UpdateTableReplicaAutoScalingAsyncFunc(request, cancellationToken);
-            public Task<UpdateTimeToLiveResponse> UpdateTimeToLiveAsync(UpdateTimeToLiveRequest request, CancellationToken cancellationToken = default) => UpdateTimeToLiveAsyncFunc(request, cancellationToken);
+            public Task<EnableKinesisStreamingDestinationResponse> EnableKinesisStreamingDestinationAsync(EnableKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default)
+            {
+                return EnableKinesisStreamingDestinationAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ExecuteStatementResponse> ExecuteStatementAsync(ExecuteStatementRequest request, CancellationToken cancellationToken = default)
+            {
+                return ExecuteStatementAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ExecuteTransactionResponse> ExecuteTransactionAsync(ExecuteTransactionRequest request, CancellationToken cancellationToken = default)
+            {
+                return ExecuteTransactionAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ExportTableToPointInTimeResponse> ExportTableToPointInTimeAsync(ExportTableToPointInTimeRequest request, CancellationToken cancellationToken = default)
+            {
+                return ExportTableToPointInTimeAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<GetResourcePolicyResponse> GetResourcePolicyAsync(GetResourcePolicyRequest request, CancellationToken cancellationToken = default)
+            {
+                return GetResourcePolicyAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ImportTableResponse> ImportTableAsync(ImportTableRequest request, CancellationToken cancellationToken = default)
+            {
+                return ImportTableAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ListBackupsResponse> ListBackupsAsync(ListBackupsRequest request, CancellationToken cancellationToken = default)
+            {
+                return ListBackupsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ListContributorInsightsResponse> ListContributorInsightsAsync(ListContributorInsightsRequest request, CancellationToken cancellationToken = default)
+            {
+                return ListContributorInsightsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ListExportsResponse> ListExportsAsync(ListExportsRequest request, CancellationToken cancellationToken = default)
+            {
+                return ListExportsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ListGlobalTablesResponse> ListGlobalTablesAsync(ListGlobalTablesRequest request, CancellationToken cancellationToken = default)
+            {
+                return ListGlobalTablesAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ListImportsResponse> ListImportsAsync(ListImportsRequest request, CancellationToken cancellationToken = default)
+            {
+                return ListImportsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ListTablesResponse> ListTablesAsync(CancellationToken cancellationToken = default)
+            {
+                return ListTablesAsyncFunc(new ListTablesRequest(), cancellationToken);
+            }
+
+            public Task<ListTablesResponse> ListTablesAsync(string exclusiveStartTableName, CancellationToken cancellationToken = default)
+            {
+                return ListTablesAsyncFunc(new ListTablesRequest { ExclusiveStartTableName = exclusiveStartTableName }, cancellationToken);
+            }
+
+            public Task<ListTablesResponse> ListTablesAsync(string exclusiveStartTableName, int limit, CancellationToken cancellationToken = default)
+            {
+                return ListTablesAsyncFunc(new ListTablesRequest { ExclusiveStartTableName = exclusiveStartTableName, Limit = limit }, cancellationToken);
+            }
+
+            public Task<ListTablesResponse> ListTablesAsync(int limit, CancellationToken cancellationToken = default)
+            {
+                return ListTablesAsyncFunc(new ListTablesRequest { Limit = limit }, cancellationToken);
+            }
+
+            public Task<ListTablesResponse> ListTablesAsync(ListTablesRequest request, CancellationToken cancellationToken = default)
+            {
+                return ListTablesAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ListTagsOfResourceResponse> ListTagsOfResourceAsync(ListTagsOfResourceRequest request, CancellationToken cancellationToken = default)
+            {
+                return ListTagsOfResourceAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<PutResourcePolicyResponse> PutResourcePolicyAsync(PutResourcePolicyRequest request, CancellationToken cancellationToken = default)
+            {
+                return PutResourcePolicyAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<RestoreTableFromBackupResponse> RestoreTableFromBackupAsync(RestoreTableFromBackupRequest request, CancellationToken cancellationToken = default)
+            {
+                return RestoreTableFromBackupAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<RestoreTableToPointInTimeResponse> RestoreTableToPointInTimeAsync(RestoreTableToPointInTimeRequest request, CancellationToken cancellationToken = default)
+            {
+                return RestoreTableToPointInTimeAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<TagResourceResponse> TagResourceAsync(TagResourceRequest request, CancellationToken cancellationToken = default)
+            {
+                return TagResourceAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<UntagResourceResponse> UntagResourceAsync(UntagResourceRequest request, CancellationToken cancellationToken = default)
+            {
+                return UntagResourceAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<UpdateContinuousBackupsResponse> UpdateContinuousBackupsAsync(UpdateContinuousBackupsRequest request, CancellationToken cancellationToken = default)
+            {
+                return UpdateContinuousBackupsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<UpdateContributorInsightsResponse> UpdateContributorInsightsAsync(UpdateContributorInsightsRequest request, CancellationToken cancellationToken = default)
+            {
+                return UpdateContributorInsightsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<UpdateGlobalTableResponse> UpdateGlobalTableAsync(UpdateGlobalTableRequest request, CancellationToken cancellationToken = default)
+            {
+                return UpdateGlobalTableAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<UpdateGlobalTableSettingsResponse> UpdateGlobalTableSettingsAsync(UpdateGlobalTableSettingsRequest request, CancellationToken cancellationToken = default)
+            {
+                return UpdateGlobalTableSettingsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<UpdateKinesisStreamingDestinationResponse> UpdateKinesisStreamingDestinationAsync(UpdateKinesisStreamingDestinationRequest request, CancellationToken cancellationToken = default)
+            {
+                return UpdateKinesisStreamingDestinationAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<UpdateTableResponse> UpdateTableAsync(string tableName, ProvisionedThroughput provisionedThroughput, CancellationToken cancellationToken = default)
+            {
+                return UpdateTableAsyncFunc(new UpdateTableRequest { TableName = tableName, ProvisionedThroughput = provisionedThroughput }, cancellationToken);
+            }
+
+            public Task<UpdateTableResponse> UpdateTableAsync(UpdateTableRequest request, CancellationToken cancellationToken = default)
+            {
+                return UpdateTableAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<UpdateTableReplicaAutoScalingResponse> UpdateTableReplicaAutoScalingAsync(UpdateTableReplicaAutoScalingRequest request, CancellationToken cancellationToken = default)
+            {
+                return UpdateTableReplicaAutoScalingAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<UpdateTimeToLiveResponse> UpdateTimeToLiveAsync(UpdateTimeToLiveRequest request, CancellationToken cancellationToken = default)
+            {
+                return UpdateTimeToLiveAsyncFunc(request, cancellationToken);
+            }
         }
 
         private sealed class MockTransactionStore : ITransactionStore
         {
-            public ConditionCheck GetActiveCheck(TransactionId id) => throw new System.NotImplementedException();
+            public ConditionCheck GetActiveCheck(TransactionId id)
+            {
+                throw new System.NotImplementedException();
+            }
 
             public Func<CancellationToken, Task<Transaction>> AddAsyncFunc { get; set; } = ct => Task.FromResult(Transaction.CreateNew());
             public Func<TransactionId, bool, CancellationToken, Task<Transaction>> GetAsyncFunc { get; set; } = (id, consistent, ct) => Task.FromResult(Transaction.CreateNew());
@@ -183,19 +508,54 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             public Func<Transaction, AmazonDynamoDBRequest, CancellationToken, Task<Transaction>> AppendRequestAsyncFunc { get; set; } = (txn, req, ct) => Task.FromResult(txn);
             public Func<int, CancellationToken, Task<ImmutableList<Transaction>>> ListAsyncFunc { get; set; } = (limit, ct) => Task.FromResult(ImmutableList<Transaction>.Empty);
             public Func<TransactionId, TimeSpan, CancellationToken, Task<bool>> TryRemoveAsyncFunc { get; set; } = (id, duration, ct) => Task.FromResult(true);
-            public Func<TransactionId, Dictionary<string, AttributeValue>> GetKeyFunc { get; set; } = id => new Dictionary<string, AttributeValue>();
+            public Func<TransactionId, Dictionary<string, AttributeValue>> GetKeyFunc { get; set; } = id => [];
             public Func<TransactionId, CancellationToken, Task<bool>> ContainsAsyncFunc { get; set; } = (id, ct) => Task.FromResult(false);
             public Func<TransactionId, CancellationToken, Task> RemoveAsyncFunc { get; set; } = (id, ct) => Task.CompletedTask;
 
-            public Task AddAsync(Transaction transaction, CancellationToken cancellationToken) => AddAsyncFunc(cancellationToken);
-            public Task<Transaction> GetAsync(TransactionId id, bool consistentRead, CancellationToken cancellationToken) => GetAsyncFunc(id, consistentRead, cancellationToken);
-            public Task<Transaction> UpdateAsync(Transaction transaction, CancellationToken cancellationToken) => UpdateAsyncFunc(transaction, cancellationToken);
-            public Task<Transaction> AppendRequestAsync(Transaction transaction, AmazonDynamoDBRequest request, CancellationToken cancellationToken) => AppendRequestAsyncFunc(transaction, request, cancellationToken);
-            public Task<ImmutableList<Transaction>> ListAsync(int limit, Func<Transaction, bool> predicate, CancellationToken cancellationToken) => ListAsyncFunc(limit, cancellationToken);
-            public Task<bool> TryRemoveAsync(TransactionId id, TimeSpan deleteAfterDuration, CancellationToken cancellationToken) => TryRemoveAsyncFunc(id, deleteAfterDuration, cancellationToken);
-            public Dictionary<string, AttributeValue> GetKey(TransactionId id) => GetKeyFunc(id);
-            public Task<bool> ContainsAsync(TransactionId id, CancellationToken cancellationToken) => ContainsAsyncFunc(id, cancellationToken);
-            public Task RemoveAsync(TransactionId id, CancellationToken cancellationToken) => RemoveAsyncFunc(id, cancellationToken);
+            public Task AddAsync(Transaction transaction, CancellationToken cancellationToken)
+            {
+                return AddAsyncFunc(cancellationToken);
+            }
+
+            public Task<Transaction> GetAsync(TransactionId id, bool consistentRead, CancellationToken cancellationToken)
+            {
+                return GetAsyncFunc(id, consistentRead, cancellationToken);
+            }
+
+            public Task<Transaction> UpdateAsync(Transaction transaction, CancellationToken cancellationToken)
+            {
+                return UpdateAsyncFunc(transaction, cancellationToken);
+            }
+
+            public Task<Transaction> AppendRequestAsync(Transaction transaction, AmazonDynamoDBRequest request, CancellationToken cancellationToken)
+            {
+                return AppendRequestAsyncFunc(transaction, request, cancellationToken);
+            }
+
+            public Task<ImmutableList<Transaction>> ListAsync(int limit, Func<Transaction, bool> predicate, CancellationToken cancellationToken)
+            {
+                return ListAsyncFunc(limit, cancellationToken);
+            }
+
+            public Task<bool> TryRemoveAsync(TransactionId id, TimeSpan deleteAfterDuration, CancellationToken cancellationToken)
+            {
+                return TryRemoveAsyncFunc(id, deleteAfterDuration, cancellationToken);
+            }
+
+            public Dictionary<string, AttributeValue> GetKey(TransactionId id)
+            {
+                return GetKeyFunc(id);
+            }
+
+            public Task<bool> ContainsAsync(TransactionId id, CancellationToken cancellationToken)
+            {
+                return ContainsAsyncFunc(id, cancellationToken);
+            }
+
+            public Task RemoveAsync(TransactionId id, CancellationToken cancellationToken)
+            {
+                return RemoveAsyncFunc(id, cancellationToken);
+            }
         }
 
         private sealed class MockIsolatedGetItemService<T> : IIsolatedGetItemService<T>
@@ -205,9 +565,20 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             public Func<BatchGetItemRequest, CancellationToken, Task<BatchGetItemResponse>> BatchGetItemAsyncFunc { get; set; } = (req, ct) => Task.FromResult(new BatchGetItemResponse());
             public Func<TransactGetItemsRequest, CancellationToken, Task<TransactGetItemsResponse>> TransactGetItemsAsyncFunc { get; set; } = (req, ct) => Task.FromResult(new TransactGetItemsResponse());
 
-            public Task<GetItemResponse> GetItemAsync(GetItemRequest request, CancellationToken cancellationToken) => GetItemAsyncFunc(request, cancellationToken);
-            public Task<BatchGetItemResponse> BatchGetItemAsync(BatchGetItemRequest request, CancellationToken cancellationToken) => BatchGetItemAsyncFunc(request, cancellationToken);
-            public Task<TransactGetItemsResponse> TransactGetItemsAsync(TransactGetItemsRequest request, CancellationToken cancellationToken) => TransactGetItemsAsyncFunc(request, cancellationToken);
+            public Task<GetItemResponse> GetItemAsync(GetItemRequest request, CancellationToken cancellationToken)
+            {
+                return GetItemAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<BatchGetItemResponse> BatchGetItemAsync(BatchGetItemRequest request, CancellationToken cancellationToken)
+            {
+                return BatchGetItemAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<TransactGetItemsResponse> TransactGetItemsAsync(TransactGetItemsRequest request, CancellationToken cancellationToken)
+            {
+                return TransactGetItemsAsyncFunc(request, cancellationToken);
+            }
         }
 
         private sealed class MockVersionedItemStore : IVersionedItemStore
@@ -217,16 +588,43 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             public Func<Transaction, bool, ImmutableDictionary<ItemKey, ItemRecord>, CancellationToken, Task> ReleaseLocksAsync2Func { get; set; } = (txn, rollback, records, ct) => Task.CompletedTask;
             public Func<AmazonDynamoDBRequest, CancellationToken, Task<ImmutableList<ItemRecord>>> GetItemsToBackupAsyncFunc { get; set; } = (req, ct) => Task.FromResult(ImmutableList<ItemRecord>.Empty);
             public Func<ApplyRequestRequest, CancellationToken, Task<AmazonWebServiceResponse>> ApplyRequestAsyncFunc { get; set; } = (req, ct) => Task.FromResult<AmazonWebServiceResponse>(new GetItemResponse());
-            public Func<ItemKey, Dictionary<string, AttributeValue>, ItemResponseAndTransactionState<ItemRecord>> GetItemRecordAndTransactionStateFunc { get; set; } = (key, item) => new ItemResponseAndTransactionState<ItemRecord>(new ItemRecord(key, ImmutableDictionary<string, ImmutableAttributeValue>.Empty), new TransactionStateValue(false, null, null, false, false));
+            public Func<ItemKey, Dictionary<string, AttributeValue>, ItemResponseAndTransactionState<ItemRecord>> GetItemRecordAndTransactionStateFunc { get; set; } = (key, item) => new ItemResponseAndTransactionState<ItemRecord>(new ItemRecord(key, []), new TransactionStateValue(false, null, null, false, false));
             public Func<Dictionary<string, AttributeValue>, Tuple<Dictionary<string, AttributeValue>, TransactionStateValue>> GetItemRecordAndTransactionState2Func { get; set; } = item => new Tuple<Dictionary<string, AttributeValue>, TransactionStateValue>(item, new TransactionStateValue(false, null, null, false, false));
 
-            public Task<ImmutableDictionary<ItemKey, ItemTransactionState>> AcquireLocksAsync(Transaction transaction, AmazonDynamoDBRequest request, CancellationToken cancellationToken) => AcquireLocksAsyncFunc(transaction, request, cancellationToken);
-            public Task ReleaseLocksAsync(TransactionId transactionId, TransactionId owningTransactionId, ImmutableList<ItemKey> itemKeys, bool rollback, ImmutableDictionary<ItemKey, ItemTransactionState> itemTransactionStatesByKey, ImmutableDictionary<ItemKey, ItemRecord> rollbackImagesByKey, CancellationToken cancellationToken) => ReleaseLocksAsyncFunc(transactionId, owningTransactionId, itemKeys, rollback, itemTransactionStatesByKey, rollbackImagesByKey, cancellationToken);
-            public Task ReleaseLocksAsync(Transaction transaction, bool rollback, ImmutableDictionary<ItemKey, ItemRecord> rollbackImagesByKey, CancellationToken cancellationToken) => ReleaseLocksAsync2Func(transaction, rollback, rollbackImagesByKey, cancellationToken);
-            public Task<ImmutableList<ItemRecord>> GetItemsToBackupAsync(TransactionId id, AmazonDynamoDBRequest request, CancellationToken cancellationToken) => GetItemsToBackupAsyncFunc(request, cancellationToken);
-            public Task<AmazonWebServiceResponse> ApplyRequestAsync(ApplyRequestRequest request, CancellationToken cancellationToken) => ApplyRequestAsyncFunc(request, cancellationToken);
-            public ItemResponseAndTransactionState<ItemRecord> GetItemRecordAndTransactionState(ItemKey itemKey, Dictionary<string, AttributeValue> item) => GetItemRecordAndTransactionStateFunc(itemKey, item);
-            public Tuple<Dictionary<string, AttributeValue>, TransactionStateValue> GetItemRecordAndTransactionState(Dictionary<string, AttributeValue> item) => GetItemRecordAndTransactionState2Func(item);
+            public Task<ImmutableDictionary<ItemKey, ItemTransactionState>> AcquireLocksAsync(Transaction transaction, AmazonDynamoDBRequest request, CancellationToken cancellationToken)
+            {
+                return AcquireLocksAsyncFunc(transaction, request, cancellationToken);
+            }
+
+            public Task ReleaseLocksAsync(TransactionId transactionId, TransactionId owningTransactionId, ImmutableList<ItemKey> itemKeys, bool rollback, ImmutableDictionary<ItemKey, ItemTransactionState> itemTransactionStatesByKey, ImmutableDictionary<ItemKey, ItemRecord> rollbackImagesByKey, CancellationToken cancellationToken)
+            {
+                return ReleaseLocksAsyncFunc(transactionId, owningTransactionId, itemKeys, rollback, itemTransactionStatesByKey, rollbackImagesByKey, cancellationToken);
+            }
+
+            public Task ReleaseLocksAsync(Transaction transaction, bool rollback, ImmutableDictionary<ItemKey, ItemRecord> rollbackImagesByKey, CancellationToken cancellationToken)
+            {
+                return ReleaseLocksAsync2Func(transaction, rollback, rollbackImagesByKey, cancellationToken);
+            }
+
+            public Task<ImmutableList<ItemRecord>> GetItemsToBackupAsync(TransactionId id, AmazonDynamoDBRequest request, CancellationToken cancellationToken)
+            {
+                return GetItemsToBackupAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<AmazonWebServiceResponse> ApplyRequestAsync(ApplyRequestRequest request, CancellationToken cancellationToken)
+            {
+                return ApplyRequestAsyncFunc(request, cancellationToken);
+            }
+
+            public ItemResponseAndTransactionState<ItemRecord> GetItemRecordAndTransactionState(ItemKey itemKey, Dictionary<string, AttributeValue> item)
+            {
+                return GetItemRecordAndTransactionStateFunc(itemKey, item);
+            }
+
+            public Tuple<Dictionary<string, AttributeValue>, TransactionStateValue> GetItemRecordAndTransactionState(Dictionary<string, AttributeValue> item)
+            {
+                return GetItemRecordAndTransactionState2Func(item);
+            }
         }
 
         private sealed class MockItemImageStore : IItemImageStore
@@ -235,15 +633,38 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             public Func<TransactionVersion, CancellationToken, Task<ImmutableList<ItemRecord>>> GetItemImagesAsyncFunc { get; set; } = (version, ct) => Task.FromResult(ImmutableList<ItemRecord>.Empty);
             public Func<Transaction, CancellationToken, Task> DeleteItemImagesAsync1Func { get; set; } = (txn, ct) => Task.CompletedTask;
             public Func<TransactionVersion, CancellationToken, Task> DeleteItemImagesAsync2Func { get; set; } = (version, ct) => Task.CompletedTask;
-            public Func<TransactionVersion, Dictionary<string, AttributeValue>> GetKeyFunc { get; set; } = version => new Dictionary<string, AttributeValue>();
+            public Func<TransactionVersion, Dictionary<string, AttributeValue>> GetKeyFunc { get; set; } = version => [];
             public Func<TransactionId, CancellationToken, Task<ImmutableList<TransactionVersion>>> GetTransactionVersionsFunc { get; set; } = (id, ct) => Task.FromResult(ImmutableList<TransactionVersion>.Empty);
 
-            public Task AddItemImagesAsync(TransactionVersion transactionVersion, ImmutableList<ItemRecord> itemsToBackup, CancellationToken cancellationToken) => AddItemImagesAsyncFunc(transactionVersion, itemsToBackup, cancellationToken);
-            public Task<ImmutableList<ItemRecord>> GetItemImagesAsync(TransactionVersion transactionVersion, CancellationToken cancellationToken) => GetItemImagesAsyncFunc(transactionVersion, cancellationToken);
-            public Task DeleteItemImagesAsync(Transaction transaction, CancellationToken cancellationToken) => DeleteItemImagesAsync1Func(transaction, cancellationToken);
-            public Task DeleteItemImagesAsync(TransactionVersion transactionVersion, CancellationToken cancellationToken) => DeleteItemImagesAsync2Func(transactionVersion, cancellationToken);
-            public Dictionary<string, AttributeValue> GetKey(TransactionVersion transactionVersion) => GetKeyFunc(transactionVersion);
-            public Task<ImmutableList<TransactionVersion>> GetTransactionVersions(TransactionId id, CancellationToken cancellationToken) => GetTransactionVersionsFunc(id, cancellationToken);
+            public Task AddItemImagesAsync(TransactionVersion transactionVersion, ImmutableList<ItemRecord> itemsToBackup, CancellationToken cancellationToken)
+            {
+                return AddItemImagesAsyncFunc(transactionVersion, itemsToBackup, cancellationToken);
+            }
+
+            public Task<ImmutableList<ItemRecord>> GetItemImagesAsync(TransactionVersion transactionVersion, CancellationToken cancellationToken)
+            {
+                return GetItemImagesAsyncFunc(transactionVersion, cancellationToken);
+            }
+
+            public Task DeleteItemImagesAsync(Transaction transaction, CancellationToken cancellationToken)
+            {
+                return DeleteItemImagesAsync1Func(transaction, cancellationToken);
+            }
+
+            public Task DeleteItemImagesAsync(TransactionVersion transactionVersion, CancellationToken cancellationToken)
+            {
+                return DeleteItemImagesAsync2Func(transactionVersion, cancellationToken);
+            }
+
+            public Dictionary<string, AttributeValue> GetKey(TransactionVersion transactionVersion)
+            {
+                return GetKeyFunc(transactionVersion);
+            }
+
+            public Task<ImmutableList<TransactionVersion>> GetTransactionVersions(TransactionId id, CancellationToken cancellationToken)
+            {
+                return GetTransactionVersionsFunc(id, cancellationToken);
+            }
         }
 
         private sealed class MockRequestService : IRequestService
@@ -251,8 +672,15 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             public Func<AmazonDynamoDBRequest, CancellationToken, Task<ImmutableList<ItemRequestDetail>>> GetItemRequestDetailsAsyncFunc { get; set; } = (req, ct) => Task.FromResult(CreateDetails(req));
             public Func<Transaction, CancellationToken, Task<ImmutableList<LockedItemRequestAction>>> GetItemRequestActionsAsyncFunc { get; set; } = (txn, ct) => Task.FromResult(ImmutableList<LockedItemRequestAction>.Empty);
 
-            public Task<ImmutableList<ItemRequestDetail>> GetItemRequestDetailsAsync(AmazonDynamoDBRequest request, CancellationToken cancellationToken) => GetItemRequestDetailsAsyncFunc(request, cancellationToken);
-            public Task<ImmutableList<LockedItemRequestAction>> GetItemRequestActionsAsync(Transaction transaction, CancellationToken cancellationToken) => GetItemRequestActionsAsyncFunc(transaction, cancellationToken);
+            public Task<ImmutableList<ItemRequestDetail>> GetItemRequestDetailsAsync(AmazonDynamoDBRequest request, CancellationToken cancellationToken)
+            {
+                return GetItemRequestDetailsAsyncFunc(request, cancellationToken);
+            }
+
+            public Task<ImmutableList<LockedItemRequestAction>> GetItemRequestActionsAsync(Transaction transaction, CancellationToken cancellationToken)
+            {
+                return GetItemRequestActionsAsyncFunc(transaction, cancellationToken);
+            }
 
             // One for each item, as the real service has
             private static ImmutableList<ItemRequestDetail> CreateDetails(AmazonDynamoDBRequest request)
@@ -264,15 +692,14 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                     _ => 0,
                 };
 
-                return Enumerable
+                return [.. Enumerable
                     .Range(0, count)
                     .Select(i => new ItemRequestDetail(
                         ItemKey.Create("TestTable", ImmutableDictionary<string, AttributeValue>.Empty.Add("Id", new AttributeValue { S = $"{i}" })),
                         RequestAction.Get,
                         null,
-                        ImmutableDictionary<string, string>.Empty,
-                        ImmutableDictionary<string, ImmutableAttributeValue>.Empty))
-                    .ToImmutableList();
+                        [],
+                        []))];
             }
         }
 
@@ -294,8 +721,15 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             public Func<TransactionVersion, CancellationToken, Task<bool>> IsFullyAppliedAsyncFunc { get; set; } = (version, ct) => Task.FromResult(true);
             public Func<TransactionVersion, CancellationToken, Task> SetFullyAppliedAsyncFunc { get; set; } = (version, ct) => Task.CompletedTask;
 
-            public Task<bool> IsFullyAppliedAsync(TransactionVersion transactionVersion, CancellationToken cancellationToken) => IsFullyAppliedAsyncFunc(transactionVersion, cancellationToken);
-            public Task SetFullyAppliedAsync(TransactionVersion transactionVersion, CancellationToken cancellationToken) => SetFullyAppliedAsyncFunc(transactionVersion, cancellationToken);
+            public Task<bool> IsFullyAppliedAsync(TransactionVersion transactionVersion, CancellationToken cancellationToken)
+            {
+                return IsFullyAppliedAsyncFunc(transactionVersion, cancellationToken);
+            }
+
+            public Task SetFullyAppliedAsync(TransactionVersion transactionVersion, CancellationToken cancellationToken)
+            {
+                return SetFullyAppliedAsyncFunc(transactionVersion, cancellationToken);
+            }
         }
 
         private static AmazonDynamoDBWithTransactions CreateService(
@@ -333,15 +767,13 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 fullyAppliedRequestService ?? new MockFullyAppliedRequestService());
         }
 
-        private sealed class MockOptionsSnapshot<T> : IOptionsSnapshot<T> where T : class, new()
+        private sealed class MockOptionsSnapshot<T>(T value) : IOptionsSnapshot<T> where T : class, new()
         {
-            public MockOptionsSnapshot(T value)
+            public T Value { get; } = value;
+            public T Get(string? name)
             {
-                Value = value;
+                return Value;
             }
-
-            public T Value { get; }
-            public T Get(string? name) => Value;
         }
 
         [TestMethod]
@@ -436,7 +868,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 GetItemAsyncFunc = (req, ct) =>
                 {
                     called = true;
-                    return Task.FromResult(new GetItemResponse { Item = new Dictionary<string, AttributeValue>() });
+                    return Task.FromResult(new GetItemResponse { Item = [] });
                 }
             };
             var service = CreateService(unCommittedService: mockService);
@@ -504,7 +936,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var service = CreateService(committedService: mockCommittedService);
             var request = new TransactGetItemsRequest
             {
-                TransactItems = new List<TransactGetItem>()
+                TransactItems = []
             };
 
             await service.TransactGetItemsAsync(IsolationLevel.Committed, request, CancellationToken.None);
@@ -528,7 +960,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var request = new PutItemRequest
             {
                 TableName = "TestTable",
-                Item = new Dictionary<string, AttributeValue>()
+                Item = []
             };
 
             await service.PutItemAsync(request, CancellationToken.None);
@@ -688,7 +1120,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 AmazonDynamoDBWithTransactionsTestHelper.ValidateRequest(request);
             });
 
-            Assert.IsTrue(exception.Message.Contains("TableName"));
+            Assert.IsTrue(exception.Message.Contains("TableName", StringComparison.Ordinal));
         }
 
         [TestMethod]
@@ -697,7 +1129,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var request = new GetItemRequest
             {
                 TableName = "TestTable",
-                Key = new Dictionary<string, AttributeValue>()
+                Key = []
             };
 
             var exception = Assert.ThrowsException<InvalidOperationException>(() =>
@@ -705,7 +1137,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 AmazonDynamoDBWithTransactionsTestHelper.ValidateRequest(request);
             });
 
-            Assert.IsTrue(exception.Message.Contains("key"));
+            Assert.IsTrue(exception.Message.Contains("key", StringComparison.Ordinal));
         }
 
         [TestMethod]
@@ -718,7 +1150,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 {
                     { "Id", new AttributeValue { S = "test" } }
                 },
-                AttributesToGet = new List<string> { "attr1" }
+                AttributesToGet = ["attr1"]
             };
 
             var exception = Assert.ThrowsException<NotSupportedException>(() =>
@@ -726,7 +1158,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 AmazonDynamoDBWithTransactionsTestHelper.ValidateRequest(request);
             });
 
-            Assert.IsTrue(exception.Message.Contains("Legacy"));
+            Assert.IsTrue(exception.Message.Contains("Legacy", StringComparison.Ordinal));
         }
 
         [TestMethod]
@@ -735,7 +1167,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var request = new PutItemRequest
             {
                 TableName = null,
-                Item = new Dictionary<string, AttributeValue>()
+                Item = []
             };
 
             var exception = Assert.ThrowsException<InvalidOperationException>(() =>
@@ -743,7 +1175,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 AmazonDynamoDBWithTransactionsTestHelper.ValidateRequest(request);
             });
 
-            Assert.IsTrue(exception.Message.Contains("TableName"));
+            Assert.IsTrue(exception.Message.Contains("TableName", StringComparison.Ordinal));
         }
 
         [TestMethod]
@@ -752,7 +1184,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var request = new PutItemRequest
             {
                 TableName = "TestTable",
-                Item = new Dictionary<string, AttributeValue>(),
+                Item = [],
                 Expected = new Dictionary<string, ExpectedAttributeValue>
                 {
                     { "attr1", new ExpectedAttributeValue() }
@@ -764,7 +1196,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 AmazonDynamoDBWithTransactionsTestHelper.ValidateRequest(request);
             });
 
-            Assert.IsTrue(exception.Message.Contains("Legacy"));
+            Assert.IsTrue(exception.Message.Contains("Legacy", StringComparison.Ordinal));
         }
 
         [TestMethod]
@@ -784,7 +1216,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 AmazonDynamoDBWithTransactionsTestHelper.ValidateRequest(request);
             });
 
-            Assert.IsTrue(exception.Message.Contains("TableName"));
+            Assert.IsTrue(exception.Message.Contains("TableName", StringComparison.Ordinal));
         }
 
         [TestMethod]
@@ -793,7 +1225,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var request = new UpdateItemRequest
             {
                 TableName = "TestTable",
-                Key = new Dictionary<string, AttributeValue>()
+                Key = []
             };
 
             var exception = Assert.ThrowsException<InvalidOperationException>(() =>
@@ -801,7 +1233,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 AmazonDynamoDBWithTransactionsTestHelper.ValidateRequest(request);
             });
 
-            Assert.IsTrue(exception.Message.Contains("key"));
+            Assert.IsTrue(exception.Message.Contains("key", StringComparison.Ordinal));
         }
 
         [TestMethod]
@@ -825,7 +1257,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 AmazonDynamoDBWithTransactionsTestHelper.ValidateRequest(request);
             });
 
-            Assert.IsTrue(exception.Message.Contains("Legacy"));
+            Assert.IsTrue(exception.Message.Contains("Legacy", StringComparison.Ordinal));
         }
 
         [TestMethod]
@@ -845,7 +1277,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 AmazonDynamoDBWithTransactionsTestHelper.ValidateRequest(request);
             });
 
-            Assert.IsTrue(exception.Message.Contains("TableName"));
+            Assert.IsTrue(exception.Message.Contains("TableName", StringComparison.Ordinal));
         }
 
         [TestMethod]
@@ -854,7 +1286,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var request = new DeleteItemRequest
             {
                 TableName = "TestTable",
-                Key = new Dictionary<string, AttributeValue>()
+                Key = []
             };
 
             var exception = Assert.ThrowsException<InvalidOperationException>(() =>
@@ -862,7 +1294,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 AmazonDynamoDBWithTransactionsTestHelper.ValidateRequest(request);
             });
 
-            Assert.IsTrue(exception.Message.Contains("key"));
+            Assert.IsTrue(exception.Message.Contains("key", StringComparison.Ordinal));
         }
 
         [TestMethod]
@@ -870,10 +1302,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         {
             var request = new TransactGetItemsRequest
             {
-                TransactItems = new List<TransactGetItem>
-                {
-                    new TransactGetItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Get = new Get
                         {
                             TableName = null,
@@ -883,7 +1314,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                             }
                         }
                     }
-                }
+                ]
             };
 
             var exception = Assert.ThrowsException<InvalidOperationException>(() =>
@@ -891,7 +1322,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 AmazonDynamoDBWithTransactionsTestHelper.ValidateRequest(request);
             });
 
-            Assert.IsTrue(exception.Message.Contains("TableName"));
+            Assert.IsTrue(exception.Message.Contains("TableName", StringComparison.Ordinal));
         }
 
         [TestMethod]
@@ -899,17 +1330,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         {
             var request = new TransactGetItemsRequest
             {
-                TransactItems = new List<TransactGetItem>
-                {
-                    new TransactGetItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Get = new Get
                         {
                             TableName = "TestTable",
-                            Key = new Dictionary<string, AttributeValue>()
+                            Key = []
                         }
                     }
-                }
+                ]
             };
 
             var exception = Assert.ThrowsException<InvalidOperationException>(() =>
@@ -917,7 +1347,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 AmazonDynamoDBWithTransactionsTestHelper.ValidateRequest(request);
             });
 
-            Assert.IsTrue(exception.Message.Contains("key"));
+            Assert.IsTrue(exception.Message.Contains("key", StringComparison.Ordinal));
         }
 
         [TestMethod]
@@ -925,17 +1355,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         {
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Put = new Put
                         {
                             TableName = null,
-                            Item = new Dictionary<string, AttributeValue>()
+                            Item = []
                         }
                     }
-                }
+                ]
             };
 
             var exception = Assert.ThrowsException<InvalidOperationException>(() =>
@@ -943,7 +1372,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 AmazonDynamoDBWithTransactionsTestHelper.ValidateRequest(request);
             });
 
-            Assert.IsTrue(exception.Message.Contains("TableName"));
+            Assert.IsTrue(exception.Message.Contains("TableName", StringComparison.Ordinal));
         }
 
         [TestMethod]
@@ -1354,17 +1783,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 requestService: mockRequestService);
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Put = new Put
                         {
                             TableName = "TestTable",
                             Item = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } }
                         }
                     }
-                }
+                ]
             };
 
             var result = await service.TransactWriteItemsAsync(request, CancellationToken.None);
@@ -1422,17 +1850,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var service = CreateService(transactionStore: mockTransactionStore, versionedItemStore: mockVersionedItemStore);
             var request = new TransactGetItemsRequest
             {
-                TransactItems = new List<TransactGetItem>
-                {
-                    new TransactGetItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Get = new Get
                         {
                             TableName = "TestTable",
                             Key = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } }
                         }
                     }
-                }
+                ]
             };
 
             var result = await service.TransactGetItemsAsync(transaction.GetId(), request, CancellationToken.None);
@@ -1539,17 +1966,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var service = CreateService(unCommittedService: mockService);
             var request = new TransactGetItemsRequest
             {
-                TransactItems = new List<TransactGetItem>
-                {
-                    new TransactGetItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Get = new Get
                         {
                             TableName = "TestTable",
                             Key = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } }
                         }
                     }
-                }
+                ]
             };
 
             await service.TransactGetItemsAsync(IsolationLevel.UnCommitted, request, CancellationToken.None);
@@ -1562,7 +1988,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         {
             var request = new BatchGetItemRequest
             {
-                RequestItems = new Dictionary<string, KeysAndAttributes>()
+                RequestItems = []
             };
 
             Assert.ThrowsException<NotSupportedException>(() =>
@@ -2039,7 +2465,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             };
             var service = CreateService(amazonDynamoDB: mockDynamoDB);
 
-            await service.UpdateItemAsync("TestTable", new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "1" } } }, new Dictionary<string, AttributeValueUpdate>(), CancellationToken.None);
+            await service.UpdateItemAsync("TestTable", new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "1" } } }, [], CancellationToken.None);
 
             Assert.IsTrue(called);
         }
@@ -2059,7 +2485,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             };
             var service = CreateService(amazonDynamoDB: mockDynamoDB);
 
-            await service.UpdateItemAsync("TestTable", new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "1" } } }, new Dictionary<string, AttributeValueUpdate>(), ReturnValue.ALL_NEW, CancellationToken.None);
+            await service.UpdateItemAsync("TestTable", new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "1" } } }, [], ReturnValue.ALL_NEW, CancellationToken.None);
 
             Assert.IsTrue(called);
         }
@@ -2078,7 +2504,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             };
             var service = CreateService(amazonDynamoDB: mockDynamoDB);
 
-            await service.BatchGetItemAsync(new Dictionary<string, KeysAndAttributes>(), CancellationToken.None);
+            await service.BatchGetItemAsync([], CancellationToken.None);
 
             Assert.IsTrue(called);
         }
@@ -2098,7 +2524,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             };
             var service = CreateService(amazonDynamoDB: mockDynamoDB);
 
-            await service.BatchGetItemAsync(new Dictionary<string, KeysAndAttributes>(), ReturnConsumedCapacity.TOTAL, CancellationToken.None);
+            await service.BatchGetItemAsync([], ReturnConsumedCapacity.TOTAL, CancellationToken.None);
 
             Assert.IsTrue(called);
         }
@@ -2117,7 +2543,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             };
             var service = CreateService(amazonDynamoDB: mockDynamoDB);
 
-            await service.BatchWriteItemAsync(new Dictionary<string, List<WriteRequest>>(), CancellationToken.None);
+            await service.BatchWriteItemAsync([], CancellationToken.None);
 
             Assert.IsTrue(called);
         }
@@ -2136,7 +2562,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             };
             var service = CreateService(amazonDynamoDB: mockDynamoDB);
 
-            await service.ScanAsync("TestTable", new List<string> { "attr1" }, CancellationToken.None);
+            await service.ScanAsync("TestTable", ["attr1"], CancellationToken.None);
 
             Assert.IsTrue(called);
         }
@@ -2174,7 +2600,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             };
             var service = CreateService(amazonDynamoDB: mockDynamoDB);
 
-            await service.ScanAsync("TestTable", new List<string> { "attr1" }, new Dictionary<string, Condition>(), CancellationToken.None);
+            await service.ScanAsync("TestTable", ["attr1"], [], CancellationToken.None);
 
             Assert.IsTrue(called);
         }
@@ -2223,11 +2649,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 itemImageStore: mockItemImageStore);
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem { Put = new Put { TableName = "TestTable", Item = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "1" } } } } },
-                    new TransactWriteItem { Put = new Put { TableName = "TestTable", Item = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "2" } } } } }
-                }
+                TransactItems =
+                [
+                    new() { Put = new Put { TableName = "TestTable", Item = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "1" } } } } },
+                    new() { Put = new Put { TableName = "TestTable", Item = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "2" } } } } }
+                ]
             };
 
             var result = await service.TransactWriteItemsAsync(request, CancellationToken.None);
@@ -2277,10 +2703,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 itemImageStore: mockItemImageStore);
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem { Put = new Put { TableName = "TestTable", Item = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "1" } } } } }
-                }
+                TransactItems =
+                [
+                    new() { Put = new Put { TableName = "TestTable", Item = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "1" } } } } }
+                ]
             };
 
             await Assert.ThrowsExceptionAsync<InvalidOperationException>(async () =>
@@ -2317,10 +2743,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 ApplyRequestAsyncFunc = (req, ct) => Task.FromResult<AmazonWebServiceResponse>(
                     new TransactGetItemsResponse
                     {
-                        Responses = new List<ItemResponse>
-                        {
-                            new ItemResponse { Item = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "1" } } } }
-                        }
+                        Responses =
+                        [
+                            new() { Item = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "1" } } } }
+                        ]
                     }),
                 ReleaseLocksAsync2Func = (txn, rollback, records, ct) => Task.CompletedTask
             };
@@ -2339,17 +2765,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 itemImageStore: mockItemImageStore);
             var request = new TransactGetItemsRequest
             {
-                TransactItems = new List<TransactGetItem>
-                {
-                    new TransactGetItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Get = new Get
                         {
                             TableName = "TestTable",
                             Key = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } }
                         }
                     }
-                }
+                ]
             };
 
             var result = await service.TransactGetItemsAsync(request, CancellationToken.None);
@@ -2381,10 +2806,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 amazonDynamoDB: mockDynamoDB);
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem { Put = new Put { TableName = "TestTable", Item = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "1" } } } } }
-                }
+                TransactItems =
+                [
+                    new() { Put = new Put { TableName = "TestTable", Item = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "1" } } } } }
+                ]
             };
 
             await service.TransactWriteItemsAsync(request, CancellationToken.None);
@@ -2423,10 +2848,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 transactionStore: mockTransactionStore);
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem { Put = new Put { TableName = "TestTable", Item = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "1" } } } } }
-                }
+                TransactItems =
+                [
+                    new() { Put = new Put { TableName = "TestTable", Item = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "1" } } } } }
+                ]
             };
 
             await Assert.ThrowsExceptionAsync<TransactionCanceledException>(async () =>
@@ -2443,7 +2868,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var request = new PutItemRequest
             {
                 TableName = "TestTable",
-                Item = new Dictionary<string, AttributeValue>(),
+                Item = [],
                 Expected = new Dictionary<string, ExpectedAttributeValue> { { "attr1", new ExpectedAttributeValue() } }
             };
 
@@ -2459,7 +2884,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var request = new PutItemRequest
             {
                 TableName = "TestTable",
-                Item = new Dictionary<string, AttributeValue>(),
+                Item = [],
                 ConditionalOperator = null
             };
             request.ConditionalOperator = "AND"; // Set via property
@@ -2565,14 +2990,14 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                         { "Id", new AttributeValue { S = "test-id" } }
                     },
                     ConditionExpression = "attribute_exists(Id)",
-                    ExpressionAttributeNames = new Dictionary<string, string>(),
-                    ExpressionAttributeValues = new Dictionary<string, AttributeValue>()
+                    ExpressionAttributeNames = [],
+                    ExpressionAttributeValues = []
                 }
             };
 
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem> { deleteItem }
+                TransactItems = [deleteItem]
             };
 
             var options = new AmazonDynamoDBOptions
@@ -2606,7 +3031,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             Assert.IsNotNull(conditionExpression, "ConditionExpression should not be null");
             Assert.IsNotNull(expressionAttributeNames, "ExpressionAttributeNames should not be null");
-            Assert.IsTrue(conditionExpression.Contains("_TxId"), $"Expected condition to contain _TxId but got: {conditionExpression}");
+            Assert.IsTrue(conditionExpression.Contains("_TxId", StringComparison.Ordinal), $"Expected condition to contain _TxId but got: {conditionExpression}");
             Assert.IsTrue(expressionAttributeNames.ContainsKey("#_TxId"), $"Expected attribute names to contain #_TxId but got: {string.Join(", ", expressionAttributeNames.Keys)}");
         }
 
@@ -2623,14 +3048,14 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                         { "Id", new AttributeValue { S = "test-id" } }
                     },
                     ConditionExpression = "attribute_not_exists(Id)",
-                    ExpressionAttributeNames = new Dictionary<string, string>(),
+                    ExpressionAttributeNames = [],
                     ReturnValuesOnConditionCheckFailure = ReturnValuesOnConditionCheckFailure.ALL_OLD
                 }
             };
 
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem> { conditionCheckItem }
+                TransactItems = [conditionCheckItem]
             };
 
             var options = new AmazonDynamoDBOptions
@@ -2664,7 +3089,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             Assert.IsNotNull(conditionExpression);
             Assert.IsNotNull(expressionAttributeNames);
-            Assert.IsTrue(conditionExpression.Contains("_TxId"));
+            Assert.IsTrue(conditionExpression.Contains("_TxId", StringComparison.Ordinal));
             Assert.IsTrue(expressionAttributeNames.ContainsKey("#_TxId"));
         }
 
@@ -2695,7 +3120,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem> { updateItem }
+                TransactItems = [updateItem]
             };
 
             var options = new AmazonDynamoDBOptions
@@ -2729,7 +3154,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             Assert.IsNotNull(conditionExpression);
             Assert.IsNotNull(expressionAttributeNames);
-            Assert.IsTrue(conditionExpression.Contains("_TxId"));
+            Assert.IsTrue(conditionExpression.Contains("_TxId", StringComparison.Ordinal));
             Assert.IsTrue(expressionAttributeNames.ContainsKey("#_TxId"));
             Assert.AreEqual("SET #name = :value", capturedRequest.TransactItems[0].Update.UpdateExpression);
         }
@@ -2747,13 +3172,13 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                         { "Id", new AttributeValue { S = "test-id" } }
                     },
                     ConditionExpression = "attribute_exists(Id)",
-                    ExpressionAttributeNames = new Dictionary<string, string>()
+                    ExpressionAttributeNames = []
                 }
             };
 
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem> { conditionCheckItem }
+                TransactItems = [conditionCheckItem]
             };
 
             var options = new AmazonDynamoDBOptions
@@ -2872,7 +3297,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem> { emptyItem }
+                TransactItems = [emptyItem]
             };
 
             var options = new AmazonDynamoDBOptions
@@ -4320,7 +4745,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var lastUpdateDateTime = DateTime.UtcNow - staleDuration - TimeSpan.FromSeconds(1);
             var transaction = new Transaction("test-id", TransactionState.Active, 1, lastUpdateDateTime, []);
 
-            var result = method.Invoke(service, new object[] { transaction });
+            var result = method.Invoke(service, [transaction]);
 
             Assert.IsTrue((bool)result!);
         }
@@ -4342,7 +4767,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var lastUpdateDateTime = DateTime.UtcNow - staleDuration + TimeSpan.FromSeconds(1);
             var transaction = new Transaction("test-id", TransactionState.Active, 1, lastUpdateDateTime, []);
 
-            var result = method.Invoke(service, new object[] { transaction });
+            var result = method.Invoke(service, [transaction]);
 
             Assert.IsFalse((bool)result!);
         }
@@ -4365,7 +4790,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var lastUpdateDateTime = currentUtcNow - staleDuration - TimeSpan.FromMilliseconds(100);
             var transaction = new Transaction("test-id", TransactionState.Active, 1, lastUpdateDateTime, []);
 
-            var result = method.Invoke(service, new object[] { transaction });
+            var result = method.Invoke(service, [transaction]);
 
             Assert.IsTrue((bool)result!);
         }
@@ -4464,8 +4889,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var exception = await Assert.ThrowsExceptionAsync<ArgumentException>(() =>
                 service.GetItemAsync((IsolationLevel)999, request, CancellationToken.None));
 
-            Assert.IsTrue(exception.Message.Contains("Unrecognized isolation level"));
-            Assert.IsTrue(exception.Message.Contains("999"));
+            Assert.IsTrue(exception.Message.Contains("Unrecognized isolation level", StringComparison.Ordinal));
+            Assert.IsTrue(exception.Message.Contains("999", StringComparison.Ordinal));
         }
 
         [TestMethod]
@@ -4498,17 +4923,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             var request = new TransactGetItemsRequest
             {
-                TransactItems = new List<TransactGetItem>
-                {
-                    new TransactGetItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Get = new Get
                         {
                             TableName = "TestTable",
                             Key = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } }
                         }
                     }
-                }
+                ]
             };
 
             await service.TransactGetItemsAsync(IsolationLevel.UnCommitted, request, CancellationToken.None);
@@ -4547,17 +4971,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             var request = new TransactGetItemsRequest
             {
-                TransactItems = new List<TransactGetItem>
-                {
-                    new TransactGetItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Get = new Get
                         {
                             TableName = "TestTable",
                             Key = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } }
                         }
                     }
-                }
+                ]
             };
 
             await service.TransactGetItemsAsync(IsolationLevel.Committed, request, CancellationToken.None);
@@ -4573,24 +4996,23 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             var request = new TransactGetItemsRequest
             {
-                TransactItems = new List<TransactGetItem>
-                {
-                    new TransactGetItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Get = new Get
                         {
                             TableName = "TestTable",
                             Key = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } }
                         }
                     }
-                }
+                ]
             };
 
             var exception = await Assert.ThrowsExceptionAsync<ArgumentException>(() =>
                 service.TransactGetItemsAsync((IsolationLevel)999, request, CancellationToken.None));
 
-            Assert.IsTrue(exception.Message.Contains("Unrecognized isolation level"));
-            Assert.IsTrue(exception.Message.Contains("999"));
+            Assert.IsTrue(exception.Message.Contains("Unrecognized isolation level", StringComparison.Ordinal));
+            Assert.IsTrue(exception.Message.Contains("999", StringComparison.Ordinal));
         }
 
         [TestMethod]
@@ -4607,7 +5029,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             var transaction = new Transaction("test-id", TransactionState.Active, 1, DateTime.UtcNow, []);
 
-            var result = await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, new object[] { transaction, CancellationToken.None })!;
+            var result = await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, [transaction, CancellationToken.None])!;
 
             Assert.IsNotNull(result);
             Assert.AreEqual(0, result.Count);
@@ -4617,13 +5039,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         public async Task GetItemImagesAsyncWithSingleRequestReturnsItemImages()
         {
             var key1 = ItemKey.Create("Table1", new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "item1" } } }.ToImmutableDictionary());
-            var itemRecord1 = new ItemRecord(key1, ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
+            var itemRecord1 = new ItemRecord(key1, []);
             var mockItemImageStore = new MockItemImageStore
             {
                 GetItemImagesAsyncFunc = (version, ct) =>
                 {
                     if (version.Version == 1)
+                    {
                         return Task.FromResult(ImmutableList.Create(itemRecord1));
+                    }
+
                     return Task.FromResult(ImmutableList<ItemRecord>.Empty);
                 }
             };
@@ -4635,7 +5060,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var request1 = new RequestRecord(1, null, null, null, null, null, null);
             var transaction = new Transaction("test-id", TransactionState.Active, 1, DateTime.UtcNow, [request1]);
 
-            var result = await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, new object[] { transaction, CancellationToken.None })!;
+            var result = await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, [transaction, CancellationToken.None])!;
 
             Assert.IsNotNull(result);
             Assert.AreEqual(1, result.Count);
@@ -4647,16 +5072,22 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         {
             var key1 = ItemKey.Create("Table1", new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "item1" } } }.ToImmutableDictionary());
             var key2 = ItemKey.Create("Table2", new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "item2" } } }.ToImmutableDictionary());
-            var itemRecord1 = new ItemRecord(key1, ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
-            var itemRecord2 = new ItemRecord(key2, ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
+            var itemRecord1 = new ItemRecord(key1, []);
+            var itemRecord2 = new ItemRecord(key2, []);
             var mockItemImageStore = new MockItemImageStore
             {
                 GetItemImagesAsyncFunc = (version, ct) =>
                 {
                     if (version.Version == 1)
+                    {
                         return Task.FromResult(ImmutableList.Create(itemRecord1));
+                    }
+
                     if (version.Version == 2)
+                    {
                         return Task.FromResult(ImmutableList.Create(itemRecord2));
+                    }
+
                     return Task.FromResult(ImmutableList<ItemRecord>.Empty);
                 }
             };
@@ -4669,7 +5100,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var request2 = new RequestRecord(2, null, null, null, null, null, null);
             var transaction = new Transaction("test-id", TransactionState.Active, 1, DateTime.UtcNow, [request1, request2]);
 
-            var result = await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, new object[] { transaction, CancellationToken.None })!;
+            var result = await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, [transaction, CancellationToken.None])!;
 
             Assert.IsNotNull(result);
             Assert.AreEqual(2, result.Count);
@@ -4688,7 +5119,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 GetItemImagesAsyncFunc = (version, ct) =>
                 {
                     if (version.Version == 1)
+                    {
                         return Task.FromResult(ImmutableList.Create(itemRecord1a, itemRecord1b));
+                    }
+
                     return Task.FromResult(ImmutableList<ItemRecord>.Empty);
                 }
             };
@@ -4700,7 +5134,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var request1 = new RequestRecord(1, null, null, null, null, null, null);
             var transaction = new Transaction("test-id", TransactionState.Active, 1, DateTime.UtcNow, [request1]);
 
-            var result = await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, new object[] { transaction, CancellationToken.None })!;
+            var result = await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, [transaction, CancellationToken.None])!;
 
             Assert.IsNotNull(result);
             Assert.AreEqual(1, result.Count);
@@ -4724,7 +5158,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var request2 = new RequestRecord(2, null, null, null, null, null, null);
             var transaction = new Transaction("test-id", TransactionState.Active, 1, DateTime.UtcNow, [request1, request2]);
 
-            var result = await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, new object[] { transaction, CancellationToken.None })!;
+            var result = await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, [transaction, CancellationToken.None])!;
 
             Assert.IsNotNull(result);
             Assert.AreEqual(0, result.Count);
@@ -4734,13 +5168,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         public async Task GetItemImagesAsyncWithMixedScenarioReturnsOnlyItemsWithImages()
         {
             var key1 = ItemKey.Create("Table1", new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "item1" } } }.ToImmutableDictionary());
-            var itemRecord1 = new ItemRecord(key1, ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
+            var itemRecord1 = new ItemRecord(key1, []);
             var mockItemImageStore = new MockItemImageStore
             {
                 GetItemImagesAsyncFunc = (version, ct) =>
                 {
                     if (version.Version == 1)
+                    {
                         return Task.FromResult(ImmutableList.Create(itemRecord1));
+                    }
+
                     return Task.FromResult(ImmutableList<ItemRecord>.Empty);
                 }
             };
@@ -4753,7 +5190,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var request2 = new RequestRecord(2, null, null, null, null, null, null);
             var transaction = new Transaction("test-id", TransactionState.Active, 1, DateTime.UtcNow, [request1, request2]);
 
-            var result = await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, new object[] { transaction, CancellationToken.None })!;
+            var result = await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, [transaction, CancellationToken.None])!;
 
             Assert.IsNotNull(result);
             Assert.AreEqual(1, result.Count);
@@ -4774,9 +5211,15 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 GetItemImagesAsyncFunc = (version, ct) =>
                 {
                     if (version.Version == 1)
+                    {
                         return Task.FromResult(ImmutableList.Create(itemRecord1a, itemRecord2a));
+                    }
+
                     if (version.Version == 2)
+                    {
                         return Task.FromResult(ImmutableList.Create(itemRecord1b, itemRecord2b));
+                    }
+
                     return Task.FromResult(ImmutableList<ItemRecord>.Empty);
                 }
             };
@@ -4789,7 +5232,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var request2 = new RequestRecord(2, null, null, null, null, null, null);
             var transaction = new Transaction("test-id", TransactionState.Active, 1, DateTime.UtcNow, [request1, request2]);
 
-            var result = await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, new object[] { transaction, CancellationToken.None })!;
+            var result = await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, [transaction, CancellationToken.None])!;
 
             Assert.IsNotNull(result);
             Assert.AreEqual(2, result.Count);
@@ -4803,7 +5246,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         public async Task GetItemImagesAsyncPropagatesCancellationToken()
         {
             var cancellationTokenSource = new CancellationTokenSource();
-            cancellationTokenSource.Cancel();
+            await cancellationTokenSource.CancelAsync();
             var cancellationToken = cancellationTokenSource.Token;
             var mockItemImageStore = new MockItemImageStore
             {
@@ -4822,7 +5265,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var transaction = new Transaction("test-id", TransactionState.Active, 1, DateTime.UtcNow, [request1]);
 
             await Assert.ThrowsExceptionAsync<OperationCanceledException>(async () =>
-                await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, new object[] { transaction, cancellationToken })!);
+                await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, [transaction, cancellationToken])!);
         }
 
         [TestMethod]
@@ -4843,17 +5286,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 amazonDynamoDB: mockDynamoDB);
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Put = new Put
                         {
                             TableName = "TestTable",
                             Item = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } }
                         }
                     }
-                }
+                ]
             };
 
             var result = await service.TransactWriteItemsAsync(request, CancellationToken.None);
@@ -4868,8 +5310,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var itemKey = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } };
             var cancellationReasons = new List<CancellationReason>
             {
-                new CancellationReason
-                {
+                new() {
                     Code = "ConditionalCheckFailed",
                     Item = new Dictionary<string, AttributeValue>
                     {
@@ -4892,8 +5333,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()),
                 RequestAction.Put,
                 null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
+                [],
+                []);
 
             var mockRequestService = new MockRequestService
             {
@@ -4902,7 +5343,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             var itemRecord = new ItemRecord(
                 ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()),
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
+                []);
 
             var transactionStateValue = new TransactionStateValue(
                 false,
@@ -4931,17 +5372,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Put = new Put
                         {
                             TableName = "TestTable",
                             Item = itemKey
                         }
                     }
-                }
+                ]
             };
 
             var exception = await Assert.ThrowsExceptionAsync<TransactionConflictedException>(async () =>
@@ -4961,8 +5401,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var itemKey = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } };
             var cancellationReasons = new List<CancellationReason>
             {
-                new CancellationReason
-                {
+                new() {
                     Code = "ConditionalCheckFailed",
                     Item = new Dictionary<string, AttributeValue>
                     {
@@ -4984,8 +5423,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()),
                 RequestAction.Put,
                 null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
+                [],
+                []);
 
             var mockRequestService = new MockRequestService
             {
@@ -4994,7 +5433,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             var itemRecord = new ItemRecord(
                 ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()),
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
+                []);
 
             var transactionStateValueWithoutConflict = new TransactionStateValue(
                 false,
@@ -5023,17 +5462,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Put = new Put
                         {
                             TableName = "TestTable",
                             Item = itemKey
                         }
                     }
-                }
+                ]
             };
 
             var exception = await Assert.ThrowsExceptionAsync<TransactionCanceledException>(async () =>
@@ -5067,17 +5505,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 amazonDynamoDB: mockDynamoDB);
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Put = new Put
                         {
                             TableName = "TestTable",
                             Item = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } }
                         }
                     }
-                }
+                ]
             };
 
             var cts = new CancellationTokenSource();
@@ -5092,8 +5529,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var itemKey = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } };
             var cancellationReasons = new List<CancellationReason>
             {
-                new CancellationReason
-                {
+                new() {
                     Code = "ConditionalCheckFailed",
                     Item = new Dictionary<string, AttributeValue>
                     {
@@ -5121,15 +5557,15 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                         ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()),
                         RequestAction.Put,
                         null,
-                        ImmutableDictionary<string, string>.Empty,
-                        ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
+                        [],
+                        []);
                     return Task.FromResult(ImmutableList.Create(itemRequestDetail));
                 }
             };
 
             var itemRecord = new ItemRecord(
                 ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()),
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
+                []);
 
             var transactionStateValue = new TransactionStateValue(
                 false,
@@ -5158,17 +5594,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Put = new Put
                         {
                             TableName = "TestTable",
                             Item = itemKey
                         }
                     }
-                }
+                ]
             };
 
             await Assert.ThrowsExceptionAsync<TransactionCanceledException>(async () =>
@@ -5193,15 +5628,17 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var method = amazonDynamoDBWithTransactionsType.GetMethod("TryGetTransactionConflictedExceptionAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             Assert.IsNotNull(method);
 
-            var exception = new TransactionCanceledException("Transaction cancelled");
-            exception.CancellationReasons = new List<CancellationReason>
+            var exception = new TransactionCanceledException("Transaction cancelled")
             {
-                new CancellationReason { Code = "None" },
-                new CancellationReason { Code = "ItemCollectionSizeLimitExceeded" }
+                CancellationReasons =
+                [
+                    new    () { Code = "None" },
+                    new    () { Code = "ItemCollectionSizeLimitExceeded" }
+                ]
             };
             var request = new TransactWriteItemsRequest();
 
-            var result = await (Task<TransactionConflictedException?>)method.Invoke(service, new object[] { transactionId, exception, request, CancellationToken.None })!;
+            var result = await (Task<TransactionConflictedException?>)method.Invoke(service, [transactionId, exception, request, CancellationToken.None])!;
 
             Assert.IsNull(result);
         }
@@ -5210,13 +5647,13 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         public async Task TryGetTransactionConflictedExceptionAsyncReturnsNullWhenNoConflictedItems()
         {
             var transactionId = new TransactionId("test-id");
-            var itemKey = ItemKey.Create("TestTable", ImmutableDictionary<string, AttributeValue>.Empty);
+            var itemKey = ItemKey.Create("TestTable", []);
             var itemRequestDetail = new ItemRequestDetail(
                 itemKey,
                 RequestAction.Put,
                 null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
+                [],
+                []);
             var mockRequestService = new MockRequestService
             {
                 GetItemRequestDetailsAsyncFunc = (req, ct) => Task.FromResult(ImmutableList.Create(itemRequestDetail))
@@ -5224,7 +5661,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var mockVersionedItemStore = new MockVersionedItemStore
             {
                 GetItemRecordAndTransactionStateFunc = (key, item) => new ItemResponseAndTransactionState<ItemRecord>(
-                    new ItemRecord(key, ImmutableDictionary<string, ImmutableAttributeValue>.Empty),
+                    new ItemRecord(key, []),
                     new TransactionStateValue(true, null, DateTime.UtcNow, false, false))
             };
             var service = CreateService(requestService: mockRequestService, versionedItemStore: mockVersionedItemStore);
@@ -5232,14 +5669,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var method = amazonDynamoDBWithTransactionsType.GetMethod("TryGetTransactionConflictedExceptionAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             Assert.IsNotNull(method);
 
-            var exception = new TransactionCanceledException("Transaction cancelled");
-            exception.CancellationReasons = new List<CancellationReason>
+            var exception = new TransactionCanceledException("Transaction cancelled")
             {
-                new CancellationReason { Code = "ConditionalCheckFailed", Item = new Dictionary<string, AttributeValue>() }
+                CancellationReasons =
+                [
+                    new    () { Code = "ConditionalCheckFailed", Item = [] }
+                ]
             };
             var request = new TransactWriteItemsRequest();
 
-            var result = await (Task<TransactionConflictedException?>)method.Invoke(service, new object[] { transactionId, exception, request, CancellationToken.None })!;
+            var result = await (Task<TransactionConflictedException?>)method.Invoke(service, [transactionId, exception, request, CancellationToken.None])!;
 
             Assert.IsNull(result);
         }
@@ -5249,13 +5688,13 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         {
             var transactionId = new TransactionId("test-id");
             var conflictingTransactionId = "conflicting-txn-id";
-            var itemKey = ItemKey.Create("TestTable", ImmutableDictionary<string, AttributeValue>.Empty);
+            var itemKey = ItemKey.Create("TestTable", []);
             var itemRequestDetail = new ItemRequestDetail(
                 itemKey,
                 RequestAction.Put,
                 null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
+                [],
+                []);
             var mockRequestService = new MockRequestService
             {
                 GetItemRequestDetailsAsyncFunc = (req, ct) => Task.FromResult(ImmutableList.Create(itemRequestDetail))
@@ -5263,7 +5702,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var mockVersionedItemStore = new MockVersionedItemStore
             {
                 GetItemRecordAndTransactionStateFunc = (key, item) => new ItemResponseAndTransactionState<ItemRecord>(
-                    new ItemRecord(key, ImmutableDictionary<string, ImmutableAttributeValue>.Empty),
+                    new ItemRecord(key, []),
                     new TransactionStateValue(true, conflictingTransactionId, DateTime.UtcNow, false, false))
             };
             var service = CreateService(requestService: mockRequestService, versionedItemStore: mockVersionedItemStore);
@@ -5271,14 +5710,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var method = amazonDynamoDBWithTransactionsType.GetMethod("TryGetTransactionConflictedExceptionAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             Assert.IsNotNull(method);
 
-            var exception = new TransactionCanceledException("Transaction cancelled");
-            exception.CancellationReasons = new List<CancellationReason>
+            var exception = new TransactionCanceledException("Transaction cancelled")
             {
-                new CancellationReason { Code = "ConditionalCheckFailed", Item = new Dictionary<string, AttributeValue>() }
+                CancellationReasons =
+                [
+                    new    () { Code = "ConditionalCheckFailed", Item = [] }
+                ]
             };
             var request = new TransactWriteItemsRequest();
 
-            var result = await (Task<TransactionConflictedException?>)method.Invoke(service, new object[] { transactionId, exception, request, CancellationToken.None })!;
+            var result = await (Task<TransactionConflictedException?>)method.Invoke(service, [transactionId, exception, request, CancellationToken.None])!;
 
             Assert.IsNotNull(result);
             Assert.AreEqual(transactionId.Id, result.Id);
@@ -5292,20 +5733,20 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var transactionId = new TransactionId("test-id");
             var conflictingTransactionId1 = "conflicting-txn-id-1";
             var conflictingTransactionId2 = "conflicting-txn-id-2";
-            var itemKey1 = ItemKey.Create("TestTable1", ImmutableDictionary<string, AttributeValue>.Empty);
-            var itemKey2 = ItemKey.Create("TestTable2", ImmutableDictionary<string, AttributeValue>.Empty);
+            var itemKey1 = ItemKey.Create("TestTable1", []);
+            var itemKey2 = ItemKey.Create("TestTable2", []);
             var itemRequestDetail1 = new ItemRequestDetail(
                 itemKey1,
                 RequestAction.Put,
                 null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
+                [],
+                []);
             var itemRequestDetail2 = new ItemRequestDetail(
                 itemKey2,
                 RequestAction.Update,
                 null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
+                [],
+                []);
             var mockRequestService = new MockRequestService
             {
                 GetItemRequestDetailsAsyncFunc = (req, ct) => Task.FromResult(ImmutableList.Create(itemRequestDetail1, itemRequestDetail2))
@@ -5318,7 +5759,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                     callCount++;
                     var txnId = callCount == 1 ? conflictingTransactionId1 : conflictingTransactionId2;
                     return new ItemResponseAndTransactionState<ItemRecord>(
-                        new ItemRecord(key, ImmutableDictionary<string, ImmutableAttributeValue>.Empty),
+                        new ItemRecord(key, []),
                         new TransactionStateValue(true, txnId, DateTime.UtcNow, false, false));
                 }
             };
@@ -5327,15 +5768,17 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var method = amazonDynamoDBWithTransactionsType.GetMethod("TryGetTransactionConflictedExceptionAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             Assert.IsNotNull(method);
 
-            var exception = new TransactionCanceledException("Transaction cancelled");
-            exception.CancellationReasons = new List<CancellationReason>
+            var exception = new TransactionCanceledException("Transaction cancelled")
             {
-                new CancellationReason { Code = "ConditionalCheckFailed", Item = new Dictionary<string, AttributeValue>() },
-                new CancellationReason { Code = "ConditionalCheckFailed", Item = new Dictionary<string, AttributeValue>() }
+                CancellationReasons =
+                [
+                    new    () { Code = "ConditionalCheckFailed", Item = [] },
+                    new    () { Code = "ConditionalCheckFailed", Item = [] }
+                ]
             };
             var request = new TransactWriteItemsRequest();
 
-            var result = await (Task<TransactionConflictedException?>)method.Invoke(service, new object[] { transactionId, exception, request, CancellationToken.None })!;
+            var result = await (Task<TransactionConflictedException?>)method.Invoke(service, [transactionId, exception, request, CancellationToken.None])!;
 
             Assert.IsNotNull(result);
             Assert.AreEqual(transactionId.Id, result.Id);
@@ -5349,27 +5792,27 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         {
             var transactionId = new TransactionId("test-id");
             var conflictingTransactionId = "conflicting-txn-id";
-            var itemKey1 = ItemKey.Create("TestTable1", ImmutableDictionary<string, AttributeValue>.Empty);
-            var itemKey2 = ItemKey.Create("TestTable2", ImmutableDictionary<string, AttributeValue>.Empty);
-            var itemKey3 = ItemKey.Create("TestTable3", ImmutableDictionary<string, AttributeValue>.Empty);
+            var itemKey1 = ItemKey.Create("TestTable1", []);
+            var itemKey2 = ItemKey.Create("TestTable2", []);
+            var itemKey3 = ItemKey.Create("TestTable3", []);
             var itemRequestDetail1 = new ItemRequestDetail(
                 itemKey1,
                 RequestAction.Put,
                 null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
+                [],
+                []);
             var itemRequestDetail2 = new ItemRequestDetail(
                 itemKey2,
                 RequestAction.Update,
                 null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
+                [],
+                []);
             var itemRequestDetail3 = new ItemRequestDetail(
                 itemKey3,
                 RequestAction.Delete,
                 null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
+                [],
+                []);
             var mockRequestService = new MockRequestService
             {
                 GetItemRequestDetailsAsyncFunc = (req, ct) => Task.FromResult(ImmutableList.Create(itemRequestDetail1, itemRequestDetail2, itemRequestDetail3))
@@ -5377,7 +5820,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var mockVersionedItemStore = new MockVersionedItemStore
             {
                 GetItemRecordAndTransactionStateFunc = (key, item) => new ItemResponseAndTransactionState<ItemRecord>(
-                    new ItemRecord(key, ImmutableDictionary<string, ImmutableAttributeValue>.Empty),
+                    new ItemRecord(key, []),
                     new TransactionStateValue(true, conflictingTransactionId, DateTime.UtcNow, false, false))
             };
             var service = CreateService(requestService: mockRequestService, versionedItemStore: mockVersionedItemStore);
@@ -5385,16 +5828,18 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var method = amazonDynamoDBWithTransactionsType.GetMethod("TryGetTransactionConflictedExceptionAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             Assert.IsNotNull(method);
 
-            var exception = new TransactionCanceledException("Transaction cancelled");
-            exception.CancellationReasons = new List<CancellationReason>
+            var exception = new TransactionCanceledException("Transaction cancelled")
             {
-                new CancellationReason { Code = "ConditionalCheckFailed", Item = new Dictionary<string, AttributeValue>() },
-                new CancellationReason { Code = "None" },
-                new CancellationReason { Code = "ConditionalCheckFailed", Item = new Dictionary<string, AttributeValue>() }
+                CancellationReasons =
+                [
+                    new    () { Code = "ConditionalCheckFailed", Item = [] },
+                    new    () { Code = "None" },
+                    new    () { Code = "ConditionalCheckFailed", Item = [] }
+                ]
             };
             var request = new TransactWriteItemsRequest();
 
-            var result = await (Task<TransactionConflictedException?>)method.Invoke(service, new object[] { transactionId, exception, request, CancellationToken.None })!;
+            var result = await (Task<TransactionConflictedException?>)method.Invoke(service, [transactionId, exception, request, CancellationToken.None])!;
 
             Assert.IsNotNull(result);
             Assert.AreEqual(transactionId.Id, result.Id);
@@ -5406,20 +5851,20 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         {
             var transactionId = new TransactionId("test-id");
             var conflictingTransactionId = "conflicting-txn-id";
-            var itemKey1 = ItemKey.Create("TestTable1", ImmutableDictionary<string, AttributeValue>.Empty);
-            var itemKey2 = ItemKey.Create("TestTable2", ImmutableDictionary<string, AttributeValue>.Empty);
+            var itemKey1 = ItemKey.Create("TestTable1", []);
+            var itemKey2 = ItemKey.Create("TestTable2", []);
             var itemRequestDetail1 = new ItemRequestDetail(
                 itemKey1,
                 RequestAction.Put,
                 null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
+                [],
+                []);
             var itemRequestDetail2 = new ItemRequestDetail(
                 itemKey2,
                 RequestAction.Update,
                 null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
+                [],
+                []);
             var mockRequestService = new MockRequestService
             {
                 GetItemRequestDetailsAsyncFunc = (req, ct) => Task.FromResult(ImmutableList.Create(itemRequestDetail1, itemRequestDetail2))
@@ -5432,7 +5877,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                     callCount++;
                     var txnId = callCount == 1 ? conflictingTransactionId : null;
                     return new ItemResponseAndTransactionState<ItemRecord>(
-                        new ItemRecord(key, ImmutableDictionary<string, ImmutableAttributeValue>.Empty),
+                        new ItemRecord(key, []),
                         new TransactionStateValue(true, txnId, DateTime.UtcNow, false, false));
                 }
             };
@@ -5441,15 +5886,17 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var method = amazonDynamoDBWithTransactionsType.GetMethod("TryGetTransactionConflictedExceptionAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             Assert.IsNotNull(method);
 
-            var exception = new TransactionCanceledException("Transaction cancelled");
-            exception.CancellationReasons = new List<CancellationReason>
+            var exception = new TransactionCanceledException("Transaction cancelled")
             {
-                new CancellationReason { Code = "ConditionalCheckFailed", Item = new Dictionary<string, AttributeValue>() },
-                new CancellationReason { Code = "ConditionalCheckFailed", Item = new Dictionary<string, AttributeValue>() }
+                CancellationReasons =
+                [
+                    new    () { Code = "ConditionalCheckFailed", Item = [] },
+                    new    () { Code = "ConditionalCheckFailed", Item = [] }
+                ]
             };
             var request = new TransactWriteItemsRequest();
 
-            var result = await (Task<TransactionConflictedException?>)method.Invoke(service, new object[] { transactionId, exception, request, CancellationToken.None })!;
+            var result = await (Task<TransactionConflictedException?>)method.Invoke(service, [transactionId, exception, request, CancellationToken.None])!;
 
             Assert.IsNotNull(result);
             Assert.AreEqual(transactionId.Id, result.Id);
@@ -5462,13 +5909,13 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         {
             var transactionId = new TransactionId("test-id");
             var conflictingTransactionId = "conflicting-txn-id";
-            var itemKey = ItemKey.Create("TestTable", ImmutableDictionary<string, AttributeValue>.Empty);
+            var itemKey = ItemKey.Create("TestTable", []);
             var itemRequestDetail = new ItemRequestDetail(
                 itemKey,
                 RequestAction.Put,
                 null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
+                [],
+                []);
             var mockRequestService = new MockRequestService
             {
                 GetItemRequestDetailsAsyncFunc = (req, ct) => Task.FromResult(ImmutableList.Create(itemRequestDetail))
@@ -5476,7 +5923,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var mockVersionedItemStore = new MockVersionedItemStore
             {
                 GetItemRecordAndTransactionStateFunc = (key, item) => new ItemResponseAndTransactionState<ItemRecord>(
-                    new ItemRecord(key, ImmutableDictionary<string, ImmutableAttributeValue>.Empty),
+                    new ItemRecord(key, []),
                     new TransactionStateValue(true, conflictingTransactionId, DateTime.UtcNow, false, false))
             };
             var service = CreateService(requestService: mockRequestService, versionedItemStore: mockVersionedItemStore);
@@ -5484,14 +5931,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var method = amazonDynamoDBWithTransactionsType.GetMethod("TryGetTransactionConflictedExceptionAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             Assert.IsNotNull(method);
 
-            var exception = new TransactionCanceledException("Transaction cancelled");
-            exception.CancellationReasons = new List<CancellationReason>
+            var exception = new TransactionCanceledException("Transaction cancelled")
             {
-                new CancellationReason { Code = "ConditionalCheckFailed", Item = new Dictionary<string, AttributeValue>() }
+                CancellationReasons =
+                [
+                    new    () { Code = "ConditionalCheckFailed", Item = [] }
+                ]
             };
             var request = new TransactWriteItemsRequest();
 
-            var result = await (Task<TransactionConflictedException?>)method.Invoke(service, new object[] { transactionId, exception, request, CancellationToken.None })!;
+            var result = await (Task<TransactionConflictedException?>)method.Invoke(service, [transactionId, exception, request, CancellationToken.None])!;
 
             Assert.IsNotNull(result);
             Assert.AreEqual(1, result.ConflictingItems.Count);
@@ -5504,13 +5953,13 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var transactionId = new TransactionId("test-id");
             var conflictingTransactionId = "conflicting-txn-id";
             var lastUpdatedDate = DateTime.UtcNow;
-            var itemKey = ItemKey.Create("TestTable", ImmutableDictionary<string, AttributeValue>.Empty);
+            var itemKey = ItemKey.Create("TestTable", []);
             var itemRequestDetail = new ItemRequestDetail(
                 itemKey,
                 RequestAction.Put,
                 null,
-                ImmutableDictionary<string, string>.Empty,
-                ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
+                [],
+                []);
             var mockRequestService = new MockRequestService
             {
                 GetItemRequestDetailsAsyncFunc = (req, ct) => Task.FromResult(ImmutableList.Create(itemRequestDetail))
@@ -5518,7 +5967,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var mockVersionedItemStore = new MockVersionedItemStore
             {
                 GetItemRecordAndTransactionStateFunc = (key, item) => new ItemResponseAndTransactionState<ItemRecord>(
-                    new ItemRecord(key, ImmutableDictionary<string, ImmutableAttributeValue>.Empty),
+                    new ItemRecord(key, []),
                     new TransactionStateValue(true, conflictingTransactionId, lastUpdatedDate, false, false))
             };
             var service = CreateService(requestService: mockRequestService, versionedItemStore: mockVersionedItemStore);
@@ -5526,14 +5975,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var method = amazonDynamoDBWithTransactionsType.GetMethod("TryGetTransactionConflictedExceptionAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             Assert.IsNotNull(method);
 
-            var exception = new TransactionCanceledException("Transaction cancelled");
-            exception.CancellationReasons = new List<CancellationReason>
+            var exception = new TransactionCanceledException("Transaction cancelled")
             {
-                new CancellationReason { Code = "ConditionalCheckFailed", Item = new Dictionary<string, AttributeValue>() }
+                CancellationReasons =
+                [
+                    new    () { Code = "ConditionalCheckFailed", Item = [] }
+                ]
             };
             var request = new TransactWriteItemsRequest();
 
-            var result = await (Task<TransactionConflictedException?>)method.Invoke(service, new object[] { transactionId, exception, request, CancellationToken.None })!;
+            var result = await (Task<TransactionConflictedException?>)method.Invoke(service, [transactionId, exception, request, CancellationToken.None])!;
 
             Assert.IsNotNull(result);
             Assert.AreEqual(1, result.ConflictingItems.Count);
@@ -5564,11 +6015,13 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var method = amazonDynamoDBWithTransactionsType.GetMethod("TryGetTransactionConflictedExceptionAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             Assert.IsNotNull(method);
 
-            var exception = new TransactionCanceledException("Transaction cancelled");
-            exception.CancellationReasons = new List<CancellationReason>();
+            var exception = new TransactionCanceledException("Transaction cancelled")
+            {
+                CancellationReasons = []
+            };
             var request = new TransactWriteItemsRequest();
 
-            await (Task<TransactionConflictedException?>)method.Invoke(service, new object[] { transactionId, exception, request, expectedToken })!;
+            await (Task<TransactionConflictedException?>)method.Invoke(service, [transactionId, exception, request, expectedToken])!;
 
             Assert.IsTrue(cancellationTokenPassed);
         }
@@ -5576,7 +6029,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ProcessTransactionAsyncOnDoCommitBeginAsyncReturnsTrueSkipsCommit()
         {
-            var transaction = new Transaction("test-id", TransactionState.Committing, 1, DateTime.UtcNow, ImmutableList<RequestRecord>.Empty);
+            var transaction = new Transaction("test-id", TransactionState.Committing, 1, DateTime.UtcNow, []);
             var onDoCommitBeginAsyncCalled = false;
             var releaseLocksAsyncCalled = false;
             var updateAsyncCalled = false;
@@ -5617,7 +6070,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var method = amazonDynamoDBWithTransactionsType.GetMethod("ProcessTransactionAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             Assert.IsNotNull(method);
 
-            var result = await (Task<Transaction>)method.Invoke(service, new object[] { transaction, false, CancellationToken.None })!;
+            var result = await (Task<Transaction>)method.Invoke(service, [transaction, false, CancellationToken.None])!;
 
             Assert.IsTrue(onDoCommitBeginAsyncCalled);
             Assert.IsFalse(releaseLocksAsyncCalled);
@@ -5628,7 +6081,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ProcessTransactionAsyncOnDoRollbackBeginAsyncNullSkipsCallback()
         {
-            var transaction = new Transaction("test-id", TransactionState.RollingBack, 1, DateTime.UtcNow, ImmutableList<RequestRecord>.Empty);
+            var transaction = new Transaction("test-id", TransactionState.RollingBack, 1, DateTime.UtcNow, []);
             var releaseLocksAsyncCalled = false;
             var updateAsyncCalled = false;
 
@@ -5673,7 +6126,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var method = amazonDynamoDBWithTransactionsType.GetMethod("ProcessTransactionAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             Assert.IsNotNull(method);
 
-            var result = await (Task<Transaction>)method.Invoke(service, new object[] { transaction, false, CancellationToken.None })!;
+            var result = await (Task<Transaction>)method.Invoke(service, [transaction, false, CancellationToken.None])!;
 
             Assert.IsTrue(releaseLocksAsyncCalled);
             Assert.IsTrue(updateAsyncCalled);
@@ -5683,7 +6136,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ProcessTransactionAsyncOnDoRollbackBeginAsyncNotNullInvokesCallback()
         {
-            var transaction = new Transaction("test-id", TransactionState.RollingBack, 1, DateTime.UtcNow, ImmutableList<RequestRecord>.Empty);
+            var transaction = new Transaction("test-id", TransactionState.RollingBack, 1, DateTime.UtcNow, []);
             var onDoRollbackBeginAsyncCalled = false;
             var expectedTransactionId = transaction.GetId();
 
@@ -5723,7 +6176,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var method = amazonDynamoDBWithTransactionsType.GetMethod("ProcessTransactionAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             Assert.IsNotNull(method);
 
-            await (Task<Transaction>)method.Invoke(service, new object[] { transaction, false, CancellationToken.None })!;
+            await (Task<Transaction>)method.Invoke(service, [transaction, false, CancellationToken.None])!;
 
             Assert.IsTrue(onDoRollbackBeginAsyncCalled);
         }
@@ -5768,17 +6221,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             var request = new TransactGetItemsRequest
             {
-                TransactItems = new List<TransactGetItem>
-                {
-                    new TransactGetItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Get = new Get
                         {
                             TableName = "TestTable",
                             Key = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } }
                         }
                     }
-                }
+                ]
             };
 
             await Assert.ThrowsExceptionAsync<InvalidOperationException>(async () =>
@@ -5794,11 +6246,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var conflictProcessed = false;
 
             var itemKey = ItemKey.Create("TestTable", new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } }.ToImmutableDictionary());
-            var itemRecord = new ItemRecord(itemKey, ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
+            var itemRecord = new ItemRecord(itemKey, []);
             var transactionStateValue = new TransactionStateValue(true, "conflicting-tx-id", DateTime.UtcNow, false, false);
             var conflictingItem = new TransactionConflictItem(itemKey, itemRecord, transactionStateValue);
 
-            var conflictException = new TransactionConflictedException("QUICK", ImmutableList.Create(conflictingItem));
+            var conflictException = new TransactionConflictedException("QUICK", [conflictingItem]);
 
             var mockOptions = new AmazonDynamoDBOptions
             {
@@ -5843,17 +6295,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Put = new Put
                         {
                             TableName = "TestTable",
                             Item = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } }
                         }
                     }
-                }
+                ]
             };
 
             var result = await service.TransactWriteItemsAsync(request, CancellationToken.None);
@@ -5877,10 +6328,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                         "TestTable",
                         new KeysAndAttributes
                         {
-                            Keys = new List<Dictionary<string, AttributeValue>>
-                            {
-                                new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } }
-                            }
+                            Keys =
+                            [
+                                new() { { "Id", new AttributeValue { S = "test" } } }
+                            ]
                         }
                     }
                 }
@@ -5904,10 +6355,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                         "TestTable",
                         new KeysAndAttributes
                         {
-                            Keys = new List<Dictionary<string, AttributeValue>>
-                            {
-                                new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } }
-                            }
+                            Keys =
+                            [
+                                new() { { "Id", new AttributeValue { S = "test" } } }
+                            ]
                         }
                     }
                 }
@@ -5937,7 +6388,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 await service.PutItemAsync(transaction.GetId(), request, CancellationToken.None);
             });
 
-            Assert.IsTrue(exception.Message.Contains("Unexpected state"));
+            Assert.IsTrue(exception.Message.Contains("Unexpected state", StringComparison.Ordinal));
         }
 
         [TestMethod]
@@ -5963,7 +6414,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var mockRequestService = new MockRequestService
             {
                 GetItemRequestDetailsAsyncFunc = (req, ct) => Task.FromResult(ImmutableList.Create(
-                    new ItemRequestDetail(itemKey, RequestAction.Put, null, ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, ImmutableAttributeValue>.Empty)))
+                    new ItemRequestDetail(itemKey, RequestAction.Put, null, [], [])))
             };
             var mockVersionedItemStore = new MockVersionedItemStore
             {
@@ -6022,7 +6473,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var mockRequestService = new MockRequestService
             {
                 GetItemRequestDetailsAsyncFunc = (req, ct) => Task.FromResult(ImmutableList.Create(
-                    new ItemRequestDetail(itemKey, RequestAction.Put, null, ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, ImmutableAttributeValue>.Empty)))
+                    new ItemRequestDetail(itemKey, RequestAction.Put, null, [], [])))
             };
             var mockVersionedItemStore = new MockVersionedItemStore
             {
@@ -6075,7 +6526,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var mockRequestService = new MockRequestService
             {
                 GetItemRequestDetailsAsyncFunc = (req, ct) => Task.FromResult(ImmutableList.Create(
-                    new ItemRequestDetail(itemKey, RequestAction.Put, null, ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, ImmutableAttributeValue>.Empty)))
+                    new ItemRequestDetail(itemKey, RequestAction.Put, null, [], [])))
             };
             var mockVersionedItemStore = new MockVersionedItemStore
             {
@@ -6129,7 +6580,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var mockRequestService = new MockRequestService
             {
                 GetItemRequestDetailsAsyncFunc = (req, ct) => Task.FromResult(ImmutableList.Create(
-                    new ItemRequestDetail(itemKey, RequestAction.Put, null, ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, ImmutableAttributeValue>.Empty)))
+                    new ItemRequestDetail(itemKey, RequestAction.Put, null, [], [])))
             };
             var mockVersionedItemStore = new MockVersionedItemStore
             {
@@ -6173,7 +6624,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var mockRequestService = new MockRequestService
             {
                 GetItemRequestDetailsAsyncFunc = (req, ct) => Task.FromResult(ImmutableList.Create(
-                    new ItemRequestDetail(itemKey, RequestAction.Put, null, ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, ImmutableAttributeValue>.Empty)))
+                    new ItemRequestDetail(itemKey, RequestAction.Put, null, [], [])))
             };
             var lockedAction = new LockedItemRequestAction(itemKey, 1, RequestAction.Put);
             var mockVersionedItemStore = new MockVersionedItemStore
@@ -6233,7 +6684,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var mockRequestService = new MockRequestService
             {
                 GetItemRequestDetailsAsyncFunc = (req, ct) => Task.FromResult(ImmutableList.Create(
-                    new ItemRequestDetail(itemKey, RequestAction.Put, null, ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, ImmutableAttributeValue>.Empty)))
+                    new ItemRequestDetail(itemKey, RequestAction.Put, null, [], [])))
             };
             var lockedAction = new LockedItemRequestAction(itemKey, 1, RequestAction.Put);
             var mockVersionedItemStore = new MockVersionedItemStore
@@ -6292,7 +6743,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var mockRequestService = new MockRequestService
             {
                 GetItemRequestDetailsAsyncFunc = (req, ct) => Task.FromResult(ImmutableList.Create(
-                    new ItemRequestDetail(itemKey, RequestAction.Put, null, ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, ImmutableAttributeValue>.Empty)))
+                    new ItemRequestDetail(itemKey, RequestAction.Put, null, [], [])))
             };
             var lockedAction = new LockedItemRequestAction(itemKey, 1, RequestAction.Put);
             var mockVersionedItemStore = new MockVersionedItemStore
@@ -6349,7 +6800,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var mockRequestService = new MockRequestService
             {
                 GetItemRequestDetailsAsyncFunc = (req, ct) => Task.FromResult(ImmutableList.Create(
-                    new ItemRequestDetail(itemKey, RequestAction.Put, null, ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, ImmutableAttributeValue>.Empty)))
+                    new ItemRequestDetail(itemKey, RequestAction.Put, null, [], [])))
             };
             var mockVersionedItemStore = new MockVersionedItemStore
             {
@@ -6406,7 +6857,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var mockRequestService = new MockRequestService
             {
                 GetItemRequestDetailsAsyncFunc = (req, ct) => Task.FromResult(ImmutableList.Create(
-                    new ItemRequestDetail(itemKey, RequestAction.Put, null, ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, ImmutableAttributeValue>.Empty)))
+                    new ItemRequestDetail(itemKey, RequestAction.Put, null, [], [])))
             };
             var mockVersionedItemStore = new MockVersionedItemStore
             {
@@ -6470,9 +6921,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                     {
                         var conflictingItem = new TransactionConflictItem(
                             ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()),
-                            new ItemRecord(ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()), ImmutableDictionary<string, ImmutableAttributeValue>.Empty),
+                            new ItemRecord(ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()), []),
                             new TransactionStateValue(true, conflictingTransactionId.Id, DateTime.UtcNow, false, false));
-                        throw new TransactionConflictedException(transactionId.Id, ImmutableList.Create(conflictingItem));
+                        throw new TransactionConflictedException(transactionId.Id, [conflictingItem]);
                     }
                     return Task.FromResult(ImmutableDictionary<ItemKey, ItemTransactionState>.Empty);
                 },
@@ -6548,9 +6999,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                     {
                         var conflictingItem = new TransactionConflictItem(
                             ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()),
-                            new ItemRecord(ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()), ImmutableDictionary<string, ImmutableAttributeValue>.Empty),
+                            new ItemRecord(ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()), []),
                             new TransactionStateValue(true, conflictingTransactionId.Id, DateTime.UtcNow, false, false));
-                        throw new TransactionConflictedException(transactionId.Id, ImmutableList.Create(conflictingItem));
+                        throw new TransactionConflictedException(transactionId.Id, [conflictingItem]);
                     }
                     return Task.FromResult(ImmutableDictionary<ItemKey, ItemTransactionState>.Empty);
                 },
@@ -6611,9 +7062,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                     {
                         var conflictingItem = new TransactionConflictItem(
                             ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()),
-                            new ItemRecord(ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()), ImmutableDictionary<string, ImmutableAttributeValue>.Empty),
+                            new ItemRecord(ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()), []),
                             new TransactionStateValue(true, conflictingTransactionId.Id, DateTime.UtcNow, false, false));
-                        throw new TransactionConflictedException(transactionId.Id, ImmutableList.Create(conflictingItem));
+                        throw new TransactionConflictedException(transactionId.Id, [conflictingItem]);
                     }
                     return Task.FromResult(ImmutableDictionary<ItemKey, ItemTransactionState>.Empty);
                 },
@@ -6677,9 +7128,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                     {
                         var conflictingItem = new TransactionConflictItem(
                             ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()),
-                            new ItemRecord(ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()), ImmutableDictionary<string, ImmutableAttributeValue>.Empty),
+                            new ItemRecord(ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()), []),
                             new TransactionStateValue(true, conflictingTransactionId.Id, DateTime.UtcNow, false, false));
-                        throw new TransactionConflictedException(transactionId.Id, ImmutableList.Create(conflictingItem));
+                        throw new TransactionConflictedException(transactionId.Id, [conflictingItem]);
                     }
                     return Task.FromResult(ImmutableDictionary<ItemKey, ItemTransactionState>.Empty);
                 },
@@ -6787,9 +7238,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                     {
                         var conflictingItem = new TransactionConflictItem(
                             ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()),
-                            new ItemRecord(ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()), ImmutableDictionary<string, ImmutableAttributeValue>.Empty),
+                            new ItemRecord(ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()), []),
                             new TransactionStateValue(true, conflictingTransactionId.Id, DateTime.UtcNow, false, false));
-                        throw new TransactionConflictedException(transactionId.Id, ImmutableList.Create(conflictingItem));
+                        throw new TransactionConflictedException(transactionId.Id, [conflictingItem]);
                     }
                     return Task.FromResult(ImmutableDictionary<ItemKey, ItemTransactionState>.Empty);
                 },
@@ -6809,17 +7260,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             var request = new TransactGetItemsRequest
             {
-                TransactItems = new List<TransactGetItem>
-                {
-                    new TransactGetItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Get = new Get
                         {
                             TableName = "TestTable",
                             Key = itemKey
                         }
                     }
-                }
+                ]
             };
 
             var result = await service.TransactGetItemsAsync(transactionId, request, CancellationToken.None);
@@ -6863,11 +7313,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                     {
                         var conflictingItem1 = new TransactionConflictItem(
                             ItemKey.Create("TestTable", itemKey1.ToImmutableDictionary()),
-                            new ItemRecord(ItemKey.Create("TestTable", itemKey1.ToImmutableDictionary()), ImmutableDictionary<string, ImmutableAttributeValue>.Empty),
+                            new ItemRecord(ItemKey.Create("TestTable", itemKey1.ToImmutableDictionary()), []),
                             new TransactionStateValue(true, conflictingTransactionId1.Id, DateTime.UtcNow, false, false));
                         var conflictingItem2 = new TransactionConflictItem(
                             ItemKey.Create("TestTable", itemKey2.ToImmutableDictionary()),
-                            new ItemRecord(ItemKey.Create("TestTable", itemKey2.ToImmutableDictionary()), ImmutableDictionary<string, ImmutableAttributeValue>.Empty),
+                            new ItemRecord(ItemKey.Create("TestTable", itemKey2.ToImmutableDictionary()), []),
                             new TransactionStateValue(true, conflictingTransactionId2.Id, DateTime.UtcNow, false, false));
                         throw new TransactionConflictedException(transactionId.Id, ImmutableList.Create(conflictingItem1, conflictingItem2));
                     }

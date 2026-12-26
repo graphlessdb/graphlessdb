@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -146,14 +146,14 @@ namespace GraphlessDB.Domain.Graph.Tests
         public void EqualityOperatorReturnsFalseWhenLeftNull()
         {
             EdgeSchema? left = null;
-            EdgeSchema? right = new EdgeSchema("EdgeName", "NodeIn", EdgeCardinality.One, "NodeOut", EdgeCardinality.ZeroOrMany);
+            var right = new EdgeSchema("EdgeName", "NodeIn", EdgeCardinality.One, "NodeOut", EdgeCardinality.ZeroOrMany);
             Assert.IsFalse(left == right);
         }
 
         [TestMethod]
         public void EqualityOperatorReturnsFalseWhenRightNull()
         {
-            EdgeSchema? left = new EdgeSchema("EdgeName", "NodeIn", EdgeCardinality.One, "NodeOut", EdgeCardinality.ZeroOrMany);
+            var left = new EdgeSchema("EdgeName", "NodeIn", EdgeCardinality.One, "NodeOut", EdgeCardinality.ZeroOrMany);
             EdgeSchema? right = null;
             Assert.IsFalse(left == right);
         }
@@ -190,14 +190,14 @@ namespace GraphlessDB.Domain.Graph.Tests
         public void InequalityOperatorReturnsTrueWhenLeftNull()
         {
             EdgeSchema? left = null;
-            EdgeSchema? right = new EdgeSchema("EdgeName", "NodeIn", EdgeCardinality.One, "NodeOut", EdgeCardinality.ZeroOrMany);
+            var right = new EdgeSchema("EdgeName", "NodeIn", EdgeCardinality.One, "NodeOut", EdgeCardinality.ZeroOrMany);
             Assert.IsTrue(left != right);
         }
 
         [TestMethod]
         public void InequalityOperatorReturnsTrueWhenRightNull()
         {
-            EdgeSchema? left = new EdgeSchema("EdgeName", "NodeIn", EdgeCardinality.One, "NodeOut", EdgeCardinality.ZeroOrMany);
+            var left = new EdgeSchema("EdgeName", "NodeIn", EdgeCardinality.One, "NodeOut", EdgeCardinality.ZeroOrMany);
             EdgeSchema? right = null;
             Assert.IsTrue(left != right);
         }

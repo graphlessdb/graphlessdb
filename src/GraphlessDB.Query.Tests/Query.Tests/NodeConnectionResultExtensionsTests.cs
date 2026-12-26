@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -19,7 +19,7 @@ namespace GraphlessDB.Query.Tests
         public void EnsureValidReturnsSourceWhenBothCursorsAreValid()
         {
             var connection = new Connection<RelayEdge<INode>, INode>(
-                System.Collections.Immutable.ImmutableList<RelayEdge<INode>>.Empty,
+                [],
                 new PageInfo(false, false, "start", "end"));
 
             var result = new NodeConnectionResult(
@@ -38,7 +38,7 @@ namespace GraphlessDB.Query.Tests
         public void EnsureValidThrowsWhenChildCursorIsEmpty()
         {
             var connection = new Connection<RelayEdge<INode>, INode>(
-                System.Collections.Immutable.ImmutableList<RelayEdge<INode>>.Empty,
+                [],
                 new PageInfo(false, false, "start", "end"));
 
             var result = new NodeConnectionResult(
@@ -48,7 +48,7 @@ namespace GraphlessDB.Query.Tests
                 HasMoreData: false,
                 Connection: connection);
 
-            var exception = Assert.ThrowsException<GraphlessDBOperationException>(() => result.EnsureValid());
+            var exception = Assert.ThrowsException<GraphlessDBOperationException>(result.EnsureValid);
             Assert.AreEqual("Empty ChildCursor was not expected", exception.Message);
         }
 
@@ -56,7 +56,7 @@ namespace GraphlessDB.Query.Tests
         public void EnsureValidThrowsWhenCursorIsEmpty()
         {
             var connection = new Connection<RelayEdge<INode>, INode>(
-                System.Collections.Immutable.ImmutableList<RelayEdge<INode>>.Empty,
+                [],
                 new PageInfo(false, false, "start", "end"));
 
             var result = new NodeConnectionResult(
@@ -66,7 +66,7 @@ namespace GraphlessDB.Query.Tests
                 HasMoreData: false,
                 Connection: connection);
 
-            var exception = Assert.ThrowsException<GraphlessDBOperationException>(() => result.EnsureValid());
+            var exception = Assert.ThrowsException<GraphlessDBOperationException>(result.EnsureValid);
             Assert.AreEqual("Empty Cursor was not expected", exception.Message);
         }
 
@@ -74,7 +74,7 @@ namespace GraphlessDB.Query.Tests
         public void EnsureValidReturnsSourceWhenChildCursorIsNull()
         {
             var connection = new Connection<RelayEdge<INode>, INode>(
-                System.Collections.Immutable.ImmutableList<RelayEdge<INode>>.Empty,
+                [],
                 new PageInfo(false, false, "start", "end"));
 
             var result = new NodeConnectionResult(

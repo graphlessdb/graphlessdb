@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -6,7 +6,6 @@
  *
  */
 
-using System.Linq;
 using System.Threading.Tasks;
 using GraphlessDB.Storage.Services.InMemory;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -133,7 +132,7 @@ namespace GraphlessDB.Storage.InMemory.Tests
             var value = new RDFTripleStoreConsumedCapacity(1.0d, 1.0d, 1.0d);
 
             var tasks = new Task[100];
-            for (int i = 0; i < tasks.Length; i++)
+            for (var i = 0; i < tasks.Length; i++)
             {
                 tasks[i] = Task.Run(() => consumedCapacity.AddConsumedCapacity(value));
             }
@@ -154,9 +153,9 @@ namespace GraphlessDB.Storage.InMemory.Tests
             consumedCapacity.AddConsumedCapacity(value);
 
             var tasks = new Task[50];
-            for (int i = 0; i < tasks.Length; i++)
+            for (var i = 0; i < tasks.Length; i++)
             {
-                tasks[i] = Task.Run(() => consumedCapacity.ResetConsumedCapacity());
+                tasks[i] = Task.Run(consumedCapacity.ResetConsumedCapacity);
             }
 
             await Task.WhenAll(tasks);
@@ -176,17 +175,17 @@ namespace GraphlessDB.Storage.InMemory.Tests
             var addTasks = new Task[50];
             var resetTasks = new Task[10];
 
-            for (int i = 0; i < addTasks.Length; i++)
+            for (var i = 0; i < addTasks.Length; i++)
             {
                 addTasks[i] = Task.Run(() => consumedCapacity.AddConsumedCapacity(value));
             }
 
-            for (int i = 0; i < resetTasks.Length; i++)
+            for (var i = 0; i < resetTasks.Length; i++)
             {
-                resetTasks[i] = Task.Run(() => consumedCapacity.ResetConsumedCapacity());
+                resetTasks[i] = Task.Run(consumedCapacity.ResetConsumedCapacity);
             }
 
-            await Task.WhenAll(addTasks.Concat(resetTasks).ToArray());
+            await Task.WhenAll([.. addTasks, .. resetTasks]);
 
             var result = consumedCapacity.GetConsumedCapacity();
             // Result should be valid (either 0 or a multiple of value components)

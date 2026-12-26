@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -73,30 +73,40 @@ namespace GraphlessDB.Verification.Tests
         }
 
         private static string Show(Dictionary<string, AttributeValue>? values)
-            => string.Join(",", (values ?? []).OrderBy(v => v.Key, StringComparer.Ordinal).Select(v => $"{v.Key}={v.Value.S ?? v.Value.N}"));
+        {
+            return string.Join(",", (values ?? []).OrderBy(v => v.Key, StringComparer.Ordinal).Select(v => $"{v.Key}={v.Value.S ?? v.Value.N}"));
+        }
 
         private static string Show(Dictionary<string, string>? names)
-            => string.Join(",", (names ?? []).OrderBy(v => v.Key, StringComparer.Ordinal).Select(v => $"{v.Key}={v.Value}"));
-
-        private static string Show(object request) => request switch
         {
-            QueryRequest r => $"query {r.TableName} [{r.IndexName}] {r.KeyConditionExpression} [{Show(r.ExpressionAttributeNames)}] [{Show(r.ExpressionAttributeValues)}] from [{Show(r.ExclusiveStartKey)}] limit {r.Limit} forward {r.ScanIndexForward} consistent {r.ConsistentRead} {r.ReturnConsumedCapacity}",
-            ScanRequest r => $"scan {r.TableName} from [{Show(r.ExclusiveStartKey)}] limit {r.Limit} consistent {r.ConsistentRead} {r.ReturnConsumedCapacity}",
-            BatchGetItemRequest r => $"get {string.Join(" ", r.RequestItems.Select(t => $"{t.Key} {t.Value.Keys.Count} from {Show(t.Value.Keys[0])} consistent {t.Value.ConsistentRead}"))} {r.ReturnConsumedCapacity}",
-            BatchWriteItemRequest r => $"write {string.Join(" ", r.RequestItems.OrderBy(t => t.Key).Select(t => $"{t.Key} {t.Value.Count} from {Show(t.Value[0].DeleteRequest.Key)}"))} {r.ReturnConsumedCapacity}",
-            RunHouseKeepingRequest r => $"housekeeping {r.Limit} {r.RollbackAfterDuration} {r.DeleteAfterDuration}",
-            TransactWriteItemsRequest r => $"write {r.ClientRequestToken} {r.ReturnConsumedCapacity}: {string.Join("; ", r.TransactItems.Select(Show))}",
-            _ => throw new NotSupportedException(),
-        };
+            return string.Join(",", (names ?? []).OrderBy(v => v.Key, StringComparer.Ordinal).Select(v => $"{v.Key}={v.Value}"));
+        }
 
-        private static string Show(TransactWriteItem item) => item switch
+        private static string Show(object request)
         {
-            { Put: { } p } => $"put {p.TableName} {p.Item["Subject"].S}{p.Item["Predicate"].S} if {p.ConditionExpression} [{Show(p.ExpressionAttributeNames)}] [{Show(p.ExpressionAttributeValues)}]",
-            { Delete: { } d } => $"delete {d.TableName} {Show(d.Key)} if {d.ConditionExpression} [{Show(d.ExpressionAttributeNames)}] [{Show(d.ExpressionAttributeValues)}]",
-            { Update: { } u } => $"{u.UpdateExpression} in {u.TableName} {Show(u.Key)} if {u.ConditionExpression} [{Show(u.ExpressionAttributeNames)}] [{Show(u.ExpressionAttributeValues)}]",
-            { ConditionCheck: { } c } => $"check {c.TableName} {Show(c.Key)} if {c.ConditionExpression} [{Show(c.ExpressionAttributeNames)}] [{Show(c.ExpressionAttributeValues)}]",
-            _ => throw new NotSupportedException(),
-        };
+            return request switch
+            {
+                QueryRequest r => $"query {r.TableName} [{r.IndexName}] {r.KeyConditionExpression} [{Show(r.ExpressionAttributeNames)}] [{Show(r.ExpressionAttributeValues)}] from [{Show(r.ExclusiveStartKey)}] limit {r.Limit} forward {r.ScanIndexForward} consistent {r.ConsistentRead} {r.ReturnConsumedCapacity}",
+                ScanRequest r => $"scan {r.TableName} from [{Show(r.ExclusiveStartKey)}] limit {r.Limit} consistent {r.ConsistentRead} {r.ReturnConsumedCapacity}",
+                BatchGetItemRequest r => $"get {string.Join(" ", r.RequestItems.Select(t => $"{t.Key} {t.Value.Keys.Count} from {Show(t.Value.Keys[0])} consistent {t.Value.ConsistentRead}"))} {r.ReturnConsumedCapacity}",
+                BatchWriteItemRequest r => $"write {string.Join(" ", r.RequestItems.OrderBy(t => t.Key).Select(t => $"{t.Key} {t.Value.Count} from {Show(t.Value[0].DeleteRequest.Key)}"))} {r.ReturnConsumedCapacity}",
+                RunHouseKeepingRequest r => $"housekeeping {r.Limit} {r.RollbackAfterDuration} {r.DeleteAfterDuration}",
+                TransactWriteItemsRequest r => $"write {r.ClientRequestToken} {r.ReturnConsumedCapacity}: {string.Join("; ", r.TransactItems.Select(Show))}",
+                _ => throw new NotSupportedException(),
+            };
+        }
+
+        private static string Show(TransactWriteItem item)
+        {
+            return item switch
+            {
+                { Put: { } p } => $"put {p.TableName} {p.Item["Subject"].S}{p.Item["Predicate"].S} if {p.ConditionExpression} [{Show(p.ExpressionAttributeNames)}] [{Show(p.ExpressionAttributeValues)}]",
+                { Delete: { } d } => $"delete {d.TableName} {Show(d.Key)} if {d.ConditionExpression} [{Show(d.ExpressionAttributeNames)}] [{Show(d.ExpressionAttributeValues)}]",
+                { Update: { } u } => $"{u.UpdateExpression} in {u.TableName} {Show(u.Key)} if {u.ConditionExpression} [{Show(u.ExpressionAttributeNames)}] [{Show(u.ExpressionAttributeValues)}]",
+                { ConditionCheck: { } c } => $"check {c.TableName} {Show(c.Key)} if {c.ConditionExpression} [{Show(c.ExpressionAttributeNames)}] [{Show(c.ExpressionAttributeValues)}]",
+                _ => throw new NotSupportedException(),
+            };
+        }
 
         private void AssertRequests(params string[] expected)
         {
@@ -110,15 +120,30 @@ namespace GraphlessDB.Verification.Tests
             _capacities.Clear();
         }
 
-        private static ConsumedCapacity Capacity(int n) => new() { CapacityUnits = n, ReadCapacityUnits = 10 * n, WriteCapacityUnits = 100 * n };
+        private static ConsumedCapacity Capacity(int n)
+        {
+            return new() { CapacityUnits = n, ReadCapacityUnits = 10 * n, WriteCapacityUnits = 100 * n };
+        }
 
-        private static RDFTriple Item(string subject) => new(subject, "p", " ", "", "0", null);
+        private static RDFTriple Item(string subject)
+        {
+            return new(subject, "p", " ", "", "0", null);
+        }
 
-        private static Dictionary<string, AttributeValue> Row(string subject) => new AmazonDynamoDBRDFTripleItemService().ToAttributeMap(Item(subject));
+        private static Dictionary<string, AttributeValue> Row(string subject)
+        {
+            return new AmazonDynamoDBRDFTripleItemService().ToAttributeMap(Item(subject));
+        }
 
-        private static RDFTripleKey Key(string subject) => new(subject, "p");
+        private static RDFTripleKey Key(string subject)
+        {
+            return new(subject, "p");
+        }
 
-        private static string From(string subject) => $"Predicate=p,Subject={subject}";
+        private static string From(string subject)
+        {
+            return $"Predicate=p,Subject={subject}";
+        }
 
         [TestMethod]
         public async Task QueriesSayWhichItemsTheyAreFor()
@@ -226,7 +251,11 @@ namespace GraphlessDB.Verification.Tests
         [TestMethod]
         public async Task ItemsAreDeletedInBatchesOfTwentyFive()
         {
-            static WriteRDFTriple Delete(string table, string subject) => WriteRDFTriple.Create(new DeleteRDFTriple(table, Key(subject), VersionDetailCondition.None));
+            static WriteRDFTriple Delete(string table, string subject)
+            {
+                return WriteRDFTriple.Create(new DeleteRDFTriple(table, Key(subject), VersionDetailCondition.None));
+            }
+
             var isBusy = true;
             var store = Store(request =>
             {
@@ -300,7 +329,11 @@ namespace GraphlessDB.Verification.Tests
                     ]),
                 default);
             var setNames = node == null ? $"{Edges},{Detail}" : $"{Edges},{Node},{Detail}";
-            string With(string value) => string.Join(",", values.Split(',', StringSplitOptions.RemoveEmptyEntries).Append(value).OrderBy(v => v.Split('=')[0], StringComparer.Ordinal));
+            string With(string value)
+            {
+                return string.Join(",", values.Split(',', StringSplitOptions.RemoveEmptyEntries).Append(value).OrderBy(v => v.Split('=')[0], StringComparer.Ordinal));
+            }
+
             AssertRequests("write token TOTAL: " + string.Join(
                 "; ",
                 $"put t {Good}p if {IsNew} [] []",
@@ -331,9 +364,9 @@ namespace GraphlessDB.Verification.Tests
             Assert.AreEqual(5, _messages.Count);
             foreach (var (message, code, subject) in _messages.Zip(codes.Where(c => c != "None"), "abcde".Select(c => $"{c}")))
             {
-                StringAssert.Contains(message, $"CancellationReasonCode={code} ");
-                StringAssert.Contains(message, $"Subject:{subject} Predicate:p");
-                StringAssert.Contains(message, $"ConditionExpression={(subject == "a" ? IsNew : IsNodeVersion)} ");
+                StringAssert.Contains(message, $"CancellationReasonCode={code} ", StringComparison.Ordinal);
+                StringAssert.Contains(message, $"Subject:{subject} Predicate:p", StringComparison.Ordinal);
+                StringAssert.Contains(message, $"ConditionExpression={(subject == "a" ? IsNew : IsNodeVersion)} ", StringComparison.Ordinal);
                 Assert.AreEqual(subject != "a", message.Contains("#NodeVersion:NodeVersion", StringComparison.Ordinal));
                 Assert.AreEqual(subject != "a", message.Contains(" :NodeVersion:3", StringComparison.Ordinal) || message.Contains("=:NodeVersion:3", StringComparison.Ordinal));
             }
@@ -351,12 +384,20 @@ namespace GraphlessDB.Verification.Tests
         private sealed class Logger(List<string> messages) : ILogger<AmazonDynamoDBRDFTripleStore>
         {
             public IDisposable? BeginScope<TState>(TState state)
-                where TState : notnull => null;
+                where TState : notnull
+            {
+                return null;
+            }
 
-            public bool IsEnabled(LogLevel logLevel) => true;
+            public bool IsEnabled(LogLevel logLevel)
+            {
+                return true;
+            }
 
             public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-                => messages.Add(formatter(state, exception));
+            {
+                messages.Add(formatter(state, exception));
+            }
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -22,100 +22,100 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
     public sealed class AmazonDynamoDBWithTransactionsValidateRequestTests
     {
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicMethods)]
-        private static readonly Type AmazonDynamoDBWithTransactionsType = typeof(AmazonDynamoDBWithTransactions);
+        private static readonly Type s_amazonDynamoDBWithTransactionsType = typeof(AmazonDynamoDBWithTransactions);
 
         private static void CallValidateRequest(AmazonDynamoDBRequest request)
         {
-            var method = AmazonDynamoDBWithTransactionsType
-                .GetMethod("ValidateRequest", BindingFlags.NonPublic | BindingFlags.Static, null, new[] { typeof(AmazonDynamoDBRequest) }, null);
+            var method = s_amazonDynamoDBWithTransactionsType
+                .GetMethod("ValidateRequest", BindingFlags.NonPublic | BindingFlags.Static, null, [typeof(AmazonDynamoDBRequest)], null);
 
             Assert.IsNotNull(method, "ValidateRequest method not found");
-            method.Invoke(null, new object[] { request });
+            method.Invoke(null, [request]);
         }
 
         private static void CallValidateRequestGetItem(GetItemRequest request)
         {
-            var method = AmazonDynamoDBWithTransactionsType
-                .GetMethod("ValidateRequest", BindingFlags.NonPublic | BindingFlags.Static, null, new[] { typeof(GetItemRequest) }, null);
+            var method = s_amazonDynamoDBWithTransactionsType
+                .GetMethod("ValidateRequest", BindingFlags.NonPublic | BindingFlags.Static, null, [typeof(GetItemRequest)], null);
 
             Assert.IsNotNull(method, "ValidateRequest(GetItemRequest) method not found");
-            method.Invoke(null, new object[] { request });
+            method.Invoke(null, [request]);
         }
 
         private static void CallValidateRequestPutItem(PutItemRequest request)
         {
-            var method = AmazonDynamoDBWithTransactionsType
-                .GetMethod("ValidateRequest", BindingFlags.NonPublic | BindingFlags.Static, null, new[] { typeof(PutItemRequest) }, null);
+            var method = s_amazonDynamoDBWithTransactionsType
+                .GetMethod("ValidateRequest", BindingFlags.NonPublic | BindingFlags.Static, null, [typeof(PutItemRequest)], null);
 
             Assert.IsNotNull(method, "ValidateRequest(PutItemRequest) method not found");
-            method.Invoke(null, new object[] { request });
+            method.Invoke(null, [request]);
         }
 
         private static void CallValidateRequestUpdateItem(UpdateItemRequest request)
         {
-            var method = AmazonDynamoDBWithTransactionsType
-                .GetMethod("ValidateRequest", BindingFlags.NonPublic | BindingFlags.Static, null, new[] { typeof(UpdateItemRequest) }, null);
+            var method = s_amazonDynamoDBWithTransactionsType
+                .GetMethod("ValidateRequest", BindingFlags.NonPublic | BindingFlags.Static, null, [typeof(UpdateItemRequest)], null);
 
             Assert.IsNotNull(method, "ValidateRequest(UpdateItemRequest) method not found");
-            method.Invoke(null, new object[] { request });
+            method.Invoke(null, [request]);
         }
 
         private static void CallValidateRequestDeleteItem(DeleteItemRequest request)
         {
-            var method = AmazonDynamoDBWithTransactionsType
-                .GetMethod("ValidateRequest", BindingFlags.NonPublic | BindingFlags.Static, null, new[] { typeof(DeleteItemRequest) }, null);
+            var method = s_amazonDynamoDBWithTransactionsType
+                .GetMethod("ValidateRequest", BindingFlags.NonPublic | BindingFlags.Static, null, [typeof(DeleteItemRequest)], null);
 
             Assert.IsNotNull(method, "ValidateRequest(DeleteItemRequest) method not found");
-            method.Invoke(null, new object[] { request });
+            method.Invoke(null, [request]);
         }
 
         private static void CallValidateRequestTransactGetItems(TransactGetItemsRequest request)
         {
-            var method = AmazonDynamoDBWithTransactionsType
-                .GetMethod("ValidateRequest", BindingFlags.NonPublic | BindingFlags.Static, null, new[] { typeof(TransactGetItemsRequest) }, null);
+            var method = s_amazonDynamoDBWithTransactionsType
+                .GetMethod("ValidateRequest", BindingFlags.NonPublic | BindingFlags.Static, null, [typeof(TransactGetItemsRequest)], null);
 
             Assert.IsNotNull(method, "ValidateRequest(TransactGetItemsRequest) method not found");
-            method.Invoke(null, new object[] { request });
+            method.Invoke(null, [request]);
         }
 
         private static void CallValidateRequestTransactWriteItems(TransactWriteItemsRequest request)
         {
-            var method = AmazonDynamoDBWithTransactionsType
-                .GetMethod("ValidateRequest", BindingFlags.NonPublic | BindingFlags.Static, null, new[] { typeof(TransactWriteItemsRequest) }, null);
+            var method = s_amazonDynamoDBWithTransactionsType
+                .GetMethod("ValidateRequest", BindingFlags.NonPublic | BindingFlags.Static, null, [typeof(TransactWriteItemsRequest)], null);
 
             Assert.IsNotNull(method, "ValidateRequest(TransactWriteItemsRequest) method not found");
-            method.Invoke(null, new object[] { request });
+            method.Invoke(null, [request]);
         }
 
         private static bool CallIsKeyNull(TransactWriteItem item)
         {
-            var method = AmazonDynamoDBWithTransactionsType
+            var method = s_amazonDynamoDBWithTransactionsType
                 .GetMethod("IsKeyNull", BindingFlags.NonPublic | BindingFlags.Static);
 
             Assert.IsNotNull(method, "IsKeyNull method not found");
-            var result = method.Invoke(null, new object[] { item });
+            var result = method.Invoke(null, [item]);
             return (bool)result!;
         }
 
         private static bool CallHasReservedAttributeTransactGetItem(TransactGetItem item)
         {
-            var method = AmazonDynamoDBWithTransactionsType
+            var method = s_amazonDynamoDBWithTransactionsType
                 .GetMethods(BindingFlags.NonPublic | BindingFlags.Static)
                 .FirstOrDefault(m => m.Name == "HasReservedAttribute" && m.GetParameters()[0].ParameterType == typeof(TransactGetItem));
 
             Assert.IsNotNull(method, "HasReservedAttribute(TransactGetItem) method not found");
-            var result = method.Invoke(null, new object[] { item });
+            var result = method.Invoke(null, [item]);
             return (bool)result!;
         }
 
         private static bool CallHasReservedAttributeTransactWriteItem(TransactWriteItem item)
         {
-            var method = AmazonDynamoDBWithTransactionsType
+            var method = s_amazonDynamoDBWithTransactionsType
                 .GetMethods(BindingFlags.NonPublic | BindingFlags.Static)
                 .FirstOrDefault(m => m.Name == "HasReservedAttribute" && m.GetParameters()[0].ParameterType == typeof(TransactWriteItem));
 
             Assert.IsNotNull(method, "HasReservedAttribute(TransactWriteItem) method not found");
-            var result = method.Invoke(null, new object[] { item });
+            var result = method.Invoke(null, [item]);
             return (bool)result!;
         }
 
@@ -174,17 +174,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         {
             var request = new TransactGetItemsRequest
             {
-                TransactItems = new List<TransactGetItem>
-                {
-                    new TransactGetItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Get = new Get
                         {
                             TableName = "TestTable",
                             Key = new Dictionary<string, AttributeValue> { { "id", new AttributeValue { S = "test" } } }
                         }
                     }
-                }
+                ]
             };
 
             CallValidateRequest(request);
@@ -195,17 +194,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         {
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Put = new Put
                         {
                             TableName = "TestTable",
                             Item = new Dictionary<string, AttributeValue> { { "id", new AttributeValue { S = "test" } } }
                         }
                     }
-                }
+                ]
             };
 
             CallValidateRequest(request);
@@ -229,7 +227,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             {
                 TableName = "TestTable",
                 Key = new Dictionary<string, AttributeValue> { { "id", new AttributeValue { S = "test" } } },
-                AttributesToGet = new List<string> { "name" }
+                AttributesToGet = ["name"]
             };
 
             var exception = Assert.ThrowsException<TargetInvocationException>(() => CallValidateRequestGetItem(request));
@@ -271,7 +269,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var request = new GetItemRequest
             {
                 TableName = "TestTable",
-                Key = new Dictionary<string, AttributeValue>()
+                Key = []
             };
 
             var exception = Assert.ThrowsException<TargetInvocationException>(() => CallValidateRequestGetItem(request));
@@ -526,7 +524,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var request = new UpdateItemRequest
             {
                 TableName = "TestTable",
-                Key = new Dictionary<string, AttributeValue>()
+                Key = []
             };
 
             var exception = Assert.ThrowsException<TargetInvocationException>(() => CallValidateRequestUpdateItem(request));
@@ -666,7 +664,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var request = new DeleteItemRequest
             {
                 TableName = "TestTable",
-                Key = new Dictionary<string, AttributeValue>()
+                Key = []
             };
 
             var exception = Assert.ThrowsException<TargetInvocationException>(() => CallValidateRequestDeleteItem(request));
@@ -743,17 +741,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         {
             var request = new TransactGetItemsRequest
             {
-                TransactItems = new List<TransactGetItem>
-                {
-                    new TransactGetItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Get = new Get
                         {
                             TableName = null,
                             Key = new Dictionary<string, AttributeValue> { { "id", new AttributeValue { S = "test" } } }
                         }
                     }
-                }
+                ]
             };
 
             var exception = Assert.ThrowsException<TargetInvocationException>(() => CallValidateRequestTransactGetItems(request));
@@ -766,17 +763,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         {
             var request = new TransactGetItemsRequest
             {
-                TransactItems = new List<TransactGetItem>
-                {
-                    new TransactGetItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Get = new Get
                         {
                             TableName = "TestTable",
-                            Key = new Dictionary<string, AttributeValue>()
+                            Key = []
                         }
                     }
-                }
+                ]
             };
 
             var exception = Assert.ThrowsException<TargetInvocationException>(() => CallValidateRequestTransactGetItems(request));
@@ -789,10 +785,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         {
             var request = new TransactGetItemsRequest
             {
-                TransactItems = new List<TransactGetItem>
-                {
-                    new TransactGetItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Get = new Get
                         {
                             TableName = "TestTable",
@@ -802,7 +797,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                             }
                         }
                     }
-                }
+                ]
             };
 
             var exception = Assert.ThrowsException<TargetInvocationException>(() => CallValidateRequestTransactGetItems(request));
@@ -815,17 +810,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         {
             var request = new TransactGetItemsRequest
             {
-                TransactItems = new List<TransactGetItem>
-                {
-                    new TransactGetItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Get = new Get
                         {
                             TableName = "TestTable",
                             Key = new Dictionary<string, AttributeValue> { { "id", new AttributeValue { S = "test" } } }
                         }
                     }
-                }
+                ]
             };
 
             CallValidateRequestTransactGetItems(request);
@@ -838,17 +832,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         {
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Put = new Put
                         {
                             TableName = null,
                             Item = new Dictionary<string, AttributeValue> { { "id", new AttributeValue { S = "test" } } }
                         }
                     }
-                }
+                ]
             };
 
             var exception = Assert.ThrowsException<TargetInvocationException>(() => CallValidateRequestTransactWriteItems(request));
@@ -861,17 +854,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         {
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Delete = new Delete
                         {
                             TableName = null,
                             Key = new Dictionary<string, AttributeValue> { { "id", new AttributeValue { S = "test" } } }
                         }
                     }
-                }
+                ]
             };
 
             var exception = Assert.ThrowsException<TargetInvocationException>(() => CallValidateRequestTransactWriteItems(request));
@@ -884,17 +876,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         {
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Update = new Update
                         {
                             TableName = null,
                             Key = new Dictionary<string, AttributeValue> { { "id", new AttributeValue { S = "test" } } }
                         }
                     }
-                }
+                ]
             };
 
             var exception = Assert.ThrowsException<TargetInvocationException>(() => CallValidateRequestTransactWriteItems(request));
@@ -907,17 +898,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         {
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         ConditionCheck = new ConditionCheck
                         {
                             TableName = null,
                             Key = new Dictionary<string, AttributeValue> { { "id", new AttributeValue { S = "test" } } }
                         }
                     }
-                }
+                ]
             };
 
             var exception = Assert.ThrowsException<TargetInvocationException>(() => CallValidateRequestTransactWriteItems(request));
@@ -930,17 +920,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         {
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Delete = new Delete
                         {
                             TableName = "TestTable",
-                            Key = new Dictionary<string, AttributeValue>()
+                            Key = []
                         }
                     }
-                }
+                ]
             };
 
             var exception = Assert.ThrowsException<TargetInvocationException>(() => CallValidateRequestTransactWriteItems(request));
@@ -953,10 +942,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         {
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Put = new Put
                         {
                             TableName = "TestTable",
@@ -967,7 +955,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                             }
                         }
                     }
-                }
+                ]
             };
 
             var exception = Assert.ThrowsException<TargetInvocationException>(() => CallValidateRequestTransactWriteItems(request));
@@ -980,17 +968,16 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         {
             var request = new TransactWriteItemsRequest
             {
-                TransactItems = new List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Put = new Put
                         {
                             TableName = "TestTable",
                             Item = new Dictionary<string, AttributeValue> { { "id", new AttributeValue { S = "test" } } }
                         }
                     }
-                }
+                ]
             };
 
             CallValidateRequestTransactWriteItems(request);
@@ -1006,7 +993,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 ConditionCheck = new ConditionCheck
                 {
                     TableName = "TestTable",
-                    Key = new Dictionary<string, AttributeValue>()
+                    Key = []
                 }
             };
 
@@ -1038,7 +1025,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 Delete = new Delete
                 {
                     TableName = "TestTable",
-                    Key = new Dictionary<string, AttributeValue>()
+                    Key = []
                 }
             };
 
@@ -1086,7 +1073,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 Update = new Update
                 {
                     TableName = "TestTable",
-                    Key = new Dictionary<string, AttributeValue>()
+                    Key = []
                 }
             };
 

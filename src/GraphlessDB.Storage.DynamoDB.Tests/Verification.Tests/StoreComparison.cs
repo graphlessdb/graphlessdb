@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -28,7 +28,7 @@ namespace GraphlessDB.Verification.Tests
     {
         private const int Steps = 40;
 
-        private static readonly ImmutableList<string> Predicates = ["p:B", "p:a", "p:a-1", "p:a_1", "p:c", "q:a"];
+        private static readonly ImmutableList<string> s_predicates = ["p:B", "p:a", "p:a-1", "p:a_1", "p:c", "q:a"];
 
 #pragma warning disable CA5394 // Not used for security
         // The table may hold the items of other runs, so scans are compared only if it does not
@@ -42,16 +42,15 @@ namespace GraphlessDB.Verification.Tests
 
             for (var step = 0; step < Steps; step++)
             {
-                var keys = Enumerable.Range(0, random.Next(1, 4)).Select(_ => new RDFTripleKey(Pick([.. subjects]), Pick([.. Predicates])));
+                var keys = Enumerable.Range(0, random.Next(1, 4)).Select(_ => new RDFTripleKey(Pick([.. subjects]), Pick([.. s_predicates])));
                 var withoutTransaction = random.Next(8) == 0;
                 var write = new WriteRDFTriplesRequest(
                     Guid.NewGuid().ToString(),
                     withoutTransaction,
-                    (random.Next(8) == 0 ? keys : keys.Distinct())
+                    [.. (random.Next(8) == 0 ? keys : keys.Distinct())
                         .Select(key => withoutTransaction
                             ? WriteRDFTriple.Create(new DeleteRDFTriple(table, key, VersionDetailCondition.None))
-                            : RandomWrite(key))
-                        .ToImmutableList());
+                            : RandomWrite(key))]);
                 await CompareAsync($"{(withoutTransaction ? "without transaction " : string.Empty)}{string.Join("; ", write.Items)}", async store =>
                 {
                     await store.WriteRDFTriplesAsync(write, CancellationToken.None);
@@ -59,7 +58,7 @@ namespace GraphlessDB.Verification.Tests
                 });
 
                 // Some keys twice
-                var getKeys = subjects.SelectMany(s => Predicates.Select(p => new RDFTripleKey(s, p))).ToImmutableList();
+                var getKeys = subjects.SelectMany(s => s_predicates.Select(p => new RDFTripleKey(s, p))).ToImmutableList();
                 getKeys = getKeys.AddRange(getKeys.Take(random.Next(3)));
                 var consistentRead = random.Next(2) == 0;
                 await CompareAsync("get all", async store => string.Join("; ", (await store
@@ -70,7 +69,7 @@ namespace GraphlessDB.Verification.Tests
                 var forward = random.Next(2) == 0;
 
                 var subject = Pick([.. subjects]);
-                var subjectStart = random.Next(3) == 0 ? new RDFTripleKey(subject, Pick([.. Predicates, "p:aa"])) : null;
+                var subjectStart = random.Next(3) == 0 ? new RDFTripleKey(subject, Pick([.. s_predicates, "p:aa"])) : null;
                 await CompareAsync($"subject query {prefix} {limit} {forward} {subjectStart}", store => PagesAsync(
                     subjectStart,
                     async start =>
@@ -83,7 +82,7 @@ namespace GraphlessDB.Verification.Tests
                     withOrderOfTies: true));
 
                 var partition = Pick([.. partitions]);
-                var partitionStart = random.Next(3) == 0 ? new RDFTripleKeyWithPartition(subject, Pick([.. Predicates, "p:aa"]), partition) : null;
+                var partitionStart = random.Next(3) == 0 ? new RDFTripleKeyWithPartition(subject, Pick([.. s_predicates, "p:aa"]), partition) : null;
                 if (partitionStart != null && subjects.Any(s => s != subject))
                 {
                     // DynamoDB does not define where the start falls among entries that have its predicate

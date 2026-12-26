@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -32,54 +32,54 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
         // This store is slower
         protected override int RandomGraphCount => 20;
 
-        private static readonly string TransactionTable = $"transactions-{Guid.NewGuid():N}";
-        private static readonly string ImageTable = $"images-{Guid.NewGuid():N}";
+        private static readonly string s_transactionTable = $"transactions-{Guid.NewGuid():N}";
+        private static readonly string s_imageTable = $"images-{Guid.NewGuid():N}";
 
-        private static AmazonDynamoDBClient? _client;
+        private static AmazonDynamoDBClient? s_client;
 
         private readonly string _table = $"graph-{Guid.NewGuid():N}";
 
         protected override string TableName => _table;
 
         [ClassInitialize]
-        public static async Task ClassInitializeAsync(TestContext context)
+        public static async Task ClassInitializeAsync(TestContext _)
         {
-            _client = DynamoDBLocalGraphTable.TryCreateClient();
-            if (_client != null)
+            s_client = DynamoDBLocalGraphTable.TryCreateClient();
+            if (s_client != null)
             {
-                await CreateTableAsync(_client, TransactionTable, TransactionAttributeName.TXID.Value);
-                await CreateTableAsync(_client, ImageTable, ImageAttributeName.ImageId.Value);
+                await CreateTableAsync(s_client, s_transactionTable, TransactionAttributeName.TXID.Value);
+                await CreateTableAsync(s_client, s_imageTable, ImageAttributeName.ImageId.Value);
             }
         }
 
         [ClassCleanup]
         public static async Task ClassCleanupAsync()
         {
-            if (_client != null)
+            if (s_client != null)
             {
-                await _client.DeleteTableAsync(TransactionTable);
-                await _client.DeleteTableAsync(ImageTable);
-                _client.Dispose();
+                await s_client.DeleteTableAsync(s_transactionTable);
+                await s_client.DeleteTableAsync(s_imageTable);
+                s_client.Dispose();
             }
         }
 
         [TestInitialize]
         public async Task TestInitializeAsync()
         {
-            if (_client == null)
+            if (s_client == null)
             {
                 Assert.Inconclusive(DynamoDBLocalGraphTable.SkipReason);
             }
 
-            await DynamoDBLocalGraphTable.CreateAsync(_client, _table);
+            await DynamoDBLocalGraphTable.CreateAsync(s_client, _table);
         }
 
         [TestCleanup]
         public async Task TestCleanupAsync()
         {
-            if (_client != null)
+            if (s_client != null)
             {
-                await _client.DeleteTableAsync(_table);
+                await s_client.DeleteTableAsync(_table);
             }
         }
 
@@ -91,9 +91,9 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 .RemoveAll<IRDFTripleIntegrityChecker>()
                 .AddGraphlessDBGraphOptions(o => o.TableName = _table)
                 .AddDynamoDBTransactionsWithDefaultStorage()
-                .Configure<TransactionStoreOptions>(o => o.TransactionTableName = TransactionTable)
-                .Configure<ItemImageStoreOptions>(o => o.ItemImageTableName = ImageTable)
-                .AddSingleton<IAmazonDynamoDB>(_client!)
+                .Configure<TransactionStoreOptions>(o => o.TransactionTableName = s_transactionTable)
+                .Configure<ItemImageStoreOptions>(o => o.ItemImageTableName = s_imageTable)
+                .AddSingleton<IAmazonDynamoDB>(s_client!)
                 .AddSingleton<IRDFTripleStoreConsumedCapacity, InMemoryRDFTripleStoreConsumedCapacity>()
                 .AddSingleton<IGraphSettingsService, GraphDBSettingsService>()
                 .AddSingleton<IGraphQueryablePropertyService, TestGraphGraphQueryablePropertyService>()

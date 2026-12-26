@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -7,7 +7,6 @@
  */
 
 using System;
-using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -60,7 +59,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         {
             var services = GetServiceProvider();
             var queryService = services.GetRequiredService<IGraphQueryService>();
-            var request = new TryGetNodesRequest(ImmutableList<string>.Empty, false);
+            var request = new TryGetNodesRequest([], false);
             var response = await queryService.TryGetNodesAsync(request, CancellationToken.None);
 
             Assert.IsNotNull(response);
@@ -96,7 +95,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         {
             var services = GetServiceProvider();
             var queryService = services.GetRequiredService<IGraphQueryService>();
-            var request = new TryGetEdgesRequest(ImmutableList<EdgeKey>.Empty, false);
+            var request = new TryGetEdgesRequest([], false);
             var response = await queryService.TryGetEdgesAsync(request, CancellationToken.None);
 
             Assert.IsNotNull(response);
@@ -108,7 +107,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         {
             var services = GetServiceProvider();
             var queryService = services.GetRequiredService<IGraphQueryService>();
-            var request = new TryGetVersionedNodesRequest(ImmutableList<VersionedNodeKey>.Empty, false);
+            var request = new TryGetVersionedNodesRequest([], false);
             var response = await queryService.TryGetVersionedNodesAsync(request, CancellationToken.None);
 
             Assert.IsNotNull(response);
@@ -422,9 +421,9 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
             var putRequest = new PutRequest(
                 new MutationId("mut1"),
                 [user],
-                ImmutableList<INode>.Empty,
-                ImmutableList<EdgeByPropCheck>.Empty,
-                ImmutableList<string>.Empty,
+                [],
+                [],
+                [],
                 false);
 
             await queryService.PutAsync(putRequest, cancellationToken);
@@ -826,9 +825,9 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
             var putRequest = new PutRequest(
                 new MutationId("mut1"),
                 [user],
-                ImmutableList<INode>.Empty,
+                [],
                 [edgeByPropCheck],
-                ImmutableList<string>.Empty,
+                [],
                 false);
 
             await Assert.ThrowsExceptionAsync<NotSupportedException>(
@@ -1139,9 +1138,9 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
             var putRequest = new PutRequest(
                 new MutationId("mut2"),
                 [updatedUser],
-                ImmutableList<INode>.Empty,
-                ImmutableList<EdgeByPropCheck>.Empty,
-                ImmutableList<string>.Empty,
+                [],
+                [],
+                [],
                 false);
 
             await queryService.PutAsync(putRequest, cancellationToken);
@@ -1176,9 +1175,9 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
             var putRequest = new PutRequest(
                 new MutationId("mut2"),
                 [deletedUser],
-                ImmutableList<INode>.Empty,
-                ImmutableList<EdgeByPropCheck>.Empty,
-                ImmutableList<string>.Empty,
+                [],
+                [],
+                [],
                 false);
 
             await queryService.PutAsync(putRequest, cancellationToken);
@@ -1211,8 +1210,8 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
                 new MutationId("mut2"),
                 [updatedEdge],
                 [user1, user2],
-                ImmutableList<EdgeByPropCheck>.Empty,
-                ImmutableList<string>.Empty,
+                [],
+                [],
                 false);
 
             await queryService.PutAsync(putRequest, cancellationToken);
@@ -1254,8 +1253,8 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
                 new MutationId("mut2"),
                 [deletedEdge],
                 [retrievedUser1, retrievedUser2],
-                ImmutableList<EdgeByPropCheck>.Empty,
-                ImmutableList<string>.Empty,
+                [],
+                [],
                 false);
 
             await queryService.PutAsync(putRequest, cancellationToken);
@@ -1291,9 +1290,9 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
             var putRequest = new PutRequest(
                 new MutationId("mut2"),
                 [edge],
-                ImmutableList<INode>.Empty,
-                ImmutableList<EdgeByPropCheck>.Empty,
-                ImmutableList<string>.Empty,
+                [],
+                [],
+                [],
                 true);
 
             await queryService.PutAsync(putRequest, cancellationToken);
@@ -1321,9 +1320,9 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
             var putRequest = new PutRequest(
                 new MutationId("mut1"),
                 [edge],
-                ImmutableList<INode>.Empty,
-                ImmutableList<EdgeByPropCheck>.Empty,
-                ImmutableList<string>.Empty,
+                [],
+                [],
+                [],
                 false);
 
             await queryService.PutAsync(putRequest, CancellationToken.None);

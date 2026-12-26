@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -118,10 +118,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         {
             var transactGetItemsRequest = new TransactGetItemsRequest
             {
-                TransactItems = new System.Collections.Generic.List<TransactGetItem>
-                {
-                    new TransactGetItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Get = new Get
                         {
                             TableName = "TestTable",
@@ -131,7 +130,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             }
                         }
                     }
-                }
+                ]
             };
 
             var record = RequestRecord.Create(5, transactGetItemsRequest);
@@ -151,10 +150,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         {
             var transactWriteItemsRequest = new TransactWriteItemsRequest
             {
-                TransactItems = new System.Collections.Generic.List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Put = new Put
                         {
                             TableName = "TestTable",
@@ -164,7 +162,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             }
                         }
                     }
-                }
+                ]
             };
 
             var record = RequestRecord.Create(6, transactWriteItemsRequest);
@@ -268,10 +266,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         {
             var transactGetItemsRequest = new TransactGetItemsRequest
             {
-                TransactItems = new System.Collections.Generic.List<TransactGetItem>
-                {
-                    new TransactGetItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Get = new Get
                         {
                             TableName = "TestTable",
@@ -281,7 +278,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             }
                         }
                     }
-                }
+                ]
             };
             var record = RequestRecord.Create(5, transactGetItemsRequest);
 
@@ -296,10 +293,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         {
             var transactWriteItemsRequest = new TransactWriteItemsRequest
             {
-                TransactItems = new System.Collections.Generic.List<TransactWriteItem>
-                {
-                    new TransactWriteItem
-                    {
+                TransactItems =
+                [
+                    new() {
                         Put = new Put
                         {
                             TableName = "TestTable",
@@ -309,7 +305,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             }
                         }
                     }
-                }
+                ]
             };
             var record = RequestRecord.Create(6, transactWriteItemsRequest);
 
@@ -324,7 +320,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         {
             var record = new RequestRecord(7, null, null, null, null, null, null);
 
-            Assert.ThrowsException<InvalidOperationException>(() => record.GetRequest());
+            Assert.ThrowsException<InvalidOperationException>(record.GetRequest);
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -19,11 +19,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         [TestMethod]
         public void ConstructorInitializesAllProperties()
         {
-            var itemKey1 = new ItemKey("Table1", new ImmutableDictionarySequence<string, ImmutableAttributeValue>(ImmutableDictionary<string, ImmutableAttributeValue>.Empty));
-            var itemKey2 = new ItemKey("Table2", new ImmutableDictionarySequence<string, ImmutableAttributeValue>(ImmutableDictionary<string, ImmutableAttributeValue>.Empty));
+            var itemKey1 = new ItemKey("Table1", new ImmutableDictionarySequence<string, ImmutableAttributeValue>([]));
+            var itemKey2 = new ItemKey("Table2", new ImmutableDictionarySequence<string, ImmutableAttributeValue>([]));
             var itemKeys = ImmutableList.Create(itemKey1, itemKey2);
 
-            var itemRecord = new ItemRecord(itemKey1, ImmutableDictionary<string, ImmutableAttributeValue>.Empty);
+            var itemRecord = new ItemRecord(itemKey1, []);
             var itemsByKey = ImmutableDictionary<ItemKey, ItemRecord>.Empty.Add(itemKey1, itemRecord);
 
             var lockedAction = new LockedItemRequestAction(itemKey1, 1, RequestAction.Get);

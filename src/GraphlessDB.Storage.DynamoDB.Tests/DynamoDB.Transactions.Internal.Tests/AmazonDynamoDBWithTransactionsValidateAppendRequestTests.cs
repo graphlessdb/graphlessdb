@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -26,7 +26,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
     public sealed class AmazonDynamoDBWithTransactionsValidateAppendRequestTests
     {
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicMethods | DynamicallyAccessedMemberTypes.PublicConstructors)]
-        private static readonly Type AmazonDynamoDBWithTransactionsType = typeof(AmazonDynamoDBWithTransactions);
+        private static readonly Type s_amazonDynamoDBWithTransactionsType = typeof(AmazonDynamoDBWithTransactions);
 
         private sealed class IdKeyService : IAmazonDynamoDBKeyService
         {
@@ -36,15 +36,13 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             }
         }
 
-        private sealed class MockOptionsSnapshot<T> : IOptionsSnapshot<T> where T : class, new()
+        private sealed class MockOptionsSnapshot<T>(T value) : IOptionsSnapshot<T> where T : class, new()
         {
-            public MockOptionsSnapshot(T value)
+            public T Value { get; } = value;
+            public T Get(string? name)
             {
-                Value = value;
+                return Value;
             }
-
-            public T Value { get; }
-            public T Get(string? name) => Value;
         }
 
         private static AmazonDynamoDBWithTransactions CreateService()
@@ -59,11 +57,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             var optionsSnapshot = new MockOptionsSnapshot<AmazonDynamoDBOptions>(options);
 
-            var constructor = AmazonDynamoDBWithTransactionsType.GetConstructor(
+            var constructor = s_amazonDynamoDBWithTransactionsType.GetConstructor(
                 BindingFlags.Public | BindingFlags.Instance,
                 null,
-                new[]
-                {
+                [
                     typeof(IOptionsSnapshot<AmazonDynamoDBOptions>),
                     typeof(IAmazonDynamoDB),
                     typeof(IIsolatedGetItemService<UnCommittedIsolationLevelServiceType>),
@@ -74,24 +71,24 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                     typeof(IRequestService),
                     typeof(ITransactionServiceEvents),
                     typeof(IFullyAppliedRequestService)
-                },
+                ],
                 null);
 
             Assert.IsNotNull(constructor, "Constructor not found");
 
-            var instance = constructor.Invoke(new object?[]
-            {
+            var instance = constructor.Invoke(
+            [
                 optionsSnapshot,
-                null!,
-                null!,
-                null!,
-                null!,
-                null!,
-                null!,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
                 new RequestService(new IdKeyService()),
-                null!,
-                null!
-            });
+                null,
+                null
+            ]);
 
             return (AmazonDynamoDBWithTransactions)instance;
         }
@@ -101,24 +98,14 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             Transaction transaction,
             AmazonDynamoDBRequest request)
         {
-            var method = AmazonDynamoDBWithTransactionsType.GetMethod(
+            var method = s_amazonDynamoDBWithTransactionsType.GetMethod(
                 "ValidateAppendRequestAsync",
                 BindingFlags.NonPublic | BindingFlags.Instance);
 
             Assert.IsNotNull(method, "ValidateAppendRequestAsync method not found");
 
-            var task = (Task)method.Invoke(service, new object[] { transaction, request, CancellationToken.None })!;
+            var task = (Task)method.Invoke(service, [transaction, request, CancellationToken.None])!;
             await task;
-        }
-
-        private static ItemKey CreateItemKey(string tableName, string partitionKeyValue)
-        {
-            var key = new Dictionary<string, AttributeValue>
-            {
-                { "id", new AttributeValue { S = partitionKeyValue } }
-            }.ToImmutableDictionary();
-
-            return ItemKey.Create(tableName, key);
         }
 
         [TestMethod]
@@ -137,7 +124,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 TransactionState.Active,
                 1,
                 DateTime.UtcNow,
-                ImmutableList.Create(RequestRecord.Create(0, existingGetRequest)));
+                [RequestRecord.Create(0, existingGetRequest)]);
 
             var newGetRequest = new GetItemRequest
             {
@@ -164,7 +151,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 TransactionState.Active,
                 1,
                 DateTime.UtcNow,
-                ImmutableList.Create(RequestRecord.Create(0, existingGetRequest)));
+                [RequestRecord.Create(0, existingGetRequest)]);
 
             var newPutRequest = new PutItemRequest
             {
@@ -226,7 +213,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 TransactionState.Active,
                 1,
                 DateTime.UtcNow,
-                ImmutableList.Create(RequestRecord.Create(0, existingPutRequest)));
+                [RequestRecord.Create(0, existingPutRequest)]);
 
             var newGetRequest = new GetItemRequest
             {
@@ -253,7 +240,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 TransactionState.Active,
                 1,
                 DateTime.UtcNow,
-                ImmutableList.Create(RequestRecord.Create(0, existingPutRequest)));
+                [RequestRecord.Create(0, existingPutRequest)]);
 
             var newPutRequest = new PutItemRequest
             {
@@ -280,7 +267,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 TransactionState.Active,
                 1,
                 DateTime.UtcNow,
-                ImmutableList.Create(RequestRecord.Create(0, existingPutRequest)));
+                [RequestRecord.Create(0, existingPutRequest)]);
 
             var newPutRequest = new PutItemRequest
             {
@@ -308,7 +295,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 TransactionState.Active,
                 1,
                 DateTime.UtcNow,
-                ImmutableList.Create(RequestRecord.Create(0, existingUpdateRequest)));
+                [RequestRecord.Create(0, existingUpdateRequest)]);
 
             var newDeleteRequest = new DeleteItemRequest
             {
@@ -336,7 +323,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 TransactionState.Active,
                 1,
                 DateTime.UtcNow,
-                ImmutableList.Create(RequestRecord.Create(0, existingDeleteRequest)));
+                [RequestRecord.Create(0, existingDeleteRequest)]);
 
             var newPutRequest = new PutItemRequest
             {
@@ -444,7 +431,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 TransactionState.Active,
                 1,
                 DateTime.UtcNow,
-                ImmutableList.Create(RequestRecord.Create(0, existingPutRequest)));
+                [RequestRecord.Create(0, existingPutRequest)]);
 
             var newGetRequest = new GetItemRequest
             {

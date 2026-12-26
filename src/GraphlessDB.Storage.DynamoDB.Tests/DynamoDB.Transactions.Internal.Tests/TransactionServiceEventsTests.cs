@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -6,7 +6,6 @@
  *
  */
 
-using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Amazon.DynamoDBv2;
@@ -29,11 +28,14 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         public void OnResumeTransactionFinishAsyncCanBeSet()
         {
             var events = new TransactionServiceEvents();
-            Func<TransactionId, CancellationToken, Task> handler = (id, ct) => Task.CompletedTask;
+            static Task Handler(TransactionId id, CancellationToken ct)
+            {
+                return Task.CompletedTask;
+            }
 
-            events.OnResumeTransactionFinishAsync = handler;
+            events.OnResumeTransactionFinishAsync = Handler;
 
-            Assert.AreEqual(handler, events.OnResumeTransactionFinishAsync);
+            Assert.AreEqual(Handler, events.OnResumeTransactionFinishAsync);
         }
 
         [TestMethod]
@@ -48,11 +50,14 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         public void OnApplyRequestAsyncCanBeSet()
         {
             var events = new TransactionServiceEvents();
-            Func<TransactionId, AmazonDynamoDBRequest, CancellationToken, Task> handler = (id, req, ct) => Task.CompletedTask;
+            static Task Handler(TransactionId id, AmazonDynamoDBRequest req, CancellationToken ct)
+            {
+                return Task.CompletedTask;
+            }
 
-            events.OnApplyRequestAsync = handler;
+            events.OnApplyRequestAsync = Handler;
 
-            Assert.AreEqual(handler, events.OnApplyRequestAsync);
+            Assert.AreEqual(Handler, events.OnApplyRequestAsync);
         }
 
         [TestMethod]
@@ -67,11 +72,14 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         public void OnUpdateFullyAppliedRequestsBeginAsyncCanBeSet()
         {
             var events = new TransactionServiceEvents();
-            Func<TransactionVersion, CancellationToken, Task> handler = (ver, ct) => Task.CompletedTask;
+            static Task Handler(TransactionVersion ver, CancellationToken ct)
+            {
+                return Task.CompletedTask;
+            }
 
-            events.OnUpdateFullyAppliedRequestsBeginAsync = handler;
+            events.OnUpdateFullyAppliedRequestsBeginAsync = Handler;
 
-            Assert.AreEqual(handler, events.OnUpdateFullyAppliedRequestsBeginAsync);
+            Assert.AreEqual(Handler, events.OnUpdateFullyAppliedRequestsBeginAsync);
         }
 
         [TestMethod]
@@ -86,11 +94,14 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         public void OnAcquireLockAsyncCanBeSet()
         {
             var events = new TransactionServiceEvents();
-            Func<TransactionId, AmazonDynamoDBRequest, CancellationToken, Task> handler = (id, req, ct) => Task.CompletedTask;
+            static Task Handler(TransactionId id, AmazonDynamoDBRequest req, CancellationToken ct)
+            {
+                return Task.CompletedTask;
+            }
 
-            events.OnAcquireLockAsync = handler;
+            events.OnAcquireLockAsync = Handler;
 
-            Assert.AreEqual(handler, events.OnAcquireLockAsync);
+            Assert.AreEqual(Handler, events.OnAcquireLockAsync);
         }
 
         [TestMethod]
@@ -105,11 +116,14 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         public void OnBackupItemImagesAsyncCanBeSet()
         {
             var events = new TransactionServiceEvents();
-            Func<TransactionId, CancellationToken, Task> handler = (id, ct) => Task.CompletedTask;
+            static Task Handler(TransactionId id, CancellationToken ct)
+            {
+                return Task.CompletedTask;
+            }
 
-            events.OnBackupItemImagesAsync = handler;
+            events.OnBackupItemImagesAsync = Handler;
 
-            Assert.AreEqual(handler, events.OnBackupItemImagesAsync);
+            Assert.AreEqual(Handler, events.OnBackupItemImagesAsync);
         }
 
         [TestMethod]
@@ -124,11 +138,14 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         public void OnDoCommitBeginAsyncCanBeSet()
         {
             var events = new TransactionServiceEvents();
-            Func<TransactionId, CancellationToken, Task<bool>> handler = (id, ct) => Task.FromResult(true);
+            static Task<bool> Handler(TransactionId id, CancellationToken ct)
+            {
+                return Task.FromResult(true);
+            }
 
-            events.OnDoCommitBeginAsync = handler;
+            events.OnDoCommitBeginAsync = Handler;
 
-            Assert.AreEqual(handler, events.OnDoCommitBeginAsync);
+            Assert.AreEqual(Handler, events.OnDoCommitBeginAsync);
         }
 
         [TestMethod]
@@ -143,11 +160,14 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         public void OnDoRollbackBeginAsyncCanBeSet()
         {
             var events = new TransactionServiceEvents();
-            Func<TransactionId, CancellationToken, Task> handler = (id, ct) => Task.CompletedTask;
+            static Task Handler(TransactionId id, CancellationToken ct)
+            {
+                return Task.CompletedTask;
+            }
 
-            events.OnDoRollbackBeginAsync = handler;
+            events.OnDoRollbackBeginAsync = Handler;
 
-            Assert.AreEqual(handler, events.OnDoRollbackBeginAsync);
+            Assert.AreEqual(Handler, events.OnDoRollbackBeginAsync);
         }
 
         [TestMethod]
@@ -162,11 +182,14 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         public void OnReleaseLocksAsyncCanBeSet()
         {
             var events = new TransactionServiceEvents();
-            Func<TransactionId, bool, CancellationToken, Task> handler = (id, b, ct) => Task.CompletedTask;
+            static Task Handler(TransactionId id, bool b, CancellationToken ct)
+            {
+                return Task.CompletedTask;
+            }
 
-            events.OnReleaseLocksAsync = handler;
+            events.OnReleaseLocksAsync = Handler;
 
-            Assert.AreEqual(handler, events.OnReleaseLocksAsync);
+            Assert.AreEqual(Handler, events.OnReleaseLocksAsync);
         }
 
         [TestMethod]
@@ -181,11 +204,14 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         public void OnReleaseLockFromOtherTransactionAsyncCanBeSet()
         {
             var events = new TransactionServiceEvents();
-            Func<TransactionId, TransactionId, CancellationToken, Task> handler = (id1, id2, ct) => Task.CompletedTask;
+            static Task Handler(TransactionId id1, TransactionId id2, CancellationToken ct)
+            {
+                return Task.CompletedTask;
+            }
 
-            events.OnReleaseLockFromOtherTransactionAsync = handler;
+            events.OnReleaseLockFromOtherTransactionAsync = Handler;
 
-            Assert.AreEqual(handler, events.OnReleaseLockFromOtherTransactionAsync);
+            Assert.AreEqual(Handler, events.OnReleaseLockFromOtherTransactionAsync);
         }
     }
 }

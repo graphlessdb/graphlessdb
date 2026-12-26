@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -32,8 +32,8 @@ namespace GraphlessDB.Storage.Tests
         private const string Half = "a\ud83db";
         private const string Replaced = "a\ufffdb";
 
-        private static readonly string[] Subjects = ["s", "t", "\ue000", "\U0001F600"];
-        private static readonly VersionDetailCondition AnyVersion = VersionDetailCondition.None;
+        private static readonly string[] s_subjects = ["s", "t", "\ue000", "\U0001F600"];
+        private static readonly VersionDetailCondition s_anyVersion = VersionDetailCondition.None;
 
         private static WriteRDFTriple[] EveryWrite(string table, RDFTriple item, VersionDetailCondition condition)
         {
@@ -56,8 +56,15 @@ namespace GraphlessDB.Storage.Tests
         [TestMethod]
         public void EveryRequestIsMadeWellFormed()
         {
-            RDFTriple Item(string text) => new(text + "s", text + "p", text + "i", text + "o", text + "q", new VersionDetail(1, 2));
-            RDFTripleKeyWithPartition PartitionKey(string text) => new(text + "s", text + "p", text + "q");
+            RDFTriple Item(string text)
+            {
+                return new(text + "s", text + "p", text + "i", text + "o", text + "q", new VersionDetail(1, 2));
+            }
+
+            RDFTripleKeyWithPartition PartitionKey(string text)
+            {
+                return new(text + "s", text + "p", text + "q");
+            }
 
             var get = new GetRDFTriplesRequest("t", [Item(Half).AsKey(), Item("x").AsKey()], true).ToWellFormed();
             CollectionAssert.AreEqual(new[] { Item(Replaced).AsKey(), Item("x").AsKey() }, get.Keys);
@@ -91,8 +98,12 @@ namespace GraphlessDB.Storage.Tests
         [TestMethod]
         public void EveryKindOfWriteGivesItsTableAndKey()
         {
-            RDFTriple Item(string predicate) => new("s", predicate, " ", "o", "q", null);
-            var writes = EveryWrite("t", Item("p"), AnyVersion);
+            static RDFTriple Item(string predicate)
+            {
+                return new("s", predicate, " ", "o", "q", null);
+            }
+
+            var writes = EveryWrite("t", Item("p"), s_anyVersion);
             foreach (var write in writes)
             {
                 Assert.AreEqual(("t", new RDFTripleKey("s", "p")), write.GetTableNameAndKey());
@@ -101,7 +112,7 @@ namespace GraphlessDB.Storage.Tests
                     Assert.ThrowsException<GraphlessDBOperationException>(() => Request(write, other).CheckItemsAreDistinct());
                 }
 
-                Request(write, EveryWrite("other", Item("p"), AnyVersion)[0], EveryWrite("t", Item("p2"), AnyVersion)[0]).CheckItemsAreDistinct();
+                Request(write, EveryWrite("other", Item("p"), s_anyVersion)[0], EveryWrite("t", Item("p2"), s_anyVersion)[0]).CheckItemsAreDistinct();
             }
 
             Request().CheckItemsAreDistinct();
@@ -207,7 +218,10 @@ namespace GraphlessDB.Storage.Tests
                         var writes = EveryWrite("t", written, new VersionDetailCondition(node, edges));
                         var version = before?.VersionDetail;
                         var holds = before != null && (node == null || node == version?.NodeVersion) && (edges == null || edges == version?.AllEdgesVersion);
-                        RDFTriple WithEdges(int value) => before! with { VersionDetail = version! with { AllEdgesVersion = value } };
+                        RDFTriple WithEdges(int value)
+                        {
+                            return before! with { VersionDetail = version! with { AllEdgesVersion = value } };
+                        }
 
                         Expect(writes[0], before == null, () => written);
                         Expect(writes[1], holds, () => written);
@@ -249,13 +263,13 @@ namespace GraphlessDB.Storage.Tests
 
             var valid = InMemoryRDFTripleStoreTable.Create("t", []);
             Assert.ThrowsException<NotSupportedException>(() => valid.Write(Request(new WriteRDFTriple(null, null, null, null, null, null))));
-            Assert.ThrowsException<GraphlessDBOperationException>(() => valid.Write(Request(EveryWrite("t", written, AnyVersion)[..2])));
-            Assert.ThrowsException<GraphlessDBResourceNotFoundException>(() => valid.Write(Request(EveryWrite("missing", written, AnyVersion)[0])));
-            Assert.ThrowsException<ArgumentException>(() => valid.Write(Request(EveryWrite("t", written with { Subject = " " }, AnyVersion)[0])));
+            Assert.ThrowsException<GraphlessDBOperationException>(() => valid.Write(Request(EveryWrite("t", written, s_anyVersion)[..2])));
+            Assert.ThrowsException<GraphlessDBResourceNotFoundException>(() => valid.Write(Request(EveryWrite("missing", written, s_anyVersion)[0])));
+            Assert.ThrowsException<ArgumentException>(() => valid.Write(Request(EveryWrite("t", written with { Subject = " " }, s_anyVersion)[0])));
 
             // The first conflict says why
             var full = InMemoryRDFTripleStoreTable.Create("t", [other]);
-            var (add, remove) = (WriteRDFTriple.Create(new AddRDFTriple("t", other)), WriteRDFTriple.Create(new DeleteRDFTriple("t", written.AsKey(), AnyVersion)));
+            var (add, remove) = (WriteRDFTriple.Create(new AddRDFTriple("t", other)), WriteRDFTriple.Create(new DeleteRDFTriple("t", written.AsKey(), s_anyVersion)));
             Assert.AreEqual("Item already exists", Assert.ThrowsException<GraphlessDBConcurrencyException>(() => full.Write(Request(add, remove))).Message);
             Assert.AreEqual(
                 "Item does not exist, or does not have the version expected",
@@ -279,7 +293,7 @@ namespace GraphlessDB.Storage.Tests
         public void EveryPageOfATableIsExact()
         {
             string[] predicates = ["a", "a#", "ab", "b", "\ue000", "\U0001F600"];
-            var items = Subjects
+            var items = s_subjects
                 .SelectMany(s => predicates.Select((p, i) => new RDFTriple(s, p, " ", s + p, i % 3 == 0 ? "x" : "y", null)))
                 .ToImmutableList();
             var table = InMemoryRDFTripleStoreTable.Create("t", items.Reverse());
@@ -312,7 +326,7 @@ namespace GraphlessDB.Storage.Tests
                                 }
 
                                 var matches = bySubject.Where(i => i.Subject == subject && i.Predicate.StartsWith(prefix, StringComparison.Ordinal)
-                                    && (start == null || (Compare(i.AsKey(), start) > 0) == forward && i.AsKey() != start));
+                                    && (start == null || ((Compare(i.AsKey(), start) > 0) == forward && i.AsKey() != start)));
                                 var response = table.Query(request, CancellationToken.None);
                                 AssertPage(forward ? matches : matches.Reverse(), limit, response.Items, response.HasNextPage);
                             }
@@ -359,7 +373,10 @@ namespace GraphlessDB.Storage.Tests
                 () => table.Query(new QueryRDFTriplesByPartitionAndPredicateRequest("other", "x", "", null, true, 1, true, true), CancellationToken.None));
 
             // Text of which the order is that of the bytes, whatever the library does
-            static string Bytes(string text) => string.Concat(Encoding.UTF8.GetBytes(text).Select(b => (char)(b + 1)));
+            static string Bytes(string text)
+            {
+                return string.Concat(Encoding.UTF8.GetBytes(text).Select(b => (char)(b + 1)));
+            }
 
             static int Compare(RDFTripleKey a, RDFTripleKey b)
             {

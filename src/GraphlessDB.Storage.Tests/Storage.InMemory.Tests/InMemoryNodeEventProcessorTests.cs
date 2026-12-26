@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -27,22 +27,20 @@ namespace GraphlessDB.Storage.InMemory.Tests
         private const string GraphName = "TestGraph";
         private const string TypeName = "TestType";
 
-        private sealed class MockGraphSettingsService : IGraphSettingsService
+        private sealed class MockGraphSettingsService(GraphSettings settings) : IGraphSettingsService
         {
-            private readonly GraphSettings _settings;
+            private readonly GraphSettings _settings = settings;
 
-            public MockGraphSettingsService(GraphSettings settings)
+            public GraphSettings GetGraphSettings()
             {
-                _settings = settings;
+                return _settings;
             }
-
-            public GraphSettings GetGraphSettings() => _settings;
         }
 
         private sealed class MockGraphEventService : IGraphEventService
         {
-            public List<NodeEvent> NodeEvents { get; } = new List<NodeEvent>();
-            public List<CancellationToken> CancellationTokens { get; } = new List<CancellationToken>();
+            public List<NodeEvent> NodeEvents { get; } = [];
+            public List<CancellationToken> CancellationTokens { get; } = [];
 
             public Task OnNodeEventAsync(NodeEvent nodeEvent, CancellationToken cancellationToken)
             {
@@ -52,16 +50,11 @@ namespace GraphlessDB.Storage.InMemory.Tests
             }
         }
 
-        private sealed class MockInMemoryRDFEventReader : IInMemoryRDFEventReader
+        private sealed class MockInMemoryRDFEventReader(Queue<ImmutableList<RDFTriple>> queue) : IInMemoryRDFEventReader
         {
-            private readonly Queue<ImmutableList<RDFTriple>> _queue;
+            private readonly Queue<ImmutableList<RDFTriple>> _queue = queue;
 
             public OneAtATime Turns { get; } = new();
-
-            public MockInMemoryRDFEventReader(Queue<ImmutableList<RDFTriple>> queue)
-            {
-                _queue = queue;
-            }
 
             public void OnRDFTripleAdded(RDFTriple value)
             {
@@ -75,7 +68,7 @@ namespace GraphlessDB.Storage.InMemory.Tests
 
             public ImmutableList<RDFTriple> DequeueRDFTripleEvents()
             {
-                return _queue.Count > 0 ? _queue.Dequeue() : ImmutableList<RDFTriple>.Empty;
+                return _queue.Count > 0 ? _queue.Dequeue() : [];
             }
 
             public void ReturnRDFTripleEvents(ImmutableList<RDFTriple> values)
@@ -86,7 +79,7 @@ namespace GraphlessDB.Storage.InMemory.Tests
 
         private sealed class MockRDFTripleFactory : IRDFTripleFactory
         {
-            private readonly Dictionary<RDFTriple, INode> _nodes = new Dictionary<RDFTriple, INode>();
+            private readonly Dictionary<RDFTriple, INode> _nodes = [];
 
             public void AddNode(RDFTriple triple, INode node)
             {
@@ -112,29 +105,92 @@ namespace GraphlessDB.Storage.InMemory.Tests
                 throw new InvalidOperationException($"Node not found for triple: {rdfTriple.Subject}, {rdfTriple.Predicate}");
             }
 
-            public IEdge GetEdge(RDFTriple item) => throw new NotImplementedException();
-            public RDFTriple HasType(INode node) => throw new NotImplementedException();
-            public RDFTriple HasBlob(INode node) => throw new NotImplementedException();
-            public RDFTriple HasProp(INode node, string propertyName, string propertyValue) => throw new NotImplementedException();
-            public RDFTriple HasInEdge(IEdge edge) => throw new NotImplementedException();
-            public RDFTriple HasInEdgeProp(IEdge edge, string propertyName, string propertyValue) => throw new NotImplementedException();
-            public RDFTriple HasOutEdge(IEdge edge) => throw new NotImplementedException();
-            public RDFTriple HasOutEdgeProp(IEdge edge, string propertyName, string propertyValue) => throw new NotImplementedException();
-            public RDFTriple HadInEdge(IEdge edge) => throw new NotImplementedException();
-            public RDFTriple HadOutEdge(IEdge edge) => throw new NotImplementedException();
-            public RDFTriple GetHasTypeRDFTriple(INode node) => throw new NotImplementedException();
-            public RDFTriple GetHasBlobRDFTriple(INode node) => throw new NotImplementedException();
-            public ImmutableList<RDFTriple> GetHasEdgeRDFTriples(IEdge edge) => throw new NotImplementedException();
-            public ImmutableList<RDFTriple> GetHasEdgePropRDFTriples(IEdge edge) => throw new NotImplementedException();
-            public ImmutableList<RDFTriple> GetHadEdgeRDFTriples(IEdge edge) => throw new NotImplementedException();
-            public ImmutableList<RDFTriple> GetHasPropRDFTriples(INode node) => throw new NotImplementedException();
+            public IEdge GetEdge(RDFTriple item)
+            {
+                throw new NotImplementedException();
+            }
+
+            public RDFTriple HasType(INode node)
+            {
+                throw new NotImplementedException();
+            }
+
+            public RDFTriple HasBlob(INode node)
+            {
+                throw new NotImplementedException();
+            }
+
+            public RDFTriple HasProp(INode node, string propertyName, string propertyValue)
+            {
+                throw new NotImplementedException();
+            }
+
+            public RDFTriple HasInEdge(IEdge edge)
+            {
+                throw new NotImplementedException();
+            }
+
+            public RDFTriple HasInEdgeProp(IEdge edge, string propertyName, string propertyValue)
+            {
+                throw new NotImplementedException();
+            }
+
+            public RDFTriple HasOutEdge(IEdge edge)
+            {
+                throw new NotImplementedException();
+            }
+
+            public RDFTriple HasOutEdgeProp(IEdge edge, string propertyName, string propertyValue)
+            {
+                throw new NotImplementedException();
+            }
+
+            public RDFTriple HadInEdge(IEdge edge)
+            {
+                throw new NotImplementedException();
+            }
+
+            public RDFTriple HadOutEdge(IEdge edge)
+            {
+                throw new NotImplementedException();
+            }
+
+            public RDFTriple GetHasTypeRDFTriple(INode node)
+            {
+                throw new NotImplementedException();
+            }
+
+            public RDFTriple GetHasBlobRDFTriple(INode node)
+            {
+                throw new NotImplementedException();
+            }
+
+            public ImmutableList<RDFTriple> GetHasEdgeRDFTriples(IEdge edge)
+            {
+                throw new NotImplementedException();
+            }
+
+            public ImmutableList<RDFTriple> GetHasEdgePropRDFTriples(IEdge edge)
+            {
+                throw new NotImplementedException();
+            }
+
+            public ImmutableList<RDFTriple> GetHadEdgeRDFTriples(IEdge edge)
+            {
+                throw new NotImplementedException();
+            }
+
+            public ImmutableList<RDFTriple> GetHasPropRDFTriples(INode node)
+            {
+                throw new NotImplementedException();
+            }
         }
 
         private sealed class MockRDFTripleStore : IRDFTripleStore
         {
-            private readonly Dictionary<string, GetRDFTriplesResponse> _responses = new Dictionary<string, GetRDFTriplesResponse>();
-            public List<GetRDFTriplesRequest> GetRequests { get; } = new List<GetRDFTriplesRequest>();
-            public List<CancellationToken> GetCancellationTokens { get; } = new List<CancellationToken>();
+            private readonly Dictionary<string, GetRDFTriplesResponse> _responses = [];
+            public List<GetRDFTriplesRequest> GetRequests { get; } = [];
+            public List<CancellationToken> GetCancellationTokens { get; } = [];
 
             public void AddResponse(string key, GetRDFTriplesResponse response)
             {
@@ -155,7 +211,7 @@ namespace GraphlessDB.Storage.InMemory.Tests
                     }
                 }
 
-                return Task.FromResult(new GetRDFTriplesResponse(ImmutableList<RDFTriple?>.Empty, RDFTripleStoreConsumedCapacity.None()));
+                return Task.FromResult(new GetRDFTriplesResponse([], RDFTripleStoreConsumedCapacity.None()));
             }
 
             public Task<QueryRDFTriplesResponse> QueryRDFTriplesAsync(QueryRDFTriplesRequest request, CancellationToken cancellationToken)
@@ -343,7 +399,7 @@ namespace GraphlessDB.Storage.InMemory.Tests
             var graphSettings = new MockGraphSettingsService(new GraphSettings(TableName, GraphName, 1, "byPred", "byObj"));
             var graphEventService = new MockGraphEventService();
             var queue = new Queue<ImmutableList<RDFTriple>>();
-            queue.Enqueue(ImmutableList<RDFTriple>.Empty);
+            queue.Enqueue([]);
             var rdfEventReader = new MockInMemoryRDFEventReader(queue);
             var rdfTripleFactory = new MockRDFTripleFactory();
             var rdfTripleStore = new MockRDFTripleStore();
@@ -370,8 +426,8 @@ namespace GraphlessDB.Storage.InMemory.Tests
             var node = new MockNode(subject);
 
             var queue = new Queue<ImmutableList<RDFTriple>>();
-            queue.Enqueue(ImmutableList.Create(rdfTriple));
-            queue.Enqueue(ImmutableList<RDFTriple>.Empty);
+            queue.Enqueue([rdfTriple]);
+            queue.Enqueue([]);
             var rdfEventReader = new MockInMemoryRDFEventReader(queue);
 
             rdfTripleFactory.AddNode(rdfTriple, node);
@@ -404,14 +460,14 @@ namespace GraphlessDB.Storage.InMemory.Tests
             var oldRdfTriple = new RDFTriple(subject, oldPredicate, "oldIndexed", "oldObject", "0", new VersionDetail(0, 0));
 
             var queue = new Queue<ImmutableList<RDFTriple>>();
-            queue.Enqueue(ImmutableList.Create(rdfTriple));
-            queue.Enqueue(ImmutableList<RDFTriple>.Empty);
+            queue.Enqueue([rdfTriple]);
+            queue.Enqueue([]);
             var rdfEventReader = new MockInMemoryRDFEventReader(queue);
 
             rdfTripleFactory.AddNode(rdfTriple, node);
             rdfTripleFactory.AddNode(oldRdfTriple, oldNode);
 
-            rdfTripleStore.AddResponse(oldPredicate, new GetRDFTriplesResponse(ImmutableList.Create<RDFTriple?>(oldRdfTriple), RDFTripleStoreConsumedCapacity.None()));
+            rdfTripleStore.AddResponse(oldPredicate, new GetRDFTriplesResponse([oldRdfTriple], RDFTripleStoreConsumedCapacity.None()));
 
             var processor = CreateProcessor(graphSettings, graphEventService, rdfEventReader, rdfTripleFactory, rdfTripleStore);
 
@@ -435,7 +491,7 @@ namespace GraphlessDB.Storage.InMemory.Tests
             var rdfTriple = new RDFTriple(subject, predicate, "indexedObject", "object", "0", null);
 
             var queue = new Queue<ImmutableList<RDFTriple>>();
-            queue.Enqueue(ImmutableList.Create(rdfTriple));
+            queue.Enqueue([rdfTriple]);
             var rdfEventReader = new MockInMemoryRDFEventReader(queue);
 
             var processor = CreateProcessor(graphSettings, graphEventService, rdfEventReader, rdfTripleFactory, rdfTripleStore);
@@ -459,8 +515,8 @@ namespace GraphlessDB.Storage.InMemory.Tests
             var rdfTriple = new RDFTriple(subject, predicate, "indexedObject", "object", "0", new VersionDetail(0, 0));
 
             var queue = new Queue<ImmutableList<RDFTriple>>();
-            queue.Enqueue(ImmutableList.Create(rdfTriple));
-            queue.Enqueue(ImmutableList<RDFTriple>.Empty);
+            queue.Enqueue([rdfTriple]);
+            queue.Enqueue([]);
             var rdfEventReader = new MockInMemoryRDFEventReader(queue);
 
             var processor = CreateProcessor(graphSettings, graphEventService, rdfEventReader, rdfTripleFactory, rdfTripleStore);
@@ -483,8 +539,8 @@ namespace GraphlessDB.Storage.InMemory.Tests
             var rdfTriple = new RDFTriple(subject, predicate, "indexedObject", "object", "0", new VersionDetail(0, 0));
 
             var queue = new Queue<ImmutableList<RDFTriple>>();
-            queue.Enqueue(ImmutableList.Create(rdfTriple));
-            queue.Enqueue(ImmutableList<RDFTriple>.Empty);
+            queue.Enqueue([rdfTriple]);
+            queue.Enqueue([]);
             var rdfEventReader = new MockInMemoryRDFEventReader(queue);
 
             var processor = CreateProcessor(graphSettings, graphEventService, rdfEventReader, rdfTripleFactory, rdfTripleStore);
@@ -514,7 +570,7 @@ namespace GraphlessDB.Storage.InMemory.Tests
 
             var queue = new Queue<ImmutableList<RDFTriple>>();
             queue.Enqueue(ImmutableList.Create(rdfTriple1, rdfTriple2));
-            queue.Enqueue(ImmutableList<RDFTriple>.Empty);
+            queue.Enqueue([]);
             var rdfEventReader = new MockInMemoryRDFEventReader(queue);
 
             rdfTripleFactory.AddNode(rdfTriple1, node1);
@@ -543,7 +599,7 @@ namespace GraphlessDB.Storage.InMemory.Tests
             var processor = CreateProcessor(graphSettings, graphEventService, rdfEventReader, rdfTripleFactory, rdfTripleStore);
 
             var cts = new CancellationTokenSource();
-            cts.Cancel();
+            await cts.CancelAsync();
 
             await Assert.ThrowsExceptionAsync<OperationCanceledException>(async () =>
             {
@@ -570,14 +626,14 @@ namespace GraphlessDB.Storage.InMemory.Tests
             var oldRdfTriple = new RDFTriple(subject, oldPredicate, "oldIndexed", "oldObject", "0", new VersionDetail(2, 0));
 
             var queue = new Queue<ImmutableList<RDFTriple>>();
-            queue.Enqueue(ImmutableList.Create(rdfTriple));
-            queue.Enqueue(ImmutableList<RDFTriple>.Empty);
+            queue.Enqueue([rdfTriple]);
+            queue.Enqueue([]);
             var rdfEventReader = new MockInMemoryRDFEventReader(queue);
 
             rdfTripleFactory.AddNode(rdfTriple, node);
             rdfTripleFactory.AddNode(oldRdfTriple, oldNode);
 
-            rdfTripleStore.AddResponse(oldPredicate, new GetRDFTriplesResponse(ImmutableList.Create<RDFTriple?>(oldRdfTriple), RDFTripleStoreConsumedCapacity.None()));
+            rdfTripleStore.AddResponse(oldPredicate, new GetRDFTriplesResponse([oldRdfTriple], RDFTripleStoreConsumedCapacity.None()));
 
             var processor = CreateProcessor(graphSettings, graphEventService, rdfEventReader, rdfTripleFactory, rdfTripleStore);
 
@@ -607,13 +663,13 @@ namespace GraphlessDB.Storage.InMemory.Tests
             var node = new MockNode(subject);
 
             var queue = new Queue<ImmutableList<RDFTriple>>();
-            queue.Enqueue(ImmutableList.Create(rdfTriple));
+            queue.Enqueue([rdfTriple]);
             var rdfEventReader = new MockInMemoryRDFEventReader(queue);
 
             rdfTripleFactory.AddNode(rdfTriple, node);
 
             var oldPredicate = new HasBlob(GraphName, TypeName, 0).ToString();
-            rdfTripleStore.AddResponse(oldPredicate, new GetRDFTriplesResponse(ImmutableList.Create((RDFTriple?)null), RDFTripleStoreConsumedCapacity.None()));
+            rdfTripleStore.AddResponse(oldPredicate, new GetRDFTriplesResponse([null], RDFTripleStoreConsumedCapacity.None()));
 
             var processor = CreateProcessor(graphSettings, graphEventService, rdfEventReader, rdfTripleFactory, rdfTripleStore);
 
@@ -646,14 +702,14 @@ namespace GraphlessDB.Storage.InMemory.Tests
 
             var queue = new Queue<ImmutableList<RDFTriple>>();
             queue.Enqueue(ImmutableList.Create(rdfTriple1, rdfTriple2));
-            queue.Enqueue(ImmutableList<RDFTriple>.Empty);
+            queue.Enqueue([]);
             var rdfEventReader = new MockInMemoryRDFEventReader(queue);
 
             rdfTripleFactory.AddNode(rdfTriple1, node1);
             rdfTripleFactory.AddNode(rdfTriple2, node2);
             rdfTripleFactory.AddNode(oldRdfTriple2, oldNode2);
 
-            rdfTripleStore.AddResponse(oldPredicate2, new GetRDFTriplesResponse(ImmutableList.Create<RDFTriple?>(oldRdfTriple2), RDFTripleStoreConsumedCapacity.None()));
+            rdfTripleStore.AddResponse(oldPredicate2, new GetRDFTriplesResponse([oldRdfTriple2], RDFTripleStoreConsumedCapacity.None()));
 
             var processor = CreateProcessor(graphSettings, graphEventService, rdfEventReader, rdfTripleFactory, rdfTripleStore);
 
@@ -681,9 +737,9 @@ namespace GraphlessDB.Storage.InMemory.Tests
             var node = new MockNode(subject);
 
             var queue = new Queue<ImmutableList<RDFTriple>>();
-            queue.Enqueue(ImmutableList.Create(rdfTriple));
-            queue.Enqueue(ImmutableList.Create(rdfTriple));
-            queue.Enqueue(ImmutableList<RDFTriple>.Empty);
+            queue.Enqueue([rdfTriple]);
+            queue.Enqueue([rdfTriple]);
+            queue.Enqueue([]);
             var rdfEventReader = new MockInMemoryRDFEventReader(queue);
 
             rdfTripleFactory.AddNode(rdfTriple, node);
@@ -710,8 +766,8 @@ namespace GraphlessDB.Storage.InMemory.Tests
             var node = new MockNode(subject);
 
             var queue = new Queue<ImmutableList<RDFTriple>>();
-            queue.Enqueue(ImmutableList.Create(rdfTriple));
-            queue.Enqueue(ImmutableList<RDFTriple>.Empty);
+            queue.Enqueue([rdfTriple]);
+            queue.Enqueue([]);
             var rdfEventReader = new MockInMemoryRDFEventReader(queue);
 
             rdfTripleFactory.AddNode(rdfTriple, node);
@@ -744,14 +800,14 @@ namespace GraphlessDB.Storage.InMemory.Tests
             var oldRdfTriple = new RDFTriple(subject, oldPredicate, "oldIndexed", "oldObject", "0", new VersionDetail(0, 0));
 
             var queue = new Queue<ImmutableList<RDFTriple>>();
-            queue.Enqueue(ImmutableList.Create(rdfTriple));
-            queue.Enqueue(ImmutableList<RDFTriple>.Empty);
+            queue.Enqueue([rdfTriple]);
+            queue.Enqueue([]);
             var rdfEventReader = new MockInMemoryRDFEventReader(queue);
 
             rdfTripleFactory.AddNode(rdfTriple, node);
             rdfTripleFactory.AddNode(oldRdfTriple, oldNode);
 
-            rdfTripleStore.AddResponse(oldPredicate, new GetRDFTriplesResponse(ImmutableList.Create<RDFTriple?>(oldRdfTriple), RDFTripleStoreConsumedCapacity.None()));
+            rdfTripleStore.AddResponse(oldPredicate, new GetRDFTriplesResponse([oldRdfTriple], RDFTripleStoreConsumedCapacity.None()));
 
             var processor = CreateProcessor(graphSettings, graphEventService, rdfEventReader, rdfTripleFactory, rdfTripleStore);
 
@@ -781,14 +837,14 @@ namespace GraphlessDB.Storage.InMemory.Tests
             var oldRdfTriple = new RDFTriple(subject, oldPredicate, "oldIndexed", "oldObject", "0", new VersionDetail(0, 0));
 
             var queue = new Queue<ImmutableList<RDFTriple>>();
-            queue.Enqueue(ImmutableList.Create(rdfTriple));
-            queue.Enqueue(ImmutableList<RDFTriple>.Empty);
+            queue.Enqueue([rdfTriple]);
+            queue.Enqueue([]);
             var rdfEventReader = new MockInMemoryRDFEventReader(queue);
 
             rdfTripleFactory.AddNode(rdfTriple, node);
             rdfTripleFactory.AddNode(oldRdfTriple, oldNode);
 
-            rdfTripleStore.AddResponse(oldPredicate, new GetRDFTriplesResponse(ImmutableList.Create<RDFTriple?>(oldRdfTriple), RDFTripleStoreConsumedCapacity.None()));
+            rdfTripleStore.AddResponse(oldPredicate, new GetRDFTriplesResponse([oldRdfTriple], RDFTripleStoreConsumedCapacity.None()));
 
             var processor = CreateProcessor(graphSettings, graphEventService, rdfEventReader, rdfTripleFactory, rdfTripleStore);
 

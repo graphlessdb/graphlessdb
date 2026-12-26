@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -69,14 +69,14 @@ namespace GraphlessDB.Query.Tests
         [TestMethod]
         public void IsMatchReturnsTrueWhenValueIsInArray()
         {
-            var filter = new IdFilter { In = new[] { "id-1", "id-2", "id-3" } };
+            var filter = new IdFilter { In = ["id-1", "id-2", "id-3"] };
             Assert.IsTrue(filter.IsMatch("id-2"));
         }
 
         [TestMethod]
         public void IsMatchReturnsFalseWhenValueIsNotInArray()
         {
-            var filter = new IdFilter { In = new[] { "id-1", "id-2", "id-3" } };
+            var filter = new IdFilter { In = ["id-1", "id-2", "id-3"] };
             Assert.IsFalse(filter.IsMatch("id-4"));
         }
 
@@ -90,7 +90,7 @@ namespace GraphlessDB.Query.Tests
         [TestMethod]
         public void IsMatchReturnsFalseWhenInIsEmptyArray()
         {
-            var filter = new IdFilter { In = System.Array.Empty<string>() };
+            var filter = new IdFilter { In = [] };
             Assert.IsFalse(filter.IsMatch("any-id"));
         }
 
@@ -126,42 +126,42 @@ namespace GraphlessDB.Query.Tests
         [TestMethod]
         public void IsMatchReturnsTrueWhenEqAndInAreCompatible()
         {
-            var filter = new IdFilter { Eq = "test-id", In = new[] { "test-id", "other-id" } };
+            var filter = new IdFilter { Eq = "test-id", In = ["test-id", "other-id"] };
             Assert.IsTrue(filter.IsMatch("test-id"));
         }
 
         [TestMethod]
         public void IsMatchReturnsFalseWhenEqMatchesButInDoesNot()
         {
-            var filter = new IdFilter { Eq = "test-id", In = new[] { "id-1", "id-2" } };
+            var filter = new IdFilter { Eq = "test-id", In = ["id-1", "id-2"] };
             Assert.IsFalse(filter.IsMatch("test-id"));
         }
 
         [TestMethod]
         public void IsMatchReturnsTrueWhenInAndNeAreCompatible()
         {
-            var filter = new IdFilter { In = new[] { "id-1", "id-2", "id-3" }, Ne = "id-4" };
+            var filter = new IdFilter { In = ["id-1", "id-2", "id-3"], Ne = "id-4" };
             Assert.IsTrue(filter.IsMatch("id-2"));
         }
 
         [TestMethod]
         public void IsMatchReturnsFalseWhenInMatchesButNeDoesNot()
         {
-            var filter = new IdFilter { In = new[] { "id-1", "id-2", "id-3" }, Ne = "id-2" };
+            var filter = new IdFilter { In = ["id-1", "id-2", "id-3"], Ne = "id-2" };
             Assert.IsFalse(filter.IsMatch("id-2"));
         }
 
         [TestMethod]
         public void IsMatchReturnsTrueWhenAllFiltersAreCompatible()
         {
-            var filter = new IdFilter { Eq = "test-id", Ne = "other-id", In = new[] { "test-id", "another-id" } };
+            var filter = new IdFilter { Eq = "test-id", Ne = "other-id", In = ["test-id", "another-id"] };
             Assert.IsTrue(filter.IsMatch("test-id"));
         }
 
         [TestMethod]
         public void IsMatchReturnsFalseWhenAnyFilterFails()
         {
-            var filter = new IdFilter { Eq = "test-id", Ne = "other-id", In = new[] { "id-1", "id-2" } };
+            var filter = new IdFilter { Eq = "test-id", Ne = "other-id", In = ["id-1", "id-2"] };
             Assert.IsFalse(filter.IsMatch("test-id"));
         }
 

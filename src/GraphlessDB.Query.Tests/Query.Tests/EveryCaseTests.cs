@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -10,9 +10,9 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
-using System.Threading.Tasks;
 using GraphlessDB.Collections;
 using GraphlessDB.Domain.Graph;
 using GraphlessDB.Query.Services;
@@ -32,22 +32,21 @@ namespace GraphlessDB.Query.Tests
     [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "The tests are not trimmed.")]
     public sealed class EveryCaseTests
     {
-        private static readonly DateTime Now = new(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
-        private static readonly User Ann = new("ann", VersionDetail.New, Now, Now, DateTime.MinValue, "Ann");
-        private static readonly User Bob = new("bob", VersionDetail.New, Now, Now, DateTime.MinValue, "Bob");
-        private static readonly UserLikesUserEdge Likes = new(Now, Now, DateTime.MinValue, "ann", "bob", "Ann", "Bob");
+        private static readonly DateTime s_now = new(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        private static readonly User s_ann = new("ann", VersionDetail.New, s_now, s_now, DateTime.MinValue, "Ann");
+        private static readonly User s_bob = new("bob", VersionDetail.New, s_now, s_now, DateTime.MinValue, "Bob");
+        private static readonly UserLikesUserEdge s_likes = new(s_now, s_now, DateTime.MinValue, "ann", "bob", "Ann", "Bob");
 
         // Every kind of query that there is, so that a new one must be dealt with too
         private static ImmutableList<GraphQueryNode> EveryQuery()
         {
-            return typeof(GraphQuery)
+            return [.. typeof(GraphQuery)
                 .Assembly
                 .GetTypes()
                 .Where(type => type.IsSubclassOf(typeof(GraphQuery)) && !type.IsAbstract)
                 .OrderBy(type => type.Name, StringComparer.Ordinal)
                 .Select(type => type.GetConstructors(BindingFlags.Public | BindingFlags.Instance).Single(c => c.GetParameters().Length > 0))
-                .Select(constructor => new GraphQueryNode((GraphQuery)constructor.Invoke([.. constructor.GetParameters().Select(Value)])))
-                .ToImmutableList();
+                .Select(constructor => new GraphQueryNode((GraphQuery)constructor.Invoke([.. constructor.GetParameters().Select(Value)])))];
 
             static object? Value(ParameterInfo parameter)
             {
@@ -55,7 +54,7 @@ namespace GraphlessDB.Query.Tests
                     : parameter.ParameterType == typeof(int) ? 7
                     : parameter.ParameterType == typeof(bool) ? false
                     : parameter.ParameterType == typeof(ConnectionArguments) ? ConnectionArguments.GetLast(3, "before")
-                    : parameter.ParameterType == typeof(INode) ? Ann
+                    : parameter.ParameterType == typeof(INode) ? s_ann
                     : parameter.ParameterType == typeof(ImmutableTree<string, GraphQueryNode>) ? ImmutableTree<string, GraphQueryNode>.Empty
                     : null;
             }
@@ -104,7 +103,7 @@ namespace GraphlessDB.Query.Tests
                 }
                 else
                 {
-                    Assert.ThrowsException<NotSupportedException>(() => node.GetConnectionArguments(), type.Name);
+                    Assert.ThrowsException<NotSupportedException>(node.GetConnectionArguments, type.Name);
                 }
 
                 if (type == typeof(PutQuery))
@@ -167,15 +166,15 @@ namespace GraphlessDB.Query.Tests
                 Assert.AreEqual(tree.Edges, changed.Edges);
                 foreach (var (key, node) in tree.Nodes.ByKey)
                 {
-                    Assert.AreEqual(Show(keys.Contains(key) ? change(node) : node), Show(changed.GetNode(key)), key);
+                    Assert.AreEqual(Show(keys.Contains(key, StringComparison.Ordinal) ? change(node) : node), Show(changed.GetNode(key)), key);
                 }
             }
         }
 
         private static GraphResult[] EveryResult()
         {
-            var user = new RelayEdge<INode>("cursor", Ann);
-            var likes = new RelayEdge<IEdge>("cursor", Likes);
+            var user = new RelayEdge<INode>("cursor", s_ann);
+            var likes = new RelayEdge<IEdge>("cursor", s_likes);
             return
             [
                 new NodeResult(null, "cursor", false, false, user),
@@ -210,7 +209,10 @@ namespace GraphlessDB.Query.Tests
                 return e is NotSupportedException ? "-" : "missing";
             }
 
-            static string Join(IEnumerable<string> ids, PageInfo page) => $"[{string.Concat(ids)}] {page.HasNextPage} {page.EndCursor}";
+            static string Join(IEnumerable<string> ids, PageInfo page)
+            {
+                return $"[{string.Concat(ids)}] {page.HasNextPage} {page.EndCursor}";
+            }
         }
 
         [TestMethod]
@@ -241,7 +243,7 @@ namespace GraphlessDB.Query.Tests
         {
             var results = EveryResult();
             var tree = ImmutableTree<string, GraphQueryNode>.Empty.AddNode("a", Nodes()).AddChildNode("a", "b", Nodes()).AddChildNode("b", "c", Nodes()).AddChildNode("a", "d", Nodes());
-            var none = new GraphExecutionContext(new EmptyGraphQueryExecutionService(), tree, ImmutableDictionary<string, GraphResult>.Empty);
+            var none = new GraphExecutionContext(new EmptyGraphQueryExecutionService(), tree, []);
             var context = none.SetResult("a", results[4]).SetResult("b", results[1]).SetResult("c", results[1]).SetResult("c", results[0]);
             Assert.AreEqual(3, context.ResultItems.Count);
 
@@ -310,21 +312,21 @@ namespace GraphlessDB.Query.Tests
             Assert.IsTrue(new IdFilter().IsMatch(null!));
             var times = new (DateTimeFilter Filter, string Matches)[]
             {
-                (new(), "123"), (new() { Eq = Now.AddTicks(2) }, "2"), (new() { Le = Now.AddTicks(2) }, "12"), (new() { Lt = Now.AddTicks(2) }, "1"),
-                (new() { Ge = Now.AddTicks(2) }, "23"), (new() { Gt = Now.AddTicks(2) }, "3"), (new() { Ge = Now.AddTicks(2), Lt = Now.AddTicks(3) }, "2"),
+                (new(), "123"), (new() { Eq = s_now.AddTicks(2) }, "2"), (new() { Le = s_now.AddTicks(2) }, "12"), (new() { Lt = s_now.AddTicks(2) }, "1"),
+                (new() { Ge = s_now.AddTicks(2) }, "23"), (new() { Gt = s_now.AddTicks(2) }, "3"), (new() { Ge = s_now.AddTicks(2), Lt = s_now.AddTicks(3) }, "2"),
             };
             foreach (var (filter, matches) in times)
             {
-                Assert.AreEqual(matches, string.Concat(Enumerable.Range(1, 3).Where(i => filter.IsMatch(Now.AddTicks(i)))));
+                Assert.AreEqual(matches, string.Concat(Enumerable.Range(1, 3).Where(i => filter.IsMatch(s_now.AddTicks(i)))));
             }
 
             var days = new (EnumFilter<DayOfWeek> Filter, string Matches)[]
             {
-                (new(), "-012"), (new() { Eq = (DayOfWeek)1 }, "1"), (new() { In = [(DayOfWeek)0, (DayOfWeek)2] }, "02"), (new() { Eq = (DayOfWeek)1, In = [(DayOfWeek)2] }, ""),
+                (new(), "-012"), (new() { Eq = (DayOfWeek)1 }, "1"), (new() { In = [0, (DayOfWeek)2] }, "02"), (new() { Eq = (DayOfWeek)1, In = [(DayOfWeek)2] }, ""),
             };
             foreach (var (filter, matches) in days)
             {
-                Assert.AreEqual(matches, string.Concat(new int?[] { null, 0, 1, 2 }.Where(day => filter.IsMatch((DayOfWeek?)day)).Select(day => day?.ToString() ?? "-")));
+                Assert.AreEqual(matches, string.Concat(new int?[] { null, 0, 1, 2 }.Where(day => filter.IsMatch((DayOfWeek?)day)).Select(day => day?.ToString(CultureInfo.InvariantCulture) ?? "-")));
             }
         }
 
@@ -355,13 +357,13 @@ namespace GraphlessDB.Query.Tests
         [TestMethod]
         public void EveryKindOfValueIsFilteredByItsProperty()
         {
-            var sample = new Sample("id", "name", Now, DayOfWeek.Friday, 1);
+            var sample = new Sample("id", "name", s_now, DayOfWeek.Friday, 1);
             var empty = new Sample(null, null, null, null, 0);
             var filters = new (string Name, IValueFilter Matching, IValueFilter Other)[]
             {
                 ("Id", new IdFilter { Eq = "id" }, new IdFilter { Ne = "id" }),
                 ("Name", new StringFilter { Eq = "name" }, new StringFilter { Ne = "name" }),
-                ("At", new DateTimeFilter { Eq = Now }, new DateTimeFilter { Lt = Now }),
+                ("At", new DateTimeFilter { Eq = s_now }, new DateTimeFilter { Lt = s_now }),
                 ("Day", new EnumFilter { Eq = DayOfWeek.Friday }, new EnumFilter { Eq = DayOfWeek.Monday }),
             };
             foreach (var (name, matching, other) in filters)
@@ -399,10 +401,10 @@ namespace GraphlessDB.Query.Tests
 
             Expect(graph.Node("id", "tag"), new NodeByIdQuery("id", false, "tag"));
             Expect(graph.Node<User>("id", "tag"), new NodeByIdQuery("id", false, "tag"));
-            Expect(graph.Node(Ann, "tag"), new NodeByNodeQuery(Ann, false, "tag"));
+            Expect(graph.Node(s_ann, "tag"), new NodeByNodeQuery(s_ann, false, "tag"));
             Expect(graph.NodeOrDefault("id", "tag"), new NodeOrDefaultByIdQuery("id", false, "tag"));
             Expect(graph.NodeOrDefault<User>("id", "tag"), new NodeOrDefaultByIdQuery("id", false, "tag"));
-            Expect(graph.NodeVersion(Ann, 3, "tag"), new NodeVersionByIdQuery("ann", 3, false, "tag"));
+            Expect(graph.NodeVersion(s_ann, 3, "tag"), new NodeVersionByIdQuery("ann", 3, false, "tag"));
             Expect(graph.NodeVersion<User>("id", 3, "tag"), new NodeVersionByIdQuery("id", 3, false, "tag"));
             Expect(graph.NodeVersion("id", 3, "tag"), new NodeVersionByIdQuery("id", 3, false, "tag"));
             Expect(graph.Nodes<User>(), new NodeConnectionQuery("User", null, null, ConnectionArguments.Default, 25, false, null));
@@ -413,7 +415,7 @@ namespace GraphlessDB.Query.Tests
             Expect(
                 graph.Nodes<User, UserFilter, UserOrder>(c => c with { Filter = filter, Order = order, Tag = "tag" }),
                 new NodeConnectionQuery("User", filter, order, ConnectionArguments.Default, 25, false, "tag"));
-            Expect(graph.Edge<UserLikesUserEdge, User, User>(Likes, "tag"), new EdgeByIdQuery("UserLikesUserEdge", "ann", "bob", false, "tag"));
+            Expect(graph.Edge<UserLikesUserEdge, User, User>(s_likes, "tag"), new EdgeByIdQuery("UserLikesUserEdge", "ann", "bob", false, "tag"));
             Expect(graph.Edge<UserLikesUserEdge, User, User>("in", "out"), new EdgeByIdQuery("UserLikesUserEdge", "in", "out", false, null));
             Expect(graph.Edge<UserLikesUserEdge, User, User>("in", "out", c => c with { Tag = "tag" }), new EdgeByIdQuery("UserLikesUserEdge", "in", "out", false, "tag"));
             Expect(graph.EdgeOrDefault<UserLikesUserEdge, User, User>("in", "out"), new EdgeOrDefaultByIdQuery("UserLikesUserEdge", "in", "out", false, null));
@@ -421,7 +423,7 @@ namespace GraphlessDB.Query.Tests
 
             var put = PutQuery.Empty with { WithoutNodeEdgeChecks = true };
             Assert.AreEqual(new FluentPut(service, put), graph.Put(put));
-            foreach (var (actual, expected) in new[] { (graph.Put(Ann), new IEntity[] { Ann }), (graph.Put(Ann, Likes), [Ann, Likes]), (graph.Put(ImmutableList.Create(Ann, Bob)), [Ann, Bob]) })
+            foreach (var (actual, expected) in new[] { (graph.Put(s_ann), new IEntity[] { s_ann }), (graph.Put(s_ann, s_likes), [s_ann, s_likes]), (graph.Put(ImmutableList.Create(s_ann, s_bob)), [s_ann, s_bob]) })
             {
                 CollectionAssert.AreEqual(expected, actual.Query.PutEntities);
                 Assert.AreEqual(PutQuery.Empty with { PutEntities = actual.Query.PutEntities }, actual.Query);

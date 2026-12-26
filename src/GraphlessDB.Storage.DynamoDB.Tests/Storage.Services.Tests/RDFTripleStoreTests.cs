@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -7,7 +7,6 @@
  */
 
 using System;
-using System.Collections.Immutable;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Options;
@@ -19,30 +18,20 @@ namespace GraphlessDB.Storage.Services.Tests
     public sealed class RDFTripleStoreTests
     {
         private const string TableName = "TestTable";
-        private sealed class MockRDFTripleStore : IRDFTripleStore<StoreType.Cached>
+        private sealed class MockRDFTripleStore(
+            Func<GetRDFTriplesRequest, CancellationToken, Task<GetRDFTriplesResponse>>? getRDFTriples = null,
+            Func<QueryRDFTriplesRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? queryRDFTriples = null,
+            Func<QueryRDFTriplesByPartitionAndPredicateRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? queryRDFTriplesByPartitionAndPredicate = null,
+            Func<ScanRDFTriplesRequest, CancellationToken, Task<ScanRDFTriplesResponse>>? scanRDFTriples = null,
+            Func<WriteRDFTriplesRequest, CancellationToken, Task<WriteRDFTriplesResponse>>? writeRDFTriples = null,
+            Func<CancellationToken, Task>? runHouseKeeping = null) : IRDFTripleStore<StoreType.Cached>
         {
-            private readonly Func<GetRDFTriplesRequest, CancellationToken, Task<GetRDFTriplesResponse>>? _getRDFTriples;
-            private readonly Func<QueryRDFTriplesRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? _queryRDFTriples;
-            private readonly Func<QueryRDFTriplesByPartitionAndPredicateRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? _queryRDFTriplesByPartitionAndPredicate;
-            private readonly Func<ScanRDFTriplesRequest, CancellationToken, Task<ScanRDFTriplesResponse>>? _scanRDFTriples;
-            private readonly Func<WriteRDFTriplesRequest, CancellationToken, Task<WriteRDFTriplesResponse>>? _writeRDFTriples;
-            private readonly Func<CancellationToken, Task>? _runHouseKeeping;
-
-            public MockRDFTripleStore(
-                Func<GetRDFTriplesRequest, CancellationToken, Task<GetRDFTriplesResponse>>? getRDFTriples = null,
-                Func<QueryRDFTriplesRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? queryRDFTriples = null,
-                Func<QueryRDFTriplesByPartitionAndPredicateRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? queryRDFTriplesByPartitionAndPredicate = null,
-                Func<ScanRDFTriplesRequest, CancellationToken, Task<ScanRDFTriplesResponse>>? scanRDFTriples = null,
-                Func<WriteRDFTriplesRequest, CancellationToken, Task<WriteRDFTriplesResponse>>? writeRDFTriples = null,
-                Func<CancellationToken, Task>? runHouseKeeping = null)
-            {
-                _getRDFTriples = getRDFTriples;
-                _queryRDFTriples = queryRDFTriples;
-                _queryRDFTriplesByPartitionAndPredicate = queryRDFTriplesByPartitionAndPredicate;
-                _scanRDFTriples = scanRDFTriples;
-                _writeRDFTriples = writeRDFTriples;
-                _runHouseKeeping = runHouseKeeping;
-            }
+            private readonly Func<GetRDFTriplesRequest, CancellationToken, Task<GetRDFTriplesResponse>>? _getRDFTriples = getRDFTriples;
+            private readonly Func<QueryRDFTriplesRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? _queryRDFTriples = queryRDFTriples;
+            private readonly Func<QueryRDFTriplesByPartitionAndPredicateRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? _queryRDFTriplesByPartitionAndPredicate = queryRDFTriplesByPartitionAndPredicate;
+            private readonly Func<ScanRDFTriplesRequest, CancellationToken, Task<ScanRDFTriplesResponse>>? _scanRDFTriples = scanRDFTriples;
+            private readonly Func<WriteRDFTriplesRequest, CancellationToken, Task<WriteRDFTriplesResponse>>? _writeRDFTriples = writeRDFTriples;
+            private readonly Func<CancellationToken, Task>? _runHouseKeeping = runHouseKeeping;
 
             public Task<GetRDFTriplesResponse> GetRDFTriplesAsync(GetRDFTriplesRequest request, CancellationToken cancellationToken)
             {
@@ -81,30 +70,20 @@ namespace GraphlessDB.Storage.Services.Tests
             }
         }
 
-        private sealed class MockRDFTripleStoreData : IRDFTripleStore<StoreType.Data>
+        private sealed class MockRDFTripleStoreData(
+            Func<GetRDFTriplesRequest, CancellationToken, Task<GetRDFTriplesResponse>>? getRDFTriples = null,
+            Func<QueryRDFTriplesRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? queryRDFTriples = null,
+            Func<QueryRDFTriplesByPartitionAndPredicateRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? queryRDFTriplesByPartitionAndPredicate = null,
+            Func<ScanRDFTriplesRequest, CancellationToken, Task<ScanRDFTriplesResponse>>? scanRDFTriples = null,
+            Func<WriteRDFTriplesRequest, CancellationToken, Task<WriteRDFTriplesResponse>>? writeRDFTriples = null,
+            Func<CancellationToken, Task>? runHouseKeeping = null) : IRDFTripleStore<StoreType.Data>
         {
-            private readonly Func<GetRDFTriplesRequest, CancellationToken, Task<GetRDFTriplesResponse>>? _getRDFTriples;
-            private readonly Func<QueryRDFTriplesRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? _queryRDFTriples;
-            private readonly Func<QueryRDFTriplesByPartitionAndPredicateRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? _queryRDFTriplesByPartitionAndPredicate;
-            private readonly Func<ScanRDFTriplesRequest, CancellationToken, Task<ScanRDFTriplesResponse>>? _scanRDFTriples;
-            private readonly Func<WriteRDFTriplesRequest, CancellationToken, Task<WriteRDFTriplesResponse>>? _writeRDFTriples;
-            private readonly Func<CancellationToken, Task>? _runHouseKeeping;
-
-            public MockRDFTripleStoreData(
-                Func<GetRDFTriplesRequest, CancellationToken, Task<GetRDFTriplesResponse>>? getRDFTriples = null,
-                Func<QueryRDFTriplesRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? queryRDFTriples = null,
-                Func<QueryRDFTriplesByPartitionAndPredicateRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? queryRDFTriplesByPartitionAndPredicate = null,
-                Func<ScanRDFTriplesRequest, CancellationToken, Task<ScanRDFTriplesResponse>>? scanRDFTriples = null,
-                Func<WriteRDFTriplesRequest, CancellationToken, Task<WriteRDFTriplesResponse>>? writeRDFTriples = null,
-                Func<CancellationToken, Task>? runHouseKeeping = null)
-            {
-                _getRDFTriples = getRDFTriples;
-                _queryRDFTriples = queryRDFTriples;
-                _queryRDFTriplesByPartitionAndPredicate = queryRDFTriplesByPartitionAndPredicate;
-                _scanRDFTriples = scanRDFTriples;
-                _writeRDFTriples = writeRDFTriples;
-                _runHouseKeeping = runHouseKeeping;
-            }
+            private readonly Func<GetRDFTriplesRequest, CancellationToken, Task<GetRDFTriplesResponse>>? _getRDFTriples = getRDFTriples;
+            private readonly Func<QueryRDFTriplesRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? _queryRDFTriples = queryRDFTriples;
+            private readonly Func<QueryRDFTriplesByPartitionAndPredicateRequest, CancellationToken, Task<QueryRDFTriplesResponse>>? _queryRDFTriplesByPartitionAndPredicate = queryRDFTriplesByPartitionAndPredicate;
+            private readonly Func<ScanRDFTriplesRequest, CancellationToken, Task<ScanRDFTriplesResponse>>? _scanRDFTriples = scanRDFTriples;
+            private readonly Func<WriteRDFTriplesRequest, CancellationToken, Task<WriteRDFTriplesResponse>>? _writeRDFTriples = writeRDFTriples;
+            private readonly Func<CancellationToken, Task>? _runHouseKeeping = runHouseKeeping;
 
             public Task<GetRDFTriplesResponse> GetRDFTriplesAsync(GetRDFTriplesRequest request, CancellationToken cancellationToken)
             {
@@ -143,14 +122,9 @@ namespace GraphlessDB.Storage.Services.Tests
             }
         }
 
-        private sealed class MockOptionsSnapshot : IOptionsSnapshot<RDFTripleStoreOptions>
+        private sealed class MockOptionsSnapshot(RDFTripleStoreOptions options) : IOptionsSnapshot<RDFTripleStoreOptions>
         {
-            public RDFTripleStoreOptions Value { get; set; }
-
-            public MockOptionsSnapshot(RDFTripleStoreOptions options)
-            {
-                Value = options;
-            }
+            public RDFTripleStoreOptions Value { get; set; } = options;
 
             public RDFTripleStoreOptions Get(string? name)
             {
@@ -162,8 +136,8 @@ namespace GraphlessDB.Storage.Services.Tests
         public async Task GetRDFTriplesAsyncRoutesToCachedStoreWhenCacheEnabled()
         {
             // Arrange
-            var request = new GetRDFTriplesRequest(TableName, ImmutableList<RDFTripleKey>.Empty, false);
-            var expectedResponse = new GetRDFTriplesResponse(ImmutableList<RDFTriple?>.Empty, null!);
+            var request = new GetRDFTriplesRequest(TableName, [], false);
+            var expectedResponse = new GetRDFTriplesResponse([], null!);
             var cachedStoreCalled = false;
 
             var options = new MockOptionsSnapshot(new RDFTripleStoreOptions { ScopeCacheEnabled = true });
@@ -189,8 +163,8 @@ namespace GraphlessDB.Storage.Services.Tests
         public async Task GetRDFTriplesAsyncRoutesToDataStoreWhenCacheDisabled()
         {
             // Arrange
-            var request = new GetRDFTriplesRequest(TableName, ImmutableList<RDFTripleKey>.Empty, false);
-            var expectedResponse = new GetRDFTriplesResponse(ImmutableList<RDFTriple?>.Empty, null!);
+            var request = new GetRDFTriplesRequest(TableName, [], false);
+            var expectedResponse = new GetRDFTriplesResponse([], null!);
             var dataStoreCalled = false;
 
             var options = new MockOptionsSnapshot(new RDFTripleStoreOptions { ScopeCacheEnabled = false });
@@ -217,7 +191,7 @@ namespace GraphlessDB.Storage.Services.Tests
         {
             // Arrange
             var request = new QueryRDFTriplesRequest(TableName, "partition", "predicate", null, false, 10, false, false);
-            var expectedResponse = new QueryRDFTriplesResponse(ImmutableList<RDFTriple>.Empty, false, null!);
+            var expectedResponse = new QueryRDFTriplesResponse([], false, null!);
             var cachedStoreCalled = false;
 
             var options = new MockOptionsSnapshot(new RDFTripleStoreOptions { ScopeCacheEnabled = true });
@@ -244,7 +218,7 @@ namespace GraphlessDB.Storage.Services.Tests
         {
             // Arrange
             var request = new QueryRDFTriplesRequest(TableName, "partition", "predicate", null, false, 10, false, false);
-            var expectedResponse = new QueryRDFTriplesResponse(ImmutableList<RDFTriple>.Empty, false, null!);
+            var expectedResponse = new QueryRDFTriplesResponse([], false, null!);
             var dataStoreCalled = false;
 
             var options = new MockOptionsSnapshot(new RDFTripleStoreOptions { ScopeCacheEnabled = false });
@@ -271,7 +245,7 @@ namespace GraphlessDB.Storage.Services.Tests
         {
             // Arrange
             var request = new QueryRDFTriplesByPartitionAndPredicateRequest(TableName, "partition", "predicate", null, false, 10, false, false);
-            var expectedResponse = new QueryRDFTriplesResponse(ImmutableList<RDFTriple>.Empty, false, null!);
+            var expectedResponse = new QueryRDFTriplesResponse([], false, null!);
             var cachedStoreCalled = false;
 
             var options = new MockOptionsSnapshot(new RDFTripleStoreOptions { ScopeCacheEnabled = true });
@@ -298,7 +272,7 @@ namespace GraphlessDB.Storage.Services.Tests
         {
             // Arrange
             var request = new QueryRDFTriplesByPartitionAndPredicateRequest(TableName, "partition", "predicate", null, false, 10, false, false);
-            var expectedResponse = new QueryRDFTriplesResponse(ImmutableList<RDFTriple>.Empty, false, null!);
+            var expectedResponse = new QueryRDFTriplesResponse([], false, null!);
             var dataStoreCalled = false;
 
             var options = new MockOptionsSnapshot(new RDFTripleStoreOptions { ScopeCacheEnabled = false });
@@ -373,7 +347,7 @@ namespace GraphlessDB.Storage.Services.Tests
         {
             // Arrange
             var request = new ScanRDFTriplesRequest(TableName, null, 10, false, false);
-            var expectedResponse = new ScanRDFTriplesResponse(ImmutableList<RDFTriple>.Empty, false, null!);
+            var expectedResponse = new ScanRDFTriplesResponse([], false, null!);
             var cachedStoreCalled = false;
 
             var options = new MockOptionsSnapshot(new RDFTripleStoreOptions { ScopeCacheEnabled = true });
@@ -400,7 +374,7 @@ namespace GraphlessDB.Storage.Services.Tests
         {
             // Arrange
             var request = new ScanRDFTriplesRequest(TableName, null, 10, false, false);
-            var expectedResponse = new ScanRDFTriplesResponse(ImmutableList<RDFTriple>.Empty, false, null!);
+            var expectedResponse = new ScanRDFTriplesResponse([], false, null!);
             var dataStoreCalled = false;
 
             var options = new MockOptionsSnapshot(new RDFTripleStoreOptions { ScopeCacheEnabled = false });
@@ -426,7 +400,7 @@ namespace GraphlessDB.Storage.Services.Tests
         public async Task WriteRDFTriplesAsyncRoutesToCachedStoreWhenCacheEnabled()
         {
             // Arrange
-            var request = new WriteRDFTriplesRequest("token", false, ImmutableList<WriteRDFTriple>.Empty);
+            var request = new WriteRDFTriplesRequest("token", false, []);
             var expectedResponse = new WriteRDFTriplesResponse(null!);
             var cachedStoreCalled = false;
 
@@ -453,7 +427,7 @@ namespace GraphlessDB.Storage.Services.Tests
         public async Task WriteRDFTriplesAsyncRoutesToDataStoreWhenCacheDisabled()
         {
             // Arrange
-            var request = new WriteRDFTriplesRequest("token", false, ImmutableList<WriteRDFTriple>.Empty);
+            var request = new WriteRDFTriplesRequest("token", false, []);
             var expectedResponse = new WriteRDFTriplesResponse(null!);
             var dataStoreCalled = false;
 

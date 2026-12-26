@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -196,7 +196,7 @@ namespace GraphlessDB.Tests
         {
             await using var scope = services.CreateAsyncScope();
             var response = await query(scope.ServiceProvider.GetRequiredService<IGraphQueryService>());
-            return response.Connection.Edges.Select(e => (User)e.Node).ToImmutableList();
+            return [.. response.Connection.Edges.Select(e => (User)e.Node)];
         }
 
         private static ServiceProvider CreateServices(int writesBehind, bool keepsOldRows = false, Func<GetRDFTriplesRequest, Task>? afterGet = null)
@@ -235,7 +235,7 @@ namespace GraphlessDB.Tests
                 var old = await store.QueryRDFTriplesByPartitionAndPredicateAsync(request, cancellationToken);
                 var scan = await store.ScanRDFTriplesAsync(new ScanRDFTriplesRequest(request.TableName, null, 1000, true, false), cancellationToken);
                 var rows = scan.Items.Where(r => r.Predicate.StartsWith(request.PredicateBeginsWith, StringComparison.Ordinal));
-                return old with { Items = old.Items.Union(rows).OrderBy(r => r.Predicate, StringComparer.Ordinal).ToImmutableList() };
+                return old with { Items = [.. old.Items.Union(rows).OrderBy(r => r.Predicate, StringComparer.Ordinal)] };
             }
 
             public async Task<GetRDFTriplesResponse> GetRDFTriplesAsync(GetRDFTriplesRequest request, CancellationToken cancellationToken)
@@ -245,16 +245,25 @@ namespace GraphlessDB.Tests
                 return response;
             }
 
-            public Task<QueryRDFTriplesResponse> QueryRDFTriplesAsync(QueryRDFTriplesRequest request, CancellationToken cancellationToken) =>
-                store.QueryRDFTriplesAsync(request, cancellationToken);
+            public Task<QueryRDFTriplesResponse> QueryRDFTriplesAsync(QueryRDFTriplesRequest request, CancellationToken cancellationToken)
+            {
+                return store.QueryRDFTriplesAsync(request, cancellationToken);
+            }
 
-            public Task<ScanRDFTriplesResponse> ScanRDFTriplesAsync(ScanRDFTriplesRequest request, CancellationToken cancellationToken) =>
-                store.ScanRDFTriplesAsync(request, cancellationToken);
+            public Task<ScanRDFTriplesResponse> ScanRDFTriplesAsync(ScanRDFTriplesRequest request, CancellationToken cancellationToken)
+            {
+                return store.ScanRDFTriplesAsync(request, cancellationToken);
+            }
 
-            public Task<WriteRDFTriplesResponse> WriteRDFTriplesAsync(WriteRDFTriplesRequest request, CancellationToken cancellationToken) =>
-                store.WriteRDFTriplesAsync(request, cancellationToken);
+            public Task<WriteRDFTriplesResponse> WriteRDFTriplesAsync(WriteRDFTriplesRequest request, CancellationToken cancellationToken)
+            {
+                return store.WriteRDFTriplesAsync(request, cancellationToken);
+            }
 
-            public Task RunHouseKeepingAsync(CancellationToken cancellationToken) => store.RunHouseKeepingAsync(cancellationToken);
+            public Task RunHouseKeepingAsync(CancellationToken cancellationToken)
+            {
+                return store.RunHouseKeepingAsync(cancellationToken);
+            }
         }
     }
 }

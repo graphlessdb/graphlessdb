@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -7,9 +7,7 @@
  */
 
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Linq;
-using GraphlessDB.Collections.Immutable;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Collections.Immutable.Tests
@@ -33,7 +31,7 @@ namespace GraphlessDB.Collections.Immutable.Tests
         [TestMethod]
         public void AddSingleItemAddsToNonEmptySequence()
         {
-            var source = new ImmutableListSequence<int>(ImmutableList<int>.Empty.Add(1).Add(2));
+            var source = new ImmutableListSequence<int>([1, 2]);
             var result = ImmutableListSequenceExtensions.Add(source, 3);
 
             Assert.AreEqual(3, result.Items.Count);
@@ -45,7 +43,7 @@ namespace GraphlessDB.Collections.Immutable.Tests
         [TestMethod]
         public void AddSingleItemDoesNotModifyOriginal()
         {
-            var source = new ImmutableListSequence<int>(ImmutableList<int>.Empty.Add(1));
+            var source = new ImmutableListSequence<int>([1]);
             var result = ImmutableListSequenceExtensions.Add(source, 2);
 
             Assert.AreEqual(1, source.Items.Count);
@@ -70,7 +68,7 @@ namespace GraphlessDB.Collections.Immutable.Tests
         [TestMethod]
         public void AddMultipleItemsAddsToNonEmptySequence()
         {
-            var source = new ImmutableListSequence<int>(ImmutableList<int>.Empty.Add(1).Add(2));
+            var source = new ImmutableListSequence<int>([1, 2]);
             var items = new List<int> { 3, 4, 5 };
             var result = ImmutableListSequenceExtensions.Add(source, items);
 
@@ -81,7 +79,7 @@ namespace GraphlessDB.Collections.Immutable.Tests
         [TestMethod]
         public void AddMultipleItemsHandlesEmptyCollection()
         {
-            var source = new ImmutableListSequence<int>(ImmutableList<int>.Empty.Add(1));
+            var source = new ImmutableListSequence<int>([1]);
             var items = new List<int>();
             var result = ImmutableListSequenceExtensions.Add(source, items);
 
@@ -92,7 +90,7 @@ namespace GraphlessDB.Collections.Immutable.Tests
         [TestMethod]
         public void AddMultipleItemsDoesNotModifyOriginal()
         {
-            var source = new ImmutableListSequence<int>(ImmutableList<int>.Empty.Add(1));
+            var source = new ImmutableListSequence<int>([1]);
             var items = new List<int> { 2, 3 };
             var result = ImmutableListSequenceExtensions.Add(source, items);
 
@@ -107,7 +105,7 @@ namespace GraphlessDB.Collections.Immutable.Tests
         [TestMethod]
         public void SetItemReplacesItemAtIndex()
         {
-            var source = new ImmutableListSequence<int>(ImmutableList<int>.Empty.Add(1).Add(2).Add(3));
+            var source = new ImmutableListSequence<int>([1, 2, 3]);
             var result = ImmutableListSequenceExtensions.SetItem(source, 1, 99);
 
             Assert.AreEqual(3, result.Items.Count);
@@ -119,7 +117,7 @@ namespace GraphlessDB.Collections.Immutable.Tests
         [TestMethod]
         public void SetItemAtFirstIndex()
         {
-            var source = new ImmutableListSequence<int>(ImmutableList<int>.Empty.Add(1).Add(2).Add(3));
+            var source = new ImmutableListSequence<int>([1, 2, 3]);
             var result = ImmutableListSequenceExtensions.SetItem(source, 0, 99);
 
             Assert.AreEqual(99, result.Items[0]);
@@ -130,7 +128,7 @@ namespace GraphlessDB.Collections.Immutable.Tests
         [TestMethod]
         public void SetItemAtLastIndex()
         {
-            var source = new ImmutableListSequence<int>(ImmutableList<int>.Empty.Add(1).Add(2).Add(3));
+            var source = new ImmutableListSequence<int>([1, 2, 3]);
             var result = ImmutableListSequenceExtensions.SetItem(source, 2, 99);
 
             Assert.AreEqual(1, result.Items[0]);
@@ -141,7 +139,7 @@ namespace GraphlessDB.Collections.Immutable.Tests
         [TestMethod]
         public void SetItemDoesNotModifyOriginal()
         {
-            var source = new ImmutableListSequence<int>(ImmutableList<int>.Empty.Add(1).Add(2).Add(3));
+            var source = new ImmutableListSequence<int>([1, 2, 3]);
             var result = ImmutableListSequenceExtensions.SetItem(source, 1, 99);
 
             Assert.AreEqual(2, source.Items[1]);
@@ -155,7 +153,7 @@ namespace GraphlessDB.Collections.Immutable.Tests
         [TestMethod]
         public void ReplaceSingleReplacesMatchingItem()
         {
-            var source = new ImmutableListSequence<int>(ImmutableList<int>.Empty.Add(1).Add(2).Add(3));
+            var source = new ImmutableListSequence<int>([1, 2, 3]);
             var result = ImmutableListSequenceExtensions.ReplaceSingle(source, x => x == 2, x => x * 10);
 
             Assert.AreEqual(3, result.Items.Count);
@@ -167,7 +165,7 @@ namespace GraphlessDB.Collections.Immutable.Tests
         [TestMethod]
         public void ReplaceSingleUsesUpdaterFunction()
         {
-            var source = new ImmutableListSequence<string>(ImmutableList<string>.Empty.Add("a").Add("b").Add("c"));
+            var source = new ImmutableListSequence<string>(["a", "b", "c"]);
             var result = ImmutableListSequenceExtensions.ReplaceSingle(source, x => x == "b", x => x.ToUpperInvariant());
 
             Assert.AreEqual(3, result.Items.Count);
@@ -179,7 +177,7 @@ namespace GraphlessDB.Collections.Immutable.Tests
         [TestMethod]
         public void ReplaceSingleDoesNotModifyOriginal()
         {
-            var source = new ImmutableListSequence<int>(ImmutableList<int>.Empty.Add(1).Add(2).Add(3));
+            var source = new ImmutableListSequence<int>([1, 2, 3]);
             var result = ImmutableListSequenceExtensions.ReplaceSingle(source, x => x == 2, x => x * 10);
 
             Assert.AreEqual(2, source.Items[1]);
@@ -193,7 +191,7 @@ namespace GraphlessDB.Collections.Immutable.Tests
         [TestMethod]
         public void IndexOfReturnsCorrectIndex()
         {
-            var source = new ImmutableListSequence<int>(ImmutableList<int>.Empty.Add(1).Add(2).Add(3));
+            var source = new ImmutableListSequence<int>([1, 2, 3]);
             var index = ImmutableListSequenceExtensions.IndexOf(source, 2);
 
             Assert.AreEqual(1, index);
@@ -202,7 +200,7 @@ namespace GraphlessDB.Collections.Immutable.Tests
         [TestMethod]
         public void IndexOfReturnsZeroForFirstItem()
         {
-            var source = new ImmutableListSequence<int>(ImmutableList<int>.Empty.Add(1).Add(2).Add(3));
+            var source = new ImmutableListSequence<int>([1, 2, 3]);
             var index = ImmutableListSequenceExtensions.IndexOf(source, 1);
 
             Assert.AreEqual(0, index);
@@ -211,7 +209,7 @@ namespace GraphlessDB.Collections.Immutable.Tests
         [TestMethod]
         public void IndexOfReturnsLastIndexForLastItem()
         {
-            var source = new ImmutableListSequence<int>(ImmutableList<int>.Empty.Add(1).Add(2).Add(3));
+            var source = new ImmutableListSequence<int>([1, 2, 3]);
             var index = ImmutableListSequenceExtensions.IndexOf(source, 3);
 
             Assert.AreEqual(2, index);
@@ -220,7 +218,7 @@ namespace GraphlessDB.Collections.Immutable.Tests
         [TestMethod]
         public void IndexOfReturnsMinusOneForNonExistentItem()
         {
-            var source = new ImmutableListSequence<int>(ImmutableList<int>.Empty.Add(1).Add(2).Add(3));
+            var source = new ImmutableListSequence<int>([1, 2, 3]);
             var index = ImmutableListSequenceExtensions.IndexOf(source, 99);
 
             Assert.AreEqual(-1, index);
@@ -238,7 +236,7 @@ namespace GraphlessDB.Collections.Immutable.Tests
         [TestMethod]
         public void IndexOfWorksWithReferenceTypes()
         {
-            var source = new ImmutableListSequence<string>(ImmutableList<string>.Empty.Add("a").Add("b").Add("c"));
+            var source = new ImmutableListSequence<string>(["a", "b", "c"]);
             var index = ImmutableListSequenceExtensions.IndexOf(source, "b");
 
             Assert.AreEqual(1, index);

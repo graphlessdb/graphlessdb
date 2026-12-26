@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -122,12 +122,12 @@ namespace GraphlessDB.Verification.Tests
         private sealed class CacheRecording : IRDFTripleStore<StoreType.Data>
         {
             private const string Table = "t";
-            private static readonly RDFTripleKey Key = new("s", "a");
-            private static readonly RDFTripleKey MissingKey = new("s", "b");
-            private static readonly GetRDFTriplesResponse NoItems = new([], RDFTripleStoreConsumedCapacity.None());
-            private static readonly QueryRDFTriplesRequest Query = new(Table, "s", "", null, true, 5, false, false);
-            private static readonly QueryRDFTriplesByPartitionAndPredicateRequest PartitionQuery = new(Table, "p", "", null, true, 5, false, false);
-            private static readonly ScanRDFTriplesRequest Scan = new(Table, null, 5, false, false);
+            private static readonly RDFTripleKey s_key = new("s", "a");
+            private static readonly RDFTripleKey s_missingKey = new("s", "b");
+            private static readonly GetRDFTriplesResponse s_noItems = new([], RDFTripleStoreConsumedCapacity.None());
+            private static readonly QueryRDFTriplesRequest s_query = new(Table, "s", "", null, true, 5, false, false);
+            private static readonly QueryRDFTriplesByPartitionAndPredicateRequest s_partitionQuery = new(Table, "p", "", null, true, 5, false, false);
+            private static readonly ScanRDFTriplesRequest s_scan = new(Table, null, 5, false, false);
 
             private readonly Random _random;
             private readonly ConcurrentMemoryCache _cache = new();
@@ -206,24 +206,24 @@ namespace GraphlessDB.Verification.Tests
                 {
                     case 0:
                         // Sometimes with others
-                        ImmutableList<RDFTripleKey> keys = _random.Next(3) switch { 0 => [Key], 1 => [MissingKey, Key], _ => [Key, MissingKey, Key] };
+                        ImmutableList<RDFTripleKey> keys = _random.Next(3) switch { 0 => [s_key], 1 => [s_missingKey, s_key], _ => [s_key, s_missingKey, s_key] };
                         items = (await _store.GetRDFTriplesAsync(new GetRDFTriplesRequest(Table, keys, consistent), CancellationToken.None)).Items;
                         Assert.AreEqual(keys.Count, items.Count);
-                        items = [.. items.Where((_, i) => keys[i] == Key)];
+                        items = [.. items.Where((_, i) => keys[i] == s_key)];
                         Assert.IsTrue(items.All(i => i == items[0]));
                         break;
                     case 1:
                         items = [.. (await _store.QueryRDFTriplesAsync(
-                            Query with { ConsistentRead = consistent, DisableInconsistentCacheRead = fresh }, CancellationToken.None)).Items];
+                            s_query with { ConsistentRead = consistent, DisableInconsistentCacheRead = fresh }, CancellationToken.None)).Items];
                         break;
                     case 2:
                         items = [.. (await _store.ScanRDFTriplesAsync(
-                            Scan with { ConsistentRead = consistent, DisableInconsistentCacheRead = fresh }, CancellationToken.None)).Items];
+                            s_scan with { ConsistentRead = consistent, DisableInconsistentCacheRead = fresh }, CancellationToken.None)).Items];
                         break;
                     default:
                         // DynamoDB cannot read these consistently, so ScopeCache.tla does not describe them. They make no difference to the others.
                         await _store.QueryRDFTriplesByPartitionAndPredicateAsync(
-                            PartitionQuery with { ConsistentRead = consistent, DisableInconsistentCacheRead = fresh }, CancellationToken.None);
+                            s_partitionQuery with { ConsistentRead = consistent, DisableInconsistentCacheRead = fresh }, CancellationToken.None);
                         return;
                 }
 
@@ -244,7 +244,7 @@ namespace GraphlessDB.Verification.Tests
                 try
                 {
                     await _store.WriteRDFTriplesAsync(
-                        new WriteRDFTriplesRequest("token", false, [WriteRDFTriple.Create(new IncrementRDFTripleAllEdgesVersion(Table, Key, VersionDetailCondition.None))]),
+                        new WriteRDFTriplesRequest("token", false, [WriteRDFTriple.Create(new IncrementRDFTripleAllEdgesVersion(Table, s_key, VersionDetailCondition.None))]),
                         CancellationToken.None);
                     Assert.IsTrue(succeeds);
                 }
@@ -273,7 +273,7 @@ namespace GraphlessDB.Verification.Tests
                 var value = consistent ? _value : _random.Next(_value + 1);
                 Add(call, "Read", value);
                 await WaitAsync();
-                return value == 0 ? [] : [new RDFTriple(Key.Subject, Key.Predicate, " ", "o", "p", new VersionDetail(0, value))];
+                return value == 0 ? [] : [new RDFTriple(s_key.Subject, s_key.Predicate, " ", "o", "p", new VersionDetail(0, value))];
             }
 
             private static int ToValue(RDFTriple? item)
@@ -283,7 +283,7 @@ namespace GraphlessDB.Verification.Tests
 
             private int? GetCached(int kind)
             {
-                return !_cache.TryGetValue(kind switch { 0 => Key, 1 => Query, _ => Scan }, out var cached)
+                return !_cache.TryGetValue(kind switch { 0 => s_key, 1 => s_query, _ => s_scan }, out var cached)
                     ? null
                     : cached switch
                     {
@@ -315,17 +315,17 @@ namespace GraphlessDB.Verification.Tests
             {
                 if (request.Keys.IsEmpty)
                 {
-                    return NoItems;
+                    return s_noItems;
                 }
 
-                if (!request.Keys.Contains(Key))
+                if (!request.Keys.Contains(s_key))
                 {
                     await WaitAsync();
                     return new GetRDFTriplesResponse([.. request.Keys.Select(_ => (RDFTriple?)null)], RDFTripleStoreConsumedCapacity.None());
                 }
 
                 var item = (await ReadAsync(request.ConsistentRead)).SingleOrDefault();
-                return new GetRDFTriplesResponse([.. request.Keys.Select(k => k == Key ? item : null)], RDFTripleStoreConsumedCapacity.None());
+                return new GetRDFTriplesResponse([.. request.Keys.Select(k => k == s_key ? item : null)], RDFTripleStoreConsumedCapacity.None());
             }
 
             async Task<ScanRDFTriplesResponse> IRDFTripleStore.ScanRDFTriplesAsync(ScanRDFTriplesRequest request, CancellationToken cancellationToken)
@@ -372,7 +372,10 @@ namespace GraphlessDB.Verification.Tests
             {
                 public RDFTripleStoreOptions Value { get; } = new() { ScopeCacheEnabled = true };
 
-                public RDFTripleStoreOptions Get(string? name) => Value;
+                public RDFTripleStoreOptions Get(string? name)
+                {
+                    return Value;
+                }
             }
 
             // Kind is of an item, a subject, everything, or a partition
@@ -403,7 +406,7 @@ namespace GraphlessDB.Verification.Tests
         private sealed class EventRecording : IInMemoryRDFEventReader, IFileBasedRDFEventReader, IGraphEventService, IGraphSettingsService, IDisposable
         {
             private const string Graph = "graph";
-            private static readonly string TypePredicate = new HasType(Graph, "Type", "s").ToString();
+            private static readonly string s_typePredicate = new HasType(Graph, "Type", "s").ToString();
 
             private readonly Random _random;
             private readonly CancellationToken _cancellationToken;
@@ -563,21 +566,45 @@ namespace GraphlessDB.Verification.Tests
                 Add("Handle", version + 1, []);
             }
 
-            void IInMemoryRDFEventReader.OnRDFTripleAdded(RDFTriple value) => OnWritten(value, _inMemoryReader!.OnRDFTripleAdded);
+            void IInMemoryRDFEventReader.OnRDFTripleAdded(RDFTriple value)
+            {
+                OnWritten(value, _inMemoryReader!.OnRDFTripleAdded);
+            }
 
-            void IInMemoryRDFEventReader.OnRDFTripleUpdated(RDFTriple value) => OnWritten(value, _inMemoryReader!.OnRDFTripleUpdated);
+            void IInMemoryRDFEventReader.OnRDFTripleUpdated(RDFTriple value)
+            {
+                OnWritten(value, _inMemoryReader!.OnRDFTripleUpdated);
+            }
 
-            ImmutableList<RDFTriple> IInMemoryRDFEventReader.DequeueRDFTripleEvents() => Dequeue(_inMemoryReader!.DequeueRDFTripleEvents);
+            ImmutableList<RDFTriple> IInMemoryRDFEventReader.DequeueRDFTripleEvents()
+            {
+                return Dequeue(_inMemoryReader!.DequeueRDFTripleEvents);
+            }
 
-            void IInMemoryRDFEventReader.ReturnRDFTripleEvents(ImmutableList<RDFTriple> values) => Return(values, _inMemoryReader!.ReturnRDFTripleEvents);
+            void IInMemoryRDFEventReader.ReturnRDFTripleEvents(ImmutableList<RDFTriple> values)
+            {
+                Return(values, _inMemoryReader!.ReturnRDFTripleEvents);
+            }
 
-            void IFileBasedRDFEventReader.OnRDFTripleAdded(RDFTriple rdfTriple) => OnWritten(rdfTriple, _fileReader!.OnRDFTripleAdded);
+            void IFileBasedRDFEventReader.OnRDFTripleAdded(RDFTriple rdfTriple)
+            {
+                OnWritten(rdfTriple, _fileReader!.OnRDFTripleAdded);
+            }
 
-            void IFileBasedRDFEventReader.OnRDFTripleUpdated(RDFTriple rdfTriple) => OnWritten(rdfTriple, _fileReader!.OnRDFTripleUpdated);
+            void IFileBasedRDFEventReader.OnRDFTripleUpdated(RDFTriple rdfTriple)
+            {
+                OnWritten(rdfTriple, _fileReader!.OnRDFTripleUpdated);
+            }
 
-            ImmutableList<RDFTriple> IFileBasedRDFEventReader.DequeueRDFTripleEvents() => Dequeue(_fileReader!.DequeueRDFTripleEvents);
+            ImmutableList<RDFTriple> IFileBasedRDFEventReader.DequeueRDFTripleEvents()
+            {
+                return Dequeue(_fileReader!.DequeueRDFTripleEvents);
+            }
 
-            void IFileBasedRDFEventReader.ReturnRDFTripleEvents(ImmutableList<RDFTriple> values) => Return(values, _fileReader!.ReturnRDFTripleEvents);
+            void IFileBasedRDFEventReader.ReturnRDFTripleEvents(ImmutableList<RDFTriple> values)
+            {
+                Return(values, _fileReader!.ReturnRDFTripleEvents);
+            }
 
             private static void ThrowIfFailed(Outcome outcome)
             {
@@ -610,7 +637,7 @@ namespace GraphlessDB.Verification.Tests
             private async Task PutAsync()
             {
                 var version = new VersionDetail(Interlocked.Increment(ref _written) - 1, 0);
-                var type = new RDFTriple("s", TypePredicate, " ", "o", "0", version);
+                var type = new RDFTriple("s", s_typePredicate, " ", "o", "0", version);
                 var blob = new RDFTriple("s", new HasBlob(Graph, "Type", version.NodeVersion).ToString(), " ", "o", "0", null);
                 await _store.WriteRDFTriplesAsync(
                     new WriteRDFTriplesRequest(
@@ -656,7 +683,7 @@ namespace GraphlessDB.Verification.Tests
                 lock (_locker)
                 {
                     inner(value);
-                    if (value.Predicate == TypePredicate)
+                    if (value.Predicate == s_typePredicate)
                     {
                         Add("Put", value.VersionDetail!.NodeVersion + 1, []);
                     }

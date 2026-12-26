@@ -1,4 +1,4 @@
-﻿/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -1168,7 +1168,7 @@ namespace GraphlessDB.Tests
             Assert.IsTrue((secondTwoCars.Edges[0].Node.Model == "Car10" || secondTwoCars.Edges[0].Node.Model == "Car11") && carsToFind.Contains(secondTwoCars.Edges[0].Node.Model));
             carsToFind = carsToFind.Remove(secondTwoCars.Edges[0].Node.Model);
             Assert.IsTrue((secondTwoCars.Edges[0].Node.Model == "Car10" || secondTwoCars.Edges[0].Node.Model == "Car11") && carsToFind.Contains(secondTwoCars.Edges[1].Node.Model));
-            carsToFind = carsToFind.Remove(secondTwoCars.Edges[1].Node.Model);
+            _ = carsToFind.Remove(secondTwoCars.Edges[1].Node.Model);
             Assert.IsFalse(secondTwoCars.PageInfo.HasPreviousPage);
             Assert.IsFalse(secondTwoCars.PageInfo.HasNextPage);
         }
@@ -1251,9 +1251,9 @@ namespace GraphlessDB.Tests
             var user4HasFriendUser5 = UserLikesUserEdge.New(user4, user5);
             var user4HasFriendUser6 = UserLikesUserEdge.New(user4, user6);
             var user4HasFriendUser7 = UserLikesUserEdge.New(user4, user7);
-            var user0HasFriendUser4 = UserLikesUserEdge.New(user0, user4);
-            var user1HasFriendUser4 = UserLikesUserEdge.New(user1, user4);
-            var user2HasFriendUser4 = UserLikesUserEdge.New(user2, user4);
+            _ = UserLikesUserEdge.New(user0, user4);
+            _ = UserLikesUserEdge.New(user1, user4);
+            _ = UserLikesUserEdge.New(user2, user4);
 
             await services
                 .CreateScope()

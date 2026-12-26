@@ -1,4 +1,4 @@
-/**
+﻿/*
  * Copyright (c) Small Trading Company Ltd (Destash.com).
  *
  * This source code is licensed under the MIT license found in the
@@ -7,13 +7,11 @@
  */
 
 using System;
-using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GraphlessDB.Collections;
 using GraphlessDB.Domain.Graph;
-using GraphlessDB.Domain.Graph.Services;
 using GraphlessDB.Storage;
 using GraphlessDB.Tests;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,8 +23,8 @@ namespace GraphlessDB.Query.Services.Tests
     {
         private const string InvalidCursor = "Invalid cursor for query";
 
-        private static readonly CursorNode EndOfData = CursorNode.CreateEndOfData();
-        private static readonly CursorNode NodeA = CursorNode.Empty with { HasType = new HasTypeCursor(NewUser("a").Id, "0", []) };
+        private static readonly CursorNode s_endOfData = CursorNode.CreateEndOfData();
+        private static readonly CursorNode s_nodeA = CursorNode.Empty with { HasType = new HasTypeCursor(NewUser("a").Id, "0", []) };
 
         // Each query is the only child of the one before it
         private static ImmutableTree<string, GraphQueryNode> Chain(params GraphQuery[] queries)
@@ -51,19 +49,30 @@ namespace GraphlessDB.Query.Services.Tests
             return tree;
         }
 
-        private static NodeConnectionQuery UsersOf(ConnectionArguments page) => new(nameof(User), null, null, page, 25, false, null);
+        private static NodeConnectionQuery UsersOf(ConnectionArguments page)
+        {
+            return new(nameof(User), null, null, page, 25, false, null);
+        }
 
         private static InToEdgeConnectionQuery LikesOf(ConnectionArguments page, IEdgeFilter? filter = null)
-            => new(Likes, nameof(User), nameof(User), filter, null, page, 25, false, null);
+        {
+            return new(Likes, nameof(User), nameof(User), filter, null, page, 25, false, null);
+        }
 
-        private static NodeByIdQuery User(string id) => new(NewUser(id).Id, false, null);
+        private static NodeByIdQuery User(string id)
+        {
+            return new(NewUser(id).Id, false, null);
+        }
 
         private string ToCursor(CursorNode root, params CursorNode[] children)
         {
             return _cursors.Serialize(children.Aggregate(Cursor.Create(root), (cursor, child) => cursor.AddSubTree(Cursor.Create(child), cursor.GetRootKey())));
         }
 
-        private static CursorNode Index(int index) => CursorNode.Empty with { Indexed = new IndexedCursor(index) };
+        private static CursorNode Index(int index)
+        {
+            return CursorNode.Empty with { Indexed = new IndexedCursor(index) };
+        }
 
         private async Task<GraphResult> GetAsync(ImmutableTree<string, GraphQueryNode> query, CancellationToken cancellationToken, params string[] expected)
         {
@@ -105,7 +114,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task ResultsHaveTheLastCursorAndWhetherThereIsMore()
         {
-            var end = _cursors.Serialize(Cursor.Create(EndOfData));
+            var end = _cursors.Serialize(Cursor.Create(s_endOfData));
             foreach (var query in new GraphQuery[] { UsersOf(First(2)), LikesOf(First(2)), new FirstOrDefaultNodeQuery(null), new FirstOrDefaultEdgeQuery(null) })
             {
                 using var scope = _services.CreateScope();
@@ -148,7 +157,7 @@ namespace GraphlessDB.Query.Services.Tests
             var none = (NodeResult)await GetAsync(Chain(new OutFromEdgeQuery(false, null), new EdgeByIdQuery(Likes, NewUser("a").Id, NewUser("b").Id, false, null)), Token,
                 "edges a>b", "nodes b");
             Assert.IsNull(none.Node);
-            StringAssert.StartsWith(_messages.Messages.Single(), "Dangling edge detected. Id=");
+            StringAssert.StartsWith(_messages.Messages.Single(), "Dangling edge detected. Id=", StringComparison.Ordinal);
         }
 
         [TestMethod]
@@ -205,7 +214,7 @@ namespace GraphlessDB.Query.Services.Tests
 
             // The node of the cursor is found again after it
             _change = (request, answer) => request is GetConnectionByTypeRequest
-                ? new GetConnectionResponse(new RelayEdge<INode>(ToCursor(NodeA), NewUser("a")).AsConnection())
+                ? new GetConnectionResponse(new RelayEdge<INode>(ToCursor(s_nodeA), NewUser("a")).AsConnection())
                 : answer;
             AssertPage("a>c a>d a>b a>c a>d", await GetAsync(Chain(LikesOf(First(9, page.Cursor)), UsersOf(First(1))), Token,
                 "nodes a", "In UserLikesUserEdge of User a first 9 after a>b(a)", "edges a>c,a>d",
@@ -216,7 +225,7 @@ namespace GraphlessDB.Query.Services.Tests
         public async Task ThereIsNothingAfterASingleItem()
         {
             await PutFourAsync();
-            AssertPage("", await GetAsync(Chain(new WhereNodeConnectionQuery(_ => Task.FromResult(true), First(1, ToCursor(EndOfData, NodeA)), 25, false, null), User("a")), Token));
+            AssertPage("", await GetAsync(Chain(new WhereNodeConnectionQuery(_ => Task.FromResult(true), First(1, ToCursor(s_endOfData, s_nodeA)), 25, false, null), User("a")), Token));
             AssertPage("a", await GetAsync(Chain(new WhereNodeConnectionQuery(_ => Task.FromResult(true), First(1), 25, false, null), User("a")), Token, "nodes a"));
         }
 
@@ -224,7 +233,7 @@ namespace GraphlessDB.Query.Services.Tests
         public async Task OnlyThePageHasTheCursorAndTheDirection()
         {
             await PutFourAsync();
-            var b = ToCursor(NodeA with { HasType = new HasTypeCursor(NewUser("b").Id, "0", []) });
+            var b = ToCursor(s_nodeA with { HasType = new HasTypeCursor(NewUser("b").Id, "0", []) });
 
             // Another connection can start at a cursor, until the page has one
             var page = await GetAsync(Chain(LikesOf(First(1)), UsersOf(First(1, b))), Token,
@@ -246,24 +255,24 @@ namespace GraphlessDB.Query.Services.Tests
             await PutFourAsync();
             foreach (var cursor in new[]
             {
-                ToCursor(NodeA),
-                ToCursor(Index(-1), NodeA, NodeA),
-                ToCursor(Index(2), NodeA, NodeA),
+                ToCursor(s_nodeA),
+                ToCursor(Index(-1), s_nodeA, s_nodeA),
+                ToCursor(Index(2), s_nodeA, s_nodeA),
                 ToCursor(Index(0)),
-                ToCursor(Index(1), NodeA),
-                ToCursor(Index(0), NodeA, NodeA, NodeA),
+                ToCursor(Index(1), s_nodeA),
+                ToCursor(Index(0), s_nodeA, s_nodeA, s_nodeA),
             })
             {
                 await FailsAsync<GraphlessDBOperationException>(InvalidCursor, Zip(First(1, cursor), User("a"), User("b")));
             }
 
-            foreach (var children in new CursorNode[][] { [], [NodeA, NodeA] })
+            foreach (var children in new CursorNode[][] { [], [s_nodeA, s_nodeA] })
             {
                 await FailsAsync<GraphlessDBOperationException>(InvalidCursor,
-                    Chain(new WhereNodeConnectionQuery(_ => Task.FromResult(true), First(1, ToCursor(EndOfData, children)), 25, false, null), UsersOf(First(1))));
+                    Chain(new WhereNodeConnectionQuery(_ => Task.FromResult(true), First(1, ToCursor(s_endOfData, children)), 25, false, null), UsersOf(First(1))));
             }
 
-            await FailsAsync<GraphlessDBOperationException>(InvalidCursor, Chain(LikesOf(First(1, ToCursor(NodeA, NodeA))), UsersOf(First(1))));
+            await FailsAsync<GraphlessDBOperationException>(InvalidCursor, Chain(LikesOf(First(1, ToCursor(s_nodeA, s_nodeA))), UsersOf(First(1))));
             var edge = CursorNode.Empty with { HasInEdge = new HasInEdgeCursor(NewUser("a").Id, Likes, NewUser("b").Id) };
             await FailsAsync<GraphlessDBOperationException>(InvalidCursor, Chain(LikesOf(First(1, ToCursor(edge, edge))), UsersOf(First(1))));
         }
@@ -276,8 +285,8 @@ namespace GraphlessDB.Query.Services.Tests
                 "User first 1", "nodes b", "User first 1 after a", "User first 1 after b"));
 
             // The other side has not been read, or is left out
-            var a = NodeA with { HasType = new HasTypeCursor(NewUser("a").Id, "0", []) };
-            foreach (var children in new CursorNode[][] { [a], [a, EndOfData] })
+            var a = s_nodeA with { HasType = new HasTypeCursor(NewUser("a").Id, "0", []) };
+            foreach (var children in new CursorNode[][] { [a], [a, s_endOfData] })
             {
                 AssertPage("d...", await GetAsync(Zip(First(1, ToCursor(Index(0), children)), UsersOf(First(4)), User("d")), Token, "User first 4 after a", "nodes d"));
             }
@@ -318,7 +327,10 @@ namespace GraphlessDB.Query.Services.Tests
                 "nodes a", "In UserLikesUserEdge of User a first 2", "edges a>b,a>c");
         }
 
-        private Task CancelAsync(ImmutableTree<string, GraphQueryNode> query, params string[] expected) => CancelAsync(query, expected.Length, expected);
+        private Task CancelAsync(ImmutableTree<string, GraphQueryNode> query, params string[] expected)
+        {
+            return CancelAsync(query, expected.Length, expected);
+        }
 
         // Cancels it when it has made this many requests
         private async Task CancelAsync(ImmutableTree<string, GraphQueryNode> query, int count, params string[] expected)
