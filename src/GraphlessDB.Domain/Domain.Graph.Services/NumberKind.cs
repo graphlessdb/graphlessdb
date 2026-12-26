@@ -10,8 +10,8 @@ namespace GraphlessDB.Domain.Graph.Services
 {
     internal enum NumberKind
     {
-        Integer,
-        Decimal,
-        FloatingPoint
+        Integer = 0,
+        Decimal = 1,
+        FloatingPoint = 2
     }
 }

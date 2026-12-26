@@ -7,8 +7,5 @@
  */
 namespace GraphlessDB.Query
 {
-    public interface IValueFilter
-    {
-
-    }
+    public interface IValueFilter;
 }

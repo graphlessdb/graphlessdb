@@ -33,7 +33,9 @@ namespace GraphlessDB.Storage.Services
             await _semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                _running = _caller.Value = new object();
+                var turn = new object();
+                _caller.Value = turn;
+                _running = turn;
                 await action().ConfigureAwait(false);
             }
             finally

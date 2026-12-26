@@ -170,7 +170,6 @@ namespace GraphlessDB.Storage.Services.FileBased
             if (value.Update != null)
             {
                 _rdfEventHandler.OnRDFTripleUpdated(value.Update.Item);
-                return;
             }
         }
     }

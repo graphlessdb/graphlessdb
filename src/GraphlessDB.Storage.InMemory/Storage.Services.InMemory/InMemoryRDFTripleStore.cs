@@ -101,7 +101,6 @@ namespace GraphlessDB.Storage.Services.InMemory
             if (value.Update != null)
             {
                 _rdfEventHandler.OnRDFTripleUpdated(value.Update.Item);
-                return;
             }
         }
     }

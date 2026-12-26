@@ -8,8 +8,5 @@
 
 namespace GraphlessDB.Query
 {
-    public interface IQueryCursor
-    {
-
-    }
+    public interface IQueryCursor;
 }

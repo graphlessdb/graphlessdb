@@ -9,6 +9,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -400,6 +401,7 @@ namespace GraphlessDB.Query.Services
             }
         }
 
+        [SuppressMessage("Roslynator", "RCS1227", Justification = "This is private, and what it returns is always read straight away.")]
         private async IAsyncEnumerable<QueryBatch<INode>> ReadZipAsync(
             string key,
             QueryStart start,

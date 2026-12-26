@@ -6,7 +6,7 @@
  *
  */
 
-#pragma warning disable RS1035 // Do not use APIs banned for analyzers
+#pragma warning disable RS1035 // Reason: this writes a log for debugging the generator, and only if it is given a file.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

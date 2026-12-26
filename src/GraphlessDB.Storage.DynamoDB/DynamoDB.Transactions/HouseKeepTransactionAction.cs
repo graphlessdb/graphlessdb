@@ -10,9 +10,9 @@ namespace GraphlessDB.DynamoDB.Transactions
 {
     public enum HouseKeepTransactionAction
     {
-        None,
-        Removed,
-        RolledBack,
-        Committed,
+        None = 0,
+        Removed = 1,
+        RolledBack = 2,
+        Committed = 3,
     }
 }

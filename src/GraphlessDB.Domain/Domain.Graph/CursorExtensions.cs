@@ -71,11 +71,9 @@ namespace GraphlessDB.Domain.Graph
                 targetChildNodeKey = target.GetRootKey();
             }
 
-            target = source
+            return source
                 .GetChildNodeKeys(childNodeKey)
                 .Aggregate(target, (agg, cur) => GetSubTree(source, agg, cur, source.Items.GetNode(cur), targetChildNodeKey));
-
-            return target;
         }
 
         public static Cursor AddAsParentToRoot(this Cursor source, CursorNode value)

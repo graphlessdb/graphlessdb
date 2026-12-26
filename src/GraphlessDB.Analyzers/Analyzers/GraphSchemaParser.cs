@@ -18,9 +18,9 @@ namespace GraphlessDB.Analyzers
     {
         public static readonly GraphSchemaParser Default = new();
 
-#pragma warning disable CA1822 // Mark members as static
+#pragma warning disable CA1822 // Reason: it is called on Default, and changing that would break callers.
         public GraphSchema Parse(string namespaceValue, string name, string value)
-#pragma warning restore CA1822 // Mark members as static
+#pragma warning restore CA1822
         {
             var enums = ImmutableList.CreateBuilder<EnumSchema>();
             var entities = ImmutableList.CreateBuilder<Entity>();

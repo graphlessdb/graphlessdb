@@ -10,8 +10,8 @@ namespace GraphlessDB.Storage
 {
     public enum PartitionPosition
     {
-        Start,
-        Cursor,
-        Finish,
+        Start = 0,
+        Cursor = 1,
+        Finish = 2,
     }
 }

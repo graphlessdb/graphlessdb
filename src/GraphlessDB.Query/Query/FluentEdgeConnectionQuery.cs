@@ -71,8 +71,9 @@ namespace GraphlessDB.Query
                 .AsType<TEdge>();
         }
 
-#pragma warning disable CA1720
+#pragma warning disable CA1720 // Reason: this name is public, so changing it would break callers.
         public FluentEdgeQuery<TGraph, TEdge, TNodeIn, TNodeOut> Single(string? tag = null)
+#pragma warning restore CA1720
         {
             var key = Guid.NewGuid().ToString();
             return new FluentEdgeQuery<TGraph, TEdge, TNodeIn, TNodeOut>(
@@ -80,7 +81,6 @@ namespace GraphlessDB.Query
                 Query.AddParentNode(Key, key, new GraphQueryNode(new SingleEdgeQuery(tag))),
                 key);
         }
-#pragma warning restore CA1720
 
         public FluentEdgeOrDefaultQuery<TGraph, TEdge, TNodeIn, TNodeOut> SingleOrDefault(string? tag = null)
         {

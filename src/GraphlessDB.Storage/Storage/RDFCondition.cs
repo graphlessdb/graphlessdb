@@ -10,8 +10,8 @@ namespace GraphlessDB.Storage
 {
     public enum RDFCondition
     {
-        None,
-        Exists,
-        NotExists
+        None = 0,
+        Exists = 1,
+        NotExists = 2
     }
 }

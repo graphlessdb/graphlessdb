@@ -18,5 +18,5 @@ namespace GraphlessDB.Query
         ImmutableTree<string, GraphQueryNode> Query { get; }
 
         string Key { get; }
-    };
+    }
 }

@@ -7,7 +7,5 @@
  */
 namespace GraphlessDB.Query
 {
-    public interface IGraph
-    {
-    }
+    public interface IGraph;
 }

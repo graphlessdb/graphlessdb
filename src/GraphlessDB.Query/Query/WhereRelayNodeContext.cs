@@ -17,6 +17,6 @@ namespace GraphlessDB.Query
         RelayEdge<TNode> Item,
         bool UseConsistentRead,
         CancellationToken CancellationToken)
-        where TNode : INode
-        where TGraph : IGraph;
+        where TGraph : IGraph
+        where TNode : INode;
 }

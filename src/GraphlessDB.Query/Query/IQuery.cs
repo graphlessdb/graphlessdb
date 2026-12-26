@@ -8,7 +8,5 @@
 
 namespace GraphlessDB.Query
 {
-    public interface IQuery
-    {
-    }
+    public interface IQuery;
 }

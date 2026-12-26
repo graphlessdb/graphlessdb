@@ -17,8 +17,8 @@ namespace GraphlessDB.Query
         TEdge Item,
         bool UseConsistentRead,
         CancellationToken CancellationToken)
+        where TGraph : IGraph
         where TEdge : IEdge
         where TNodeIn : INode
-        where TNodeOut : INode
-        where TGraph : IGraph;
+        where TNodeOut : INode;
 }
