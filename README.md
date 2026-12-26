@@ -67,3 +67,5 @@ git submodule update --init
 ```
 
 Build errors starting with `GR` come from it. Read the page named in the error before editing. Fix the cause; do not suppress a rule without asking.
+
+The code has no comments, which guardrails checks. Why the code is as it is, and which proofs cover it, is in [docs/CODE_NOTES.md](docs/CODE_NOTES.md). The tests are in [docs/TEST_NOTES.md](docs/TEST_NOTES.md).

@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Immutable;
 using System.Threading;
 using System.Threading.Tasks;
@@ -15,10 +7,6 @@ using Microsoft.Extensions.Options;
 
 namespace GraphlessDB.Storage.Services.InMemory
 {
-    /// <summary>
-    /// Behaves as the DynamoDB store does, so that code which works with one works with the other.
-    /// StoreContractTests checks each store, and StoreComparison compares them.
-    /// </summary>
     internal sealed class InMemoryRDFTripleStore(
         IOptions<GraphOptions> graphOptions,
         IInMemoryRDFEventReader rdfEventHandler,
@@ -30,7 +18,6 @@ namespace GraphlessDB.Storage.Services.InMemory
 
         private readonly int _writesBehind = options?.Value.WritesBehind ?? 0;
 
-        // The table after each of the latest writes, of which the last is the current one
         private volatile ImmutableList<InMemoryRDFTripleStoreTable> _tables =
             [InMemoryRDFTripleStoreTable.Create(graphOptions.Value.TableName, [])];
 
@@ -59,7 +46,6 @@ namespace GraphlessDB.Storage.Services.InMemory
             QueryRDFTriplesByPartitionAndPredicateRequest request, CancellationToken cancellationToken)
         {
             request = request.ToWellFormed();
-            // DynamoDB cannot read this index consistently, whatever was asked for
             return Task.FromResult(GetTable(false).Query(request, cancellationToken));
         }
 
@@ -72,7 +58,6 @@ namespace GraphlessDB.Storage.Services.InMemory
                 var tables = _tables.Add(_tables[^1].Write(request));
                 _tables = tables.Count > _writesBehind + 1 ? tables.RemoveAt(0) : tables;
 
-                // Within the lock, so that events are in the order of the writes
                 request.Items.ForEach(OnWriteRDFTripleEvent);
             }
 

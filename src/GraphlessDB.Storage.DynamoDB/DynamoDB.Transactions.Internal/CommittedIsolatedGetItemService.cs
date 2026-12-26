@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics;
@@ -20,10 +12,6 @@ using Decision = GraphlessDB.Verified.TransactionDecision;
 
 namespace GraphlessDB.DynamoDB.Transactions.Internal
 {
-    /// <summary>
-    /// Reads the value each item had, at the instant it was read, as of the last transaction to commit. Src/Verification
-    /// proves that the decision this makes for each item is right, and Reads.dfy says what it depends on.
-    /// </summary>
     public class CommittedIsolatedGetItemService(
         IAmazonDynamoDB client,
         ITransactionStore transactionStore,
@@ -31,8 +19,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
         IItemImageStore itemImageStore,
         IRequestService requestService) : IIsolatedGetItemService<CommittedIsolationLevelServiceType>
     {
-        // Reading again is only needed when a transaction finishes during the read, so running out means that something is
-        // wrong, such as a lock left behind by a transaction which has been removed.
         private const int MaxAttempts = 10;
 
         public async Task<GetItemResponse> GetItemAsync(
@@ -99,7 +85,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
 
                 foreach (var (tableName, unprocessed) in response.UnprocessedKeys ?? [])
                 {
-                    // These are for the caller to request again, so must not include what was added to the request
                     var original = request.RequestItems[tableName];
                     unprocessedKeys.TryAdd(tableName, new KeysAndAttributes
                     {
@@ -111,7 +96,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                     unprocessedKeys[tableName].Keys.AddRange(unprocessed.Keys);
                 }
 
-                // DynamoDB returns the items in any order, and leaves out those that do not exist
                 var reads = response
                     .Responses
                     .SelectMany(r => r.Value.Select(item => new ItemRead(GetKey(r.Key, keysToRead[r.Key], item), item, projections[r.Key])))
@@ -184,7 +168,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                     .ToImmutableList();
                 var results = await ResolveAsync(reads, committed, cancellationToken).ConfigureAwait(false);
 
-                // The items must all be as of the same instant, so if any has to be read again then they all do
                 var unresolved = results.FirstOrDefault(r => r.Item == null);
                 if (unresolved == null)
                 {
@@ -213,8 +196,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             return ItemKey.Create(tableName, keys[0].Keys.Where(item.ContainsKey).ToImmutableDictionary(k => k, k => item[k]));
         }
 
-        // Finds the committed value of each item, which is empty if it does not exist, or null if it has to be read again.
-        // Transactions found to have committed are added to those given, for use the next time.
         private async Task<ImmutableList<ReadResult>> ResolveAsync(
             ImmutableList<ItemRead> reads, Dictionary<string, Holder> committed, CancellationToken cancellationToken)
         {
@@ -323,12 +304,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             }
         }
 
-        // An item as DynamoDB returned it
         private sealed record ItemRead(ItemKey Key, Dictionary<string, AttributeValue> Item, ItemProjection Projection);
 
         private sealed record ReadResult(ItemKey Key, string? TransactionId, Dictionary<string, AttributeValue>? Item);
 
-        // A transaction holding a lock
         private sealed record Holder(bool HasCommitted, ImmutableList<LockedItemRequestAction> Requests);
     }
 }

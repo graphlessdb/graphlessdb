@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -22,9 +14,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Analyzers.Tests
 {
-    /// <summary>
-    /// Generates code from schemas, compiles it, loads it, and checks that it has what the schema says.
-    /// </summary>
     [TestClass]
     public sealed class GeneratedCodeTests
     {
@@ -133,9 +122,6 @@ namespace GraphlessDB.Analyzers.Tests
             Assert.IsTrue(errors.Contains(expected, StringComparison.Ordinal), errors);
         }
 
-        /// <summary>
-        /// All of the text, so that nothing changes without being seen. GeneratedCode.txt is what it should be.
-        /// </summary>
         [TestMethod]
         public void EveryLineIsAsExpected()
         {
@@ -180,7 +166,6 @@ namespace GraphlessDB.Analyzers.Tests
                 }
             }
 
-            // Danish sorts "Aa" last
             Assert.AreEqual(GenerateIn("en-GB"), GenerateIn("da-DK"));
         }
 
@@ -192,7 +177,6 @@ namespace GraphlessDB.Analyzers.Tests
             Assert.IsTrue(Generate(Source("namespace App {", Graph("Graph", "node User {\nCreatedAt: DateTime\nName: Text\n}"), "}")).Errors.Contains("'Text' not supported", StringComparison.Ordinal));
             Assert.IsTrue(Generate(Source("namespace App {", Graph("Graph", "node {"), "}")).Errors.Contains("Invalid schema format", StringComparison.Ordinal));
 
-            // The compiler says that it can only be on a class. No code is generated for it
             var (compilation, errors) = Generate(Source("namespace App {", Attribute(Small) + "public enum Other { }", "}"));
             Assert.IsTrue(errors.Contains("CS0592", StringComparison.Ordinal), errors);
             Assert.AreEqual(2, compilation.SyntaxTrees.Count());
@@ -250,9 +234,6 @@ namespace GraphlessDB.Analyzers.Tests
             return AssemblyLoadContext.Default.LoadFromStream(stream);
         }
 
-        /// <summary>
-        /// Checks that everything the schema says is there, and does what it says.
-        /// </summary>
         private static void CheckAll(Assembly assembly, string space, string name, string schemaText)
         {
             var schema = GraphSchemaParser.Default.Parse(space, name, schemaText);
@@ -317,7 +298,6 @@ namespace GraphlessDB.Analyzers.Tests
                 };
             }
 
-            // Calls the generated extension method for this graph, and returns the last part of the query it makes
             object? Call(string extensions, string method, Type sourceType, params object?[] arguments)
             {
                 var query = GraphlessDB.Collections.ImmutableTree<string, GraphQueryNode>.Empty;

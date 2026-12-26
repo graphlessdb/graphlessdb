@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -80,7 +72,6 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
 
             var report = await checker.CheckIntegrityAsync(CancellationToken.None);
 
-            // Whatever is reported can be given to RemoveRdfTriplesAsync
             Assert.AreEqual(0, report.RdfTriplesWithNoMatchingTargetLiveInstance.Count);
         }
 
@@ -88,7 +79,6 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
         [Timeout(30000)]
         public async Task Bug146ClearingGivesUpIfDynamoDBStaysBusy()
         {
-            // So that it fails, rather than hangs, if it does not
             using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             var (checker, client) = CreateChecker([CreateRDFTriple("node1", "pred1", "obj1")]);
             client.IsBusy = true;
@@ -1056,7 +1046,6 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
 
             var edgeSchemas = edges ?? [];
 
-            // Define valid node types - only these are considered valid in the schema
             var validNodeTypes = ImmutableList<string>.Empty
                 .Add("TestNode")
                 .Add("SourceNode")
@@ -1118,7 +1107,6 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
 
             public List<Dictionary<string, AttributeValue>> OtherRows { get; } = [];
 
-            // Scans that do not find what is held back, unless they are consistent
             public int ScansThatLag { get; set; }
 
             public Func<RDFTriple, bool> IsHeldBack { get; set; } = _ => true;
@@ -1215,7 +1203,6 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
                 return map;
             }
 
-            // Unused interface members
             public Amazon.Runtime.IClientConfig Config => throw new System.NotImplementedException();
             public Task<BatchExecuteStatementResponse> BatchExecuteStatementAsync(BatchExecuteStatementRequest request, CancellationToken cancellationToken = default)
             {

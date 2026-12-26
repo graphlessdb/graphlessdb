@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -15,7 +7,6 @@ namespace GraphlessDB.Storage.Tests
     [TestClass]
     public sealed class RDFTripleKeyWithPartitionTests
     {
-        // As the stores sort them, which is as UTF-8. In UTF-16, characters from U+10000 come before U+E000.
         [TestMethod]
         public void Bug144KeysAreSortedAsTheStoresSortThem()
         {
@@ -35,13 +26,11 @@ namespace GraphlessDB.Storage.Tests
                 }
             }
 
-            // The first part that differs decides, whatever comes after it
             Assert.IsTrue(new RDFTripleKeyWithPartition("a", "b", "b") < new RDFTripleKeyWithPartition("b", "a", "a"));
             Assert.IsTrue(new RDFTripleKeyWithPartition("b", "a", "a") > new RDFTripleKeyWithPartition("a", "b", "b"));
             Assert.IsTrue(new RDFTripleKeyWithPartition("s", "a", "b") < new RDFTripleKeyWithPartition("s", "b", "a"));
             Assert.IsTrue(new RDFTripleKeyWithPartition("s", "b", "a") > new RDFTripleKeyWithPartition("s", "a", "b"));
 
-            // Nothing comes before any key
             Assert.IsTrue(new RDFTripleKeyWithPartition("a", "a", "a").CompareTo(null) > 0);
 
             static RDFTripleKeyWithPartition[] Keys(string a)

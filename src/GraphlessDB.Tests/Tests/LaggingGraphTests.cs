@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -21,10 +13,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Tests
 {
-    /// <summary>
-    /// What queries find when the index is out of date, as it can be on DynamoDB. The specification is
-    /// src/Verification/tla/IndexedReads.tla, and the numbers are those in src/Verification/BUGS.md.
-    /// </summary>
     [TestClass]
     public sealed class LaggingGraphTests
     {
@@ -68,7 +56,6 @@ namespace GraphlessDB.Tests
                 new(nameof(User), Username, propertyOperator, "a", false, Page, true), Token)));
         }
 
-        // The new row has reached the index, and the old one has not yet gone
         [TestMethod]
         [DataRow(true)]
         [DataRow(false)]
@@ -83,7 +70,6 @@ namespace GraphlessDB.Tests
                 new(nameof(User), Username, false, Page, consistentRead), Token)));
         }
 
-        // Which happens for values that an earlier version of the library stored differently, as in bug 82
         [TestMethod]
         public async Task RowThatIsStillInTheTableIsUsed()
         {
@@ -96,7 +82,6 @@ namespace GraphlessDB.Tests
         [TestMethod]
         public async Task RowThatIsStillInTheTableIsNotUsedIfTheNodeHasChanged()
         {
-            // It changes after its row is read, which was when it still had it
             var a = User.New("a");
             var changes = 0;
             ServiceProvider? all = null;
@@ -129,7 +114,6 @@ namespace GraphlessDB.Tests
                 Token);
         }
 
-        // Whatever the index has, a consistent query only returns what is in the table, and misses only recent changes
         [TestMethod]
         [DataRow(1)]
         [DataRow(2)]
@@ -224,7 +208,6 @@ namespace GraphlessDB.Tests
             return services.BuildServiceProvider();
         }
 
-        // Queries of the index find the rows as they were, together with those that there are now
         private sealed class OldRowsStore(IRDFTripleStore store, Func<GetRDFTriplesRequest, Task>? afterGet) : IRDFTripleStore
         {
             public async Task<QueryRDFTriplesResponse> QueryRDFTriplesByPartitionAndPredicateAsync(

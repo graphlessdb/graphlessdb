@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -25,31 +17,18 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// Records what the library does while clients read and write the same items at once, for TLC to check that Transactions.tla
-    /// allows it. utils/run-traces.sh runs this and then TLC. Otherwise the recordings are only checked for what they cover.
-    /// </summary>
     [TestClass]
     public sealed class TraceTests
     {
         private const string DirectoryVariable = "GRAPHLESSDB_TRACE_DIRECTORY";
         private const string SeedVariable = "GRAPHLESSDB_TRACE_SEED";
-        // As many as the library makes
         private const int BusyItemAttempts = 5;
         private const int RunCount = 80;
 
-        // Most runs have fewer than 100. One that gets this far is going round in circles.
         private const int MaxLines = 1000;
 
         public TestContext TestContext { get; set; } = null!;
 
-        // What each client does: the first letter of Update, Put, Delete, Get or Check, and then the item. A quick client's
-        // are written in one request, and others in batches of 2. A client that only gets makes a read, and others a write.
-        // With | between them, the client makes each request itself, and then commits. A client that starts with + commits even
-        // after a request fails, and =c1 only commits the transaction of c1.
-        // ?e, ?m or ?u is a condition: that the item exists, is missing, or is unwritten. >o or >n returns the old or new item.
-        // Then the items that do not exist at the start, and those that each reader reads without locks: at one instant, or
-        // with * in a batch. Those that are not committed are read with ~ in a batch, or with ^ at one instant.
         [TestMethod]
         [DataRow("Batches", "Ua Ub Uc;Ua Ub Uc", "", "", "")]
         [DataRow("QuickWrite", "Ua Ub Uc;Ub Uc", "c2", "", "")]
@@ -79,7 +58,6 @@ namespace GraphlessDB.Verification.Tests
                 runs.Add(await new Recording(scenario, databases, seed, TestContext.CancellationTokenSource.Token).RunAsync());
             }
 
-            // Before anything is asserted, as TLC may be able to say what went wrong
             if (Environment.GetEnvironmentVariable(DirectoryVariable) is { Length: > 0 } directory)
             {
                 await WriteAsync(directory, $"Trace{name}", scenario, databases, runs);
@@ -104,7 +82,6 @@ namespace GraphlessDB.Verification.Tests
         {
             var clients = scenario.Clients;
             var readers = scenario.Readers;
-            // Without TLCEval, TLC works out all of the runs again whenever it looks at one line
             var ids = string.Join(", ", clients.Select(c => c.Id));
             var names = clients.Select(c => c.Id).Concat(readers.Select(r => r.Id)).Append("h1").ToImmutableList();
             var module = new StringBuilder()
@@ -174,7 +151,6 @@ namespace GraphlessDB.Verification.Tests
             return $"{{{string.Join(", ", items.Select(i => $"\"{i}\""))}}}";
         }
 
-        // Those of requests, and then what happens to a call
         private enum Kind
         {
             AddTransaction = 0,
@@ -191,7 +167,6 @@ namespace GraphlessDB.Verification.Tests
             Return = 11,
         }
 
-        // What a request does to one item
         private sealed record Op(char Item, string Kind, string Condition, string Returns)
         {
             public static Op Parse(string text)
@@ -230,7 +205,6 @@ namespace GraphlessDB.Verification.Tests
             }
         }
 
-        // IsOwn is whether it makes the requests of its transaction itself, and Of is whose transaction it commits
         private sealed record Client(string Id, string Of, ImmutableList<ImmutableList<Op>> Requests, bool IsQuick, bool IsOwn, bool KeepsGoing)
         {
             public ImmutableList<Op> Ops => [.. Requests.SelectMany(r => r)];
@@ -252,7 +226,6 @@ namespace GraphlessDB.Verification.Tests
             }
         }
 
-        // Reads without locks
         private sealed record Reader(string Id, string Items, string Kind, bool IsBatch)
         {
             public static Reader Parse(string id, string text)
@@ -292,15 +265,11 @@ namespace GraphlessDB.Verification.Tests
             }
         }
 
-        /// <summary>
-        /// One run. Requests are made one at a time, in a random order.
-        /// </summary>
         private sealed class Recording(Scenario scenario, Dictionary<string, int> databases, int seed, CancellationToken cancellationToken)
         {
             private readonly ImmutableList<Client> _clients = scenario.Clients;
             private readonly Random _random = new(seed);
 
-            // In half of the runs little goes wrong, so that long transactions get far
             private readonly int _calm = seed % 2 == 0 ? 1 : 8;
             private readonly Lock _locker = new();
             private readonly List<(TaskCompletionSource Request, int From)> _waiting = [];
@@ -349,8 +318,6 @@ namespace GraphlessDB.Verification.Tests
                 return _lines;
             }
 
-            // Which process makes its request. Sometimes one has to wait while the others do many things, which is when
-            // locks are lost and transactions disappear.
             private TaskCompletionSource? TakeNext(int turn)
             {
                 lock (_locker)
@@ -421,7 +388,6 @@ namespace GraphlessDB.Verification.Tests
                         _owners[put.Item[TransactionAttributeName.TXID.Value].S] = client;
                     }
 
-                    // The response to a commit or rollback is lost
                     var isLost = exception == null && request is UpdateItemRequest update && IsDecision(update) && Chance(3);
                     Record(client.Id, GetKind(request), isLost ? "lost" : exception == null ? "ok" : "failed", items: GetItems(request));
                     if (isLost)
@@ -459,7 +425,6 @@ namespace GraphlessDB.Verification.Tests
                 }
             }
 
-            // As TransactWriteItemsAsync does, but for any requests
             private async Task<(string Response, string Answer)> CallOwnAsync(Client client, TransactionClient process)
             {
                 TransactionId? id;
@@ -483,7 +448,6 @@ namespace GraphlessDB.Verification.Tests
                         request = next;
                         answers.Add(await RequestAsync(client, process, id, next));
 
-                        // Now, because a wrong one matters even if the transaction then fails
                         if (ToAnswer(answers) is var soFar and not "None")
                         {
                             Record(client.Id, Kind.Return, "answered", soFar);
@@ -536,7 +500,6 @@ namespace GraphlessDB.Verification.Tests
                         return ToAnswer(ops.Zip(items.Responses, (o, r) => (o.Item, (Dictionary<string, AttributeValue>?)r.Item)));
                     }
 
-                    // This returns nothing if it succeeds, whatever is asked of it
                     await process.Db.TransactWriteItemsAsync(id, ToWrite(client, ops), cancellationToken);
                     return "<<>>";
                 }
@@ -592,7 +555,6 @@ namespace GraphlessDB.Verification.Tests
                 return op.Returns == "Nothing" ? "<<>>" : ToAnswer([(op.Item, item)]);
             }
 
-            // Another process that commits the transaction, at any point after it has begun
             private async Task<(string Response, string Answer)> ResumeAsync(Client client, TransactionClient process)
             {
                 TransactionId? id;
@@ -623,7 +585,6 @@ namespace GraphlessDB.Verification.Tests
                 }
             }
 
-            // What a caller can tell from an exception, and the items it was given if a condition of these failed
             private (string Response, string Answer) ToResponse(Exception exception, ImmutableList<Op>? ops)
             {
                 var failed = exception switch
@@ -673,7 +634,6 @@ namespace GraphlessDB.Verification.Tests
                     return isUnprocessed;
                 };
 
-                // At any point in the run
                 for (var turns = _random.Next(50); turns > 0; turns--)
                 {
                     await WaitAsync();
@@ -698,12 +658,10 @@ namespace GraphlessDB.Verification.Tests
                 var isolationLevel = reader.Kind == "Uncommitted" ? IsolationLevel.UnCommitted : IsolationLevel.Committed;
                 if (reader.IsBatch)
                 {
-                    // Not through Db, which refuses batch reads at an isolation level
                     var batch = await process.Reads(isolationLevel).BatchGetItemAsync(
                         new BatchGetItemRequest { RequestItems = new() { ["items"] = new() { Keys = [.. reader.Items.Select(KeyOf)], ConsistentRead = true } } },
                         cancellationToken);
 
-                    // Those that do not exist are left out, and so are those that the caller has to ask for again
                     var unprocessed = batch.UnprocessedKeys.TryGetValue("items", out var keys) ? keys.Keys.Select(k => k["id"].S[0]).ToHashSet() : [];
                     var items = batch.Responses["items"].ToDictionary(i => i["id"].S[0]);
                     return ToAnswer(reader.Items.Where(i => !unprocessed.Contains(i)).Select(i => (i, items.GetValueOrDefault(i))));
@@ -792,7 +750,6 @@ namespace GraphlessDB.Verification.Tests
                 };
             }
 
-            // Those of each request, leaving out any that returned nothing
             private static string ToAnswer(IEnumerable<string> requests)
             {
                 var answers = requests.Select((a, i) => (Text: $"{i + 1} :> {a}", IsEmpty: a == "<<>>")).Where(a => !a.IsEmpty).Select(a => a.Text).ToList();
@@ -805,13 +762,11 @@ namespace GraphlessDB.Verification.Tests
                 return values.Count == 0 ? "<<>>" : $"[{string.Join(", ", values)}]";
             }
 
-            // A row that is only there to be locked must not be returned, so is not taken for an item that does not exist
             private string ToAnswer(Dictionary<string, AttributeValue>? item)
             {
                 return item?.Count > 0 && !item.ContainsKey("n") ? "{\"only its key\"}" : ToValue(item);
             }
 
-            // One transaction at a time, as Transactions.tla has one housekeeper. Runs differ in how often it interrupts a client.
             private async Task KeepHouseAsync(List<Task> calls)
             {
                 using var process = new TransactionClient(_tables, TimeSpan.Zero, batchSize: 2);
@@ -870,7 +825,6 @@ namespace GraphlessDB.Verification.Tests
 
             private void ThrowIfBusy(string by, object request)
             {
-                // A write of one item is refused if a transaction is writing it
                 if (request is PutItemRequest { TableName: "items" } or UpdateItemRequest { TableName: "items" } && IsBusy(by))
                 {
                     Record(by, GetKind(request), "busy");
@@ -887,7 +841,6 @@ namespace GraphlessDB.Verification.Tests
                 }
             }
 
-            // An item is often busy once, and sometimes for so long that the client gives up
             private bool IsBusy(string by)
             {
                 if (_busy.GetValueOrDefault(by) > 0)
@@ -929,13 +882,11 @@ namespace GraphlessDB.Verification.Tests
                 });
             }
 
-            // It asks for the name of the key, which does not change, so it is not recorded
             private static bool IsAboutTheTable(object request)
             {
                 return request is DescribeTableRequest;
             }
 
-            // Those that it reads or writes, so that TLC does not have to try each possibility.
             private static string GetItems(object request)
             {
                 return ToSet((request switch
@@ -969,7 +920,6 @@ namespace GraphlessDB.Verification.Tests
                 };
             }
 
-            // Whether it is the one that commits or rolls back, and not one that adds a request or finishes
             private static bool IsDecision(UpdateItemRequest update)
             {
                 return update.ExpressionAttributeValues.TryGetValue($":{TransactionAttributeName.FINALIZED.Value}", out var isFinal) && isFinal.S == "0";
@@ -999,7 +949,6 @@ namespace GraphlessDB.Verification.Tests
                     return $"[state |-> \"{state}\", version |-> {row[TransactionAttributeName.VERSION.Value].N}]";
                 });
 
-                // The first request makes the second version of a transaction
                 var images = _tables.ReadAll("images").ToDictionary(
                     row =>
                     {
@@ -1016,7 +965,6 @@ namespace GraphlessDB.Verification.Tests
                     + $"images |-> {string.Join(" @@ ", _clients.Select(c => $"{c.Id} :> <<{string.Join(", ", c.Requests.Select((_, i) => images.TryGetValue((c, i), out var image) ? $"[{string.Join(", ", image)}]" : "None"))}>>"))}]";
             }
 
-            // An item that exists has a number, and a row without one is only there to be locked
             private string ToValue(Dictionary<string, AttributeValue>? item)
             {
                 return item?.TryGetValue("n", out var number) == true ? ToValue(number.N) : "None";

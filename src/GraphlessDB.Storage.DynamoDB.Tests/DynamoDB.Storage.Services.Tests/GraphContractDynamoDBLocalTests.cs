@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Threading.Tasks;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
@@ -23,13 +15,9 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.DynamoDB.Storage.Services.Tests
 {
-    /// <summary>
-    /// Runs the graph contract tests against DynamoDB Local. They are skipped unless GRAPHLESSDB_DYNAMODB_ENDPOINT is set.
-    /// </summary>
     [TestClass]
     public sealed class GraphContractDynamoDBLocalTests : GraphContractTests
     {
-        // This store is slower
         protected override int RandomGraphCount => 20;
 
         private static readonly string s_transactionTable = $"transactions-{Guid.NewGuid():N}";
@@ -85,7 +73,6 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
         {
             return services
                 .AddGraphlessDBWithDynamoDB()
-                // Not used by these tests, and needs a graph schema
                 .RemoveAll<IRDFTripleIntegrityChecker>()
                 .AddGraphlessDBGraphOptions(o => o.TableName = TableName)
                 .AddDynamoDBTransactionsWithDefaultStorage()

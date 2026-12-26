@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Amazon.DynamoDBv2;
@@ -17,7 +9,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>One process: its own service scope and caches, over shared tables.</summary>
     internal sealed class TransactionClient : IDisposable
     {
         private readonly ServiceProvider _provider;
@@ -56,7 +47,6 @@ namespace GraphlessDB.Verification.Tests
 
         public Action<object, Exception?> AfterRequest { get; set; } = (_, _) => { };
 
-        /// <summary>Whether to leave part of a batch for the caller to ask for again.</summary>
         public Func<object, bool> IsUnprocessed { get; set; } = _ => false;
 
         public IAmazonDynamoDBWithTransactions Db => _scope.ServiceProvider.GetRequiredService<IAmazonDynamoDBWithTransactions>();

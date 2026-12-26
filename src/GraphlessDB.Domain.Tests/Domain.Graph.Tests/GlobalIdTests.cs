@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using GraphlessDB.Tests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -76,7 +68,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ParseIdExtractsIdFromValidGlobalId()
         {
-            var globalId = "VXNlciMxMjM="; // "User#123"
+            var globalId = "VXNlciMxMjM=";
             var result = GlobalId.ParseId<User>(globalId);
             Assert.AreEqual("123", result);
         }
@@ -84,7 +76,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ParseIdExtractsIdWithSpecialCharacters()
         {
-            var globalId = "VXNlciNhYmMtZGVmXzEyMw=="; // "User#abc-def_123"
+            var globalId = "VXNlciNhYmMtZGVmXzEyMw==";
             var result = GlobalId.ParseId<User>(globalId);
             Assert.AreEqual("abc-def_123", result);
         }
@@ -93,14 +85,14 @@ namespace GraphlessDB.Domain.Graph.Tests
         [ExpectedException(typeof(ArgumentException))]
         public void ParseIdThrowsWhenTypeMismatch()
         {
-            var globalId = "VXNlciMxMjM="; // "User#123"
+            var globalId = "VXNlciMxMjM=";
             GlobalId.ParseId<Car>(globalId);
         }
 
         [TestMethod]
         public void ParseIdThrowsWithCorrectMessageWhenTypeMismatch()
         {
-            var globalId = "VXNlciMxMjM="; // "User#123"
+            var globalId = "VXNlciMxMjM=";
             try
             {
                 GlobalId.ParseId<Car>(globalId);
@@ -119,7 +111,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ParseReturnsGlobalIdFromValidString()
         {
-            var value = "VXNlciMxMjM="; // "User#123"
+            var value = "VXNlciMxMjM=";
             var result = GlobalId.Parse(value);
             Assert.AreEqual("User", result.TypeName);
             Assert.AreEqual("123", result.Id);
@@ -128,7 +120,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ParseHandlesComplexIds()
         {
-            var value = "Q2FyI2FiYy1kZWZfMTIz"; // "Car#abc-def_123"
+            var value = "Q2FyI2FiYy1kZWZfMTIz";
             var result = GlobalId.Parse(value);
             Assert.AreEqual("Car", result.TypeName);
             Assert.AreEqual("abc-def_123", result.Id);
@@ -138,7 +130,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         [ExpectedException(typeof(ArgumentException))]
         public void ParseThrowsWhenNoDelimiter()
         {
-            var value = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("User123")); // No # delimiter
+            var value = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("User123"));
             GlobalId.Parse(value);
         }
 
@@ -152,7 +144,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ParseThrowsWithCorrectMessageWhenInvalidFormat()
         {
-            var value = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("User123")); // No # delimiter
+            var value = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("User123"));
             try
             {
                 GlobalId.Parse(value);

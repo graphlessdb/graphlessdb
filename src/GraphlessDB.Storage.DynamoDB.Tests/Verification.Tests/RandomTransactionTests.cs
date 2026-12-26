@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
@@ -20,12 +12,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// Runs the real library through random interleavings of what Transactions.dfy proves for every one. Clients add to
-    /// several items at once, one database call at a time in a random order, and crash at random. Any client can continue
-    /// or finish a transaction that another began. Afterwards each item must hold exactly what the committed
-    /// transactions added to it.
-    /// </summary>
     [TestClass]
     public sealed class RandomTransactionTests
     {
@@ -47,7 +33,6 @@ namespace GraphlessDB.Verification.Tests
                 rolledBack += outcomes.Count(o => o == TransactionState.RolledBack);
             }
 
-            // Otherwise this would show nothing
             Assert.IsTrue(committed > 300, $"Only {committed} committed");
             Assert.IsTrue(rolledBack > 300, $"Only {rolledBack} rolled back");
         }
@@ -74,7 +59,6 @@ namespace GraphlessDB.Verification.Tests
             Assert.IsTrue(tasks.All(t => t.IsCompleted), $"{context}: a client is stuck");
             await Task.WhenAll(tasks);
 
-            // Housekeeping finishes whatever was abandoned
             using var housekeeper = new TransactionClient(tables, TimeSpan.Zero);
             var response = await housekeeper.Db.RunHouseKeepingAsync(
                 new RunHouseKeepingRequest(1000, DeleteAfterDuration: TimeSpan.FromDays(1), RollbackAfterDuration: TimeSpan.Zero), Token);
@@ -91,7 +75,6 @@ namespace GraphlessDB.Verification.Tests
                 outcomes.Add(transaction.State);
                 Assert.IsTrue(attempt.Outcome == null || attempt.Outcome == transaction.State, $"{context}: reported {attempt.Outcome}, but is {transaction.State}");
 
-                // A request may have been added even though the client that made it crashed
                 var stored = transaction
                     .Requests
                     .Select(r => r.GetRequest())
@@ -115,7 +98,6 @@ namespace GraphlessDB.Verification.Tests
             return outcomes;
         }
 
-        // Makes three transactions, each adding to some items in one or more requests, any of which any client can make
         private async Task RunClientAsync(
             List<TransactionClient> clients, Random random, List<Attempt> attempts, Dictionary<string, int> quick)
         {
@@ -160,7 +142,6 @@ namespace GraphlessDB.Verification.Tests
                     }
                 }
 
-                // Sometimes two clients finish it at once, and may disagree
                 await Task.WhenAll(Enumerable.Range(0, random.Next(1, 3)).Select(_ => FinishAsync(AnyClient(), random, attempt!)));
             }
         }
@@ -177,7 +158,6 @@ namespace GraphlessDB.Verification.Tests
             }
         }
 
-        // Whether it succeeded, rather than crashing or being stopped by another transaction
         private static async Task<bool> TryAsync(Func<Task> action)
         {
             try
@@ -242,9 +222,6 @@ namespace GraphlessDB.Verification.Tests
             }
         }
 
-        /// <summary>
-        /// Holds every database call until it is chosen. Everything runs on one thread, so a seed always gives the same run.
-        /// </summary>
         private sealed class Scheduler(Random random)
         {
             private readonly List<TaskCompletionSource> _waiting = [];

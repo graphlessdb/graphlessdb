@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Threading;
@@ -88,7 +80,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task NonGenericGetAsyncWithConfigureReturnsEdge()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
@@ -96,14 +87,12 @@ namespace GraphlessDB.Query.Services.Tests
             var user2 = User.New("user2");
             var edge = UserLikesUserEdge.New(user1, user2);
 
-            // Add
             var scope = services.CreateScope();
             await scope.GraphDB()
             .Graph<TestGraph>()
             .Put(ImmutableList.Create<IEntity>(user1, user2, edge))
             .ExecuteAsync(cancellationToken);
 
-            // Get
             var graphQueryService = scope.ServiceProvider.GetRequiredService<IGraphQueryExecutionService>();
             var query = CreateNonGenericQuery(graphQueryService, edge);
 
@@ -117,7 +106,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task NonGenericGetAsyncThrowsWhenEdgeNotFound()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
@@ -126,7 +114,6 @@ namespace GraphlessDB.Query.Services.Tests
             var user2 = User.New("user2");
             var edge = UserLikesUserEdge.New(user1, user2);
 
-            // Get without adding
             var graphQueryService = scope.ServiceProvider.GetRequiredService<IGraphQueryExecutionService>();
             var query = CreateNonGenericQuery(graphQueryService, edge);
 
@@ -139,7 +126,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task GenericGetAsyncWithConfigureReturnsEdge()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
@@ -148,13 +134,11 @@ namespace GraphlessDB.Query.Services.Tests
             var user2 = User.New("user2");
             var edge = UserLikesUserEdge.New(user1, user2);
 
-            // Add
             await scope.GraphDB()
             .Graph<TestGraph>()
             .Put(ImmutableList.Create<IEntity>(user1, user2, edge))
             .ExecuteAsync(cancellationToken);
 
-            // Get
             var graphQueryService = scope.ServiceProvider.GetRequiredService<IGraphQueryExecutionService>();
             var query = CreateGenericQuery(graphQueryService, edge);
 
@@ -168,7 +152,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task GenericGetAsyncThrowsWhenEdgeNotFound()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
@@ -177,7 +160,6 @@ namespace GraphlessDB.Query.Services.Tests
             var user2 = User.New("user2");
             var edge = UserLikesUserEdge.New(user1, user2);
 
-            // Get without adding
             var graphQueryService = scope.ServiceProvider.GetRequiredService<IGraphQueryExecutionService>();
             var query = CreateGenericQuery(graphQueryService, edge);
 

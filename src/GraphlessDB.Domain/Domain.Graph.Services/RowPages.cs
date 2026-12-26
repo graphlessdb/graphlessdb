@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -18,12 +10,6 @@ using StoreDecisions = GraphlessDB.Verified.StoreDecision.__default;
 
 namespace GraphlessDB.Domain.Graph.Services
 {
-    /// <summary>
-    /// Makes one page from the results of several queries, such as one for each partition. A row's key is its predicate
-    /// after what is the same for every row of a query, and a cursor gives the key of the last row of a page. So any
-    /// cursor can be read from in either direction, and stays valid if its row is deleted.
-    /// src/Verification/GraphPages.dfy proves that each row is read once and in order.
-    /// </summary>
     internal static class RowPages
     {
         public static async Task<RowPage> ReadAsync(RowQuery query, string? cursorKey, bool forward, int limit)
@@ -57,7 +43,6 @@ namespace GraphlessDB.Domain.Graph.Services
                     return new RowPage(rows, response.HasNextPage);
                 }
 
-                // There may be more, but not that match, so read until there is one too many or none are left
                 if (response.Items.IsEmpty || !StoreDecisions.ReadOn(rows.Count, limit, response.HasNextPage))
                 {
                     return new RowPage(rows, false);
@@ -67,9 +52,6 @@ namespace GraphlessDB.Domain.Graph.Services
             }
         }
 
-        /// <summary>
-        /// The first rows in order of their keys, leaving out those that were found by more than one query.
-        /// </summary>
         public static RowPage Merge(IReadOnlyCollection<RowPage> pages, bool forward, int limit)
         {
             var rows = pages

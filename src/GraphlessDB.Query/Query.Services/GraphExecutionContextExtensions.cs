@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Immutable;
 using System.Linq;
 using GraphlessDB.Collections;
@@ -116,7 +108,6 @@ namespace GraphlessDB.Query.Services
             return TryFindResult(source, startKey, predicate, out resultKey);
         }
 
-        // TODO Change to BFS to maintain balanced results
         private static bool TryFindResult(GraphExecutionContext source, string key, Func<string, bool> predicate, out string resultKey)
         {
             if (predicate(key))
@@ -137,16 +128,5 @@ namespace GraphlessDB.Query.Services
             resultKey = string.Empty;
             return false;
         }
-
-        // public static bool IsRootCursorKey(this GraphExecutionContext context, string key)
-        // {
-        //     return context.Query.TryFind(k => HasCursor(context, k), context.Query.GetRootKey(), out var resultKey) && resultKey == key;
-        // }
-
-        // private static bool HasCursor(GraphExecutionContext context, string key)
-        // {
-        //     var node = context.Query.GetNode(key);
-        //     return node.SupportsConnectionArguments() && !string.IsNullOrWhiteSpace(node.GetConnectionArguments().Cursor());
-        // }
     }
 }

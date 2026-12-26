@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -26,9 +18,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// Skipped unless GRAPHLESSDB_DYNAMODB_ENDPOINT is set.
-    /// </summary>
     [TestClass]
     public sealed class StoreContractDynamoDBLocalTests : StoreContractTests, IDisposable
     {
@@ -105,7 +94,6 @@ namespace GraphlessDB.Verification.Tests
         [DataRow("xxabxc", 2, "ab:True,c:False")]
         public async Task Bug57PlaceholdersAreNotCounted(string rows, int limit, string expected)
         {
-            // An x is an item that does not exist, but which a transaction has locked
             foreach (var (row, i) in rows.Select((c, i) => (c, i)))
             {
                 var key = KeyOf($"p{i}{row}");
@@ -138,7 +126,6 @@ namespace GraphlessDB.Verification.Tests
         [TestMethod]
         public async Task Bug57PageIsFullEvenIfTheItemsAreLarge()
         {
-            // DynamoDB returns at most 1 MB at a time
             var value = new string('x', 300_000);
             foreach (var predicate in new[] { "a", "b", "c", "d", "e" })
             {

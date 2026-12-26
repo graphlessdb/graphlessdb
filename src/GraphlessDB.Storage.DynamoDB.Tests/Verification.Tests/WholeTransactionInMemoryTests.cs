@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Threading.Tasks;
@@ -35,7 +27,6 @@ namespace GraphlessDB.Verification.Tests
 
         protected override string TablePrefix => string.Empty;
 
-        // The in-memory DynamoDB always reads consistently and ignores tokens, so these look at the requests
         [TestMethod]
         public async Task Bug47ReadsInATransactionAreConsistent()
         {
@@ -84,7 +75,6 @@ namespace GraphlessDB.Verification.Tests
             using var other = new TransactionClient(_tables);
             var id = await client.Db.BeginTransactionAsync(Token);
 
-            // The client stalls just before it applies the request
             client.Events.OnApplyRequestAsync = (_, _, _) => other.Db.RollbackTransactionAsync(id, Token);
             var key = new Dictionary<string, AttributeValue> { ["id"] = new("a") };
             var old = new Dictionary<string, AttributeValue> { [":old"] = new("old") };
@@ -109,7 +99,6 @@ namespace GraphlessDB.Verification.Tests
             using var housekeeper = new TransactionClient(_tables);
             var id = await client.Db.BeginTransactionAsync(Token);
 
-            // Another process commits while the client is locking the item, and neither can tidy up because the item is busy
             var isBusy = false;
             Task Busy(object r)
             {

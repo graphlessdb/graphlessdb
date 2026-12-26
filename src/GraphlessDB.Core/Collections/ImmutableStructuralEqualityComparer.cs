@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections;
 using System.Linq;
 
@@ -89,7 +81,6 @@ namespace GraphlessDB.Collections
 
         private int GetHashCode(IDictionary obj)
         {
-            // Equal dictionaries can have their entries in a different order
             var hashCode = 0;
             foreach (DictionaryEntry entry in obj)
             {

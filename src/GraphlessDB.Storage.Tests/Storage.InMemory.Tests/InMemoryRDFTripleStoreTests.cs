@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
@@ -925,8 +917,6 @@ namespace GraphlessDB.Storage.InMemory.Tests
             await store.WriteRDFTriplesAsync(addRequest, CancellationToken.None);
 
             var events = eventReader.DequeueRDFTripleEvents();
-            // Events are only tracked for HasType predicates with matching graph name
-            // So we expect 0 events for a generic predicate
             Assert.AreEqual(0, events.Count);
         }
 
@@ -959,8 +949,6 @@ namespace GraphlessDB.Storage.InMemory.Tests
             await store.WriteRDFTriplesAsync(updateRequest, CancellationToken.None);
 
             var events = eventReader.DequeueRDFTripleEvents();
-            // Events are only tracked for HasType predicates with matching graph name
-            // So we expect 0 events for a generic predicate
             Assert.AreEqual(0, events.Count);
         }
 
@@ -1321,7 +1309,6 @@ namespace GraphlessDB.Storage.InMemory.Tests
                     triple.AsKey(),
                     new VersionDetailCondition(null, null)))]);
 
-            // Should not throw when both conditions are null
             await store.WriteRDFTriplesAsync(checkRequest, CancellationToken.None);
         }
 
@@ -1453,7 +1440,6 @@ namespace GraphlessDB.Storage.InMemory.Tests
         public async Task QueryRDFTriplesAsyncHandlesCancellation()
         {
             var store = CreateStore();
-            // Add many items to increase chance of catching cancellation
             for (var i = 0; i < 100; i++)
             {
                 var triple = CreateTriple("subject1", $"predicate:{i:D3}");
@@ -1487,7 +1473,6 @@ namespace GraphlessDB.Storage.InMemory.Tests
         public async Task QueryRDFTriplesByPartitionAndPredicateAsyncHandlesCancellation()
         {
             var store = CreateStore();
-            // Add many items to increase chance of catching cancellation
             for (var i = 0; i < 100; i++)
             {
                 var triple = CreateTriple($"subject{i}", $"predicate:{i:D3}", partition: "partition1");
@@ -1534,7 +1519,6 @@ namespace GraphlessDB.Storage.InMemory.Tests
 
             await store.WriteRDFTriplesAsync(addRequest, CancellationToken.None);
 
-            // Search for "predicate:b" which doesn't exist but binary search should position correctly
             var queryRequest = new QueryRDFTriplesRequest(
                 TableName,
                 "subject1",
@@ -1547,7 +1531,6 @@ namespace GraphlessDB.Storage.InMemory.Tests
 
             var response = await store.QueryRDFTriplesAsync(queryRequest, CancellationToken.None);
 
-            // Should return nothing as "predicate:b" doesn't exist
             Assert.AreEqual(0, response.Items.Count);
         }
 
@@ -1568,7 +1551,6 @@ namespace GraphlessDB.Storage.InMemory.Tests
 
             await store.WriteRDFTriplesAsync(addRequest, CancellationToken.None);
 
-            // Search for "predicate:b" which doesn't exist but binary search should position correctly
             var queryRequest = new QueryRDFTriplesByPartitionAndPredicateRequest(
                 TableName,
                 "partition1",
@@ -1581,7 +1563,6 @@ namespace GraphlessDB.Storage.InMemory.Tests
 
             var response = await store.QueryRDFTriplesByPartitionAndPredicateAsync(queryRequest, CancellationToken.None);
 
-            // Should return nothing as "predicate:b" doesn't exist
             Assert.AreEqual(0, response.Items.Count);
         }
 
@@ -1604,7 +1585,6 @@ namespace GraphlessDB.Storage.InMemory.Tests
 
             await store.WriteRDFTriplesAsync(addRequest, CancellationToken.None);
 
-            // Search for "predicate:b" which doesn't exist, scanning backward
             var queryRequest = new QueryRDFTriplesRequest(
                 TableName,
                 "subject1",
@@ -1617,7 +1597,6 @@ namespace GraphlessDB.Storage.InMemory.Tests
 
             var response = await store.QueryRDFTriplesAsync(queryRequest, CancellationToken.None);
 
-            // Should return nothing
             Assert.AreEqual(0, response.Items.Count);
         }
 
@@ -1640,7 +1619,6 @@ namespace GraphlessDB.Storage.InMemory.Tests
 
             await store.WriteRDFTriplesAsync(addRequest, CancellationToken.None);
 
-            // Search for "predicate:b" which doesn't exist, scanning backward
             var queryRequest = new QueryRDFTriplesByPartitionAndPredicateRequest(
                 TableName,
                 "partition1",
@@ -1653,7 +1631,6 @@ namespace GraphlessDB.Storage.InMemory.Tests
 
             var response = await store.QueryRDFTriplesByPartitionAndPredicateAsync(queryRequest, CancellationToken.None);
 
-            // Should return nothing
             Assert.AreEqual(0, response.Items.Count);
         }
 
@@ -1956,10 +1933,6 @@ namespace GraphlessDB.Storage.InMemory.Tests
 
             var response = await store.QueryRDFTriplesByPartitionAndPredicateAsync(queryRequest, CancellationToken.None);
 
-            // When scanning forward with duplicate predicates and same subject lookup,
-            // the code walks back to beginning of duplicates, then walks forward to find the subject
-            // Then skips to the next index after finding the subject
-            // This exercises the duplicate predicate handling code paths
             Assert.IsTrue(response.Items.Count >= 1);
         }
 

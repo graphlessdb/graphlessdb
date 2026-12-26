@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -21,9 +13,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Query.Services.Tests
 {
-    /// <summary>
-    /// Which part of each filter and order the store is given, and what is read to check the rest.
-    /// </summary>
     [TestClass]
     public sealed class FilterCaseTests
     {
@@ -78,12 +67,10 @@ namespace GraphlessDB.Query.Services.Tests
             Assert.AreEqual("Name Asc StartsWith n|m", Get(new Filter { Name = new StringFilter { BeginsWithAny = ["n", "m"] } }));
             Assert.AreEqual("none", Get(new Filter()));
 
-            // Filters that hold another filter come after the others.
             Assert.AreEqual("First Asc Equals 1", Get(new HoldingFilter { First = new Holder("1"), Second = new Holder("2") }));
             Assert.AreEqual("Second Asc Equals 2", Get(new HoldingFilter { Second = new Holder("2") }));
             Assert.AreEqual("Second Asc Equals 2", Get(new HoldingFilter { First = new Holder("1"), Second = new Holder("2") }, null, "First"));
 
-            // What cannot be read is not part of the filter
             Assert.AreEqual("none", Get(new SetOnlyFilter { Name = new StringFilter { Eq = "n" }, Held = new Holder("h"), Likes = new EdgesFilter() }));
             Assert.ThrowsException<NotSupportedException>(() => Get(new Filter { Unknown = new UnknownFilter() }));
         }
@@ -94,7 +81,6 @@ namespace GraphlessDB.Query.Services.Tests
             var layer = new DataLayer { Change = _ => new Filter { Other = new StringFilter { Eq = "o" } }, IsExcluded = true };
             Assert.AreEqual("Other Asc Equals o", Show(NodeService(layer).TryGetNodePushdownQueryData("User", new Filter { Name = new StringFilter { Eq = "n" } }, null, default)));
 
-            // It is not asked when there is no filter, or when the node does not match it
             Assert.IsTrue(await NodeService(layer).IsFilterMatchAsync(s_a, null, false, default));
             Assert.IsFalse(await NodeService(layer).IsFilterMatchAsync(s_a, new UserFilter { Username = new StringFilter { Eq = "z" } }, false, default));
             Assert.AreEqual(0, layer.Asked);
@@ -215,7 +201,6 @@ namespace GraphlessDB.Query.Services.Tests
             }
         }
 
-        // Every node has the edge to b, or from it, and every node is found unless they are missing
 #pragma warning disable CA1852 // Reason: DispatchProxy makes a subclass at run time.
         private class Graph : DispatchProxy
 #pragma warning restore CA1852

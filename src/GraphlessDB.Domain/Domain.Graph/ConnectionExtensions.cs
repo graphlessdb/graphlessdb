@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
@@ -35,34 +27,21 @@ namespace GraphlessDB.Domain.Graph
                 connection.PageInfo);
         }
 
-        /// <summary>
-        /// The item with the cursor and those after it. This and the three like it are for a page that is in order, as read
-        /// with <see cref="ConnectionArguments.First"/>. What they leave out is on the previous or next page.
-        /// </summary>
         public static Connection<RelayEdge<T>, T> FromCursorInclusive<T>(this Connection<RelayEdge<T>, T> source, string cursor)
         {
             return From(source, IndexOf(source, cursor));
         }
 
-        /// <summary>
-        /// Those after the item with the cursor.
-        /// </summary>
         public static Connection<RelayEdge<T>, T> FromCursorExclusive<T>(this Connection<RelayEdge<T>, T> source, string cursor)
         {
             return From(source, IndexOf(source, cursor) + 1);
         }
 
-        /// <summary>
-        /// The item with the cursor and those before it.
-        /// </summary>
         public static Connection<RelayEdge<T>, T> ToCursorInclusive<T>(this Connection<RelayEdge<T>, T> source, string cursor)
         {
             return To(source, IndexOf(source, cursor) + 1);
         }
 
-        /// <summary>
-        /// Those before the item with the cursor.
-        /// </summary>
         public static Connection<RelayEdge<T>, T> ToCursorExclusive<T>(this Connection<RelayEdge<T>, T> source, string cursor)
         {
             return To(source, IndexOf(source, cursor));
@@ -92,7 +71,6 @@ namespace GraphlessDB.Domain.Graph
             return ToPart(source, [.. source.Edges.Take(count)], true);
         }
 
-        // Some of the edges, where any that were left out are on the next page or else the previous one
         private static Connection<TEdge, TNode> ToPart<TEdge, TNode>(Connection<TEdge, TNode> source, ImmutableList<TEdge> edges, bool isNext)
             where TEdge : IRelayEdge<TNode>
         {
@@ -178,14 +156,9 @@ namespace GraphlessDB.Domain.Graph
                 return source;
             }
 
-            // What is left out is on the next page, in the direction being read
             return ToPart(source, [.. source.Edges.Take(page.Count())], page.First != null);
         }
 
-        /// <summary>
-        /// Those after the item with the cursor that the page starts after, or all of them if it has none. This does not
-        /// limit how many there are, which <see cref="Truncate"/> does.
-        /// </summary>
         public static Connection<TEdge, TNode> GetPagedConnection<TEdge, TNode>(this Connection<TEdge, TNode> source, ConnectionArguments? page)
             where TEdge : IRelayEdge<TNode>
             where TNode : class
@@ -200,7 +173,6 @@ namespace GraphlessDB.Domain.Graph
                 throw new NotSupportedException();
             }
 
-            // Cursors are not in order, as they are encoded, so it is found by its place
             return From(source, IndexOf(source, page.After!) + 1);
         }
 
@@ -219,7 +191,6 @@ namespace GraphlessDB.Domain.Graph
 
         public static ImmutableList<TNode> ToImmutableNodeList<TNode>(
             this Connection<RelayEdge<TNode>, TNode> source)
-        // where TNode : INode
         {
             return [.. source.Edges.Select(e => e.Node)];
         }

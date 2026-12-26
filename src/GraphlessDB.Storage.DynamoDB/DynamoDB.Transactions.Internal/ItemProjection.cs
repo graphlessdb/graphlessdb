@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
@@ -17,9 +9,6 @@ using Projection = GraphlessDB.Verified.ProjectionDecision;
 
 namespace GraphlessDB.DynamoDB.Transactions.Internal
 {
-    /// <summary>
-    /// The attributes to return from a read, as given by a projection expression.
-    /// </summary>
     internal sealed class ItemProjection
     {
         private const string KeyPlaceholder = "#_Key";
@@ -35,7 +24,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             _names = names ?? [];
             _paths = Dafny.Sequence<Dafny.ISequence<Projection._IStep>>.FromElements([.. (_expression?.Split(',') ?? []).Select(ToPath)]);
 
-            // DynamoDB rejects an expression which has the same attribute twice
             _addedKeys = _expression == null || keyNames == null
                 ? []
                 : [.. Projection.__default
@@ -43,9 +31,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                     .Select(k => k.ToVerbatimString(false))];
         }
 
-        /// <summary>
-        /// The expression to send to DynamoDB, which also asks for the transaction attributes and the item's key.
-        /// </summary>
         public string? RequestExpression => _expression == null
             ? null
             : string.Join(", ", ItemAttributeName
@@ -61,9 +46,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 .Concat(_addedKeys.Select((k, i) => new KeyValuePair<string, string>($"{KeyPlaceholder}{i}", k)))
                 .ToDictionary(k => k.Key, v => v.Value);
 
-        /// <summary>
-        /// Removes what was added to the request from an item DynamoDB returned for it.
-        /// </summary>
         public Dictionary<string, AttributeValue> RemoveAdded(Dictionary<string, AttributeValue> item)
         {
             return _addedKeys.IsEmpty
@@ -71,9 +53,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 : item.Where(a => !_addedKeys.Contains(a.Key)).ToDictionary(k => k.Key, v => v.Value);
         }
 
-        /// <summary>
-        /// Does what DynamoDB would do, for an item which did not come from it.
-        /// </summary>
         public Dictionary<string, AttributeValue> Apply(Dictionary<string, AttributeValue> item)
         {
             return _expression == null
@@ -111,7 +90,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             };
         }
 
-        // Converts a path such as Name.#other[2]
         private Dafny.ISequence<Projection._IStep> ToPath(string path)
         {
             var steps = path.Split('.').SelectMany(part =>

@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
@@ -27,9 +19,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// Covers every case of the files that LEDGER.csv has as Tested, which only convert between formats.
-    /// </summary>
     [TestClass]
     [UnconditionalSuppressMessage("RequiresUnreferencedCodeAttribute", "IL2026", Justification = "The tests are not trimmed.")]
     [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "The tests are not trimmed.")]
@@ -41,7 +30,6 @@ namespace GraphlessDB.Verification.Tests
         private static readonly string[] s_appliedNames = ["#_TxId", "#_TxA"];
         private static readonly string[] s_appliedValues = [":_TxId"];
 
-        // One of every kind of value, with the edges of each. The lists and maps contain all of those before them.
         private static ImmutableList<AttributeValue> Values()
         {
             ImmutableList<AttributeValue> simple =
@@ -118,13 +106,11 @@ namespace GraphlessDB.Verification.Tests
                     Assert.IsTrue(service.IsRDFTriple(item));
                     Assert.AreEqual(triple, service.ToRDFTriple(item));
 
-                    // Items without these can be read
                     item.Remove("IndexedObject");
                     item.Remove("VersionDetail");
                     Assert.IsTrue(service.IsRDFTriple(item));
                     Assert.AreEqual(triple with { IndexedObject = " ", VersionDetail = null }, service.ToRDFTriple(item));
 
-                    // But not without any of the others
                     foreach (var name in item.Keys)
                     {
                         Assert.IsFalse(service.IsRDFTriple(item.Where(a => a.Key != name).ToDictionary()));
@@ -169,7 +155,6 @@ namespace GraphlessDB.Verification.Tests
                 Assert.AreEqual(returnValues, request.GetReturnValues());
             }
 
-            // More than one table, none, and no kind of write
             var other = new TransactWriteItem { Put = new Put { TableName = "other" } };
             Assert.ThrowsException<InvalidOperationException>(() => new TransactWriteItemsRequest { TransactItems = [put, other] }.GetTableName());
             Assert.ThrowsException<InvalidOperationException>(() => new TransactWriteItemsRequest { TransactItems = [] }.GetTableName());
@@ -188,7 +173,6 @@ namespace GraphlessDB.Verification.Tests
                 Assert.AreEqual(copy, ImmutableAttributeValue.Create(copy.ToAttributeValue()), "Equal values are equal");
             }
 
-            // A set of one, which Values() only has of some kinds
             foreach (var one in new[] { new AttributeValue { NS = ["1"] }, new AttributeValue { SS = ["a"] }, new AttributeValue { BS = [new MemoryStream([1])] } })
             {
                 Assert.AreEqual(Show(one), Show(ImmutableAttributeValue.Create(one).ToAttributeValue()));
@@ -203,7 +187,6 @@ namespace GraphlessDB.Verification.Tests
         [TestMethod]
         public void Bug151EqualMapsAreEqualInAnyOrder()
         {
-            // The second name has a soft hyphen, which most languages ignore when they sort
             var names = new[] { "ab", "a\u00adb" };
             var maps = new[] { names, names.Reverse() }
                 .Select(order => ImmutableAttributeValue.Create(new AttributeValue { M = order.ToDictionary(n => n, n => new AttributeValue(n)), IsMSet = true }))
@@ -222,7 +205,6 @@ namespace GraphlessDB.Verification.Tests
                 Assert.AreEqual(Show(value), Show(JsonSerializer.Deserialize<AttributeValue>(json, options)!), json);
             }
 
-            // A set of one, which Values() only has of some kinds
             foreach (var one in new[] { new AttributeValue { NS = ["1"] }, new AttributeValue { SS = ["a"] }, new AttributeValue { BS = [new MemoryStream([1])] } })
             {
                 var json = JsonSerializer.Serialize(one, options);
@@ -232,13 +214,11 @@ namespace GraphlessDB.Verification.Tests
             Assert.AreEqual("null", JsonSerializer.Serialize<AttributeValue?>(null, options));
             Assert.ThrowsException<NotSupportedException>(() => JsonSerializer.Serialize(new AttributeValue(), options));
 
-            // As written by earlier versions
             Assert.AreEqual("B:YWI=", Show(JsonSerializer.Deserialize<AttributeValue>("""{"B":"ab"}""", options)!));
             Assert.AreEqual("BS:[YWI=]", Show(JsonSerializer.Deserialize<AttributeValue>("""{"BS":["ab"]}""", options)!));
 
             Assert.IsFalse(JsonSerializer.Deserialize<AttributeValue>("""{"NULL":false}""", options)!.NULL);
 
-            // The serializer writes null itself, and always has all of the text to read
             var converter = new AttributeValueConverter();
             using var stream = new MemoryStream();
             using (var writer = new Utf8JsonWriter(stream))
@@ -254,7 +234,6 @@ namespace GraphlessDB.Verification.Tests
                 converter.Read(ref reader, typeof(AttributeValue), options);
             });
 
-            // Every kind of token where it does not belong
             foreach (var json in new[]
             {
                 "1", "\"a\"", "[]", "[[]]", "{}", "{\"S\":1}", "{\"S\":null}", "{\"S\":true}", "{\"S\":false}", "{\"S\":{}}",
@@ -351,7 +330,6 @@ namespace GraphlessDB.Verification.Tests
             Assert.AreEqual(("a", "message"), (exception.Id, exception.Message));
         }
 
-        /// <summary>Every way to send some of three items, in any order.</summary>
         [TestMethod]
         public void EveryCancellationReasonIsPutInRequestOrder()
         {
@@ -381,9 +359,6 @@ namespace GraphlessDB.Verification.Tests
             }
         }
 
-        /// <summary>
-        /// DynamoDB rejects a request that uses a name or value it does not define, or defines one that it does not use.
-        /// </summary>
         [TestMethod]
         public void EveryLockedExpressionDefinesWhatItUses()
         {
@@ -398,7 +373,6 @@ namespace GraphlessDB.Verification.Tests
                 {
                     foreach (var update in new[] { null, "SET #o = :v", "SET a = #k", "SET #o = #k, b = :v", "ADD #o :v", "REMOVE #o" })
                     {
-                        // The request is one that DynamoDB would accept
                         var theirs = $"{condition} {update}";
                         var names = new Dictionary<string, string> { ["#k"] = "id", ["#o"] = "other" }.Where(n => theirs.Contains(n.Key, StringComparison.Ordinal)).ToDictionary();
                         var values = new Dictionary<string, AttributeValue> { [":v"] = new() { N = "1" } }.Where(n => theirs.Contains(n.Key, StringComparison.Ordinal)).ToDictionary();
@@ -433,9 +407,6 @@ namespace GraphlessDB.Verification.Tests
             CollectionAssert.AreEquivalent(s_appliedValues, applied.Values.Keys);
         }
 
-        /// <summary>
-        /// ItemProjectionDynamoDBLocalTests has the same, checked against DynamoDB.
-        /// </summary>
         [TestMethod]
         [DataRow(null, "{id:S:1,l:[S:a,{b:S:c,d:S:e},[S:f,S:g]],m:{n:{p:S:q},r.s:S:t},s:S:u}")]
         [DataRow(" ", "{id:S:1,l:[S:a,{b:S:c,d:S:e},[S:f,S:g]],m:{n:{p:S:q},r.s:S:t},s:S:u}")]
@@ -467,7 +438,6 @@ namespace GraphlessDB.Verification.Tests
             var projection = new ItemProjection(expression, names, ["id"]);
             Assert.AreEqual(expected, Show(new AttributeValue { M = projection.Apply(item), IsMSet = true })["M:".Length..].Replace("M:", "", StringComparison.Ordinal).Replace("L:", "", StringComparison.Ordinal));
 
-            // The key is asked for as well, unless it already is, and then removed
             var isAll = string.IsNullOrWhiteSpace(expression);
             var isKeyAdded = !isAll && !expression!.Contains("id", StringComparison.Ordinal);
             var ours = ItemAttributeName.Values.Select(v => $"#{v.Value}").ToImmutableList();
@@ -504,7 +474,6 @@ namespace GraphlessDB.Verification.Tests
             };
         }
 
-        // Every property that is set, whatever the type of the request
         private static string ShowRequest(object? value)
         {
             return value switch

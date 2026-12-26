@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
@@ -22,9 +14,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Query.Tests
 {
-    /// <summary>
-    /// Covers every case of the files that LEDGER.csv has as Tested, which make no requests.
-    /// </summary>
     [TestClass]
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "The tests are not trimmed.")]
     [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "The tests are not trimmed.")]
@@ -37,7 +26,6 @@ namespace GraphlessDB.Query.Tests
         private static readonly User s_bob = new("bob", VersionDetail.New, s_now, s_now, DateTime.MinValue, "Bob");
         private static readonly UserLikesUserEdge s_likes = new(s_now, s_now, DateTime.MinValue, "ann", "bob", "Ann", "Bob");
 
-        // Every kind of query that there is, so that a new one must be dealt with too
         private static ImmutableList<GraphQueryNode> EveryQuery()
         {
             return [.. typeof(GraphQuery)
@@ -60,7 +48,6 @@ namespace GraphlessDB.Query.Tests
             }
         }
 
-        // What each property of a query is, in order, with one of them changed
         private static string Show(GraphQueryNode node, string? changed = null, object? value = null)
         {
             var properties = node.Query.GetType().GetProperties().OrderBy(p => p.Name, StringComparer.Ordinal);
@@ -143,7 +130,6 @@ namespace GraphlessDB.Query.Tests
             var edges = new GraphQueryNode(new InToAllEdgeConnectionQuery("User", null, null, ConnectionArguments.Default, 7, false, null));
             var none = ImmutableTree<string, GraphQueryNode>.Empty.AddNode("a", first).AddChildNode("a", "b", single);
 
-            // The connection that a page is for is the first one from the root, by way of the first child
             var tree = none.AddChildNode("a", "c", edges).AddChildNode("c", "d", Nodes()).AddChildNode("a", "e", Nodes());
             Assert.IsFalse(none.TryGetRootConnectionArgumentsKey(out _));
             Assert.IsTrue(tree.TryGetRootConnectionArgumentsKey(out var key));
@@ -283,7 +269,6 @@ namespace GraphlessDB.Query.Tests
         [TestMethod]
         public void EveryFilterMatchesWhatItSays()
         {
-            // Each filter, and which of these it matches
             string?[] texts = [null, "", "a", "ab", "b", "B"];
             var strings = new (StringFilter Filter, string Matches)[]
             {

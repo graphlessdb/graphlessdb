@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -728,7 +720,6 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
             var client = new MockAmazonDynamoDBClient(
                 batchWriteItemHandler: (request, ct) =>
                 {
-                    // Only the first is done if the rest are left unprocessed
                     var writes = request.RequestItems[TableName];
                     var done = calls++ >= timesUnprocessed ? writes : [.. writes.Take(1)];
                     deleted.AddRange(done.Select(d => d.DeleteRequest.Key["Subject"].S));
@@ -940,7 +931,6 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
         [DataRow(3, true)]
         public async Task QueryRDFTriplesAsyncOnlyReportsANextPageIfThereIsOne(int available, bool hasNextPage)
         {
-            // DynamoDB sets LastEvaluatedKey whenever the limit is reached, even if there are no more items
             var items = Enumerable
                 .Range(0, available)
                 .Select(i => new AmazonDynamoDBRDFTripleItemService().ToAttributeMap(CreateTriple(predicate: $"test-predicate{i}")))
@@ -966,7 +956,6 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
             var client = new MockAmazonDynamoDBClient(
                 queryHandler: (request, ct) =>
                 {
-                    // DynamoDB can say that there may be more items when there are not
                     var isFirst = request.ExclusiveStartKey == null || request.ExclusiveStartKey.Count == 0;
                     var response = new QueryResponse
                     {
@@ -1396,7 +1385,6 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
             var addRequest = WriteRDFTriple.Create(new AddRDFTriple(TableName, CreateTriple()));
             var request = new WriteRDFTriplesRequest("token", false, [addRequest]);
 
-            // The graph tries again after this exception, but not after others
             await Assert.ThrowsExceptionAsync<GraphlessDBConcurrencyException>(() => store.WriteRDFTriplesAsync(request, CancellationToken.None));
         }
 

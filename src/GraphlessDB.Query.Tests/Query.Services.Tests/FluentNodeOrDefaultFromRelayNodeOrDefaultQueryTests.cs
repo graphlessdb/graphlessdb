@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -74,12 +66,10 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task GetAsyncWithoutConfigureReturnsNullWhenNodeNotFound()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
 
-            // Get
             using var scope = services.CreateScope();
             var graphQueryService = scope.ServiceProvider.GetRequiredService<IGraphQueryExecutionService>();
             var query = CreateQuery(graphQueryService, "root");
@@ -92,20 +82,17 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task GetAsyncWithoutConfigureReturnsNode()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var scope = services.CreateScope();
             var johnsmith = User.New("johnsmith");
 
-            // Add
             await scope.GraphDB()
                 .Graph<TestGraph>()
                 .Put(johnsmith)
                 .ExecuteAsync(cancellationToken);
 
-            // Get
             var graphQueryService = scope.ServiceProvider.GetRequiredService<IGraphQueryExecutionService>();
 
             var rootKey = "root";
@@ -126,20 +113,17 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task GetAsyncWithConfigureFuncReturnsNode()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var scope = services.CreateScope();
             var johnsmith = User.New("johnsmith");
 
-            // Add
             await scope.GraphDB()
                 .Graph<TestGraph>()
                 .Put(johnsmith)
                 .ExecuteAsync(cancellationToken);
 
-            // Get
             var graphQueryService = scope.ServiceProvider.GetRequiredService<IGraphQueryExecutionService>();
 
             var rootKey = "root";
@@ -160,7 +144,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void InToEdgesWithConfigureReturnsEdgeConnectionQuery()
         {
-            // Init
             var services = GetServiceProvider();
             var scope = services.CreateScope();
 
@@ -176,7 +159,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void InToEdgesWithNullConfigureReturnsEdgeConnectionQuery()
         {
-            // Init
             var services = GetServiceProvider();
             var scope = services.CreateScope();
 
@@ -192,7 +174,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void OutToEdgesWithConfigureReturnsEdgeConnectionQuery()
         {
-            // Init
             var services = GetServiceProvider();
             var scope = services.CreateScope();
 
@@ -208,7 +189,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public void OutToEdgesWithNullConfigureReturnsEdgeConnectionQuery()
         {
-            // Init
             var services = GetServiceProvider();
             var scope = services.CreateScope();
 

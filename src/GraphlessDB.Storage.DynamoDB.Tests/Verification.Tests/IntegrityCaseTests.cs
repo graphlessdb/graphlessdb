@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -23,9 +15,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// Which items the integrity check reports, for every kind of predicate, and the exact requests it makes.
-    /// </summary>
     [TestClass]
     public sealed class IntegrityCaseTests
     {
@@ -44,7 +33,6 @@ namespace GraphlessDB.Verification.Tests
             return new(subject, predicate, " ", "", "0", null);
         }
 
-        // Each page but the last has a key for the next
         private AmazonDynamoDBRDFTripleIntegrityChecker Checker(params RDFTriple[][] pages)
         {
             return Checker([], pages);
@@ -88,7 +76,6 @@ namespace GraphlessDB.Verification.Tests
         {
             foreach (var predicate in new[] { s_prop, s_in, s_inProp, s_out, s_outProp })
             {
-                // Its other items are not, and nor are those of a node that is there
                 var report = await Checker([Item("a", s_blob), Item("a", predicate), Item("b", s_type), Item("b", s_prop)]).CheckIntegrityAsync(default);
                 Assert.AreEqual($"a:{predicate}", Show(report.RdfTriplesWithNoMatchingLiveInstance));
                 Assert.IsTrue(report.RdfTriplesWithNoMatchingTargetLiveInstance.IsEmpty);

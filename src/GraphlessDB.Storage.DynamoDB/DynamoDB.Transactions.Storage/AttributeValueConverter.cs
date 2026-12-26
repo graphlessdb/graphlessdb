@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
@@ -20,8 +12,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
 {
     public sealed class AttributeValueConverter : JsonConverter<AttributeValue>
     {
-        // Binary values used to be written to B and BS as if they were UTF-8 text, which failed unless they were. They
-        // are still read from there, as a transaction may have been started by an earlier version.
         private const string Base64B = "B64";
         private const string Base64BS = "BS64";
 

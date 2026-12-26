@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -26,7 +18,6 @@ namespace GraphlessDB.Verification.Tests
     {
         private protected override IRDFTripleStore Store { get; } = Create(Table);
 
-        // As DynamoDB can, so that the tests which use this show what would happen there
         [TestMethod]
         public async Task ReadsLagIfAskedTo()
         {
@@ -46,7 +37,6 @@ namespace GraphlessDB.Verification.Tests
                 var scan = await store.ScanRDFTriplesAsync(new ScanRDFTriplesRequest(Table, null, 10, consistentRead, false), Token);
                 Assert.AreEqual(expected, scan.Items.Count);
 
-                // The index lags, whatever was asked for
                 var byPartition = await store.QueryRDFTriplesByPartitionAndPredicateAsync(
                     new QueryRDFTriplesByPartitionAndPredicateRequest(Table, subject, "a", null, true, 10, consistentRead, false), Token);
                 Assert.AreEqual(1, byPartition.Items.Count);
@@ -117,7 +107,6 @@ namespace GraphlessDB.Verification.Tests
             var damaged = await File.ReadAllTextAsync(file, Token) + damagedLine;
             await File.WriteAllTextAsync(file, damaged, Token);
 
-            // Otherwise the next write would delete for good what could not be read
             await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(() => ShowAsync("a", "b"));
             await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(() => WriteAsync(Add("c")));
             Assert.AreEqual(damaged, await File.ReadAllTextAsync(file, Token));
@@ -165,7 +154,6 @@ namespace GraphlessDB.Verification.Tests
             await WriteAsync(Add("a", version: new VersionDetail(1, 0)));
             Assert.AreEqual(0, await CachedEdgesVersionAsync());
 
-            // Another process changes it, or the write is made but its response is lost
             await _data.WriteRDFTriplesAsync(new WriteRDFTriplesRequest("other", false, [Increment("a", VersionDetailCondition.None)]), Token);
             if (wasWritten)
             {
@@ -207,7 +195,6 @@ namespace GraphlessDB.Verification.Tests
         {
             await WriteAsync(Add("a", version: new VersionDetail(1, 0)));
 
-            // The write is made after the read, but before the read returns
             _data.AfterRead = async () =>
             {
                 _data.AfterRead = null;
@@ -258,7 +245,6 @@ namespace GraphlessDB.Verification.Tests
         {
             await WriteAsync(Add("a", version: new VersionDetail(1, 0)));
 
-            // Another process writes after the first read, and another call in the scope sees it before that one returns
             _data.AfterRead = async () =>
             {
                 _data.AfterRead = null;
@@ -269,7 +255,6 @@ namespace GraphlessDB.Verification.Tests
             Assert.AreEqual(1, await CachedEdgesVersionAsync());
         }
 
-        // Several calls at once in a scope, while another process writes, in every order that the seeds lead to
         [TestMethod]
         [DynamicData(nameof(Seeds))]
         public async Task Bug129ScopesNeverGoBackInTime(int seed)
@@ -290,7 +275,6 @@ namespace GraphlessDB.Verification.Tests
                 var query = new QueryRDFTriplesRequest(Table, KeyOf("a").Subject, "a", null, true, 10, true, false);
                 var increment = new WriteRDFTriplesRequest("1", false, [Increment("a", VersionDetailCondition.None)]);
 
-                // The newest that each kind of read must return
                 var (seenByGet, seenByQuery) = (-1, -1);
                 await data.WriteRDFTriplesAsync(new WriteRDFTriplesRequest("0", false, [Add("a", version: new VersionDetail(0, 0))]), Token);
                 async Task CallAsync()
@@ -336,7 +320,6 @@ namespace GraphlessDB.Verification.Tests
 
         private static int EdgesVersion(IEnumerable<RDFTriple?> items)
         {
-            // It may not have been there yet
             return items.SingleOrDefault()?.VersionDetail?.AllEdgesVersion ?? -1;
         }
 
@@ -345,7 +328,6 @@ namespace GraphlessDB.Verification.Tests
             return new CachedRDFTripleStore(InMemoryStoreContractTests.Create(Table, writesBehind), new ConcurrentMemoryCache());
         }
 
-        // By subject, by partition, and in a scan
         private async Task<string> CountAsync()
         {
             var subject = KeyOf("a").Subject;

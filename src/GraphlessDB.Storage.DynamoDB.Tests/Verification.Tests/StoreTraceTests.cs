@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
@@ -26,10 +18,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// Records what the cache and the event processors do, for TLC to check that ScopeCache.tla and Events.tla allow it.
-    /// utils/run-traces.sh runs this and then TLC. Otherwise the recordings are only checked for what they cover.
-    /// </summary>
     [TestClass]
     public sealed class StoreTraceTests
     {
@@ -44,7 +32,6 @@ namespace GraphlessDB.Verification.Tests
         [TestMethod]
         public async Task CacheRunsAreRecorded()
         {
-            // Each run has reads of an item, a subject and everything, and each of those is one run of the specification
             var runs = new List<List<string>>();
             for (var seed = FirstSeed; seed < FirstSeed + RunCount; seed++)
             {
@@ -115,10 +102,6 @@ namespace GraphlessDB.Verification.Tests
                 """);
         }
 
-        /// <summary>
-        /// Several calls at once in a scope, on a store that lags. A call goes on when the scheduler lets it, and nothing else runs
-        /// until it waits again, so what is recorded is the order in which things happened.
-        /// </summary>
         private sealed class CacheRecording : IRDFTripleStore<StoreType.Data>
         {
             private const string Table = "t";
@@ -204,7 +187,6 @@ namespace GraphlessDB.Verification.Tests
                 switch (call.Kind)
                 {
                     case 0:
-                        // Sometimes with others
                         ImmutableList<RDFTripleKey> keys = _random.Next(3) switch { 0 => [s_key], 1 => [s_missingKey, s_key], _ => [s_key, s_missingKey, s_key] };
                         items = (await _store.GetRDFTriplesAsync(new GetRDFTriplesRequest(Table, keys, consistent), CancellationToken.None)).Items;
                         Assert.AreEqual(keys.Count, items.Count);
@@ -220,7 +202,6 @@ namespace GraphlessDB.Verification.Tests
                             s_scan with { ConsistentRead = consistent, DisableInconsistentCacheRead = fresh }, CancellationToken.None)).Items];
                         break;
                     default:
-                        // DynamoDB cannot read these consistently, so ScopeCache.tla does not describe them. They make no difference to the others.
                         await _store.QueryRDFTriplesByPartitionAndPredicateAsync(
                             s_partitionQuery with { ConsistentRead = consistent, DisableInconsistentCacheRead = fresh }, CancellationToken.None);
                         return;
@@ -256,13 +237,11 @@ namespace GraphlessDB.Verification.Tests
 
             private Task WaitAsync()
             {
-                // The rest of the call then runs before SetResult returns
                 var waiting = new TaskCompletionSource();
                 _waiting.Add(waiting);
                 return waiting.Task;
             }
 
-            // Which of the versions so far the store returns
             private async Task<ImmutableList<RDFTriple>> ReadAsync(bool consistent)
             {
                 var call = _call.Value!;
@@ -349,7 +328,6 @@ namespace GraphlessDB.Verification.Tests
                 await WaitAsync();
                 var fails = call.Asked == "lost";
 
-                // One that fails may have been made
                 if (!fails || _random.Next(2) == 0)
                 {
                     _value++;
@@ -377,7 +355,6 @@ namespace GraphlessDB.Verification.Tests
                 }
             }
 
-            // Kind is of an item, a subject, everything, or a partition
             private sealed record Call(int By, int Kind, string Asked)
             {
                 public bool HasBegun { get; set; }
@@ -398,10 +375,6 @@ namespace GraphlessDB.Verification.Tests
             }
         }
 
-        /// <summary>
-        /// Several calls at once to process the events of one node, while it is written and the handler sometimes fails. Event n is
-        /// version n - 1. The stores, readers and processors are the real ones.
-        /// </summary>
         private sealed class EventRecording : IInMemoryRDFEventReader, IFileBasedRDFEventReader, IGraphEventService, IGraphSettingsService, IDisposable
         {
             private const string Graph = "graph";
@@ -436,7 +409,6 @@ namespace GraphlessDB.Verification.Tests
                 }
                 else
                 {
-                    // The old node has to be read consistently
                     _inMemoryReader = new InMemoryRDFEventReader(options);
                     _store = new InMemoryRDFTripleStore(options, this, Options.Create(new InMemoryRDFTripleStoreOptions { WritesBehind = 2 }));
                     var processor = new InMemoryNodeEventProcessor(this, this, this, factory, new PausingStore(_store) { AfterRead = WaitAndCheckAsync });
@@ -500,7 +472,6 @@ namespace GraphlessDB.Verification.Tests
 
                 await Task.WhenAll(calls.Where(c => c != null));
 
-                // Whatever failed is handled in the end
                 var last = CallAsync(1, CancellationToken.None);
                 while (!last.IsCompleted)
                 {
@@ -514,7 +485,6 @@ namespace GraphlessDB.Verification.Tests
                 return [.. _lines.Select((l, i) => $"[by |-> {l.By}, kind |-> \"{l.Kind}\", event |-> {l.Event}, batch |-> <<{l.Batch}>>, leaving |-> {{{string.Join(", ", GetLeaving(i))}}}]")];
             }
 
-            // Most runs have fewer than 100. One that gets this far never ends.
             private void CheckLength()
             {
                 lock (_locker)
@@ -523,7 +493,6 @@ namespace GraphlessDB.Verification.Tests
                 }
             }
 
-            // The calls whose next line says that they were cancelled
             private IEnumerable<int> GetLeaving(int index)
             {
                 return Enumerable.Range(1, 3).Where(by => _lines.Skip(index).FirstOrDefault(l => l.By == by)?.Kind == "Cancelled");
@@ -555,7 +524,6 @@ namespace GraphlessDB.Verification.Tests
                 }
                 else if (outcome == Outcome.CallAgainAndSucceed)
                 {
-                    // It does nothing, as its turn could never come
                     var again = _processAsync(cancellationToken);
                     Assert.IsTrue(again.IsCompletedSuccessfully);
                 }
@@ -623,7 +591,6 @@ namespace GraphlessDB.Verification.Tests
                 }
                 catch (GraphlessDBInternalServerErrorException)
                 {
-                    // Recorded when the events were put back
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -631,7 +598,6 @@ namespace GraphlessDB.Verification.Tests
                 }
             }
 
-            // A node is written with the row of its version, which is not an event
             private async Task PutAsync()
             {
                 var version = new VersionDetail(Interlocked.Increment(ref _written) - 1, 0);
@@ -675,7 +641,6 @@ namespace GraphlessDB.Verification.Tests
                 ThrowIfFailed(await WaitAsync());
             }
 
-            // Each is recorded at the same time as it is done
             private void OnWritten(RDFTriple value, Action<RDFTriple> inner)
             {
                 lock (_locker)

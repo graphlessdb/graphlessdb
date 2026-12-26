@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -1174,7 +1166,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         [TestMethod]
         public async Task BatchGetItemAsyncReturnsUnprocessedKeysAsRequested()
         {
-            // DynamoDB returns the unprocessed part of the request it was sent
             var client = new MockAmazonDynamoDB(
                 batchGetItemAsync: (request, ct) => Task.FromResult(new BatchGetItemResponse
                 {

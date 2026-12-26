@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -15,32 +7,22 @@ using System.Threading.Tasks;
 
 namespace GraphlessDB.Storage.Services
 {
-    /// <summary>
-    /// Remembers what has been read in a scope. A read is never older than one before it, or than a write in the scope that
-    /// had finished, whether or not that write succeeded, which src/Verification/Cache.dfy proves. Queries by partition may
-    /// be older, because DynamoDB cannot read their index consistently.
-    /// </summary>
     public sealed class CachedRDFTripleStore(
         IRDFTripleStore<StoreType.Data> rdfTripleStoreData,
         IMemoryCache memoryCache) : IRDFTripleStore<StoreType.Cached>
     {
-        // The state of a query of everything, which any write changes
         private static readonly object s_everything = new();
 
         private readonly Lock _locker = new();
 
-        // What has been read, each with a state that is replaced whenever what is known about it changes, and what it was
-        // read from: an item, a subject, or everything. Those that are not here have not been read since that was written.
         private readonly Dictionary<object, (object State, object Source)> _reads = [];
 
-        // A state for each item and subject that has been written, and for everything
         private readonly Dictionary<object, object> _writes = [];
 
         public async Task<GetRDFTriplesResponse> GetRDFTriplesAsync(
             GetRDFTriplesRequest request, CancellationToken cancellationToken)
         {
             request = request.ToWellFormed();
-            // Don't attempt to check for cached items if it is a ConsistentRead
             var cacheEntriesByKey = request.ConsistentRead
                 ? []
                 : request
@@ -93,7 +75,6 @@ namespace GraphlessDB.Storage.Services
                 (a, b) => a.HasNextPage == b.HasNextPage && a.Items.SequenceEqual(b.Items));
         }
 
-        // These use an index, which DynamoDB cannot read consistently, so they can miss the latest writes, even in this scope
         public Task<QueryRDFTriplesResponse> QueryRDFTriplesByPartitionAndPredicateAsync(
             QueryRDFTriplesByPartitionAndPredicateRequest request, CancellationToken cancellationToken)
         {
@@ -134,12 +115,10 @@ namespace GraphlessDB.Storage.Services
             }
             finally
             {
-                // Even if it failed. It may have been made, or have failed because what is cached is out of date.
                 Forget(keys);
             }
         }
 
-        // However a response was requested, it replaces the one before, so the key is the same
         private async Task<TResponse> QueryAsync<TResponse>(
             object cacheKey,
             object source,
@@ -159,8 +138,6 @@ namespace GraphlessDB.Storage.Services
             return response;
         }
 
-        // Null if the scope has neither read nor written it. Otherwise it must be read consistently, because a read that is
-        // not consistent could return something older.
         private object? GetState(object cacheKey, object source)
         {
             lock (_locker)
@@ -169,7 +146,6 @@ namespace GraphlessDB.Storage.Services
             }
         }
 
-        // If anything else finished since the read began, it is not known which is newer, so neither is remembered
         private void Remember<TValue>(object cacheKey, object source, TValue value, object? state, Func<TValue, TValue, bool> isSame)
             where TValue : class
         {

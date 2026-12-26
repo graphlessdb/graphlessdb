@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -23,10 +15,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// The exact requests that the store makes of DynamoDB. The tests of its contract say that what comes back is right, but
-    /// only against a database that is never behind, busy or asked to count what it does.
-    /// </summary>
     [TestClass]
     public sealed class StoreRequestTests
     {
@@ -155,7 +143,6 @@ namespace GraphlessDB.Verification.Tests
                 "query t [] #Subject = :Subject [#Subject=Subject] [:Subject=s] from [] limit 6 forward True consistent True NONE",
                 "query t [] #Subject = :Subject AND begins_with(#Predicate, :Predicate) [#Predicate=Predicate,#Subject=Subject] [:Predicate=x,:Subject=s] from [Predicate=p,Subject=k] limit 6 forward False consistent False NONE");
 
-            // An index cannot be read consistently
             await store.QueryRDFTriplesByPartitionAndPredicateAsync(new QueryRDFTriplesByPartitionAndPredicateRequest("t", "0", "", null, true, 5, true, false), default);
             await store.QueryRDFTriplesByPartitionAndPredicateAsync(
                 new QueryRDFTriplesByPartitionAndPredicateRequest("t", "0", "x", new RDFTripleKeyWithPartition("k", "p", "0"), false, 5, false, false), default);
@@ -172,7 +159,6 @@ namespace GraphlessDB.Verification.Tests
             var page = 0;
             var store = Store(_ =>
             {
-                // One of the first page is only a lock
                 page++;
                 var locked = Row("locked");
                 locked.Add(ItemAttributeName.TRANSIENT.Value, new AttributeValue("1"));

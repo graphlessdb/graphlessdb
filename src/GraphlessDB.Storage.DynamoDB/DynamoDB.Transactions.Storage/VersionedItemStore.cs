@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics;
@@ -50,7 +42,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             var itemRequestDetails = await requestService.GetItemRequestDetailsAsync(request, cancellationToken).ConfigureAwait(false);
             var updateDate = DateTime.UtcNow;
 
-            // Each write also checks that the transaction is active, so holds one fewer lock than the maximum
             var batchSize = (int)Decision.__default.LockBatchSize(options.Value.TransactWriteItemCountMaxValue);
             var itemTransactionStatesByKey = ImmutableDictionary<ItemKey, ItemTransactionState>.Empty;
             foreach (var batch in itemRequestDetails.Chunk(batchSize))
@@ -118,7 +109,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             }
         }
 
-        // The check that the transaction is active follows the item locks in the request
         private async Task ThrowIfNotActiveAsync(
             Transaction transaction,
             int activeCheckIndex,
@@ -133,7 +123,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             throw await GetRefusalAsync(transaction, "Failed to acquire item locks", ex, cancellationToken).ConfigureAwait(false);
         }
 
-        // Why a write was refused, when it was not because of the caller's condition
         private async Task<Exception> GetRefusalAsync(Transaction transaction, string otherwise, Exception? ex, CancellationToken cancellationToken)
         {
             var latest = await transactionStore.GetAsync(transaction.GetId(), true, cancellationToken).ConfigureAwait(false);
@@ -145,8 +134,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             };
         }
 
-        // The item that a failed condition was checked on, as the caller knows it, if it was asked for. If it was the lock that
-        // had gone, which every such condition also checks, then it says so instead.
         private async Task<Dictionary<string, AttributeValue>> GetFailedItemAsync(
             Transaction transaction,
             ItemTransactionState state,
@@ -190,7 +177,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             TransactionCanceledException ex)
         {
             var failedItems = ex
-                .CancellationReasons // The last is the check that the transaction is active, which has not failed
+                .CancellationReasons
                 .Select((c, i) =>
                 {
                     if (c.Code == ConditionalCheckFailed)
@@ -275,7 +262,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 catch (TransactionCanceledException ex) when (
                     Decision.__default.TryAgain(attempt, MaxReleaseAttempts) && ex.CancellationReasons.Any(r => r.Code == ConditionalCheckFailed))
                 {
-                    // Another process driving this transaction changed an item after we read it, so read it again
                 }
                 catch (TransactionCanceledException ex) when (Decision.__default.TryAgain(attempt, MaxReleaseAttempts) && BusyItems.IsCause(ex))
                 {
@@ -459,7 +445,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 })
                 .ToImmutableList();
 
-            // If the lock has gone then so has the need for a backup, and the item may hold another transaction's value
             return [.. itemsAndTransactionStates
                 .Where(v => Decision.__default.NeedsBackup(
                     v.TransactionState.TransactionId == id.Id, v.TransactionState.IsTransient, v.TransactionState.IsApplied))
@@ -535,7 +520,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                         {
                             TableName = itemRequestAction.Key.TableName,
                             Key = itemRequestAction.Key.Key.Items.ToDictionary(k => k.Key, v => v.Value.ToAttributeValue()),
-                            // Fetch the Key attributes and the transaction attributes.  The key attributes are required to tell if a 'delete' operation has been fully committed
                             ProjectionExpression = string.Join(", ", GetKeyPlaceholders(itemRequestAction.Key).Concat(ItemAttributeName.Values.Select(v => $"#{v.Value}"))),
                             ExpressionAttributeNames = WithKeyNames(itemRequestAction.Key, ItemAttributeName.Values.ToDictionary(k => $"#{k.Value}", v => v.Value))
                         }
@@ -621,7 +605,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             return new UpdateItemResponse { Attributes = [] };
         }
 
-        // The item as it was before the transaction, which is backed up unless it did not exist
         private static Dictionary<string, AttributeValue> GetOldAttributes(ApplyRequestRequest request, ItemKey itemKey)
         {
             return request.ItemTransactionStatesByKey[itemKey].IsTransient
@@ -694,7 +677,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             };
         }
 
-        // Without the lock it could be the value of another transaction, which may never commit
         private async Task<Dictionary<string, AttributeValue>> GetReadItemAsync(
             Transaction transaction, Dictionary<string, AttributeValue>? item, CancellationToken cancellationToken)
         {
@@ -704,7 +686,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 : throw await GetRefusalAsync(transaction, "Failed to read the item", null, cancellationToken).ConfigureAwait(false);
         }
 
-        // Whether the item does not exist as far as this transaction is concerned, although it has a row
         private static bool IsMissing(ApplyRequestRequest request, ItemKey itemKey)
         {
             var state = request.ItemTransactionStatesByKey[itemKey];
@@ -737,7 +718,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
 
             if (writes.IsEmpty)
             {
-                // There may not be any requests to actually process if they were deletes
                 return new TransactWriteItemsResponse();
             }
 
@@ -853,7 +833,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             return Decision.__default.Apply(ToVerifiedAction(action), state.IsApplied, !string.IsNullOrWhiteSpace(conditionExpression));
         }
 
-        // Items are deleted when the lock is released, so until then there is only the condition to check
         private static TransactWriteItem? ToApplyDelete(
             TransactionId id,
             ItemTransactionState state,
@@ -886,7 +865,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             };
         }
 
-        // A put replaces the whole item, so has to include the lock
         private static Dictionary<string, AttributeValue> GetAppliedItem(
             TransactionId id, ItemTransactionState state, Dictionary<string, AttributeValue> item)
         {
@@ -978,7 +956,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 }
                 catch (TransactionCanceledException ex) when (ex.CancellationReasons?.FirstOrDefault()?.Code == ConditionalCheckFailed)
                 {
-                    // As if the item had been deleted now
                     throw new ConditionalCheckFailedException("The conditional request failed", ex)
                     {
                         Item = await GetFailedItemAsync(
@@ -1018,13 +995,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 ExpressionAttributeNames = projection.RequestNames,
                 ReturnConsumedCapacity = getItemRequest.ReturnConsumedCapacity,
 
-                // Otherwise it could return the item as it was before it was locked
                 ConsistentRead = true,
             }, cancellationToken).ConfigureAwait(false);
             return new GetItemResponse { Item = await GetReadItemAsync(request.Transaction, response.Item, cancellationToken).ConfigureAwait(false) };
         }
 
-        // Key attributes may have names that cannot be used in expressions, such as reserved words
         private static IEnumerable<string> GetKeyPlaceholders(ItemKey itemKey)
         {
             return itemKey.Key.Items.Select((_, i) => $"#_Key{i}");
@@ -1100,9 +1075,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             };
         }
 
-        // The decision is GuardedRelease in src/Verification/LockDecision.dfy, from which its C# is generated. This only
-        // converts to and from it, which LockReleaseConformanceTests checks for every input.
-        // The state may be out of date, so every write is conditional on the transaction still holding the lock.
         private static TransactWriteItem? ToReleaseLockTransactWriteItem(
             TransactionId id,
             ItemKey itemKey,
@@ -1121,7 +1093,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 Verified.LockDecision.Write_Skip => null,
                 Verified.LockDecision.Write_DeleteRow delete => ToReleaseLockDelete(id, itemKey, delete.dtor_ifTransient),
                 Verified.LockDecision.Write_Unlock unlock => ToReleaseLockUpdate(id, itemKey, unlock.dtor_ifNotApplied),
-                Verified.LockDecision.Write_RestoreImage => ToReleaseLockPut(id, itemKey, rollbackImage!), // It is proved to have one
+                Verified.LockDecision.Write_RestoreImage => ToReleaseLockPut(id, itemKey, rollbackImage!),
                 Verified.LockDecision.Write_Unsupported => throw new NotSupportedException("Rollback without backup image not supported"),
                 _ => throw new UnreachableException("GuardedRelease is proved not to return this"),
             };

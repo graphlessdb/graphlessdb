@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics;
@@ -375,7 +367,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             return [.. attributeValue
                 .BS
                 .Select(b => requestSerializerService.Deserialize(b.ToArray()))
-                .OrderBy(r => r.Id)]; // A set has no order
+                .OrderBy(r => r.Id)];
         }
 
         private Transaction GetTransaction(Dictionary<string, AttributeValue> item)

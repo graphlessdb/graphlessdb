@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -16,13 +8,9 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Linq.Tests
 {
-    /// <summary>
-    /// One test for each bug found in the core helpers. See src/Verification/BUGS.md.
-    /// </summary>
     [TestClass]
     public sealed class TreeBugTests
     {
-        // Text cannot be sorted by this key, and every key has the same hash
         private sealed record Key(string Name)
         {
             public override int GetHashCode()
@@ -107,9 +95,6 @@ namespace GraphlessDB.Linq.Tests
             Assert.AreEqual("a", ImmutableTree<int, string>.Empty.AddNode(0, "a").GetRootNodeOrDefault());
         }
 
-        /// <summary>
-        /// Makes random trees, and compares them with a list of parents, as Trees.dfy does.
-        /// </summary>
         [TestMethod]
         public void RandomTreesAreAsTheProofSays()
         {
@@ -150,7 +135,6 @@ namespace GraphlessDB.Linq.Tests
                         Assert.AreEqual(below.Contains(other) ? other : name, below.Contains(other) ? found : name);
                     }
 
-                    // Added to itself with other keys, it is there twice
                     var copy = subTree.WithKeys(k => k + "'");
                     Assert.AreEqual(subTree, copy.WithKeys(k => k.TrimEnd('\'')));
                     Assert.AreEqual(copy, tree.AddSubTree(name, copy).GetSubTree(name + "'"));

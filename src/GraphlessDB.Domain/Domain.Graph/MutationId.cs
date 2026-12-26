@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -28,8 +20,6 @@ namespace GraphlessDB.Domain.Graph
         {
             _index++;
 
-            // DynamoDB can only take idempotency keys up to 36 chars. Two that differ only after that must not be
-            // the same, or the second write would be ignored.
             var key = $"{_index}-{_clientMutationId}";
             return key.Length <= MaxLength
                 ? key

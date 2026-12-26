@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
@@ -209,7 +201,6 @@ namespace GraphlessDB.Query
         {
             var key = Guid.NewGuid().ToString();
 
-            // The two can have parts in common, but a part belongs to only one place in a query
             var newKeys = other.Query.Nodes.ByKey.Keys
                 .Where(Query.Nodes.ByKey.ContainsKey)
                 .ToImmutableDictionary(k => k, _ => Guid.NewGuid().ToString());

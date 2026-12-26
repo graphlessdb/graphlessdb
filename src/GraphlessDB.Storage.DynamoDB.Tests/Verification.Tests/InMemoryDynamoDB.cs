@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
@@ -22,9 +14,6 @@ using Amazon.DynamoDBv2.Model;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// The rows behind one or more <see cref="InMemoryDynamoDB"/> clients. All tables use a single string hash key.
-    /// </summary>
     internal sealed class InMemoryTables(
         ImmutableDictionary<string, string> keyNamesByTable,
         ImmutableDictionary<string, string>? indexKeyNamesByTable = null)
@@ -34,7 +23,6 @@ namespace GraphlessDB.Verification.Tests
 
         public ImmutableDictionary<string, string> KeyNamesByTable { get; } = keyNamesByTable;
 
-        // A string attribute which is the key of an index, for tables that have one
         public ImmutableDictionary<string, string> IndexKeyNamesByTable { get; } = indexKeyNamesByTable ?? [];
 
         public Dictionary<string, AttributeValue> Read(string table, Dictionary<string, AttributeValue> key)
@@ -53,7 +41,6 @@ namespace GraphlessDB.Verification.Tests
             }
         }
 
-        // Nothing else reads or writes meanwhile, as each DynamoDB request happens at one instant
         public T RunAlone<T>(Func<T> request)
         {
             lock (_lock)
@@ -62,7 +49,6 @@ namespace GraphlessDB.Verification.Tests
             }
         }
 
-        // Applies every write, or none of them. Returns the outcome of each, in order.
         public List<RowResult> Write(List<RowWrite> writes)
         {
             lock (_lock)
@@ -130,7 +116,6 @@ namespace GraphlessDB.Verification.Tests
                 : throw InMemoryDynamoDB.ValidationException("The provided key element does not match the schema");
         }
 
-        // Rows are copied in and out, as they would be by a network call
         private static Dictionary<string, AttributeValue> Clone(Dictionary<string, AttributeValue> row)
         {
             return row.ToDictionary(a => a.Key, a => Clone(a.Value));
@@ -183,7 +168,6 @@ namespace GraphlessDB.Verification.Tests
         }
     }
 
-    // Update is null if the row is only checked, and returns null to delete it
     internal sealed record RowWrite(
         string Table,
         Dictionary<string, AttributeValue> Key,
@@ -197,12 +181,6 @@ namespace GraphlessDB.Verification.Tests
         Dictionary<string, AttributeValue> Old,
         Dictionary<string, AttributeValue> New);
 
-    /// <summary>
-    /// A DynamoDB client over <see cref="InMemoryTables"/> supporting just the calls and expressions used by the
-    /// transaction protocol. Anything else throws, so that a test cannot pass by an expression being ignored.
-    /// InMemoryIntegrationTests runs the same tests against this as DynamoDBLocalTests does against DynamoDB Local.
-    /// Known differences: it rejects only some reserved words, and has no size or throughput limits.
-    /// </summary>
 #pragma warning disable CA1852 // Reason: DispatchProxy makes a subclass at run time.
     internal class InMemoryDynamoDB : DispatchProxy
 #pragma warning restore CA1852
@@ -212,9 +190,6 @@ namespace GraphlessDB.Verification.Tests
         private Action<object, Exception?>? _afterRequest;
         private Func<object, bool>? _isUnprocessed;
 
-        // beforeRequest runs before each request is executed, which lets a test pause this client there. afterRequest runs
-        // before anything else can happen, with the exception if it failed, and can throw one instead of giving the response.
-        // isUnprocessed can leave part of a batch for the caller to ask for again.
         public static IAmazonDynamoDB Create(InMemoryTables tables, Func<object, Task> beforeRequest, Action<object, Exception?>? afterRequest = null, Func<object, bool>? isUnprocessed = null)
         {
             var client = Create<IAmazonDynamoDB, InMemoryDynamoDB>();
@@ -282,7 +257,6 @@ namespace GraphlessDB.Verification.Tests
             return new GetItemResponse { Item = Project(row, r.ProjectionExpression, r.ExpressionAttributeNames), IsItemSet = row.Count > 0 };
         }
 
-        // DynamoDB reads each item of a batch on its own, so others can write in between
         private async Task<BatchGetItemResponse> BatchGetAsync(BatchGetItemRequest r)
         {
             var response = new BatchGetItemResponse { Responses = r.RequestItems.ToDictionary(t => t.Key, _ => new List<Dictionary<string, AttributeValue>>()), UnprocessedKeys = [] };
@@ -322,7 +296,6 @@ namespace GraphlessDB.Verification.Tests
             return response;
         }
 
-        // DynamoDB does not return items in the order requested, and leaves out those that do not exist
         private BatchGetItemResponse BatchGet(BatchGetItemRequest r)
         {
             return new BatchGetItemResponse
@@ -455,7 +428,6 @@ namespace GraphlessDB.Verification.Tests
                                 _ => "ValidationError",
                             },
                             Message = result.Error,
-                            // Only returned if asked for
                             Item = result.Error == InMemoryTables.ConditionalCheckFailed && write.ReturnsFailedRow ? result.Old : [],
                         })]
                 };
@@ -505,7 +477,6 @@ namespace GraphlessDB.Verification.Tests
             return value == ReturnValuesOnConditionCheckFailure.ALL_OLD;
         }
 
-        // Some of the words that DynamoDB does not allow as names in expressions
         private static readonly HashSet<string> s_reservedWords =
         [
             with(StringComparer.OrdinalIgnoreCase),
@@ -513,7 +484,6 @@ namespace GraphlessDB.Verification.Tests
             "text", "time", "timestamp", "ttl", "type", "user", "uuid", "value", "values", "year",
         ];
 
-        // Every name and value must be used, and every one used must be given
         private static void CheckNames(
             Dictionary<string, string>? names, Dictionary<string, AttributeValue>? values, params string?[] expressions)
         {

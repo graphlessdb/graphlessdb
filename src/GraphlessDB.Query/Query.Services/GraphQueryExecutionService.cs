@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics;
@@ -66,7 +58,6 @@ namespace GraphlessDB.Query.Services
             string key,
             CancellationToken cancellationToken)
         {
-            // The page is that of the outermost query that has one. If that is not the first query then it is for the nodes of its edges.
             var page = query.TryGetRootConnectionArgumentsKey(out var pageKey)
                 ? query.GetNode(pageKey).GetConnectionArguments()
                 : ConnectionArguments.FirstOne;
@@ -169,7 +160,6 @@ namespace GraphlessDB.Query.Services
             var started = _time.GetTimestamp();
             var maxRetryDuration = TimeSpan.FromMinutes(1d);
 
-            // NOTE: Increased this value to account for dynamo stream events where only parts of the data have been updated
             var retryInterval = TimeSpan.FromSeconds(0.2d);
             Exception? lastException = null;
             while (true)
@@ -199,7 +189,6 @@ namespace GraphlessDB.Query.Services
                 catch (GraphlessDBThroughputExceededException ex)
                 {
                     logger.ProvisionedThroughputExceededExceptionCaughtWillRetry(retryInterval.TotalSeconds);
-                    // Wait and retry
                     lastException = ex;
                     await Task.Delay(retryInterval, _time, cancellationToken).ConfigureAwait(false);
                     retryInterval *= _rnd.NextDouble() + 0.75d;
@@ -207,7 +196,6 @@ namespace GraphlessDB.Query.Services
                 catch (GraphlessDBConcurrencyException ex)
                 {
                     logger.GraphConcurrencyExceptionCaughtWillRetry(retryInterval.TotalSeconds);
-                    // Wait and retry
                     lastException = ex;
                     await Task.Delay(retryInterval, _time, cancellationToken).ConfigureAwait(false);
                     retryInterval *= _rnd.NextDouble() + 0.75d;
@@ -215,21 +203,10 @@ namespace GraphlessDB.Query.Services
                 catch (HttpRequestException ex)
                 {
                     logger.HttpRequestExceptionCaughtWillRetry(retryInterval.TotalSeconds);
-                    // Wait and retry
                     lastException = ex;
                     await Task.Delay(retryInterval, _time, cancellationToken).ConfigureAwait(false);
                     retryInterval *= _rnd.NextDouble() + 0.75d;
                 }
-                // NOTE This can occur when you search for nodes which have not been fully commited as a transaction
-                // Currently this is too expansive and can cause many retries
-                // catch (InvalidOperationException ex)
-                // {
-                //     _logger.LogWarning("InvalidOperationException caught, will retry. RetryIntervalSeconds = {RetryIntervalSeconds}", retryInterval.TotalSeconds);
-                //     // Wait and retry
-                //     lastException = ex;
-                //     await Task.Delay(retryInterval, cancellationToken);
-                //     retryInterval *= 1.5d;
-                // }
             }
         }
     }

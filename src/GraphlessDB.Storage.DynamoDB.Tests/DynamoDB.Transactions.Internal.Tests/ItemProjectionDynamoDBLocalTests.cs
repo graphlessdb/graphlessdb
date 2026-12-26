@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -17,9 +9,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 {
-    /// <summary>
-    /// Checks that ItemProjection does the same as DynamoDB.
-    /// </summary>
     [TestClass]
     public sealed class ItemProjectionDynamoDBLocalTests
     {
@@ -75,7 +64,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 Assert.Inconclusive(DynamoDBLocalGraphTable.SkipReason);
             }
 
-            // DynamoDB rejects names that are not used
             var names = s_names.Where(n => expression?.Contains(n.Key, StringComparison.Ordinal) ?? false).ToDictionary(n => n.Key, n => n.Value);
             var projection = new ItemProjection(expression, names, Key().Keys);
             var expected = await ReadAsync(expression, names);

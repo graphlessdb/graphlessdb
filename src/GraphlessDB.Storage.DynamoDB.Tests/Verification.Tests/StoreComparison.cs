@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
@@ -21,16 +13,12 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// Makes the same random requests to two stores, and checks that they respond alike.
-    /// </summary>
     internal static class StoreComparison
     {
         private const int Steps = 40;
 
         private static readonly ImmutableList<string> s_predicates = ["p:B", "p:a", "p:a-1", "p:a_1", "p:c", "q:a"];
 
-        // The table may hold the items of other runs, so scans are compared only if it does not
         public static async Task RunAsync(IRDFTripleStore expectedStore, IRDFTripleStore actualStore, string table, int seed, bool withScans)
         {
             var random = new Random(seed);
@@ -56,7 +44,6 @@ namespace GraphlessDB.Verification.Tests
                     return "written";
                 });
 
-                // Some keys twice
                 var getKeys = subjects.SelectMany(s => s_predicates.Select(p => new RDFTripleKey(s, p))).ToImmutableList();
                 getKeys = getKeys.AddRange(getKeys.Take(random.Next(3)));
                 var consistentRead = random.Next(2) == 0;
@@ -84,7 +71,6 @@ namespace GraphlessDB.Verification.Tests
                 var partitionStart = random.Next(3) == 0 ? new RDFTripleKeyWithPartition(subject, Pick([.. s_predicates, "p:aa"]), partition) : null;
                 if (partitionStart != null && subjects.Any(s => s != subject))
                 {
-                    // DynamoDB does not define where the start falls among entries that have its predicate
                     partitionStart = partitionStart with { Predicate = "p:aa" };
                 }
 
@@ -154,7 +140,6 @@ namespace GraphlessDB.Verification.Tests
             }
         }
 
-        // The type of exception matters only for concurrency, as that is what callers retry
         private static async Task<string> OutcomeAsync(Func<Task<string>> call)
         {
             try
@@ -175,7 +160,6 @@ namespace GraphlessDB.Verification.Tests
             }
         }
 
-        // Reads every page. DynamoDB does not define the order of index entries that have the same key.
         private static async Task<string> PagesAsync<TKey>(
             TKey? start,
             Func<TKey?, Task<(ImmutableList<RDFTriple> Items, bool HasNextPage)>> query,

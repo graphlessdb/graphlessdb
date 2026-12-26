@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -50,7 +42,6 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                 .Where(v => IsEdgeButNoLiveTarget(v, liveSubjects))
                 .ToImmutableList();
 
-            // NOTE Probably should check matching in and out edges also
             var graphSchema = await graphSchemaService.GetGraphSchemaAsync(cancellationToken).ConfigureAwait(false);
 
             var nodeIntegrityErrors = liveSubjects
@@ -73,7 +64,6 @@ namespace GraphlessDB.Storage.Services.DynamoDB
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                // A scan that is not consistent can find nothing when there is something
                 var scanRequest = new ScanRequest { TableName = options.TableName, Limit = 25, ConsistentRead = true };
                 var scanResponse = await client.ScanAsync(scanRequest, cancellationToken).ConfigureAwait(false);
                 if (scanResponse.Items.Count == 0)
@@ -119,7 +109,6 @@ namespace GraphlessDB.Storage.Services.DynamoDB
 
         private static NodeIntegrity GetNodeIntegrity(ImmutableList<RDFTriple> nodeRdfTriples, GraphSchema graphSchema)
         {
-            // They are the same in all of them
             var nodeSubject = nodeRdfTriples[0].Subject;
             var nodeType = Predicate.ParseTypeName(nodeRdfTriples[0].Predicate);
 
@@ -235,7 +224,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                 var response = await client.ScanAsync(request, cancellationToken).ConfigureAwait(false);
                 var newRdfTriples = response
                     .Items
-                    .Where(item => !item.ContainsKey(ItemAttributeName.TRANSIENT.Value)) // A lock on an item that does not exist
+                    .Where(item => !item.ContainsKey(ItemAttributeName.TRANSIENT.Value))
                     .Select(dataModelMapper.ToRDFTriple);
 
                 rdfTriples = rdfTriples.AddRange(newRdfTriples);

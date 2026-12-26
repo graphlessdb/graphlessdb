@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Linq;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -18,7 +10,6 @@ namespace GraphlessDB.Text.Tests
     {
         private static readonly string[] s_characters = ["a", "b", "#", "\u00e9", "\ud7ff", "\ue000", "\uffff", "\U00010000", "\U0001F600", "\U0010FFFF"];
 
-        // Verification/KeyText.dfy proves this for one character
         [TestMethod]
         public void SortsAsTheBytesDo()
         {
@@ -36,7 +27,6 @@ namespace GraphlessDB.Text.Tests
             }
         }
 
-        // Around each limit where the order of units changes, and with none, one or more before it
         [TestMethod]
         public void EveryCaseOfTwoTextsIsCompared()
         {
@@ -50,7 +40,6 @@ namespace GraphlessDB.Text.Tests
             }
         }
 
-        // Not test data, as MSTest would change them
         [TestMethod]
         public void EveryHalfOfACharacterIsReplaced()
         {

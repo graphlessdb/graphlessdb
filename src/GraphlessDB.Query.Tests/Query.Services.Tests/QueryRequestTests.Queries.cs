@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System.Linq;
+﻿using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GraphlessDB.Domain.Graph;
@@ -39,11 +31,9 @@ namespace GraphlessDB.Query.Services.Tests
             var page = await RunAsync(g => g.Nodes<User>().GetAsync(With(First(2)), Token), "User first 2");
             AssertPage("a b...", page);
             AssertPage("c d", await RunAsync(g => g.Nodes<User>().GetAsync(With(First(2, page.PageInfo.EndCursor)), Token), "User first 2 after b"));
-            // A page that is read backward starts with the last item
             AssertPage("...d c", await RunAsync(g => g.Nodes<User>().GetAsync(With(Last(2)), Token), "User last 2"));
             AssertPage("a", await RunAsync(g => g.Nodes<User>().GetAsync(With(Last(2, page.PageInfo.EndCursor)), Token), "User last 2 before b"));
 
-            // A filter that is applied afterwards reads as many at a time as it is told, until the page is full and it has seen one more
             var filter = new UserFilter { Username = new StringFilter { Ne = "a" } };
             AssertPage("b c...", await RunAsync(g => g.Nodes<User>(o => o with { Filter = filter }).GetAsync(With(First(2), 9, 1), Token),
                 "User first 1",
@@ -80,7 +70,6 @@ namespace GraphlessDB.Query.Services.Tests
                 "In UserLikesUserEdge of User c,d first 4",
                 "edges c>d"));
 
-            // Nothing has to be read for edges that are not there
             AssertPage("", await RunAsync(g => g.Node<User>(NewUser("d").Id).InToEdges<UserLikesUserEdge, User>().GetAsync(With(First(4)), Token),
                 "nodes d",
                 "In UserLikesUserEdge of User d first 4"));
@@ -117,14 +106,12 @@ namespace GraphlessDB.Query.Services.Tests
                 "nodes b,c,d");
             AssertPage("b c...", page);
 
-            // Both ends of an edge are read, and only the first time that each is found
             AssertPage("a b...", await RunAsync(g => g.Node<User>(NewUser("a").Id).InToEdges<UserLikesUserEdge, User>().InAndOutFromEdges().GetAsync(With(First(2)), Token),
                 "nodes a",
                 "In UserLikesUserEdge of User a first 3",
                 "edges a>b,a>c,a>d",
                 "nodes a,b,c,d"));
 
-            // An edge has all of the options that its query was given
             await RunAsync(async g =>
             {
                 var query = g.Nodes<User>().InToEdges<UserLikesUserEdge, User>().Query;

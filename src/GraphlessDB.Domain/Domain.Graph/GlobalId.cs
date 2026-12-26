@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Text;
 
 namespace GraphlessDB.Domain.Graph
@@ -32,7 +24,6 @@ namespace GraphlessDB.Domain.Graph
 
         public static GlobalId Parse(string value)
         {
-            // The type's name cannot contain a #, but the id can
             var parts = Encoding.UTF8.GetString(Convert.FromBase64String(value)).Split('#', 2);
             if (parts.Length != 2)
             {

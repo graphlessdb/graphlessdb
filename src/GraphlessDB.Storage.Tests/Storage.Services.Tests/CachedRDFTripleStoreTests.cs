@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
@@ -98,7 +90,6 @@ namespace GraphlessDB.Storage.Services.Tests
 
             var request = new GetRDFTriplesRequest(TableName, [triple.AsKey()], true);
 
-            // Call twice with ConsistentRead = true
             var response1 = await cachedStore.GetRDFTriplesAsync(request, CancellationToken.None);
             var response2 = await cachedStore.GetRDFTriplesAsync(request, CancellationToken.None);
 
@@ -124,7 +115,6 @@ namespace GraphlessDB.Storage.Services.Tests
             var request = new GetRDFTriplesRequest(TableName, [triple.AsKey()], true);
             await cachedStore.GetRDFTriplesAsync(request, CancellationToken.None);
 
-            // Verify cache was populated
             var hasCachedValue = memoryCache.TryGetValue(triple.AsKey(), out var cachedEntry);
             Assert.IsTrue(hasCachedValue);
             Assert.IsNotNull(cachedEntry);
@@ -142,7 +132,6 @@ namespace GraphlessDB.Storage.Services.Tests
                 getRDFTriples: (request, ct) =>
                 {
                     getCallCount++;
-                    // Return items based on requested keys
                     var items = request.Keys
                         .Select(k => k.Subject == triple.Subject && k.Predicate == triple.Predicate ? triple : null)
                         .ToImmutableList();
@@ -152,15 +141,11 @@ namespace GraphlessDB.Storage.Services.Tests
             var memoryCache = new ConcurrentMemoryCache();
             var cachedStore = new CachedRDFTripleStore(mockStore, memoryCache);
 
-            // First call without consistent read
             var request = new GetRDFTriplesRequest(TableName, [triple.AsKey()], false);
             var response1 = await cachedStore.GetRDFTriplesAsync(request, CancellationToken.None);
 
-            // Second call should use cache
             var response2 = await cachedStore.GetRDFTriplesAsync(request, CancellationToken.None);
 
-            // The underlying store should be called twice: once for the first request with the key,
-            // and once for the second request but with an empty key list (since it's cached)
             Assert.AreEqual(2, getCallCount);
             Assert.AreEqual(1, response1.Items.Count);
             Assert.AreEqual(1, response2.Items.Count);
@@ -186,10 +171,8 @@ namespace GraphlessDB.Storage.Services.Tests
             var memoryCache = new ConcurrentMemoryCache();
             var cachedStore = new CachedRDFTripleStore(mockStore, memoryCache);
 
-            // Pre-populate cache with triple1
             memoryCache.AddOrUpdate(triple1.AsKey(), new RDFTripleCacheEntry(triple1.AsKey(), triple1));
 
-            // Request all three, only triple2 and triple3 should hit the store
             var request = new GetRDFTriplesRequest(
                 TableName,
                 [triple1.AsKey(), triple2.AsKey(), triple3.AsKey()],
@@ -251,7 +234,6 @@ namespace GraphlessDB.Storage.Services.Tests
                 true,
                 false);
 
-            // Call twice with ConsistentRead = true
             await cachedStore.QueryRDFTriplesAsync(request, CancellationToken.None);
             await cachedStore.QueryRDFTriplesAsync(request, CancellationToken.None);
 
@@ -284,10 +266,8 @@ namespace GraphlessDB.Storage.Services.Tests
                 false,
                 false);
 
-            // First call
             var response1 = await cachedStore.QueryRDFTriplesAsync(request, CancellationToken.None);
 
-            // Second call should use cache
             var response2 = await cachedStore.QueryRDFTriplesAsync(request, CancellationToken.None);
 
             Assert.AreEqual(1, queryCallCount);
@@ -321,7 +301,6 @@ namespace GraphlessDB.Storage.Services.Tests
                 false,
                 true);
 
-            // Call twice with DisableInconsistentCacheRead = true
             await cachedStore.QueryRDFTriplesAsync(request, CancellationToken.None);
             await cachedStore.QueryRDFTriplesAsync(request, CancellationToken.None);
 
@@ -354,7 +333,6 @@ namespace GraphlessDB.Storage.Services.Tests
 
             await cachedStore.QueryRDFTriplesAsync(request, CancellationToken.None);
 
-            // Verify cache was populated with ConsistentRead = false
             var expectedCacheKey = request with { ConsistentRead = false };
             var hasCachedValue = memoryCache.TryGetValue(expectedCacheKey, out var cachedResponse);
             Assert.IsTrue(hasCachedValue);
@@ -387,7 +365,6 @@ namespace GraphlessDB.Storage.Services.Tests
                 true,
                 false);
 
-            // Call twice with ConsistentRead = true
             await cachedStore.QueryRDFTriplesByPartitionAndPredicateAsync(request, CancellationToken.None);
             await cachedStore.QueryRDFTriplesByPartitionAndPredicateAsync(request, CancellationToken.None);
 
@@ -420,10 +397,8 @@ namespace GraphlessDB.Storage.Services.Tests
                 false,
                 false);
 
-            // First call
             var response1 = await cachedStore.QueryRDFTriplesByPartitionAndPredicateAsync(request, CancellationToken.None);
 
-            // Second call should use cache
             var response2 = await cachedStore.QueryRDFTriplesByPartitionAndPredicateAsync(request, CancellationToken.None);
 
             Assert.AreEqual(1, queryCallCount);
@@ -457,7 +432,6 @@ namespace GraphlessDB.Storage.Services.Tests
                 false,
                 true);
 
-            // Call twice with DisableInconsistentCacheRead = true
             await cachedStore.QueryRDFTriplesByPartitionAndPredicateAsync(request, CancellationToken.None);
             await cachedStore.QueryRDFTriplesByPartitionAndPredicateAsync(request, CancellationToken.None);
 
@@ -482,7 +456,6 @@ namespace GraphlessDB.Storage.Services.Tests
 
             var request = new ScanRDFTriplesRequest(TableName, null, 10, true, false);
 
-            // Call twice with ConsistentRead = true
             await cachedStore.ScanRDFTriplesAsync(request, CancellationToken.None);
             await cachedStore.ScanRDFTriplesAsync(request, CancellationToken.None);
 
@@ -507,10 +480,8 @@ namespace GraphlessDB.Storage.Services.Tests
 
             var request = new ScanRDFTriplesRequest(TableName, null, 10, false, false);
 
-            // First call
             var response1 = await cachedStore.ScanRDFTriplesAsync(request, CancellationToken.None);
 
-            // Second call should use cache
             var response2 = await cachedStore.ScanRDFTriplesAsync(request, CancellationToken.None);
 
             Assert.AreEqual(1, scanCallCount);
@@ -536,7 +507,6 @@ namespace GraphlessDB.Storage.Services.Tests
 
             var request = new ScanRDFTriplesRequest(TableName, null, 10, false, true);
 
-            // Call twice with DisableInconsistentCacheRead = true
             await cachedStore.ScanRDFTriplesAsync(request, CancellationToken.None);
             await cachedStore.ScanRDFTriplesAsync(request, CancellationToken.None);
 
@@ -557,7 +527,6 @@ namespace GraphlessDB.Storage.Services.Tests
             var memoryCache = new ConcurrentMemoryCache();
             var cachedStore = new CachedRDFTripleStore(mockStore, memoryCache);
 
-            // Pre-populate cache
             memoryCache.AddOrUpdate(triple.AsKey(), new RDFTripleCacheEntry(triple.AsKey(), triple));
 
             var writeRequest = new WriteRDFTriplesRequest(
@@ -567,7 +536,6 @@ namespace GraphlessDB.Storage.Services.Tests
 
             await cachedStore.WriteRDFTriplesAsync(writeRequest, CancellationToken.None);
 
-            // Verify cache was invalidated
             var hasCachedValue = memoryCache.TryGetValue(triple.AsKey(), out var _);
             Assert.IsFalse(hasCachedValue);
         }
@@ -586,7 +554,6 @@ namespace GraphlessDB.Storage.Services.Tests
             var memoryCache = new ConcurrentMemoryCache();
             var cachedStore = new CachedRDFTripleStore(mockStore, memoryCache);
 
-            // Pre-populate cache
             memoryCache.AddOrUpdate(triple.AsKey(), new RDFTripleCacheEntry(triple.AsKey(), triple));
 
             var writeRequest = new WriteRDFTriplesRequest(
@@ -599,7 +566,6 @@ namespace GraphlessDB.Storage.Services.Tests
 
             await cachedStore.WriteRDFTriplesAsync(writeRequest, CancellationToken.None);
 
-            // Verify cache was invalidated
             var hasCachedValue = memoryCache.TryGetValue(triple.AsKey(), out var _);
             Assert.IsFalse(hasCachedValue);
         }
@@ -618,7 +584,6 @@ namespace GraphlessDB.Storage.Services.Tests
             var memoryCache = new ConcurrentMemoryCache();
             var cachedStore = new CachedRDFTripleStore(mockStore, memoryCache);
 
-            // Pre-populate cache
             memoryCache.AddOrUpdate(triple.AsKey(), new RDFTripleCacheEntry(triple.AsKey(), triple));
 
             var writeRequest = new WriteRDFTriplesRequest(
@@ -631,7 +596,6 @@ namespace GraphlessDB.Storage.Services.Tests
 
             await cachedStore.WriteRDFTriplesAsync(writeRequest, CancellationToken.None);
 
-            // Verify cache was invalidated
             var hasCachedValue = memoryCache.TryGetValue(triple.AsKey(), out var _);
             Assert.IsFalse(hasCachedValue);
         }
@@ -650,7 +614,6 @@ namespace GraphlessDB.Storage.Services.Tests
             var memoryCache = new ConcurrentMemoryCache();
             var cachedStore = new CachedRDFTripleStore(mockStore, memoryCache);
 
-            // Pre-populate cache
             memoryCache.AddOrUpdate(triple.AsKey(), new RDFTripleCacheEntry(triple.AsKey(), triple));
 
             var writeRequest = new WriteRDFTriplesRequest(
@@ -663,7 +626,6 @@ namespace GraphlessDB.Storage.Services.Tests
 
             await cachedStore.WriteRDFTriplesAsync(writeRequest, CancellationToken.None);
 
-            // Verify cache was invalidated
             var hasCachedValue = memoryCache.TryGetValue(triple.AsKey(), out var _);
             Assert.IsFalse(hasCachedValue);
         }
@@ -682,7 +644,6 @@ namespace GraphlessDB.Storage.Services.Tests
             var memoryCache = new ConcurrentMemoryCache();
             var cachedStore = new CachedRDFTripleStore(mockStore, memoryCache);
 
-            // Pre-populate cache
             memoryCache.AddOrUpdate(triple.AsKey(), new RDFTripleCacheEntry(triple.AsKey(), triple));
 
             var writeRequest = new WriteRDFTriplesRequest(
@@ -695,7 +656,6 @@ namespace GraphlessDB.Storage.Services.Tests
 
             await cachedStore.WriteRDFTriplesAsync(writeRequest, CancellationToken.None);
 
-            // Verify cache was invalidated
             var hasCachedValue = memoryCache.TryGetValue(triple.AsKey(), out var _);
             Assert.IsFalse(hasCachedValue);
         }
@@ -714,7 +674,6 @@ namespace GraphlessDB.Storage.Services.Tests
             var memoryCache = new ConcurrentMemoryCache();
             var cachedStore = new CachedRDFTripleStore(mockStore, memoryCache);
 
-            // Pre-populate cache
             memoryCache.AddOrUpdate(triple.AsKey(), new RDFTripleCacheEntry(triple.AsKey(), triple));
 
             var writeRequest = new WriteRDFTriplesRequest(
@@ -728,7 +687,6 @@ namespace GraphlessDB.Storage.Services.Tests
 
             await cachedStore.WriteRDFTriplesAsync(writeRequest, CancellationToken.None);
 
-            // Verify cache was invalidated
             var hasCachedValue = memoryCache.TryGetValue(triple.AsKey(), out var _);
             Assert.IsFalse(hasCachedValue);
         }
@@ -742,7 +700,6 @@ namespace GraphlessDB.Storage.Services.Tests
 
             await cachedStore.RunHouseKeepingAsync(CancellationToken.None);
 
-            // If it completes without error, the test passes
             Assert.IsTrue(true);
         }
 
@@ -767,7 +724,6 @@ namespace GraphlessDB.Storage.Services.Tests
                 true);
             await cachedStore.GetRDFTriplesAsync(request, CancellationToken.None);
 
-            // Verify both items were cached
             var hasCached1 = memoryCache.TryGetValue(triple1.AsKey(), out var _);
             var hasCached2 = memoryCache.TryGetValue(triple2.AsKey(), out var _);
             Assert.IsTrue(hasCached1);
@@ -791,7 +747,6 @@ namespace GraphlessDB.Storage.Services.Tests
             var memoryCache = new ConcurrentMemoryCache();
             var cachedStore = new CachedRDFTripleStore(mockStore, memoryCache);
 
-            // Pre-populate cache
             memoryCache.AddOrUpdate(triple1.AsKey(), new RDFTripleCacheEntry(triple1.AsKey(), triple1));
             memoryCache.AddOrUpdate(triple2.AsKey(), new RDFTripleCacheEntry(triple2.AsKey(), triple2));
 
@@ -801,7 +756,6 @@ namespace GraphlessDB.Storage.Services.Tests
                 false);
             var response = await cachedStore.GetRDFTriplesAsync(request, CancellationToken.None);
 
-            // Should not call underlying store since all items are cached
             Assert.AreEqual(1, getCallCount);
             Assert.AreEqual(2, response.Items.Count);
             Assert.AreEqual("subject1", response.Items[0]?.Subject);
@@ -846,7 +800,6 @@ namespace GraphlessDB.Storage.Services.Tests
             var memoryCache = new ConcurrentMemoryCache();
             var cachedStore = new CachedRDFTripleStore(mockStore, memoryCache);
 
-            // Pre-populate cache with null value
             memoryCache.AddOrUpdate(key1, new RDFTripleCacheEntry(key1, null));
 
             var request = new GetRDFTriplesRequest(TableName, [key1], false);

@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Globalization;
 using System.Linq;
 using System.Numerics;
@@ -29,7 +21,6 @@ namespace GraphlessDB.Domain.Graph.Tests
             Assert.AreEqual(24, tokens.Distinct().Count());
             Assert.IsTrue(tokens.All(token => token.Length <= 36));
 
-            // Trying the same mutation again must give the same tokens
             Assert.AreEqual(tokens[0], MutationId.Create(start + "1").Next());
         }
 
@@ -87,7 +78,6 @@ namespace GraphlessDB.Domain.Graph.Tests
             Assert.AreEqual(!forward, truncated.PageInfo.HasPreviousPage);
         }
 
-        // The numbers are not test data, as MSTest would make -1.0 an integer
         [TestMethod]
         public void Bug82NumbersSortInOrder()
         {
@@ -99,7 +89,6 @@ namespace GraphlessDB.Domain.Graph.Tests
             CheckOrder(decimal.MinValue, -1.5m, -1, 0, 0.0000001m, 0.00000015m, 1, 1.5m, decimal.MaxValue - 1, decimal.MaxValue);
         }
 
-        // Verification/Numbers.dfy proves this of the text, and this checks that the text is what SortableNumber writes
         [TestMethod]
         public void RandomNumbersSortInOrder()
         {
@@ -119,7 +108,6 @@ namespace GraphlessDB.Domain.Graph.Tests
             }
         }
 
-        // Each language writes some of these differently, and the same text must be stored whichever it is
         [TestMethod]
         [DataRow("en-US")]
         [DataRow("de-DE")]
@@ -176,7 +164,6 @@ namespace GraphlessDB.Domain.Graph.Tests
             }
         }
 
-        // Changing how a number is stored means that rows already stored are not found
         [TestMethod]
         [DataRow(0.0, 0, "2", "0")]
         [DataRow(1.5, 0, "3", "1.5")]
@@ -197,7 +184,6 @@ namespace GraphlessDB.Domain.Graph.Tests
             }
         }
 
-        // Verification/KeyText.dfy proves that they can be read back
         [TestMethod]
         public void RandomKeysAreReadBackAsTheyWereWritten()
         {

@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Immutable;
 using System.Threading;
 using System.Threading.Tasks;
@@ -37,7 +29,6 @@ namespace GraphlessDB.DynamoDB
                 }
 
                 var fetchedSchema = await _client.DescribeTableAsync(new DescribeTableRequest(tableName), cancellationToken).ConfigureAwait(false);
-                // Not the name in the response, which differs if the table was asked for by its ARN
                 _tableSchemaCache = _tableSchemaCache.Add(tableName, [.. fetchedSchema.Table.KeySchema]);
                 return _tableSchemaCache[tableName];
             }
@@ -49,7 +40,6 @@ namespace GraphlessDB.DynamoDB
 
         public void Dispose()
         {
-            // NOTE: This is being disposed before the above function finishes, so the lock is not
         }
     }
 }

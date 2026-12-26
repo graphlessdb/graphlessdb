@@ -1,13 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-
-using System;
+﻿using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using GraphlessDB.Domain.Graph;
@@ -18,9 +9,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Tests
 {
-    /// <summary>
-    /// Covers every case of the files that LEDGER.csv has as Tested, which make no requests.
-    /// </summary>
     [TestClass]
     [UnconditionalSuppressMessage("Trimming", "IL2066", Justification = "The tests are not trimmed.")]
     public sealed class EveryCaseTests

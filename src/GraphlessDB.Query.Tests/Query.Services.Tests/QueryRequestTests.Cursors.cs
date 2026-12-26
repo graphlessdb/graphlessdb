@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -26,7 +18,6 @@ namespace GraphlessDB.Query.Services.Tests
         private static readonly CursorNode s_endOfData = CursorNode.CreateEndOfData();
         private static readonly CursorNode s_nodeA = CursorNode.Empty with { HasType = new HasTypeCursor(NewUser("a").Id, "0", []) };
 
-        // Each query is the only child of the one before it
         private static ImmutableTree<string, GraphQueryNode> Chain(params GraphQuery[] queries)
         {
             var tree = ImmutableTree<string, GraphQueryNode>.Empty.AddNode("0", new GraphQueryNode(queries[0]));
@@ -151,7 +142,6 @@ namespace GraphlessDB.Query.Services.Tests
                 "nodes c", "In UserLikesUserEdge of User c first 1", "edges c>d");
             Assert.AreEqual(NewUser("d").Id, only.Edge!.Node.OutId);
 
-            // An edge without a node, and nothing after a cursor
             _change = (request, answer) => request is TryGetNodesRequest ? new TryGetNodesResponse([null]) : answer;
             _messages.Messages.Clear();
             var none = (NodeResult)await GetAsync(Chain(new OutFromEdgeQuery(false, null), new EdgeByIdQuery(Likes, NewUser("a").Id, NewUser("b").Id, false, null)), Token,
@@ -167,11 +157,9 @@ namespace GraphlessDB.Query.Services.Tests
             GraphQuery first = new FirstNodeQuery(null);
             AssertResult("d", false, await GetAsync(Chain(first, UsersOf(Last(1))), Token, "User last 1"));
 
-            // Below another connection
             AssertPage("a>d a>c a>b", await GetAsync(Chain(LikesOf(Last(9)), first, UsersOf(First(1))), Token,
                 "User first 1", "In UserLikesUserEdge of User a last 9", "edges a>d,a>c,a>b"));
 
-            // Below a node of one edge, which is not a connection
             var node = new OutFromEdgeQuery(false, null);
             AssertResult("a>d(a)", false, await GetAsync(Chain(node, new FirstEdgeQuery(null), LikesOf(Last(1)), User("a")), Token,
                 "nodes a", "In UserLikesUserEdge of User a last 1", "edges a>d", "nodes d"));
@@ -189,13 +177,11 @@ namespace GraphlessDB.Query.Services.Tests
                 "User first 1 after a", "In UserLikesUserEdge of User b first 4", "edges b>c,b>d");
             AssertPage("a>b a>c a>d b>c...", page);
 
-            // The node: its other edges are not read, and nor is the cursor used for another node
             _change = (request, answer) => request is TryGetNodesRequest ? new TryGetNodesResponse([null]) : answer;
             AssertPage("c>d", await GetAsync(Chain(LikesOf(First(4, page.Cursor)), UsersOf(First(1))), Token,
                 "nodes b", "User first 1 after b", "In UserLikesUserEdge of User c first 4", "edges c>d",
                 "User first 1 after c", "In UserLikesUserEdge of User d first 4"));
 
-            // The edge, when both of its nodes are wanted
             _change = (_, answer) => answer;
             var ends = Chain(new InAndOutFromEdgeConnectionQuery(null, false, null), LikesOf(First(1)), User("a"));
             var one = (NodeConnectionResult)await GetAsync(ends, Token, "nodes a", "In UserLikesUserEdge of User a first 2", "edges a>b,a>c", "nodes a,b,c");
@@ -212,7 +198,6 @@ namespace GraphlessDB.Query.Services.Tests
             await PutFourAsync();
             var page = await GetAsync(Chain(LikesOf(First(1)), User("a")), Token, "nodes a", "In UserLikesUserEdge of User a first 1", "edges a>b");
 
-            // The node of the cursor is found again after it
             _change = (request, answer) => request is GetConnectionByTypeRequest
                 ? new GetConnectionResponse(new RelayEdge<INode>(ToCursor(s_nodeA), NewUser("a")).AsConnection())
                 : answer;
@@ -235,7 +220,6 @@ namespace GraphlessDB.Query.Services.Tests
             await PutFourAsync();
             var b = ToCursor(s_nodeA with { HasType = new HasTypeCursor(NewUser("b").Id, "0", []) });
 
-            // Another connection can start at a cursor, until the page has one
             var page = await GetAsync(Chain(LikesOf(First(1)), UsersOf(First(1, b))), Token,
                 "User first 1 after b", "In UserLikesUserEdge of User c first 1", "edges c>d",
                 "User first 1 after c", "In UserLikesUserEdge of User d first 1");
@@ -284,14 +268,12 @@ namespace GraphlessDB.Query.Services.Tests
             AssertPage("a b...", await GetAsync(Zip(First(2), UsersOf(First(1)), User("b")), Token,
                 "User first 1", "nodes b", "User first 1 after a", "User first 1 after b"));
 
-            // The other side has not been read, or is left out
             var a = s_nodeA with { HasType = new HasTypeCursor(NewUser("a").Id, "0", []) };
             foreach (var children in new CursorNode[][] { [a], [a, s_endOfData] })
             {
                 AssertPage("d...", await GetAsync(Zip(First(1, ToCursor(Index(0), children)), UsersOf(First(4)), User("d")), Token, "User first 4 after a", "nodes d"));
             }
 
-            // Both sides have been read
             AssertPage("b...", await GetAsync(Zip(First(1, ToCursor(Index(1), a, a)), UsersOf(First(4)), User("a")), Token, "User first 4 after a"));
 
             await FailsAsync<NotSupportedException>("A zip cannot be read backward", Zip(Last(1), User("a"), User("b")));
@@ -320,7 +302,6 @@ namespace GraphlessDB.Query.Services.Tests
             await CancelAsync(Chain(LikesOf(First(1), noEdge) with { PreFilteredPageSize = 1 }, UsersOf(First(1))), "User first 1");
             await CancelAsync(Zip(First(2), User("a"), User("b")), "nodes a", "nodes b");
 
-            // The edges of a node are cancelled between their pages too
             await CancelAsync(Chain(LikesOf(First(1), noEdge) with { PreFilteredPageSize = 1 }, User("a")), 3,
                 "nodes a", "In UserLikesUserEdge of User a first 1", "edges a>b");
             await CancelAsync(Chain(new OutFromEdgeConnectionQuery(null, false, null), LikesOf(First(1)), User("a")), 3,
@@ -332,7 +313,6 @@ namespace GraphlessDB.Query.Services.Tests
             return CancelAsync(query, expected.Length, expected);
         }
 
-        // Cancels it when it has made this many requests
         private async Task CancelAsync(ImmutableTree<string, GraphQueryNode> query, int count, params string[] expected)
         {
             using var source = new CancellationTokenSource();

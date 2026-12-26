@@ -1,20 +1,8 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System.Linq;
+﻿using System.Linq;
 using GraphlessDB.Text;
 
 namespace GraphlessDB.Storage
 {
-    /// <summary>
-    /// Requests as DynamoDB sees them. It is sent UTF-8, which cannot have half a character, so each becomes U+FFFD. Every store
-    /// starts with this, so that an item can be found by the key that it was written with.
-    /// </summary>
     internal static class WellFormedExtensions
     {
         public static GetRDFTriplesRequest ToWellFormed(this GetRDFTriplesRequest source)

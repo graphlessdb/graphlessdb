@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
@@ -33,16 +25,11 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// Records what the stores and the integrity checker do, for TLC to check that StoreCalls.tla and KeySchemas.tla allow it.
-    /// utils/run-traces.sh runs this and then TLC. Otherwise the recordings are only checked for what they cover.
-    /// </summary>
     [TestClass]
     public sealed class StoreCallTraceTests
     {
         private const int RunCount = 80;
 
-        // Of a condition or write in StoreCalls.tla
         private const int Missing = 0;
         private const int Placeholder = -1;
         private const int Any = -2;
@@ -70,7 +57,6 @@ namespace GraphlessDB.Verification.Tests
         [DataRow(Kind.FileBased)]
         public async Task StoreRunsAreRecorded(Kind kind)
         {
-            // At once, as most of the time is spent waiting to try again
             var recordings = Enumerable.Range(FirstSeed, RunCount).Select(seed => new Recording(seed, kind)).ToList();
             await Task.WhenAll(recordings.Select(r => r.RunAsync()));
             var runs = recordings.ConvertAll(r => r.Lines);
@@ -148,9 +134,6 @@ namespace GraphlessDB.Verification.Tests
                 """);
         }
 
-        /// <summary>
-        /// Calls the handler with each request, which other requests can come between.
-        /// </summary>
 #pragma warning disable CA1852 // Reason: DispatchProxy makes a subclass at run time.
         private class Client : DispatchProxy
 #pragma warning restore CA1852
@@ -207,9 +190,6 @@ namespace GraphlessDB.Verification.Tests
             }
         }
 
-        /// <summary>
-        /// Three callers at once, which run freely, of a store with numbered items. Each item has a new value whenever it is written.
-        /// </summary>
         private sealed class Recording : IGraphSettingsService, IGraphSchemaService
         {
             public const int WritesBehind = 2;
@@ -225,7 +205,6 @@ namespace GraphlessDB.Verification.Tests
             private readonly AmazonDynamoDBRDFTripleIntegrityChecker? _checker;
             private readonly string? _directory;
 
-            // What DynamoDB has, and has had. Of the other stores, only roughly what they have.
             private readonly int[] _table;
             private readonly List<int>[] _ever;
             private readonly int _busy;
@@ -239,7 +218,6 @@ namespace GraphlessDB.Verification.Tests
                 _table = new int[_keyCount + 1];
                 _ever = [.. _table.Select(_ => new List<int> { Missing })];
 
-                // In tenths. Some runs have a DynamoDB that is so busy that calls give up.
                 _busy = (seed % 10) switch { 0 => 10, < 5 => 4, _ => 1 };
                 var options = Options.Create(new GraphOptions { TableName = Table, GraphName = "g", PartitionCount = 1 });
                 var client = Client.Create((request, _) => Task.FromResult(Handle(request)));
@@ -269,7 +247,6 @@ namespace GraphlessDB.Verification.Tests
                         break;
                 }
 
-                // Without the cache, which StoreTraceTests records
                 _store = new RDFTripleStore(new StoreOptions(), null!, data);
             }
 
@@ -277,7 +254,6 @@ namespace GraphlessDB.Verification.Tests
 
             private bool HasRequests => _kind is Kind.DynamoDB or Kind.IntegrityChecker;
 
-            // More than one batch of keys has in DynamoDB
             public static int GetKeyCount(Kind kind)
             {
                 return kind is Kind.DynamoDB or Kind.IntegrityChecker ? 110 : 6;
@@ -337,7 +313,6 @@ namespace GraphlessDB.Verification.Tests
                 };
             }
 
-            // An item that has a property but no node is reported, so all of them are
             private async Task CheckAsync(AmazonDynamoDBRDFTripleIntegrityChecker checker)
             {
                 const int All = 1000000;
@@ -406,7 +381,6 @@ namespace GraphlessDB.Verification.Tests
                 var consistent = Next(2) == 0;
                 var keys = PickKeys(Next(4) == 0 ? _keyCount : 5);
 
-                // Some twice
                 var asked = keys.Concat(keys.Take(Next(3))).ToImmutableList();
                 AddBatches("get", keys, 100, false, IsConsistent(consistent));
                 await EndAsync("Got", async () =>
@@ -436,7 +410,6 @@ namespace GraphlessDB.Verification.Tests
                 {
                     lock (_locker)
                     {
-                        // Whatever it probably is, or else anything
                         var old = _random.Next(8) == 0 ? _random.Next(3) + Missing : _table[key];
                         old = old == Placeholder ? Missing : old;
                         var condition = old == Missing || _random.Next(3) == 0 ? VersionDetailCondition.None : new VersionDetailCondition(old, null);
@@ -509,7 +482,6 @@ namespace GraphlessDB.Verification.Tests
                     + $"inOrder |-> {ToText(inOrder)}, consistent |-> {ToText(consistent)}");
             }
 
-            // Whether a read can lag that asks for this
             private bool IsConsistent(bool asked)
             {
                 return asked || _kind is Kind.InMemory or Kind.FileBased;
@@ -519,10 +491,8 @@ namespace GraphlessDB.Verification.Tests
             {
                 lock (_locker)
                 {
-                    // Most runs have fewer than 300. One that gets this far never ends.
                     Assert.IsTrue(Lines.Count < 3000, "The calls do not finish");
 
-                    // Another process can write at any time, and lock items that do not exist. The checker makes none itself.
                     var others = _checker == null ? _random.Next(2) : _random.Next(3);
                     for (var i = 0; request is not DescribeTableRequest && i < others; i++)
                     {
@@ -592,7 +562,6 @@ namespace GraphlessDB.Verification.Tests
                 return new QueryResponse { Items = items, LastEvaluatedKey = last };
             }
 
-            // DynamoDB can stop anywhere, and always says that there may be more if the limit is reached
             private (List<Dictionary<string, AttributeValue>> Items, Dictionary<string, AttributeValue> LastKey) ReadRows(
                 IEnumerable<int> wanted, Dictionary<string, AttributeValue>? startKey, int limit, bool forward, bool consistent, bool hasPlaceholders)
             {
@@ -709,7 +678,6 @@ namespace GraphlessDB.Verification.Tests
                 }
             }
 
-            // Items are in the same order by subject and then predicate, and by predicate alone
             private static int ToSubjectNumber(int key)
             {
                 return key <= 3 ? 0 : 1;
@@ -743,7 +711,6 @@ namespace GraphlessDB.Verification.Tests
                 var (key, value) = (HasProp.Parse(item.Predicate).PropertyName, int.Parse(item.Object, CultureInfo.InvariantCulture));
                 var number = int.Parse(key, CultureInfo.InvariantCulture);
 
-                // The checker does not ask for the version
                 Assert.AreEqual(ToItem(number, value), item with { VersionDetail = item.VersionDetail ?? new VersionDetail(value, 0) });
                 return (number, value);
             }
@@ -795,12 +762,8 @@ namespace GraphlessDB.Verification.Tests
             }
         }
 
-        /// <summary>
-        /// Three callers at once that need the keys of two tables, of a DynamoDB that sometimes fails. Some give up.
-        /// </summary>
         private sealed class KeyRecording : IDisposable
         {
-            // The second is asked for by its ARN, but DynamoDB answers with its name
             public static readonly ImmutableList<(string Name, ImmutableList<string> Keys)> Tables =
                 [("one", ["id"]), ("arn:aws:dynamodb:eu-west-1:000000000000:table/two", ["Predicate", "Subject"])];
 

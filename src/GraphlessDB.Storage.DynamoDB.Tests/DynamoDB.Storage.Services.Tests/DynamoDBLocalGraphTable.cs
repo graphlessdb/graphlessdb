@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Threading.Tasks;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
@@ -23,7 +15,6 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
 
         public static AmazonDynamoDBClient? TryCreateClient()
         {
-            // The credentials are not real, so this cannot reach an AWS account
             var endpoint = Environment.GetEnvironmentVariable(EndpointVariable);
             return string.IsNullOrEmpty(endpoint)
                 ? null

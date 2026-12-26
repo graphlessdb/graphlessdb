@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -16,10 +8,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Storage.Services.Tests
 {
-    /// <summary>
-    /// Which reads the cache makes, and how, after others and after writes, including those that are made at the same time.
-    /// src/Verification/Cache.dfy proves that what it returns is never older than what was seen before.
-    /// </summary>
     [TestClass]
     public sealed class CacheCaseTests
     {
@@ -71,7 +59,6 @@ namespace GraphlessDB.Storage.Services.Tests
             return _cache.WriteRDFTriplesAsync(new WriteRDFTriplesRequest("", false, [WriteRDFTriple.Create(new AddRDFTriple(Table, Item(subject, predicate, value)))]), default);
         }
 
-        // The requests that reached the store since the last time
         private void AssertRequests(params string[] expected)
         {
             Assert.AreEqual(string.Join(", ", expected), string.Join(", ", _store.Requests));
@@ -106,7 +93,6 @@ namespace GraphlessDB.Storage.Services.Tests
             _store.Requests.Clear();
             Assert.AreEqual("x -", await GetAsync("a1 c1"));
             Assert.AreEqual("x -", await GetAsync("a1 c1"));
-            // One that was written here is read consistently, and then so is the whole request
             AssertRequests("get a1 c1 consistent", "get ");
 
             Assert.AreEqual("- x y -", await GetAsync("d1 a1 b1 c1"));
@@ -143,7 +129,6 @@ namespace GraphlessDB.Storage.Services.Tests
             Assert.AreEqual("", await QueryAsync("c"));
             AssertRequests("write a1 x", "query a consistent", "query c");
 
-            // Written before it was read
             await PutAsync("d", "1", "y");
             Assert.AreEqual("y", await QueryAsync("d"));
             AssertRequests("write d1 y", "query d consistent");
@@ -166,7 +151,6 @@ namespace GraphlessDB.Storage.Services.Tests
                 Assert.AreEqual("x", await QueryPartitionAsync());
             }
 
-            // The index cannot be read consistently
             AssertRequests("write a1 x", "scan consistent", "partition 0");
             Assert.AreEqual("x", await ScanAsync(true));
             Assert.AreEqual("x", await QueryPartitionAsync(true));
@@ -193,7 +177,6 @@ namespace GraphlessDB.Storage.Services.Tests
             Assert.AreEqual(isSame ? "x x x x" : "y y y y", string.Join(" ", others));
             AssertRequests("get a1", "query a", "scan", "partition 0", "get a1", "query a", "scan", "partition 0");
 
-            // It is not known which is newer, so it is read again
             await Task.WhenAll(GetAsync("a1"), QueryAsync("a"), ScanAsync(), QueryPartitionAsync());
             AssertRequests(isSame ? ["get "] : ["get a1 consistent", "query a consistent", "scan consistent", "partition 0"]);
         }
@@ -201,7 +184,6 @@ namespace GraphlessDB.Storage.Services.Tests
         [TestMethod]
         public async Task AReadThatBeganBeforeAWriteIsNotRemembered()
         {
-            // They have been read before, so what is known about them changes twice
             await _store.PutAsync("a", "1", "x");
             await Task.WhenAll(GetAsync("a1"), QueryAsync("a"), ScanAsync());
             var held = _store.Hold();
@@ -225,7 +207,6 @@ namespace GraphlessDB.Storage.Services.Tests
             AssertRequests("get a1 consistent", "query a consistent");
         }
 
-        // Answers with what there was when it was asked, but those that are held only when they are let go
         private sealed class Store : IRDFTripleStore<StoreType.Data>
         {
             private readonly SortedDictionary<string, RDFTriple> _items = [with(StringComparer.Ordinal)];
@@ -352,7 +333,6 @@ namespace GraphlessDB.Storage.Services.Tests
             }, default);
             }
 
-            // It goes on after the action has ended, and by then can have a turn of its own
             Task? later = null;
             await turns.RunAsync(async () =>
             {

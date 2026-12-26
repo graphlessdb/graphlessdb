@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 
 namespace GraphlessDB
 {
@@ -16,25 +8,5 @@ namespace GraphlessDB
         {
             return source.ServiceProvider.GetRequiredService<IGraphDB>();
         }
-
-        // public static async Task ProcessInMemoryNodeEventsAsync(
-        //     this IServiceScope source,
-        //     CancellationToken cancellationToken)
-        // {
-        //     await source
-        //         .ServiceProvider
-        //         .GetRequiredService<IInMemoryNodeEventProcessor>()
-        //         .ProcessInMemoryNodeEventsAsync(cancellationToken);
-        // }
-
-        // public static async Task ProcessFileBasedNodeEventsAsync(
-        //     this IServiceScope source,
-        //     CancellationToken cancellationToken)
-        // {
-        //     await source
-        //         .ServiceProvider
-        //         .GetRequiredService<IFileBasedNodeEventProcessor>()
-        //         .ProcessFileBasedNodeEventsAsync(cancellationToken);
-        // }
     }
 }

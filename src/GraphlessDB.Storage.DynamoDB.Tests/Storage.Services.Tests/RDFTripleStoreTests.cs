@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Options;
@@ -135,7 +127,6 @@ namespace GraphlessDB.Storage.Services.Tests
         [TestMethod]
         public async Task GetRDFTriplesAsyncRoutesToCachedStoreWhenCacheEnabled()
         {
-            // Arrange
             var request = new GetRDFTriplesRequest(TableName, [], false);
             var expectedResponse = new GetRDFTriplesResponse([], null!);
             var cachedStoreCalled = false;
@@ -151,10 +142,8 @@ namespace GraphlessDB.Storage.Services.Tests
 
             var store = new RDFTripleStore(options, cachedStore, dataStore);
 
-            // Act
             var result = await store.GetRDFTriplesAsync(request, CancellationToken.None);
 
-            // Assert
             Assert.IsTrue(cachedStoreCalled);
             Assert.AreSame(expectedResponse, result);
         }
@@ -162,7 +151,6 @@ namespace GraphlessDB.Storage.Services.Tests
         [TestMethod]
         public async Task GetRDFTriplesAsyncRoutesToDataStoreWhenCacheDisabled()
         {
-            // Arrange
             var request = new GetRDFTriplesRequest(TableName, [], false);
             var expectedResponse = new GetRDFTriplesResponse([], null!);
             var dataStoreCalled = false;
@@ -178,10 +166,8 @@ namespace GraphlessDB.Storage.Services.Tests
 
             var store = new RDFTripleStore(options, cachedStore, dataStore);
 
-            // Act
             var result = await store.GetRDFTriplesAsync(request, CancellationToken.None);
 
-            // Assert
             Assert.IsTrue(dataStoreCalled);
             Assert.AreSame(expectedResponse, result);
         }
@@ -189,7 +175,6 @@ namespace GraphlessDB.Storage.Services.Tests
         [TestMethod]
         public async Task QueryRDFTriplesAsyncRoutesToCachedStoreWhenCacheEnabled()
         {
-            // Arrange
             var request = new QueryRDFTriplesRequest(TableName, "partition", "predicate", null, false, 10, false, false);
             var expectedResponse = new QueryRDFTriplesResponse([], false, null!);
             var cachedStoreCalled = false;
@@ -205,10 +190,8 @@ namespace GraphlessDB.Storage.Services.Tests
 
             var store = new RDFTripleStore(options, cachedStore, dataStore);
 
-            // Act
             var result = await store.QueryRDFTriplesAsync(request, CancellationToken.None);
 
-            // Assert
             Assert.IsTrue(cachedStoreCalled);
             Assert.AreSame(expectedResponse, result);
         }
@@ -216,7 +199,6 @@ namespace GraphlessDB.Storage.Services.Tests
         [TestMethod]
         public async Task QueryRDFTriplesAsyncRoutesToDataStoreWhenCacheDisabled()
         {
-            // Arrange
             var request = new QueryRDFTriplesRequest(TableName, "partition", "predicate", null, false, 10, false, false);
             var expectedResponse = new QueryRDFTriplesResponse([], false, null!);
             var dataStoreCalled = false;
@@ -232,10 +214,8 @@ namespace GraphlessDB.Storage.Services.Tests
 
             var store = new RDFTripleStore(options, cachedStore, dataStore);
 
-            // Act
             var result = await store.QueryRDFTriplesAsync(request, CancellationToken.None);
 
-            // Assert
             Assert.IsTrue(dataStoreCalled);
             Assert.AreSame(expectedResponse, result);
         }
@@ -243,7 +223,6 @@ namespace GraphlessDB.Storage.Services.Tests
         [TestMethod]
         public async Task QueryRDFTriplesByPartitionAndPredicateAsyncRoutesToCachedStoreWhenCacheEnabled()
         {
-            // Arrange
             var request = new QueryRDFTriplesByPartitionAndPredicateRequest(TableName, "partition", "predicate", null, false, 10, false, false);
             var expectedResponse = new QueryRDFTriplesResponse([], false, null!);
             var cachedStoreCalled = false;
@@ -259,10 +238,8 @@ namespace GraphlessDB.Storage.Services.Tests
 
             var store = new RDFTripleStore(options, cachedStore, dataStore);
 
-            // Act
             var result = await store.QueryRDFTriplesByPartitionAndPredicateAsync(request, CancellationToken.None);
 
-            // Assert
             Assert.IsTrue(cachedStoreCalled);
             Assert.AreSame(expectedResponse, result);
         }
@@ -270,7 +247,6 @@ namespace GraphlessDB.Storage.Services.Tests
         [TestMethod]
         public async Task QueryRDFTriplesByPartitionAndPredicateAsyncRoutesToDataStoreWhenCacheDisabled()
         {
-            // Arrange
             var request = new QueryRDFTriplesByPartitionAndPredicateRequest(TableName, "partition", "predicate", null, false, 10, false, false);
             var expectedResponse = new QueryRDFTriplesResponse([], false, null!);
             var dataStoreCalled = false;
@@ -286,10 +262,8 @@ namespace GraphlessDB.Storage.Services.Tests
 
             var store = new RDFTripleStore(options, cachedStore, dataStore);
 
-            // Act
             var result = await store.QueryRDFTriplesByPartitionAndPredicateAsync(request, CancellationToken.None);
 
-            // Assert
             Assert.IsTrue(dataStoreCalled);
             Assert.AreSame(expectedResponse, result);
         }
@@ -297,7 +271,6 @@ namespace GraphlessDB.Storage.Services.Tests
         [TestMethod]
         public async Task RunHouseKeepingAsyncRoutesToCachedStoreWhenCacheEnabled()
         {
-            // Arrange
             var cachedStoreCalled = false;
 
             var options = new MockOptionsSnapshot(new RDFTripleStoreOptions { ScopeCacheEnabled = true });
@@ -311,17 +284,14 @@ namespace GraphlessDB.Storage.Services.Tests
 
             var store = new RDFTripleStore(options, cachedStore, dataStore);
 
-            // Act
             await store.RunHouseKeepingAsync(CancellationToken.None);
 
-            // Assert
             Assert.IsTrue(cachedStoreCalled);
         }
 
         [TestMethod]
         public async Task RunHouseKeepingAsyncRoutesToDataStoreWhenCacheDisabled()
         {
-            // Arrange
             var dataStoreCalled = false;
 
             var options = new MockOptionsSnapshot(new RDFTripleStoreOptions { ScopeCacheEnabled = false });
@@ -335,17 +305,14 @@ namespace GraphlessDB.Storage.Services.Tests
 
             var store = new RDFTripleStore(options, cachedStore, dataStore);
 
-            // Act
             await store.RunHouseKeepingAsync(CancellationToken.None);
 
-            // Assert
             Assert.IsTrue(dataStoreCalled);
         }
 
         [TestMethod]
         public async Task ScanRDFTriplesAsyncRoutesToCachedStoreWhenCacheEnabled()
         {
-            // Arrange
             var request = new ScanRDFTriplesRequest(TableName, null, 10, false, false);
             var expectedResponse = new ScanRDFTriplesResponse([], false, null!);
             var cachedStoreCalled = false;
@@ -361,10 +328,8 @@ namespace GraphlessDB.Storage.Services.Tests
 
             var store = new RDFTripleStore(options, cachedStore, dataStore);
 
-            // Act
             var result = await store.ScanRDFTriplesAsync(request, CancellationToken.None);
 
-            // Assert
             Assert.IsTrue(cachedStoreCalled);
             Assert.AreSame(expectedResponse, result);
         }
@@ -372,7 +337,6 @@ namespace GraphlessDB.Storage.Services.Tests
         [TestMethod]
         public async Task ScanRDFTriplesAsyncRoutesToDataStoreWhenCacheDisabled()
         {
-            // Arrange
             var request = new ScanRDFTriplesRequest(TableName, null, 10, false, false);
             var expectedResponse = new ScanRDFTriplesResponse([], false, null!);
             var dataStoreCalled = false;
@@ -388,10 +352,8 @@ namespace GraphlessDB.Storage.Services.Tests
 
             var store = new RDFTripleStore(options, cachedStore, dataStore);
 
-            // Act
             var result = await store.ScanRDFTriplesAsync(request, CancellationToken.None);
 
-            // Assert
             Assert.IsTrue(dataStoreCalled);
             Assert.AreSame(expectedResponse, result);
         }
@@ -399,7 +361,6 @@ namespace GraphlessDB.Storage.Services.Tests
         [TestMethod]
         public async Task WriteRDFTriplesAsyncRoutesToCachedStoreWhenCacheEnabled()
         {
-            // Arrange
             var request = new WriteRDFTriplesRequest("token", false, []);
             var expectedResponse = new WriteRDFTriplesResponse(null!);
             var cachedStoreCalled = false;
@@ -415,10 +376,8 @@ namespace GraphlessDB.Storage.Services.Tests
 
             var store = new RDFTripleStore(options, cachedStore, dataStore);
 
-            // Act
             var result = await store.WriteRDFTriplesAsync(request, CancellationToken.None);
 
-            // Assert
             Assert.IsTrue(cachedStoreCalled);
             Assert.AreSame(expectedResponse, result);
         }
@@ -426,7 +385,6 @@ namespace GraphlessDB.Storage.Services.Tests
         [TestMethod]
         public async Task WriteRDFTriplesAsyncRoutesToDataStoreWhenCacheDisabled()
         {
-            // Arrange
             var request = new WriteRDFTriplesRequest("token", false, []);
             var expectedResponse = new WriteRDFTriplesResponse(null!);
             var dataStoreCalled = false;
@@ -442,10 +400,8 @@ namespace GraphlessDB.Storage.Services.Tests
 
             var store = new RDFTripleStore(options, cachedStore, dataStore);
 
-            // Act
             var result = await store.WriteRDFTriplesAsync(request, CancellationToken.None);
 
-            // Assert
             Assert.IsTrue(dataStoreCalled);
             Assert.AreSame(expectedResponse, result);
         }

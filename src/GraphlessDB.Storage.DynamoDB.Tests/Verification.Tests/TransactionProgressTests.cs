@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -21,11 +13,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// Replays on the library what TLC found in Transactions.tla and Progress.tla. A batch size of 2 makes a write of
-    /// three items too large for one DynamoDB transaction. As each lock is taken with a check of the transaction, it
-    /// locks them one at a time. Bug numbers refer to src/Verification/BUGS.md.
-    /// </summary>
     [TestClass]
     public sealed class TransactionProgressTests
     {
@@ -57,7 +44,6 @@ namespace GraphlessDB.Verification.Tests
 
             if (busy <= 0)
             {
-                // It tried again, rather than leaving the items locked
                 Assert.IsFalse(_tables.ReadAll("items").Any(i => i.ContainsKey(ItemAttributeName.TXID.Value)));
             }
 
@@ -138,8 +124,8 @@ namespace GraphlessDB.Verification.Tests
                 if (r is DeleteItemRequest { TableName: "images" })
                 {
                     client.BeforeRequest = _ => Task.CompletedTask;
-                    await RunHouseKeepingAsync(housekeeper); // Finishes it
-                    await RunHouseKeepingAsync(housekeeper); // Removes it
+                    await RunHouseKeepingAsync(housekeeper);
+                    await RunHouseKeepingAsync(housekeeper);
                 }
             };
 
@@ -152,7 +138,6 @@ namespace GraphlessDB.Verification.Tests
         [TestMethod]
         public async Task Bug124LargeWritesToTheSameItemsDoNotBlockEachOtherForEver()
         {
-            // Each client makes one request in turn, which is what makes them keep getting in each other's way
             var waiting = new ConcurrentQueue<TaskCompletionSource>();
             var clients = Enumerable.Range(0, 2).Select(_ => new TransactionClient(_tables, batchSize: 2)).ToList();
             clients.ForEach(c => c.BeforeRequest = _ =>
@@ -242,7 +227,6 @@ namespace GraphlessDB.Verification.Tests
                 }
                 catch (TransactionConflictedException)
                 {
-                    // Try again
                 }
             }
 
@@ -274,7 +258,6 @@ namespace GraphlessDB.Verification.Tests
             await client.Db.TransactWriteItemsAsync(Write(ids), Token);
         }
 
-        // Locks are released by writes to items that do not check the transaction, once the items have been written
         private static bool IsRelease(object request)
         {
             return request is TransactWriteItemsRequest write
@@ -282,7 +265,6 @@ namespace GraphlessDB.Verification.Tests
                 && write.TransactItems.Any(i => i.Delete != null || i.Update?.UpdateExpression.Contains("REMOVE", StringComparison.Ordinal) == true);
         }
 
-        // What DynamoDB answers when another request is writing to the same item
         private static TransactionCanceledException Busy(int count)
         {
             return new TransactionCanceledException("Transaction cancelled, please refer cancellation reasons for specific reasons [TransactionConflict]")

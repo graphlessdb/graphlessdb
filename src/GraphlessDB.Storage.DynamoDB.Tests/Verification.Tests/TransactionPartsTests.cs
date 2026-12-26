@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics;
@@ -25,10 +17,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// The exact requests that the parts of a transaction make, and what they do with each answer. The specifications say
-    /// that this is enough, and assume that reads are consistent, that pages are followed and that items are matched by key.
-    /// </summary>
     [TestClass]
     public sealed class TransactionPartsTests
     {
@@ -141,7 +129,6 @@ namespace GraphlessDB.Verification.Tests
         [TestMethod]
         public async Task RequestsAreInTheOrderThatTheyWereMade()
         {
-            // DynamoDB returns a set in any order
             var row = Row("tx");
             row[TransactionAttributeName.REQUESTS.Value] = new() { BS = [new([2]), new([3]), new([1])] };
             var store = new DefaultTransactionStore(
@@ -345,10 +332,8 @@ namespace GraphlessDB.Verification.Tests
             Assert.AreEqual("a", (await service.GetTableSchemaAsync("a", default)).Single().AttributeName);
             var slow = new[] { service.GetTableSchemaAsync("slow", default), service.GetTableSchemaAsync("slow", default) };
 
-            // Those that are known do not wait for those that are not
             Assert.AreEqual("a", (await service.GetTableSchemaAsync("a", default)).Single().AttributeName);
 
-            // Requests can go on after it is disposed
             service.Dispose();
             held.SetResult();
             Assert.AreEqual("slow slow", string.Join(" ", (await Task.WhenAll(slow)).Select(s => s.Single().AttributeName)));
@@ -368,7 +353,6 @@ namespace GraphlessDB.Verification.Tests
                 return new() { B = new MemoryStream(value) };
             }
 
-            // In the order that they are to be locked
             ItemKey[] keys =
             [
                 Key("t", ("a", new() { N = "1" })),
@@ -409,7 +393,6 @@ namespace GraphlessDB.Verification.Tests
                 () => client.TransactGetItemsWhenFreeAsync(new TransactGetItemsRequest(), default)));
             Assert.AreEqual(expected, requests);
 
-            // At least 5, 10, 20 and 40
             Assert.IsTrue(expected == 1 || watch.ElapsedMilliseconds >= 60, $"Only waited for {watch.ElapsedMilliseconds} ms");
         }
 
@@ -463,7 +446,6 @@ namespace GraphlessDB.Verification.Tests
             return new() { ["id"] = S(id) };
         }
 
-        // Locked by a transaction, which has written its value if it is applied
         private static Dictionary<string, AttributeValue> Locked(string id, string value, string transaction, bool isApplied)
         {
             var item = new Dictionary<string, AttributeValue> { ["id"] = S(id), ["v"] = S(value), [ItemAttributeName.TXID.Value] = S(transaction) };
@@ -475,7 +457,6 @@ namespace GraphlessDB.Verification.Tests
             return item;
         }
 
-        // Reads the items from each table given in turn, with the transactions as they are, and those not given are missing
         private static CommittedIsolatedGetItemService Committed(
             List<string> log, Dictionary<string, AttributeValue>[][] tables, Dictionary<string, TransactionState> transactions, Func<ImmutableList<ItemRecord>> images)
         {
@@ -551,14 +532,12 @@ namespace GraphlessDB.Verification.Tests
         [DataRow("Transact", "a+b", "a+b")]
         public async Task ItemsAreReadUpToTenTimes(string method, string first, string others)
         {
-            // The transaction has been removed but the lock has not
             var log = new List<string>();
             var error = await Assert.ThrowsExceptionAsync<TransactionException>(
                 () => ReadAsync(Committed(log, [[Locked("a", "x", "gone", true), KeyOf("b")]], [], () => []), method));
             Assert.AreEqual(("gone", "Ran out of attempts to get a committed image of the item"), (error.TxId, error.Message));
             Assert.AreEqual(string.Join(", ", Enumerable.Repeat(others, 9).Prepend(first)), string.Join(", ", log));
 
-            // The first of several
             error = await Assert.ThrowsExceptionAsync<TransactionException>(
                 () => ReadAsync(Committed(log, [[Locked("a", "x", "gone", true), Locked("b", "x", "lost", true)]], [], () => []), method));
             Assert.AreEqual("gone", error.TxId);
@@ -571,7 +550,6 @@ namespace GraphlessDB.Verification.Tests
         [DataRow("Transact", "b", "a bx", "a+b, a+b")]
         public async Task AnItemIsReadAgainIfItsTransactionHasCommitted(string method, string id, string expected, string expectedLog)
         {
-            // It may not have been when the item was read. Once it is known to have been, what is read is its value.
             var log = new List<string>();
             var other = KeyOf(id == "a" ? "b" : "a");
             var service = Committed(log, [[Locked(id, "x", "tx", true), other]], new() { ["tx"] = TransactionState.Committed }, () => []);
@@ -585,7 +563,6 @@ namespace GraphlessDB.Verification.Tests
         [DataRow("Transact", "aold b", "a+b, a+b")]
         public async Task TheImageOfTheItemItselfIsUsed(string method, string expected, string expectedLog)
         {
-            // The first time, its image has gone
             var (log, asked) = (new List<string>(), 0);
             static ItemRecord Image(string id, string value)
             {

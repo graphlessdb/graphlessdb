@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -21,9 +13,6 @@ using Microsoft.Extensions.Options;
 
 namespace GraphlessDB.DynamoDB.Transactions.Tests
 {
-    /// <summary>
-    /// Runs the tests in <see cref="DynamoDBTransactionIntegrationTests"/> against any DynamoDB client.
-    /// </summary>
     internal static class IntegrationTestRunner
     {
         public static IEnumerable<object[]> TestNames => typeof(DynamoDBTransactionIntegrationTests)
@@ -37,7 +26,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             await using var provider = new ServiceCollection()
                 .AddDynamoDBTransactionsWithDefaultStorage()
-                // The tests expect conflicts to be resolved at once, not after the other transaction has gone stale
                 .Configure<AmazonDynamoDBOptions>(o => o.TransactionStaleDuration = TimeSpan.Zero)
                 .Configure<TransactionStoreOptions>(o => o.TransactionTableName = transactionTable)
                 .Configure<ItemImageStoreOptions>(o => o.ItemImageTableName = imageTable)

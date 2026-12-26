@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Immutable;
 using System.Threading;
 using System.Threading.Tasks;
@@ -134,7 +126,7 @@ namespace GraphlessDB.Query.Services.Tests
             var nodeFilterService = new MockGraphNodeFilterService(() =>
             {
                 callCount++;
-                return callCount == 1; // First call (NodeIn) returns true, second (NodeOut) returns false
+                return callCount == 1;
             });
             var graphQueryService = new MockGraphQueryService();
             var service = CreateService(nodeFilterService, graphQueryService);
@@ -180,7 +172,7 @@ namespace GraphlessDB.Query.Services.Tests
         public void TryGetEdgePushdownQueryDataWithEmptyOrderReturnsNullOrder()
         {
             var service = CreateService();
-            var order = new TestEdgeOrder(); // No properties set
+            var order = new TestEdgeOrder();
             var result = service.TryGetEdgePushdownQueryData(null, null, order);
             Assert.IsNotNull(result);
             Assert.IsNull(result.Order);
@@ -276,7 +268,6 @@ namespace GraphlessDB.Query.Services.Tests
             var result = service.TryGetEdgePushdownQueryData("TestEdge", filter, null);
             Assert.IsNotNull(result);
             Assert.IsNotNull(result.Filter);
-            // Should return the first queryable filter found
             Assert.IsTrue(result.Filter.PropertyName is "Name" or "Status");
         }
 

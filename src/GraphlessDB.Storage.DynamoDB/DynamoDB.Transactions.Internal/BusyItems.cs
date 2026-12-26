@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -15,10 +7,6 @@ using Amazon.DynamoDBv2.Model;
 
 namespace GraphlessDB.DynamoDB.Transactions.Internal
 {
-    /// <summary>
-    /// DynamoDB cancels a transactional request if another is writing to one of its items at that moment. The AWS SDK
-    /// does not try again.
-    /// </summary>
     internal static class BusyItems
     {
         public const int MaxAttempts = 5;
@@ -35,9 +23,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             return Task.Delay(GetDelay(attempt, Random.Shared.NextDouble()), cancellationToken);
         }
 
-        /// <summary>
-        /// Doubles each time, and differs between callers, so that they do not keep meeting.
-        /// </summary>
         public static TimeSpan GetDelay(int attempt, double random)
         {
             return TimeSpan.FromMilliseconds((5 << attempt) * (0.5 + random));

@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using GraphlessDB.Storage;
 using TextDecisions = GraphlessDB.Verified.TextDecision.__default;
 
@@ -33,7 +25,6 @@ namespace GraphlessDB.Domain.Graph
                 throw new ArgumentException("Cannot be null, empty, whitespace or contain #", nameof(subject));
             }
 
-            // NOTE Subject is required for explicit ordering of type records
             GraphName = graphName;
             TypeName = typeName;
             Subject = subject;

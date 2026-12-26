@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
@@ -18,12 +10,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// ToReleaseLockTransactWriteItem converts its input for GuardedRelease, which is generated from
-    /// src/Verification/LockDecision.dfy, and converts the decision to a request. This checks both conversions for every
-    /// input, against a table printed by the Dafny. To change the decision, change the Dafny and run
-    /// utils/run-verification.sh, which regenerates the C# and the table.
-    /// </summary>
     [TestClass]
     public sealed class LockReleaseConformanceTests
     {

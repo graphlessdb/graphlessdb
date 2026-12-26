@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
 using GraphlessDB.Collections;
@@ -69,7 +61,6 @@ namespace GraphlessDB.Tests
         [TestMethod]
         public async Task MutateAsyncCallsQueryExecutionServiceMutateAsync()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var graphDB = new MockGraphDB(service);
             var operationCalled = false;
@@ -80,10 +71,8 @@ namespace GraphlessDB.Tests
             }
             var cancellationToken = CancellationToken.None;
 
-            // Act
             await graphDB.MutateAsync(Operation, cancellationToken);
 
-            // Assert
             Assert.AreEqual(1, service.MutateAsyncCallCount);
             Assert.IsTrue(operationCalled);
             Assert.AreEqual(Operation, service.LastMutateOperation);
@@ -92,7 +81,6 @@ namespace GraphlessDB.Tests
         [TestMethod]
         public async Task MutateAsyncGenericCallsQueryExecutionServiceMutateAsync()
         {
-            // Arrange
             var service = new MockGraphQueryExecutionService();
             var graphDB = new MockGraphDB(service);
             var operationCalled = false;
@@ -104,10 +92,8 @@ namespace GraphlessDB.Tests
             };
             var cancellationToken = CancellationToken.None;
 
-            // Act
             var result = await graphDB.MutateAsync(operation, cancellationToken);
 
-            // Assert
             Assert.AreEqual(1, service.MutateAsyncGenericCallCount);
             Assert.IsTrue(operationCalled);
             Assert.AreEqual(expectedResult, result);

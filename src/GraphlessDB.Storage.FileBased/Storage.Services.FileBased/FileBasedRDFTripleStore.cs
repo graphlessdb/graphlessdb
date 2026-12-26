@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
@@ -19,10 +11,6 @@ using Microsoft.Extensions.Options;
 
 namespace GraphlessDB.Storage.Services.FileBased
 {
-    /// <summary>
-    /// The in-memory store, read from a file for each request and written back to it. Only one store may use a directory
-    /// at a time.
-    /// </summary>
     internal sealed class FileBasedRDFTripleStore : IRDFTripleStore<StoreType.Data>
     {
         private readonly string _tableName;
@@ -83,7 +71,6 @@ namespace GraphlessDB.Storage.Services.FileBased
             {
                 Save(Load().Write(request));
 
-                // Within the lock, so that events are in the order of the writes
                 request.Items.ForEach(OnWriteRDFTripleEvent);
             }
 
@@ -132,13 +119,11 @@ namespace GraphlessDB.Storage.Services.FileBased
             return InMemoryRDFTripleStoreTable.Create(_tableName, items);
         }
 
-        // Leaving out the line would delete the item for good on the next write
         private GraphlessDBOperationException Damaged(int index, Exception? innerException)
         {
             return new GraphlessDBOperationException($"Line {index + 1} of {_filePath} cannot be read. Correct or remove it to continue.", innerException);
         }
 
-        // The file is replaced in one step, so that it has all of a write or none of it, even after a crash
         [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "RDFTriple is preserved")]
         private void Save(InMemoryRDFTripleStoreTable table)
         {

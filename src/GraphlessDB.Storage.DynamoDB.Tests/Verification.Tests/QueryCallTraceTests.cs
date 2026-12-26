@@ -1,11 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -30,10 +23,6 @@ using QueryTree = GraphlessDB.Collections.ImmutableTree<string, GraphlessDB.Quer
 
 namespace GraphlessDB.Verification.Tests
 {
-    /// <summary>
-    /// Records what queries ask the graph for, for TLC to check that QueryCalls.tla allows it.
-    /// utils/run-traces.sh runs this and then TLC. Otherwise the recordings are only checked for what they cover.
-    /// </summary>
     [TestClass]
     public sealed class QueryCallTraceTests
     {
@@ -47,7 +36,6 @@ namespace GraphlessDB.Verification.Tests
             var recordings = Enumerable.Range(StoreCallTraceTests.FirstSeed, RunCount).Select(seed => new Recording(seed)).ToList();
             await Task.WhenAll(recordings.Select(r => r.RunAsync()));
 
-            // Things have the same numbers in every run. Each line is written twice, as the first time finds what there is to number.
             var names = new Names(recordings);
             recordings.ForEach(r => r.Lines.ForEach(line => line(names)));
             var runs = recordings.ConvertAll(r => r.Lines.ConvertAll(line => line(names)));
@@ -62,9 +50,6 @@ namespace GraphlessDB.Verification.Tests
             }
         }
 
-        /// <summary>
-        /// Numbers for nodes and edges, for what they contain, and for the parts of cursors.
-        /// </summary>
         private sealed class Names(IReadOnlyCollection<Recording> recordings)
         {
             private readonly Dictionary<object, int> _keys = [];
@@ -181,9 +166,6 @@ namespace GraphlessDB.Verification.Tests
             return entity switch { IEdge edge => GetEdgeKey(edge), INode node => node.Id, _ => throw new NotSupportedException() };
         }
 
-        /// <summary>
-        /// A part of a query, as the specification has it.
-        /// </summary>
         private sealed record Part(string Op, ImmutableList<Part> Below, Func<Names, string>? Fields = null)
         {
             public ImmutableList<Part> All => [this, .. Below.SelectMany(b => b.All)];
@@ -209,9 +191,6 @@ namespace GraphlessDB.Verification.Tests
             }
         }
 
-        /// <summary>
-        /// A filter, as the specification has it. Each part of it has steps.
-        /// </summary>
         private sealed record Fit(Func<IEntity, bool>? IsMatch, params ImmutableList<Step>[] Parts)
         {
             public static readonly Fit Always = new((Func<IEntity, bool>?)null);
@@ -242,7 +221,6 @@ namespace GraphlessDB.Verification.Tests
             Func<GraphQuery, FluentEdgeQuery<TestGraph, UserLikesUserEdge, User, User>>? Build,
             Func<GraphQuery, FluentEdgeOrDefaultQuery<TestGraph, UserLikesUserEdge, User, User>>? BuildOrDefault);
 
-        // The users that a user likes, or that like the user, must all match
         private sealed class UserWithEdgesFilter : INodeFilter
         {
             public DateTimeFilter? CreatedAt { get; set; }
@@ -269,9 +247,6 @@ namespace GraphlessDB.Verification.Tests
             }
         }
 
-        /// <summary>
-        /// Three callers at once, which run freely, of a graph with a few users who like each other.
-        /// </summary>
         private sealed class Recording
         {
             private static readonly string[] s_usernames = ["a", "ab", "b", "ba"];
@@ -321,7 +296,6 @@ namespace GraphlessDB.Verification.Tests
                     _by.Value = by;
                     if (by == 1)
                     {
-                        // The others start with something there
                         try
                         {
                             for (var i = 0; i < 4; i++)
@@ -389,7 +363,6 @@ namespace GraphlessDB.Verification.Tests
                 return await useAsync(scope.GraphDB());
             }
 
-            // Puts, clears and housekeeping, which go on to the graph or the store as they are
             private async Task PassAsync(string what, Func<IGraphDB, Task> doAsync)
             {
                 Add("BeginPass", _ => $"what |-> \"{what}\"");
@@ -460,7 +433,6 @@ namespace GraphlessDB.Verification.Tests
 
             private readonly Dictionary<MutationId, int> _givenIds = [];
 
-            // What a put is for. An id that it was not given is any new one.
             public string Describe(PutRequest request, bool? isGiven = null)
             {
                 int number;
@@ -493,7 +465,6 @@ namespace GraphlessDB.Verification.Tests
                 return users.OfType<User>().ToImmutableDictionary(u => u.Id);
             }
 
-            // An answer from the graph, which other requests can come before
             public async Task<T> AskAsync<T>(Func<Task<T>> askAsync, Func<Names, string> request, Func<T, IEnumerable<IEntity?>> entities, Func<T, Names, string> toAnswer)
             {
                 if (_isHidden.Value)
@@ -509,9 +480,6 @@ namespace GraphlessDB.Verification.Tests
                 return answer;
             }
 
-            // -----------------------------------------------------------------
-            // Queries, and what the specification has for each
-
             private static string FilterFields(Fit? fit, Names names)
             {
                 return $"isFiltered |-> {ToText(fit != null)}, filter |-> {(fit ?? Fit.Always).ToText(names)}";
@@ -524,7 +492,6 @@ namespace GraphlessDB.Verification.Tests
                     case 0 or 1:
                         var direction = Pick<OrderDirection?>(null, OrderDirection.Asc, OrderDirection.Desc);
                         var (filter, fit, condition) = RandomNodeFilter(1);
-                        // The rows of the property are read if there is an order, or something in the filter that the store can do
                         var what = direction == null && string.IsNullOrEmpty(condition) ? nameof(User) : $"{nameof(User)}/Username/{direction ?? OrderDirection.Asc}/{condition}";
                         var order = direction == null ? null : new UserOrder { Username = direction };
                         return new(
@@ -710,7 +677,6 @@ namespace GraphlessDB.Verification.Tests
                     : new(above, null, g => isFirst ? below.Build(g).FirstOrDefault() : below.Build(g).SingleOrDefault());
             }
 
-            // A filter, what it means, and the part of it that the store can do
             private (StringFilter? Filter, Func<string, bool> IsMatch, string Condition) RandomFilter()
             {
                 var value = Pick<string>("a", "b", "ab");
@@ -734,7 +700,6 @@ namespace GraphlessDB.Verification.Tests
                     return filter == null && Next(3) > 0 ? (null, null, "") : (new UserFilter { Username = filter }, new Fit(isValueMatch), condition);
                 }
 
-                // In the order of the properties, each with the node that the edge goes in from before the one that it goes out to
                 (LikesFilter? Filter, ImmutableList<Step> Steps) RandomEnds()
                 {
                     var (inFilter, inFit, _) = RandomNodeFilter(depth - 1);
@@ -772,12 +737,8 @@ namespace GraphlessDB.Verification.Tests
                 return (
                     new LikesFilter { LikesUsername = filter, In = inFilter, Out = outFilter },
                     new Fit(filter == null ? null : e => e is UserLikesUserEdge u && isMatch(u.LikesUsername), steps),
-                    // The store cannot look for one of several beginnings of an edge's property
                     condition.Contains(',', StringComparison.Ordinal) || string.IsNullOrEmpty(condition) ? "" : $"LikesUsername {condition}");
             }
-
-            // -----------------------------------------------------------------
-            // Running them
 
             private sealed record Reading(bool Consistent, bool Forward, int Size, int Inner, int Filtered, string? Cursor)
             {
@@ -996,9 +957,6 @@ namespace GraphlessDB.Verification.Tests
             }
         }
 
-        /// <summary>
-        /// Records each request to the graph with its answer.
-        /// </summary>
         private sealed class Graph(Recording recording, IGraphQueryService graph) : IGraphQueryService
         {
             public Task ClearAsync(CancellationToken cancellationToken)
@@ -1130,9 +1088,6 @@ namespace GraphlessDB.Verification.Tests
             }
         }
 
-        /// <summary>
-        /// Records housekeeping, which goes to the store and not to the graph.
-        /// </summary>
 #pragma warning disable CA1852 // Reason: DispatchProxy makes a subclass at run time.
         private class Store : DispatchProxy
 #pragma warning restore CA1852

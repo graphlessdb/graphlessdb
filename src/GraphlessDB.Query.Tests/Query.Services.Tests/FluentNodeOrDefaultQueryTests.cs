@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Threading;
@@ -62,13 +54,11 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task GetAsyncWithUseConsistentReadReturnsNode()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var johnsmith = User.New("johnsmith");
 
-            // Add
             await services
                 .CreateScope()
                 .GraphDB()
@@ -76,7 +66,6 @@ namespace GraphlessDB.Query.Services.Tests
                 .Put(johnsmith)
                 .ExecuteAsync(cancellationToken);
 
-            // Get
             var node = await services
                 .CreateScope()
                 .GraphDB()
@@ -91,13 +80,11 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task GetAsyncWithUseConsistentReadReturnsNullWhenNotFound()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var nonExistentId = GlobalId.Get<User>(Guid.NewGuid().ToString());
 
-            // Get
             var node = await services
                 .CreateScope()
                 .GraphDB()
@@ -111,13 +98,11 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task GetAsyncWithUseConsistentReadAndConnectionSizesReturnsNode()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var johnsmith = User.New("johnsmith");
 
-            // Add
             await services
                 .CreateScope()
                 .GraphDB()
@@ -125,7 +110,6 @@ namespace GraphlessDB.Query.Services.Tests
                 .Put(johnsmith)
                 .ExecuteAsync(cancellationToken);
 
-            // Get
             var node = await services
                 .CreateScope()
                 .GraphDB()
@@ -140,13 +124,11 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task GetAsyncWithUseConsistentReadAndConnectionSizesReturnsNullWhenNotFound()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var nonExistentId = GlobalId.Get<User>(Guid.NewGuid().ToString());
 
-            // Get
             var node = await services
                 .CreateScope()
                 .GraphDB()
@@ -160,13 +142,11 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task GetAsyncWithConfigureFuncReturnsNode()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var johnsmith = User.New("johnsmith");
 
-            // Add
             await services
                 .CreateScope()
                 .GraphDB()
@@ -174,7 +154,6 @@ namespace GraphlessDB.Query.Services.Tests
                 .Put(johnsmith)
                 .ExecuteAsync(cancellationToken);
 
-            // Get
             var node = await services
                 .CreateScope()
                 .GraphDB()
@@ -189,13 +168,11 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task GetAsyncWithConfigureFuncReturnsNullWhenNotFound()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var nonExistentId = GlobalId.Get<User>(Guid.NewGuid().ToString());
 
-            // Get
             var node = await services
                 .CreateScope()
                 .GraphDB()
@@ -209,14 +186,12 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task InToEdgesWithTypedFilterAndOrderReturnsEdgeConnectionQuery()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user0 = User.New("User0");
             var user1 = User.New("User1");
             var user2 = User.New("User2");
-            // InToEdges on user1 finds edges where user1 is the IN node
             var user1LikesUser0 = UserLikesUserEdge.New(user1, user0);
             var user1LikesUser2 = UserLikesUserEdge.New(user1, user2);
 
@@ -247,13 +222,11 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task InToEdgesWithoutConfigureReturnsEdgeConnectionQuery()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user0 = User.New("User0");
             var user1 = User.New("User1");
-            // InToEdges on user1 finds edges where user1 is the IN node
             var user1LikesUser0 = UserLikesUserEdge.New(user1, user0);
 
             await services
@@ -278,13 +251,11 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task InToEdgesWithEdgeConnectionOptionsReturnsEdgeConnectionQuery()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user0 = User.New("User0");
             var user1 = User.New("User1");
-            // InToEdges on user1 finds edges where user1 is the IN node
             var user1LikesUser0 = UserLikesUserEdge.New(user1, user0);
 
             await services
@@ -309,13 +280,11 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task InToEdgesWithNullConfigureReturnsEdgeConnectionQuery()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user0 = User.New("User0");
             var user1 = User.New("User1");
-            // InToEdges on user1 finds edges where user1 is the IN node
             var user1LikesUser0 = UserLikesUserEdge.New(user1, user0);
 
             await services
@@ -340,14 +309,12 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task OutToEdgesWithTypedFilterAndOrderReturnsEdgeConnectionQuery()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user0 = User.New("User0");
             var user1 = User.New("User1");
             var user2 = User.New("User2");
-            // OutToEdges on user1 finds edges where user1 is the OUT node
             var user0LikesUser1 = UserLikesUserEdge.New(user0, user1);
             var user2LikesUser1 = UserLikesUserEdge.New(user2, user1);
 
@@ -378,13 +345,11 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task OutToEdgesWithoutConfigureReturnsEdgeConnectionQuery()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user0 = User.New("User0");
             var user1 = User.New("User1");
-            // OutToEdges on user1 finds edges where user1 is the OUT node
             var user0LikesUser1 = UserLikesUserEdge.New(user0, user1);
 
             await services
@@ -409,13 +374,11 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task OutToEdgesWithEdgeConnectionOptionsReturnsEdgeConnectionQuery()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user0 = User.New("User0");
             var user1 = User.New("User1");
-            // OutToEdges on user1 finds edges where user1 is the OUT node
             var user0LikesUser1 = UserLikesUserEdge.New(user0, user1);
 
             await services
@@ -440,13 +403,11 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task OutToEdgesWithNullConfigureReturnsEdgeConnectionQuery()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user0 = User.New("User0");
             var user1 = User.New("User1");
-            // OutToEdges on user1 finds edges where user1 is the OUT node
             var user0LikesUser1 = UserLikesUserEdge.New(user0, user1);
 
             await services
@@ -471,7 +432,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task InToEdgesAllEdgeTypesReturnsAllIncomingEdges()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
@@ -503,13 +463,11 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task InToEdgesAllEdgeTypesWithNullConfigureReturnsAllIncomingEdges()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user0 = User.New("User0");
             var user1 = User.New("User1");
-            // InToEdges on user1 finds edges where user1 is the IN node
             var user1LikesUser0 = UserLikesUserEdge.New(user1, user0);
 
             await services
@@ -534,14 +492,12 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task OutToEdgesAllEdgeTypesReturnsAllOutgoingEdges()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user0 = User.New("User0");
             var user1 = User.New("User1");
             var car0 = Car.New("Car0");
-            // OutToEdges on user1 finds edges where user1 is the OUT node
             var user0LikesUser1 = UserLikesUserEdge.New(user0, user1);
             var user2 = User.New("User2");
             var user2LikesUser1 = UserLikesUserEdge.New(user2, user1);
@@ -568,13 +524,11 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task OutToEdgesAllEdgeTypesWithNullConfigureReturnsAllOutgoingEdges()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user0 = User.New("User0");
             var user1 = User.New("User1");
-            // OutToEdges on user1 finds edges where user1 is the OUT node
             var user0LikesUser1 = UserLikesUserEdge.New(user0, user1);
 
             await services
@@ -599,7 +553,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task InAndOutToEdgesReturnsAllEdges()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
@@ -631,7 +584,6 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task InAndOutToEdgesWithNullConfigureReturnsAllEdges()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
@@ -663,13 +615,11 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task InToEdgesWhenNodeIsNullWorksCorrectly()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var nonExistentId = GlobalId.Get<User>(Guid.NewGuid().ToString());
 
-            // Query a non-existent node and attempt to traverse edges
             var edges = await services
                 .CreateScope()
                 .GraphDB()
@@ -685,13 +635,11 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task OutToEdgesWhenNodeIsNullWorksCorrectly()
         {
-            // Init
             var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var nonExistentId = GlobalId.Get<User>(Guid.NewGuid().ToString());
 
-            // Query a non-existent node and attempt to traverse edges
             var edges = await services
                 .CreateScope()
                 .GraphDB()

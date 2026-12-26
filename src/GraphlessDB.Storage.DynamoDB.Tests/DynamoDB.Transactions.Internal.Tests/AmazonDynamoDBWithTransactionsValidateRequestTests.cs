@@ -1,12 +1,4 @@
-﻿/*
- * Copyright (c) Small Trading Company Ltd (Destash.com).
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- *
- */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
@@ -119,8 +111,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             return (bool)result!;
         }
 
-        // ValidateRequest(AmazonDynamoDBRequest) Tests
-
         [TestMethod]
         public void ValidateRequestDispatchesToGetItemRequest()
         {
@@ -217,8 +207,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var exception = Assert.ThrowsException<TargetInvocationException>(() => CallValidateRequest(request));
             Assert.IsInstanceOfType<NotSupportedException>(exception.InnerException);
         }
-
-        // ValidateRequest(GetItemRequest) Tests
 
         [TestMethod]
         public void ValidateGetItemRequestThrowsWhenAttributesToGetIsSet()
@@ -339,8 +327,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             CallValidateRequestGetItem(request);
         }
 
-        // ValidateRequest(PutItemRequest) Tests
-
         [TestMethod]
         public void ValidatePutItemRequestThrowsWhenConditionalOperatorIsSet()
         {
@@ -450,8 +436,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             CallValidateRequestPutItem(request);
         }
-
-        // ValidateRequest(UpdateItemRequest) Tests
 
         [TestMethod]
         public void ValidateUpdateItemRequestThrowsWhenConditionalOperatorIsSet()
@@ -609,8 +593,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             CallValidateRequestUpdateItem(request);
         }
 
-        // ValidateRequest(DeleteItemRequest) Tests
-
         [TestMethod]
         public void ValidateDeleteItemRequestThrowsWhenConditionalOperatorIsSet()
         {
@@ -734,8 +716,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             CallValidateRequestDeleteItem(request);
         }
 
-        // ValidateRequest(TransactGetItemsRequest) Tests
-
         [TestMethod]
         public void ValidateTransactGetItemsRequestThrowsWhenTableNameIsNull()
         {
@@ -824,8 +804,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             CallValidateRequestTransactGetItems(request);
         }
-
-        // ValidateRequest(TransactWriteItemsRequest) Tests
 
         [TestMethod]
         public void ValidateTransactWriteItemsRequestThrowsWhenPutTableNameIsNull()
@@ -983,8 +961,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             CallValidateRequestTransactWriteItems(request);
         }
 
-        // IsKeyNull Tests
-
         [TestMethod]
         public void IsKeyNullReturnsTrueForConditionCheckWithEmptyKey()
         {
@@ -1106,8 +1082,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             Assert.IsInstanceOfType<NotSupportedException>(exception.InnerException);
         }
 
-        // HasReservedAttribute(TransactGetItem) Tests
-
         [TestMethod]
         public void HasReservedAttributeTransactGetItemReturnsTrueWhenKeyContainsReservedAttribute()
         {
@@ -1179,8 +1153,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var result = CallHasReservedAttributeTransactGetItem(item);
             Assert.IsFalse(result);
         }
-
-        // HasReservedAttribute(TransactWriteItem) - ConditionCheck Tests
 
         [TestMethod]
         public void HasReservedAttributeTransactWriteItemConditionCheckReturnsTrueWhenKeyContainsReservedAttribute()
@@ -1254,8 +1226,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             Assert.IsFalse(result);
         }
 
-        // HasReservedAttribute(TransactWriteItem) - Delete Tests
-
         [TestMethod]
         public void HasReservedAttributeTransactWriteItemDeleteReturnsTrueWhenKeyContainsReservedAttribute()
         {
@@ -1327,8 +1297,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var result = CallHasReservedAttributeTransactWriteItem(item);
             Assert.IsFalse(result);
         }
-
-        // HasReservedAttribute(TransactWriteItem) - Put Tests
 
         [TestMethod]
         public void HasReservedAttributeTransactWriteItemPutReturnsTrueWhenItemContainsReservedAttribute()
@@ -1402,8 +1370,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var result = CallHasReservedAttributeTransactWriteItem(item);
             Assert.IsFalse(result);
         }
-
-        // HasReservedAttribute(TransactWriteItem) - Update Tests
 
         [TestMethod]
         public void HasReservedAttributeTransactWriteItemUpdateReturnsTrueWhenKeyContainsReservedAttribute()

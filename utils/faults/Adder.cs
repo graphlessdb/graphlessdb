@@ -11,10 +11,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace GraphlessDB.Faults;
 
-/// <summary>A fault. Names are the variables that it could leave without a value, if any.</summary>
 internal sealed record Fault(int Id, string File, int Line, string Kind, string Code, bool IsStatic, string[] Names);
 
-/// <summary>Adds the faults, and leaves out those that do not compile.</summary>
 internal static class Adder
 {
     private const string Switch = "GraphlessDBFaults";
@@ -88,7 +86,6 @@ internal static class Adder
         var start = new ProcessStartInfo("dotnet", [
             "build", Path.Combine(root, "GraphlessDB.sln"), "--no-restore", "-nologo", "-v", "q", "-p:RunAnalyzers=false", "-p:EnforceCodeStyleInBuild=false",
             "-p:TreatWarningsAsErrors=false", "-p:WarningsAsErrors=", "-p:GenerateDocumentationFile=false", "-clp:ErrorsOnly",
-            // The real code is checked by its own build. This is a copy, with faults in it.
             "-p:GuardrailsSuppress=\"GR0003;GR0005;GR0006\""])
         { RedirectStandardOutput = true, RedirectStandardInput = true };
         using var process = Process.Start(start)!;
@@ -104,7 +101,6 @@ internal static class Adder
 
     private sealed class Rewriter(string file, HashSet<string> dropped, int first) : CSharpSyntaxRewriter
     {
-        // Swapped for each other, and those that are left out so that what they are called on is used instead
         private static readonly Dictionary<string, string> Swaps = new()
         {
             ["First"] = "Last", ["Last"] = "First", ["FirstOrDefault"] = "LastOrDefault", ["LastOrDefault"] = "FirstOrDefault", ["Any"] = "All", ["All"] = "Any",
@@ -120,7 +116,6 @@ internal static class Adder
 
         public string Text { get; private set; } = "";
 
-        // Those with the same code can be written twice, but are the same fault
         public IEnumerable<Fault> Faults => _faults;
 
         public void Write(string source)
@@ -129,11 +124,9 @@ internal static class Adder
             var root = Visit(tree.GetRoot());
             Text = root.ToFullString();
 
-            // Read again, as the positions of what was made are not those in the text. The annotations are found by their ids.
             _root = CSharpSyntaxTree.ParseText(Text, new CSharpParseOptions(LanguageVersion.Preview)).GetRoot();
         }
 
-        /// <summary>The faults that an error is probably due to: the innermost around it, or else those that could leave its variable without a value.</summary>
         public List<string> FindCause(int line, int column, string message)
         {
             var text = _root!.SyntaxTree.GetText();
@@ -188,7 +181,6 @@ internal static class Adder
                 .Distinct()];
         }
 
-        // The id of a new fault, or null if it did not compile
         private int? Add(SyntaxNode node, string kind)
         {
             var key = $"{node.SpanStart}-{node.Span.End}-{kind}";
@@ -198,7 +190,6 @@ internal static class Adder
             }
 
             var id = Next++;
-            // A literal says little without what it is in
             var code = Regex.Replace(kind == "literal" && node.Parent != null ? $"{node} in {node.Parent}" : node.ToString(), @"\s+", " ");
             var names = node.DescendantNodesAndSelf().OfType<SingleVariableDesignationSyntax>().Select(d => d.Identifier.Text)
                 .Concat(node.DescendantNodesAndSelf().OfType<AssignmentExpressionSyntax>().SelectMany(a => a.Left.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>()).Select(i => i.Identifier.Text))
@@ -216,7 +207,6 @@ internal static class Adder
 
         private static SyntaxNode Keep(SyntaxNode made, SyntaxNode old) => made.WithLeadingTrivia(old.GetLeadingTrivia()).WithTrailingTrivia(old.GetTrailingTrivia());
 
-        // Text that is only for people to read, or that has to be a constant
         private static bool IsFixed(SyntaxNode node)
         {
             foreach (var ancestor in node.AncestorsAndSelf())
@@ -255,7 +245,6 @@ internal static class Adder
                 WhenClauseSyntax or CatchFilterClauseSyntax => true,
                 BinaryExpressionSyntax p => p.IsKind(SyntaxKind.LogicalAndExpression) || p.IsKind(SyntaxKind.LogicalOrExpression),
                 ParenthesizedExpressionSyntax p => IsCondition(p),
-                // Those that are not bool do not compile, and are left out
                 LambdaExpressionSyntax p => p.Body == node,
                 ReturnStatementSyntax or ArrowExpressionClauseSyntax => true,
                 _ => false,
@@ -294,7 +283,6 @@ internal static class Adder
                     return Keep(Parse($"({text} + {Switch}.Text({id}))"), node);
                 case LiteralExpressionSyntax l when l.IsKind(SyntaxKind.TrueLiteralExpression) && node.Parent is not WhileStatementSyntax:
                     return Choose(node, "literal", "false", text);
-                // It only matters where there is a synchronization context, such as a user interface
                 case LiteralExpressionSyntax when node.Parent?.Parent?.Parent is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.Text: "ConfigureAwait" } }:
                     return made;
                 case LiteralExpressionSyntax l when l.IsKind(SyntaxKind.FalseLiteralExpression):
@@ -355,7 +343,6 @@ internal static class Adder
             return Add(node, kind) is { } id ? Keep(Parse($"({On(id)} ? {fault} : {text})"), node) : Keep(Parse(text), node);
         }
 
-        // As though the condition were always false, or always true
         private SyntaxNode Force(ExpressionSyntax node, string text)
         {
             if (Add(node, "never") is { } never)
