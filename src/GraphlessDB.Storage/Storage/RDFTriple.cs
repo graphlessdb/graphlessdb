@@ -7,7 +7,7 @@
  */
 namespace GraphlessDB.Storage
 {
-#pragma warning disable CA1720
+#pragma warning disable CA1720 // Reason: this name is public, so changing it would break callers.
     public sealed record RDFTriple(
         string Subject,
         string Predicate,

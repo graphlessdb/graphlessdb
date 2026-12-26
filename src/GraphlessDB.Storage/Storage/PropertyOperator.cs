@@ -9,7 +9,7 @@ namespace GraphlessDB.Storage
 {
     public enum PropertyOperator
     {
-        Equals,
-        StartsWith,
+        Equals = 0,
+        StartsWith = 1,
     }
 }

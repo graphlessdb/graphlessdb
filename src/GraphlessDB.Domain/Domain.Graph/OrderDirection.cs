@@ -10,7 +10,7 @@ namespace GraphlessDB.Domain.Graph
 {
     public enum OrderDirection
     {
-        Desc,
-        Asc,
+        Desc = 0,
+        Asc = 1,
     }
 }

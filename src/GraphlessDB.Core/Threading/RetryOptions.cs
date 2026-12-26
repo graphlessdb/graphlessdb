@@ -14,7 +14,7 @@ namespace GraphlessDB.Threading
     {
         public RetryOptions()
         {
-            Condition = e => RetryConditionResponse.Default;
+            Condition = _ => RetryConditionResponse.Default;
         }
 
         public Func<RetryConditionRequest, RetryConditionResponse> Condition { get; set; }

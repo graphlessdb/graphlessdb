@@ -15,7 +15,7 @@ namespace GraphlessDB.Collections.Generic
     public sealed class FuncEqualityComparer<T>(Func<T?, T?, bool> comparer, Func<T, int> hash) : IEqualityComparer<T>
     {
         public FuncEqualityComparer(Func<T?, T?, bool> comparer)
-            : this(comparer, t => 0)
+            : this(comparer, _ => 0)
         {
         }
 

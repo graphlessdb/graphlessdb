@@ -9,6 +9,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using GraphlessDB.Storage;
 using GraphlessDB.Verified.GraphDecision;
@@ -106,14 +107,14 @@ namespace GraphlessDB.Domain.Graph
                     edges.Select(e => e.Cursor).LastOrDefault() ?? string.Empty));
         }
 
-#pragma warning disable CA1720
+#pragma warning disable CA1720 // Reason: this name is public, so changing it would break callers.
         public static Connection<TEdge, TNodeOut> Single<TEdge, TNodeOut>(this Connection<TEdge, TNodeOut> source)
+#pragma warning restore CA1720
             where TEdge : IRelayEdge<TNodeOut>
             where TNodeOut : class
         {
             return new Connection<TEdge, TNodeOut>([source.Edges.Single()], source.PageInfo);
         }
-#pragma warning restore CA1720
 
         public static Connection<TEdge, TNodeOut> SingleOrDefault<TEdge, TNodeOut>(this Connection<TEdge, TNodeOut> source)
             where TEdge : IRelayEdge<TNodeOut>
@@ -149,6 +150,7 @@ namespace GraphlessDB.Domain.Graph
                 source.PageInfo);
         }
 
+        [SuppressMessage("Roslynator", "RCS1246", Justification = "If it is empty, First throws a more useful exception than an index does.")]
         public static Connection<TEdge, TNodeOut> First<TEdge, TNodeOut>(this Connection<TEdge, TNodeOut> source)
             where TEdge : IRelayEdge<TNodeOut>
             where TNodeOut : class

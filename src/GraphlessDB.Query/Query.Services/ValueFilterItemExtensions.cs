@@ -8,6 +8,7 @@
 
 using System;
 using System.Diagnostics.CodeAnalysis;
+using GraphlessDB.Domain.Graph;
 using GraphlessDB.Storage;
 
 namespace GraphlessDB.Query.Services
@@ -17,10 +18,20 @@ namespace GraphlessDB.Query.Services
         /// <summary>
         /// Does the node's or edge's property match? No filter matches a property that has no value.
         /// </summary>
-        [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2075:DynamicallyAccessedMembersAttribute")]
-        public static bool IsMatch(this ValueFilterItem source, object entity)
+        public static bool IsMatch(this ValueFilterItem source, INode node)
         {
-            var property = entity.GetType().GetProperty(source.Name)
+            return IsMatch(source, node, node.GetType());
+        }
+
+        public static bool IsMatch(this ValueFilterItem source, IEdge edge)
+        {
+            return IsMatch(source, edge, edge.GetType());
+        }
+
+        public static bool IsMatch(
+            this ValueFilterItem source, object entity, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] Type type)
+        {
+            var property = type.GetProperty(source.Name)
                 ?? throw new GraphlessDBOperationException($"Expected property '{source.Name}' was missing");
 
             return (source.Value, property.GetValue(entity)) switch

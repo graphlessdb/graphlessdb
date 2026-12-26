@@ -36,5 +36,5 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         {
             return new TransactionVersion(Id, Version);
         }
-    };
+    }
 }

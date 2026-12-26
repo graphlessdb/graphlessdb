@@ -26,7 +26,7 @@ namespace GraphlessDB.Domain.Graph
 
         public string Next()
         {
-            _index += 1;
+            _index++;
 
             // DynamoDB can only take idempotency keys up to 36 chars. Two that differ only after that must not be
             // the same, or the second write would be ignored.

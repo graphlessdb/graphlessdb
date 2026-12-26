@@ -19,12 +19,12 @@ namespace GraphlessDB.Query
 
         public static bool IsMatch(this EnumFilter source, object? value)
         {
-            if (source.Eq != null && !source.Eq.Equals(value))
+            if (source.Eq?.Equals(value) == false)
             {
                 return false;
             }
 
-            if (source.In != null && !source.In.Contains(value))
+            if (source.In?.Contains(value) == false)
             {
                 return false;
             }

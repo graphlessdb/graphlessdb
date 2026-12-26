@@ -8,7 +8,6 @@
 
 using System;
 using System.Collections.Immutable;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using GraphlessDB.Domain.Graph;
 using GraphlessDB.Storage;
@@ -196,8 +195,7 @@ namespace GraphlessDB.Domain.Graph.Services
 
             var type = typeMapper.GetEntityType(GlobalId.Parse(item.Subject).TypeName);
             var value = entitySerializer.DeserializeNode(item.Object, type);
-            value = value with { Version = item.VersionDetail };
-            return value;
+            return value with { Version = item.VersionDetail };
         }
 
         public IEdge GetEdge(RDFTriple item)
@@ -237,7 +235,6 @@ namespace GraphlessDB.Domain.Graph.Services
             return [HasInEdge(edge), HasOutEdge(edge)];
         }
 
-        [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2075:DynamicallyAccessedMembersAttribute")]
         public ImmutableList<RDFTriple> GetHasEdgePropRDFTriples(IEdge edge)
         {
             return [.. edge
@@ -267,7 +264,6 @@ namespace GraphlessDB.Domain.Graph.Services
         // the deleted object values for these does not match the data in the database
         // and thus the update (delete) does not work correctly.  It makes sense that
         // they are not stored anyway.
-        [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2075:DynamicallyAccessedMembersAttribute")]
         public ImmutableList<RDFTriple> GetHasPropRDFTriples(INode node)
         {
             return [.. node

@@ -19,7 +19,7 @@ namespace GraphlessDB.Query
                 return false;
             }
 
-            if (source.In != null && !source.In.Any(v => v == value))
+            if (source.In?.Any(v => v == value) == false)
             {
                 return false;
             }

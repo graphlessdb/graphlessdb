@@ -757,7 +757,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                     ToConditionExpressionNamesString(r.Item1),
                     ToConditionExpressionValuesString(r.Item1)));
 
-                throw new GraphlessDBConcurrencyException($"Failed to put entities due to out of date nodes and / or edges.", ex);
+                throw new GraphlessDBConcurrencyException("Failed to put entities due to out of date nodes and / or edges.", ex);
             }
             catch (TransactionConflictedException ex)
             {

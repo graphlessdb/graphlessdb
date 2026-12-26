@@ -47,12 +47,12 @@ namespace GraphlessDB.Query
                 return false;
             }
 
-            if (source.Contains != null && value != null && !value.Contains(source.Contains, StringComparison.Ordinal))
+            if (source.Contains != null && value?.Contains(source.Contains, StringComparison.Ordinal) == false)
             {
                 return false;
             }
 
-            if (source.NotContains != null && value != null && value.Contains(source.NotContains, StringComparison.Ordinal))
+            if (source.NotContains != null && value?.Contains(source.NotContains, StringComparison.Ordinal) == true)
             {
                 return false;
             }
@@ -62,7 +62,7 @@ namespace GraphlessDB.Query
                 throw new NotSupportedException("Between is not currently supported");
             }
 
-            if (source.BeginsWith != null && value != null && !value.StartsWith(source.BeginsWith, StringComparison.Ordinal))
+            if (source.BeginsWith != null && value?.StartsWith(source.BeginsWith, StringComparison.Ordinal) == false)
             {
                 return false;
             }
@@ -72,7 +72,7 @@ namespace GraphlessDB.Query
                 return false;
             }
 
-            if (source.In != null && !source.In.Contains(value))
+            if (source.In?.Contains(value) == false)
             {
                 return false;
             }

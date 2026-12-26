@@ -18,8 +18,8 @@ using GraphlessDB.Query.Services;
 namespace GraphlessDB.Query
 {
     public sealed record FluentNodeConnectionQuery<TGraph, TNode> : IFluentQuery
-        where TNode : INode
         where TGraph : IGraph
+        where TNode : INode
     {
         public FluentNodeConnectionQuery(
             IGraphQueryExecutionService graphQueryService,
@@ -97,8 +97,9 @@ namespace GraphlessDB.Query
                 key);
         }
 
-#pragma warning disable CA1720
+#pragma warning disable CA1720 // Reason: this name is public, so changing it would break callers.
         public FluentNodeQuery<TGraph, TNode> Single(string? tag = null)
+#pragma warning restore CA1720
         {
             var key = Guid.NewGuid().ToString();
             return new FluentNodeQuery<TGraph, TNode>(
@@ -106,7 +107,6 @@ namespace GraphlessDB.Query
                 Query.AddParentNode(Key, key, new GraphQueryNode(new SingleNodeQuery(tag))),
                 key);
         }
-#pragma warning restore CA1720
 
         public FluentNodeOrDefaultQuery<TGraph, TNode> FirstOrDefault(string? tag = null)
         {

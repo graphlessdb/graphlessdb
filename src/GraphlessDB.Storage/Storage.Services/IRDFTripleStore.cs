@@ -12,9 +12,7 @@ using System.Threading.Tasks;
 namespace GraphlessDB.Storage.Services
 {
     public interface IRDFTripleStore<T> : IRDFTripleStore
-        where T : StoreType
-    {
-    }
+        where T : StoreType;
 
     public interface IRDFTripleStore : IRDFTripleKeyValueStore
     {

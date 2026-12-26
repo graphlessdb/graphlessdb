@@ -5,10 +5,10 @@
  * LICENSE file in the root directory of this source tree.
  *
  */
+using System.Diagnostics.CodeAnalysis;
+
 namespace GraphlessDB.Query
 {
-    public interface IEdgeOrder
-    {
-
-    }
+    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)]
+    public interface IEdgeOrder;
 }

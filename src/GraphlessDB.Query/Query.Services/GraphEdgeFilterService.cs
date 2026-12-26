@@ -7,7 +7,6 @@
  */
 
 using System;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -34,7 +33,7 @@ namespace GraphlessDB.Query.Services
             CancellationToken cancellationToken)
         {
             var oldFilter = filter?.GetEdgeFilter();
-            if (oldFilter != null && !oldFilter.ValueFilterItems.All(item => item.IsMatch(edge)))
+            if (oldFilter?.ValueFilterItems.All(item => item.IsMatch(edge)) == false)
             {
                 return false;
             }
@@ -137,34 +136,12 @@ namespace GraphlessDB.Query.Services
 
             return valueFilter.Value switch
             {
-                DateTimeFilter typedFilter => TryGetFilterArguments(valueFilter.Name, typedFilter),
-                EnumFilter typedFilter => TryGetFilterArguments(valueFilter.Name, typedFilter),
-                IdFilter typedFilter => TryGetFilterArguments(valueFilter.Name, typedFilter),
+                DateTimeFilter or EnumFilter or IdFilter => null, // Not used to query, only to filter what is read
                 StringFilter typedFilter => TryGetFilterArguments(valueFilter.Name, typedFilter),
                 IntFilter typedFilter => TryGetFilterArguments(valueFilter.Name, typedFilter),
                 _ => throw new NotSupportedException(),
             };
         }
-
-#pragma warning disable IDE0060 // Remove unused parameter
-        private static EdgeFilterArguments? TryGetFilterArguments(string name, DateTimeFilter filter)
-        {
-            // NotImplemented
-            return null;
-        }
-
-        private static EdgeFilterArguments? TryGetFilterArguments(string name, EnumFilter filter)
-        {
-            // NotImplemented
-            return null;
-        }
-
-        private static EdgeFilterArguments? TryGetFilterArguments(string name, IdFilter filter)
-        {
-            // NotImplemented
-            return null;
-        }
-#pragma warning restore IDE0060 // Remove unused parameter
 
         private static EdgeFilterArguments? TryGetFilterArguments(string name, StringFilter filter)
         {
@@ -186,7 +163,6 @@ namespace GraphlessDB.Query.Services
             throw new NotSupportedException("IntFilter not supported");
         }
 
-        [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2075:DynamicallyAccessedMembersAttribute")]
         private static NodeOrder AsOrder(IEdgeOrder? source)
         {
             if (source == null)

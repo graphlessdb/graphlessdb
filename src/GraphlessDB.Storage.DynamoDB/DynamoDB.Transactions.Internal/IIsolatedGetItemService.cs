@@ -13,9 +13,7 @@ using Amazon.DynamoDBv2.Model;
 namespace GraphlessDB.DynamoDB.Transactions.Internal
 {
     public interface IIsolatedGetItemService<T> : IIsolatedGetItemService
-        where T : IsolationLevelServiceType
-    {
-    }
+        where T : IsolationLevelServiceType;
 
     public interface IIsolatedGetItemService
     {

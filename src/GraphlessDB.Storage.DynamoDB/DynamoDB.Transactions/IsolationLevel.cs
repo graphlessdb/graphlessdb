@@ -10,7 +10,7 @@ namespace GraphlessDB.DynamoDB.Transactions
 {
     public enum IsolationLevel
     {
-        UnCommitted,
-        Committed,
+        UnCommitted = 0,
+        Committed = 1,
     }
 }

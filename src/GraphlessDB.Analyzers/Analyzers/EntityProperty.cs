@@ -6,7 +6,6 @@
  *
  */
 
-#pragma warning disable CS8618
 namespace GraphlessDB.Analyzers
 {
     public sealed record EntityProperty(string Name, string Type);

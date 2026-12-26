@@ -322,7 +322,7 @@ namespace GraphlessDB.Query.Tests
 
             var days = new (EnumFilter<DayOfWeek> Filter, string Matches)[]
             {
-                (new(), "-012"), (new() { Eq = (DayOfWeek)1 }, "1"), (new() { In = [0, (DayOfWeek)2] }, "02"), (new() { Eq = (DayOfWeek)1, In = [(DayOfWeek)2] }, ""),
+                (new(), "-012"), (new() { Eq = DayOfWeek.Monday }, "1"), (new() { In = [0, DayOfWeek.Tuesday] }, "02"), (new() { Eq = DayOfWeek.Monday, In = [DayOfWeek.Tuesday] }, ""),
             };
             foreach (var (filter, matches) in days)
             {
@@ -368,14 +368,19 @@ namespace GraphlessDB.Query.Tests
             };
             foreach (var (name, matching, other) in filters)
             {
-                Assert.IsTrue(new ValueFilterItem(name, matching).IsMatch(sample), name);
-                Assert.IsFalse(new ValueFilterItem(name, other).IsMatch(sample), name);
-                Assert.IsFalse(new ValueFilterItem(name, matching).IsMatch(empty) || new ValueFilterItem(name, other).IsMatch(empty), name);
+                Assert.IsTrue(new ValueFilterItem(name, matching).IsMatch(sample, typeof(Sample)), name);
+                Assert.IsFalse(new ValueFilterItem(name, other).IsMatch(sample, typeof(Sample)), name);
+                Assert.IsFalse(new ValueFilterItem(name, matching).IsMatch(empty, typeof(Sample)) || new ValueFilterItem(name, other).IsMatch(empty, typeof(Sample)), name);
             }
 
-            Assert.ThrowsException<GraphlessDBOperationException>(() => new ValueFilterItem("Missing", new IdFilter()).IsMatch(sample));
-            Assert.ThrowsException<NotSupportedException>(() => new ValueFilterItem("Count", new IntFilter()).IsMatch(sample));
-            Assert.ThrowsException<NotSupportedException>(() => new ValueFilterItem("Name", new DateTimeFilter()).IsMatch(sample));
+            var isAnn = new ValueFilterItem("Id", new IdFilter { Eq = "ann" });
+            Assert.AreEqual((true, false), (isAnn.IsMatch(s_ann), isAnn.IsMatch(s_bob)));
+            Assert.IsTrue(new ValueFilterItem("InId", new IdFilter { Eq = "ann" }).IsMatch(s_likes));
+            Assert.IsFalse(new ValueFilterItem("OutId", new IdFilter { Eq = "ann" }).IsMatch(s_likes));
+
+            Assert.ThrowsException<GraphlessDBOperationException>(() => new ValueFilterItem("Missing", new IdFilter()).IsMatch(sample, typeof(Sample)));
+            Assert.ThrowsException<NotSupportedException>(() => new ValueFilterItem("Count", new IntFilter()).IsMatch(sample, typeof(Sample)));
+            Assert.ThrowsException<NotSupportedException>(() => new ValueFilterItem("Name", new DateTimeFilter()).IsMatch(sample, typeof(Sample)));
 
             Assert.AreEqual((null, false), (QueryStart.Beginning.Cursor, QueryStart.Beginning.IsAt));
             Assert.AreEqual((QueryStart.Beginning, QueryStart.Beginning), (QueryStart.After(null), QueryStart.At(null)));

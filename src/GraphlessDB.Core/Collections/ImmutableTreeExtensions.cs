@@ -222,9 +222,7 @@ namespace GraphlessDB.Collections
 
             // Connect the two trees
             var childTreeRootKey = childTree.GetRootKey();
-            source = source.AddEdge(childTreeRootKey, key);
-
-            return source;
+            return source.AddEdge(childTreeRootKey, key);
         }
 
         public static ImmutableTree<TKey, TNode> AddEdge<TKey, TNode>(this ImmutableTree<TKey, TNode> source, TKey childOutKey, TKey parentInKey)

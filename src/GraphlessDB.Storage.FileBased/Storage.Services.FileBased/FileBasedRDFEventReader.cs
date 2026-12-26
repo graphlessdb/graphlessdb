@@ -26,24 +26,24 @@ namespace GraphlessDB.Storage.Services.FileBased
             Turns.Dispose();
         }
 
-        public void OnRDFTripleAdded(RDFTriple value)
+        public void OnRDFTripleAdded(RDFTriple rdfTriple)
         {
-            if (value.Predicate.StartsWith(HasType.ByGraphName(options.Value.GraphName), StringComparison.Ordinal))
+            if (rdfTriple.Predicate.StartsWith(HasType.ByGraphName(options.Value.GraphName), StringComparison.Ordinal))
             {
                 lock (_locker)
                 {
-                    _events = _events.Add(value);
+                    _events = _events.Add(rdfTriple);
                 }
             }
         }
 
-        public void OnRDFTripleUpdated(RDFTriple value)
+        public void OnRDFTripleUpdated(RDFTriple rdfTriple)
         {
-            if (value.Predicate.StartsWith(HasType.ByGraphName(options.Value.GraphName), StringComparison.Ordinal))
+            if (rdfTriple.Predicate.StartsWith(HasType.ByGraphName(options.Value.GraphName), StringComparison.Ordinal))
             {
                 lock (_locker)
                 {
-                    _events = _events.Add(value);
+                    _events = _events.Add(rdfTriple);
                 }
             }
         }

@@ -37,10 +37,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
         ITransactionServiceEvents transactionServiceEvents,
         IFullyAppliedRequestService fullyAppliedRequestService) : IAmazonDynamoDBWithTransactions
     {
-        // #pragma warning disable CS0649
-        //         private static readonly bool s_reRouteRequests;
-        // #pragma warning restore CS0649
-
         public IDynamoDBv2PaginatorFactory Paginators => amazonDynamoDB.Paginators;
 
         public IClientConfig Config => amazonDynamoDB.Config;
@@ -118,11 +114,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 }
                 catch (Exception ex) when (ex is TransactionCommittedException && !rollback)
                 {
-                    return;
                 }
                 catch (Exception ex) when (ex is TransactionRolledBackException && rollback)
                 {
-                    return;
                 }
                 catch (TransactionException)
                 {
@@ -1564,7 +1558,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 throw new InvalidOperationException("Request must not contain a reserved attribute");
             }
 
-            if (request.ExpressionAttributeNames != null && request.ExpressionAttributeNames.Values.Any(v => ItemAttributeName.Values.Contains(new ItemAttributeName(v))))
+            if (request.ExpressionAttributeNames?.Values.Any(v => ItemAttributeName.Values.Contains(new ItemAttributeName(v))) == true)
             {
                 throw new InvalidOperationException("Request must not contain a reserved attribute");
             }
@@ -1597,7 +1591,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 throw new InvalidOperationException("Request must not contain a reserved attribute");
             }
 
-            if (request.ExpressionAttributeNames != null && request.ExpressionAttributeNames.Values.Any(v => ItemAttributeName.Values.Contains(new ItemAttributeName(v))))
+            if (request.ExpressionAttributeNames?.Values.Any(v => ItemAttributeName.Values.Contains(new ItemAttributeName(v))) == true)
             {
                 throw new InvalidOperationException("Request must not contain a reserved attribute");
             }
@@ -1640,7 +1634,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 throw new InvalidOperationException("Request must not contain a reserved attribute");
             }
 
-            if (request.ExpressionAttributeNames != null && request.ExpressionAttributeNames.Values.Any(v => ItemAttributeName.Values.Contains(new ItemAttributeName(v))))
+            if (request.ExpressionAttributeNames?.Values.Any(v => ItemAttributeName.Values.Contains(new ItemAttributeName(v))) == true)
             {
                 throw new InvalidOperationException("Request must not contain a reserved attribute");
             }
@@ -1673,7 +1667,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 throw new InvalidOperationException("Request must not contain a reserved attribute");
             }
 
-            if (request.ExpressionAttributeNames != null && request.ExpressionAttributeNames.Values.Any(v => ItemAttributeName.Values.Contains(new ItemAttributeName(v))))
+            if (request.ExpressionAttributeNames?.Values.Any(v => ItemAttributeName.Values.Contains(new ItemAttributeName(v))) == true)
             {
                 throw new InvalidOperationException("Request must not contain a reserved attribute");
             }
@@ -1681,17 +1675,17 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
 
         private static void ValidateRequest(TransactGetItemsRequest request)
         {
-            if (request.TransactItems != null && request.TransactItems.Any(v => string.IsNullOrWhiteSpace(v.Get.TableName)))
+            if (request.TransactItems?.Any(v => string.IsNullOrWhiteSpace(v.Get.TableName)) == true)
             {
                 throw new InvalidOperationException("TableName must not be null");
             }
 
-            if (request.TransactItems != null && request.TransactItems.Any(v => v.Get.Key?.Count == 0))
+            if (request.TransactItems?.Any(v => v.Get.Key?.Count == 0) == true)
             {
                 throw new InvalidOperationException("The request key cannot be empty");
             }
 
-            if (request.TransactItems != null && request.TransactItems.Any(HasReservedAttribute))
+            if (request.TransactItems?.Any(HasReservedAttribute) == true)
             {
                 throw new InvalidOperationException("Request must not contain a reserved attribute");
             }
@@ -1699,17 +1693,17 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
 
         private static void ValidateRequest(TransactWriteItemsRequest request)
         {
-            if (request.TransactItems != null && request.TransactItems.Any(v => string.IsNullOrWhiteSpace(v.ConditionCheck?.TableName ?? v.Delete?.TableName ?? v.Put?.TableName ?? v.Update?.TableName)))
+            if (request.TransactItems?.Any(v => string.IsNullOrWhiteSpace(v.ConditionCheck?.TableName ?? v.Delete?.TableName ?? v.Put?.TableName ?? v.Update?.TableName)) == true)
             {
                 throw new InvalidOperationException("TableName must not be null");
             }
 
-            if (request.TransactItems != null && request.TransactItems.Any(IsKeyNull))
+            if (request.TransactItems?.Any(IsKeyNull) == true)
             {
                 throw new InvalidOperationException("The request key cannot be empty");
             }
 
-            if (request.TransactItems != null && request.TransactItems.Any(HasReservedAttribute))
+            if (request.TransactItems?.Any(HasReservedAttribute) == true)
             {
                 throw new InvalidOperationException("Request must not contain a reserved attribute");
             }
@@ -1774,7 +1768,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                     return true;
                 }
 
-                if (value.ConditionCheck.ExpressionAttributeNames != null && value.ConditionCheck.ExpressionAttributeNames.Values.Any(v => ItemAttributeName.Values.Contains(new ItemAttributeName(v))))
+                if (value.ConditionCheck.ExpressionAttributeNames?.Values.Any(v => ItemAttributeName.Values.Contains(new ItemAttributeName(v))) == true)
                 {
                     return true;
                 }
@@ -1794,7 +1788,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                     return true;
                 }
 
-                if (value.Delete.ExpressionAttributeNames != null && value.Delete.ExpressionAttributeNames.Values.Any(v => ItemAttributeName.Values.Contains(new ItemAttributeName(v))))
+                if (value.Delete.ExpressionAttributeNames?.Values.Any(v => ItemAttributeName.Values.Contains(new ItemAttributeName(v))) == true)
                 {
                     return true;
                 }
@@ -1814,7 +1808,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                     return true;
                 }
 
-                if (value.Put.ExpressionAttributeNames != null && value.Put.ExpressionAttributeNames.Values.Any(v => ItemAttributeName.Values.Contains(new ItemAttributeName(v))))
+                if (value.Put.ExpressionAttributeNames?.Values.Any(v => ItemAttributeName.Values.Contains(new ItemAttributeName(v))) == true)
                 {
                     return true;
                 }
@@ -1839,7 +1833,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                     return true;
                 }
 
-                if (value.Update.ExpressionAttributeNames != null && value.Update.ExpressionAttributeNames.Values.Any(v => ItemAttributeName.Values.Contains(new ItemAttributeName(v))))
+                if (value.Update.ExpressionAttributeNames?.Values.Any(v => ItemAttributeName.Values.Contains(new ItemAttributeName(v))) == true)
                 {
                     return true;
                 }

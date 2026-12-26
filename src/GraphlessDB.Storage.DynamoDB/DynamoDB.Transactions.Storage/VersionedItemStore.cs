@@ -337,9 +337,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                     return await amazonDynamoDB.TransactWriteItemsAsync(r, cancellationToken).ConfigureAwait(false);
                 })).ConfigureAwait(false);
 
-            return new TransactWriteItemsResponse
-            {
-            };
+            return new TransactWriteItemsResponse();
         }
 
         private static ImmutableList<TransactGetItemsRequest> ToBatchedRequests(

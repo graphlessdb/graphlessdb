@@ -10,10 +10,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
 {
     public enum RequestAction
     {
-        Get,
-        Put,
-        Update,
-        Delete,
-        ConditionCheck,
+        Get = 0,
+        Put = 1,
+        Update = 2,
+        Delete = 3,
+        ConditionCheck = 4,
     }
 }

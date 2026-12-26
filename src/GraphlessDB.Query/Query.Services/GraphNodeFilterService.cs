@@ -8,7 +8,6 @@
 
 using System;
 using System.Collections.Immutable;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -346,7 +345,6 @@ namespace GraphlessDB.Query.Services
         //         new PageInfo(false, false, cursor, cursor));
         // }
 
-        [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2075:DynamicallyAccessedMembersAttribute")]
         public static NodeFilter AsEntityFilter(INodeFilter? source)
         {
             if (source == null)
@@ -406,7 +404,6 @@ namespace GraphlessDB.Query.Services
                 edgeFilterItems);
         }
 
-        [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2075:DynamicallyAccessedMembersAttribute")]
         private static NodeOrder AsOrder(INodeOrder? source)
         {
             if (source == null)
