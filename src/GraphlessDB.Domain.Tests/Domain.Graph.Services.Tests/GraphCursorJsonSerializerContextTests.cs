@@ -425,15 +425,54 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         }
 
         [TestMethod]
-        [DataRow("hasType")]
-        [DataRow("hasProp")]
-        [DataRow("hasInEdge")]
-        [DataRow("hasInEdgeProp")]
-        [DataRow("hasOutEdge")]
-        [DataRow("hasOutEdgeProp")]
-        [DataRow("indexed")]
-        [DataRow("endOfData")]
-        public void CursorNodePropertySetterSetsInitOnlyProperty(string propertyName)
+        public void CursorNodeHasTypePropertySetterSetsValue()
+        {
+            AssertCursorNodePropertySetterSetsValue("hasType");
+        }
+
+        [TestMethod]
+        public void CursorNodeHasPropPropertySetterSetsValue()
+        {
+            AssertCursorNodePropertySetterSetsValue("hasProp");
+        }
+
+        [TestMethod]
+        public void CursorNodeHasInEdgePropertySetterSetsValue()
+        {
+            AssertCursorNodePropertySetterSetsValue("hasInEdge");
+        }
+
+        [TestMethod]
+        public void CursorNodeHasInEdgePropPropertySetterSetsValue()
+        {
+            AssertCursorNodePropertySetterSetsValue("hasInEdgeProp");
+        }
+
+        [TestMethod]
+        public void CursorNodeHasOutEdgePropertySetterSetsValue()
+        {
+            AssertCursorNodePropertySetterSetsValue("hasOutEdge");
+        }
+
+        [TestMethod]
+        public void CursorNodeHasOutEdgePropPropertySetterSetsValue()
+        {
+            AssertCursorNodePropertySetterSetsValue("hasOutEdgeProp");
+        }
+
+        [TestMethod]
+        public void CursorNodeIndexedPropertySetterSetsValue()
+        {
+            AssertCursorNodePropertySetterSetsValue("indexed");
+        }
+
+        [TestMethod]
+        public void CursorNodeEndOfDataPropertySetterSetsValue()
+        {
+            AssertCursorNodePropertySetterSetsValue("endOfData");
+        }
+
+        private static void AssertCursorNodePropertySetterSetsValue(string propertyName)
         {
             var source = new CursorNode(
                 new HasTypeCursor("subject", "partition", ImmutableList<HasTypeCursorQueryCursor>.Empty),
