@@ -425,155 +425,36 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         }
 
         [TestMethod]
-        public void CursorNodePropertySettersThrowForInitOnlyProperties()
+        [DataRow("hasType")]
+        [DataRow("hasProp")]
+        [DataRow("hasInEdge")]
+        [DataRow("hasInEdgeProp")]
+        [DataRow("hasOutEdge")]
+        [DataRow("hasOutEdgeProp")]
+        [DataRow("indexed")]
+        [DataRow("endOfData")]
+        public void CursorNodePropertySetterSetsInitOnlyProperty(string propertyName)
         {
-            var node = CursorNode.Empty;
-            JsonTypeInfo<CursorNode> typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
+            var source = new CursorNode(
+                new HasTypeCursor("subject", "partition", ImmutableList<HasTypeCursorQueryCursor>.Empty),
+                new HasPropCursor("subject", "propValue", "partition", ImmutableList<HasPropCursorQueryCursor>.Empty),
+                new HasInEdgeCursor("subject", "edgeTypeName", "nodeOutId"),
+                new HasInEdgePropCursor("subject", "edgeTypeName", "nodeOutId", "propValue"),
+                new HasOutEdgeCursor("subject", "edgeTypeName", "nodeInId"),
+                new HasOutEdgePropCursor("subject", "edgeTypeName", "nodeInId", "propValue"),
+                new IndexedCursor(5),
+                "endOfData");
+            // Not CursorNode.Empty, which is shared and would be changed by the setter.
+            var target = new CursorNode(null, null, null, null, null, null, null, null);
+            var property = GraphCursorJsonSerializerContext.Default.CursorNode.Properties.Single(p => p.Name == propertyName);
+            Assert.IsNotNull(property.Get);
+            Assert.IsNotNull(property.Set);
 
-            var hasTypeProp = typeInfo.Properties.FirstOrDefault(p => p.Name == "hasType");
-            Assert.IsNotNull(hasTypeProp);
+            var expected = property.Get(source);
+            property.Set(target, expected);
 
-            var setter = hasTypeProp.Set;
-            if (setter != null)
-            {
-                Assert.ThrowsException<InvalidOperationException>(() =>
-                {
-                    setter(node, null);
-                });
-            }
-        }
-
-        [TestMethod]
-        public void CursorNodeHasPropPropertySetterThrows()
-        {
-            var node = CursorNode.Empty;
-            JsonTypeInfo<CursorNode> typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
-
-            var prop = typeInfo.Properties.FirstOrDefault(p => p.Name == "hasProp");
-            Assert.IsNotNull(prop);
-
-            var setter = prop.Set;
-            if (setter != null)
-            {
-                Assert.ThrowsException<InvalidOperationException>(() =>
-                {
-                    setter(node, null);
-                });
-            }
-        }
-
-        [TestMethod]
-        public void CursorNodeHasInEdgePropertySetterThrows()
-        {
-            var node = CursorNode.Empty;
-            JsonTypeInfo<CursorNode> typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
-
-            var prop = typeInfo.Properties.FirstOrDefault(p => p.Name == "hasInEdge");
-            Assert.IsNotNull(prop);
-
-            var setter = prop.Set;
-            if (setter != null)
-            {
-                Assert.ThrowsException<InvalidOperationException>(() =>
-                {
-                    setter(node, null);
-                });
-            }
-        }
-
-        [TestMethod]
-        public void CursorNodeHasInEdgePropPropertySetterThrows()
-        {
-            var node = CursorNode.Empty;
-            JsonTypeInfo<CursorNode> typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
-
-            var prop = typeInfo.Properties.FirstOrDefault(p => p.Name == "hasInEdgeProp");
-            Assert.IsNotNull(prop);
-
-            var setter = prop.Set;
-            if (setter != null)
-            {
-                Assert.ThrowsException<InvalidOperationException>(() =>
-                {
-                    setter(node, null);
-                });
-            }
-        }
-
-        [TestMethod]
-        public void CursorNodeHasOutEdgePropertySetterThrows()
-        {
-            var node = CursorNode.Empty;
-            JsonTypeInfo<CursorNode> typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
-
-            var prop = typeInfo.Properties.FirstOrDefault(p => p.Name == "hasOutEdge");
-            Assert.IsNotNull(prop);
-
-            var setter = prop.Set;
-            if (setter != null)
-            {
-                Assert.ThrowsException<InvalidOperationException>(() =>
-                {
-                    setter(node, null);
-                });
-            }
-        }
-
-        [TestMethod]
-        public void CursorNodeHasOutEdgePropPropertySetterThrows()
-        {
-            var node = CursorNode.Empty;
-            JsonTypeInfo<CursorNode> typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
-
-            var prop = typeInfo.Properties.FirstOrDefault(p => p.Name == "hasOutEdgeProp");
-            Assert.IsNotNull(prop);
-
-            var setter = prop.Set;
-            if (setter != null)
-            {
-                Assert.ThrowsException<InvalidOperationException>(() =>
-                {
-                    setter(node, null);
-                });
-            }
-        }
-
-        [TestMethod]
-        public void CursorNodeIndexedPropertySetterThrows()
-        {
-            var node = CursorNode.Empty;
-            JsonTypeInfo<CursorNode> typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
-
-            var prop = typeInfo.Properties.FirstOrDefault(p => p.Name == "indexed");
-            Assert.IsNotNull(prop);
-
-            var setter = prop.Set;
-            if (setter != null)
-            {
-                Assert.ThrowsException<InvalidOperationException>(() =>
-                {
-                    setter(node, null);
-                });
-            }
-        }
-
-        [TestMethod]
-        public void CursorNodeEndOfDataPropertySetterThrows()
-        {
-            var node = CursorNode.Empty;
-            JsonTypeInfo<CursorNode> typeInfo = GraphCursorJsonSerializerContext.Default.CursorNode;
-
-            var prop = typeInfo.Properties.FirstOrDefault(p => p.Name == "endOfData");
-            Assert.IsNotNull(prop);
-
-            var setter = prop.Set;
-            if (setter != null)
-            {
-                Assert.ThrowsException<InvalidOperationException>(() =>
-                {
-                    setter(node, null);
-                });
-            }
+            Assert.IsNotNull(expected);
+            Assert.AreEqual(expected, property.Get(target));
         }
 
         [TestMethod]

@@ -2,13 +2,15 @@
 
   <!-- C# generated from the proofs in ../Verification by utils/run-verification.sh. Do not add other code here. -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>$(GuardrailsTargetFramework)</TargetFramework>
     <Nullable>disable</Nullable>
     <RootNamespace>GraphlessDB</RootNamespace>
     <OutputType>Library</OutputType>
     <DebugType>embedded</DebugType>
     <IsTrimmable>true</IsTrimmable>
     <RunAnalyzers>false</RunAnalyzers>
+    <!-- All of the code here is generated, so analyzer findings could not be fixed in it. -->
+    <GuardrailsSuppress>$(GuardrailsSuppress);GR0003</GuardrailsSuppress>
   </PropertyGroup>
 
   <ItemGroup>

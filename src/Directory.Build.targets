@@ -1,0 +1,3 @@
+<Project>
+  <Import Project="$(MSBuildThisFileDirectory)../guardrails/src/Guardrails.Build/Sdk/Sdk.targets" />
+</Project>

@@ -17,3 +17,5 @@ This skill provides additional information on how to work with dot.
 - Helper methods in test classes should be static when possible to follow project conventions.
 - Manual mock classes are preferred over Moq framework in this project.
 - Each class, record, enum, etc should be within its own file.
+- Build errors starting with "GR" come from the guardrails submodule. Read the page named in the error before editing. Fix the cause; do not suppress a rule without asking.
+- If the build cannot find guardrails/src/Guardrails.Build/Sdk/Sdk.props, run "git submodule update --init" from the repository root.

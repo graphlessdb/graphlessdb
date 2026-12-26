@@ -57,3 +57,13 @@ GraphlessDB (Public API)
 ```
 
 All dependencies flow downward (one-way), ensuring clean separation and easy testability.
+
+## Building
+
+Build settings and rules come from [dotnet-guardrails](https://github.com/tmitchel2/dotnet-guardrails), a submodule. After cloning, or adding a git worktree, fetch it before building:
+
+```bash
+git submodule update --init
+```
+
+Build errors starting with `GR` come from it. Read the page named in the error before editing. Fix the cause; do not suppress a rule without asking.
