@@ -33,7 +33,5 @@ namespace GraphlessDB.Tests
         CreatedAt: DateTime
     }
     """)]
-    public sealed partial class TestGraph : IGraph
-    {
-    }
+    public sealed class TestGraph : IGraph;
 }

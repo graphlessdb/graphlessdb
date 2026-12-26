@@ -37,9 +37,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
 
         private static AmazonDynamoDBClient? s_client;
 
-        private readonly string _table = $"graph-{Guid.NewGuid():N}";
-
-        protected override string TableName => _table;
+        protected override string TableName { get; } = $"graph-{Guid.NewGuid():N}";
 
         [ClassInitialize]
         public static async Task ClassInitializeAsync(TestContext _)
@@ -71,7 +69,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 Assert.Inconclusive(DynamoDBLocalGraphTable.SkipReason);
             }
 
-            await DynamoDBLocalGraphTable.CreateAsync(s_client, _table);
+            await DynamoDBLocalGraphTable.CreateAsync(s_client, TableName);
         }
 
         [TestCleanup]
@@ -79,7 +77,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
         {
             if (s_client != null)
             {
-                await s_client.DeleteTableAsync(_table);
+                await s_client.DeleteTableAsync(TableName);
             }
         }
 
@@ -89,7 +87,7 @@ namespace GraphlessDB.DynamoDB.Storage.Services.Tests
                 .AddGraphlessDBWithDynamoDB()
                 // Not used by these tests, and needs a graph schema
                 .RemoveAll<IRDFTripleIntegrityChecker>()
-                .AddGraphlessDBGraphOptions(o => o.TableName = _table)
+                .AddGraphlessDBGraphOptions(o => o.TableName = TableName)
                 .AddDynamoDBTransactionsWithDefaultStorage()
                 .Configure<TransactionStoreOptions>(o => o.TransactionTableName = s_transactionTable)
                 .Configure<ItemImageStoreOptions>(o => o.ItemImageTableName = s_imageTable)

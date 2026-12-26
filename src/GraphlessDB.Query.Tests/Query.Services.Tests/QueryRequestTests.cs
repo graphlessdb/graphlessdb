@@ -251,7 +251,7 @@ namespace GraphlessDB.Query.Services.Tests
             return ConnectionArguments.GetLast(count, before);
         }
 
-#pragma warning disable CA1852 // DispatchProxy makes a subclass at run time
+#pragma warning disable CA1852 // Reason: DispatchProxy makes a subclass at run time.
         private class Proxy : DispatchProxy
 #pragma warning restore CA1852
         {

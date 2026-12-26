@@ -1286,9 +1286,7 @@ namespace GraphlessDB.Query.Services.Tests
             public OrderDirection? UpdatedAt { get; set; }
         }
 
-        private sealed class UnsupportedFilter : IValueFilter
-        {
-        }
+        private sealed class UnsupportedFilter : IValueFilter;
 
         private sealed class TestNodeFilterWithEdgeFilter : INodeFilter
         {
@@ -1331,9 +1329,7 @@ namespace GraphlessDB.Query.Services.Tests
             public UnsupportedFilter? UnsupportedProperty { get; set; }
         }
 
-        private sealed class UnsupportedGetValueFilter : IValueFilter
-        {
-        }
+        private sealed class UnsupportedGetValueFilter : IValueFilter;
 
         private sealed class TestNodeFilterWithNullableEnumProperty : INodeFilter
         {
@@ -1653,9 +1649,7 @@ namespace GraphlessDB.Query.Services.Tests
         }
     }
 
-    internal sealed class UnsupportedValueFilter : IValueFilter
-    {
-    }
+    internal sealed class UnsupportedValueFilter : IValueFilter;
 
     internal sealed record TestNodeWithBoolProperty(string Id, VersionDetail Version, DateTime CreatedAt, DateTime UpdatedAt, DateTime DeletedAt) : INode(Id, Version, CreatedAt, UpdatedAt, DeletedAt)
     {

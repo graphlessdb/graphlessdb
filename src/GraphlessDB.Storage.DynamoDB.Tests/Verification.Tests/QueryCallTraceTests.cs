@@ -285,7 +285,6 @@ namespace GraphlessDB.Verification.Tests
 
             public Recording(int seed)
             {
-#pragma warning disable CA5394 // Not used for security
                 _random = new Random(seed);
                 var services = new ServiceCollection()
                     .AddGraphlessDBGraphOptions(o => (o.TableName, o.GraphName, o.PartitionCount) = ("t", "g", 2))
@@ -896,7 +895,7 @@ namespace GraphlessDB.Verification.Tests
                 try
                 {
                     var found = await UseAsync(g => findAsync(g.Graph<TestGraph>(), reading));
-                    Know(found.Select(e => (IEntity?)e));
+                    Know(found.Cast<IEntity?>());
                     Add("Found", n => $"how |-> \"items\", items |-> {ToSequence(found, e => $"<<{n.ToKey(GetKey(e))},{n.ToContent(e)}>>")}");
                 }
                 catch (Exception ex) when (IsFailure(ex))
@@ -987,7 +986,6 @@ namespace GraphlessDB.Verification.Tests
                     return (UserLikesUserEdge)await edge;
                 }
             }
-#pragma warning restore CA5394
         }
 
         private sealed class Settings : IGraphSettingsService
@@ -1135,7 +1133,7 @@ namespace GraphlessDB.Verification.Tests
         /// <summary>
         /// Records housekeeping, which goes to the store and not to the graph.
         /// </summary>
-#pragma warning disable CA1852 // DispatchProxy generates a subclass at run time
+#pragma warning disable CA1852 // Reason: DispatchProxy makes a subclass at run time.
         private class Store : DispatchProxy
 #pragma warning restore CA1852
         {

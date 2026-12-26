@@ -69,7 +69,7 @@ namespace GraphlessDB.Verification.Tests
                 client.BeforeRequest = _ => scheduler.WaitAsync(canCrash: true);
             }
 
-            var tasks = clients.Select(_ => RunClientAsync(clients, random, attempts, quick)).ToList();
+            var tasks = clients.ConvertAll(_ => RunClientAsync(clients, random, attempts, quick));
             scheduler.RunUntilIdle();
             Assert.IsTrue(tasks.All(t => t.IsCompleted), $"{context}: a client is stuck");
             await Task.WhenAll(tasks);
@@ -237,7 +237,7 @@ namespace GraphlessDB.Verification.Tests
             {
             }
 
-            public CrashException() : base()
+            public CrashException()
             {
             }
         }

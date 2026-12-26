@@ -43,7 +43,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
                 5.80, 6.98, 8.60
                 };
 
-            expected = [.. expected.OrderBy(r => r)];
+            expected = [.. expected.Order()];
 
             var stringNumbers = expected
                 .Select(SortableDoubleString.ToString)
@@ -77,7 +77,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
                 50000.0d
             };
 
-            expected = [.. expected.OrderBy(r => r)];
+            expected = [.. expected.Order()];
 
             var stringNumbers = expected
                 .Select(SortableDoubleString.ToString)

@@ -527,7 +527,7 @@ namespace GraphlessDB.Verification.Tests
         {
             static string Show(Dictionary<string, AttributeValue> item)
             {
-                return item.Count == 0 ? "-" : string.Join("", item.OrderBy(i => i.Key).Select(i => i.Value.S));
+                return item.Count == 0 ? "-" : string.Concat(item.OrderBy(i => i.Key).Select(i => i.Value.S));
             }
 
             switch (method)

@@ -265,7 +265,7 @@ namespace GraphlessDB.Tests
             Assert.AreEqual("name3,name4", await ReadAsync(new ConnectionArguments(first: int.MaxValue, after: cursor)));
             Assert.AreEqual(string.Empty, await ReadAsync(ConnectionArguments.GetFirst(0)));
             var wrong = new List<string>();
-            foreach (var page in new Func<ConnectionArguments>[] { () => new(first: 2, before: cursor), () => new(last: 2, after: cursor), () => new(first: -1), () => new(last: -2) })
+            foreach (var page in new Func<ConnectionArguments>[] { () => new(first: 2, before: cursor), () => new(after: cursor, last: 2), () => new(first: -1), () => new(last: -2) })
             {
                 try
                 {
@@ -649,7 +649,6 @@ namespace GraphlessDB.Tests
         [DataRow(5)]
         public async Task RandomChangesGiveTheSameGraphAsAModel(int seed)
         {
-#pragma warning disable CA5394 // Not used for security
             var random = new Random(seed);
             var services = CreateServices(random.Next(1, 4));
             var nodes = new Dictionary<string, User>();
@@ -733,7 +732,6 @@ namespace GraphlessDB.Tests
                 var rows = (await CurrentRowsAsync(services, node.Id)).Count(p => !p.Contains("#blob#", StringComparison.Ordinal));
                 Assert.AreEqual(3 + edges.Keys.Sum(e => (e.In == node.Id ? 4 : 0) + (e.Out == node.Id ? 4 : 0)), rows);
             }
-#pragma warning restore CA5394
         }
 
         protected static User NewUser(string username, string? id = null)

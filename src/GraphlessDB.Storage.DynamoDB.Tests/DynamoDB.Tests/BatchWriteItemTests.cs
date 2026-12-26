@@ -24,7 +24,7 @@ namespace GraphlessDB.DynamoDB.Tests
     public sealed class BatchWriteItemTests
     {
         // DynamoDB, apart from anything but batch writes, of which it does only some at first
-#pragma warning disable CA1852 // DispatchProxy creates a subtype
+#pragma warning disable CA1852 // Reason: DispatchProxy makes a subclass at run time.
         private class BusyDynamoDB : DispatchProxy
 #pragma warning restore CA1852
         {

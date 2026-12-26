@@ -139,7 +139,6 @@ namespace GraphlessDB.Verification.Tests
 
             public CacheRecording(int seed)
             {
-#pragma warning disable CA5394 // Not used for security
                 _random = new Random(seed);
                 _store = new RDFTripleStore(new CacheOptions(), new CachedRDFTripleStore(this, _cache), null!);
             }
@@ -169,7 +168,7 @@ namespace GraphlessDB.Verification.Tests
 
                 foreach (var call in calls)
                 {
-                    Assert.IsTrue(call == null || call.IsCompletedSuccessfully, call?.Exception?.ToString() ?? "A call did not finish");
+                    Assert.IsTrue(call?.IsCompletedSuccessfully != false, call?.Exception?.ToString() ?? "A call did not finish");
                 }
 
                 return _lines;
@@ -387,7 +386,7 @@ namespace GraphlessDB.Verification.Tests
 
         private sealed record TestNode(string Id, VersionDetail Version) : INode(Id, Version, DateTime.UnixEpoch, DateTime.UnixEpoch, DateTime.MinValue);
 
-#pragma warning disable CA1852 // DispatchProxy generates a subclass at run time
+#pragma warning disable CA1852 // Reason: DispatchProxy makes a subclass at run time.
         private class NodeFactory : DispatchProxy
 #pragma warning restore CA1852
         {
@@ -424,7 +423,6 @@ namespace GraphlessDB.Verification.Tests
             public EventRecording(int seed, bool isFileBased, CancellationToken cancellationToken)
             {
                 _random = new Random(seed);
-#pragma warning restore CA5394
                 _cancellationToken = cancellationToken;
                 var options = Options.Create(new GraphOptions { TableName = "t", GraphName = Graph, PartitionCount = 1 });
                 var factory = DispatchProxy.Create<IRDFTripleFactory, NodeFactory>();
@@ -450,10 +448,10 @@ namespace GraphlessDB.Verification.Tests
 
             private enum Outcome
             {
-                Succeed,
-                Fail,
-                WriteAndSucceed,
-                CallAgainAndSucceed,
+                Succeed = 0,
+                Fail = 1,
+                WriteAndSucceed = 2,
+                CallAgainAndSucceed = 3,
             }
 
             public OneAtATime Turns => _inMemoryReader?.Turns ?? _fileReader!.Turns;

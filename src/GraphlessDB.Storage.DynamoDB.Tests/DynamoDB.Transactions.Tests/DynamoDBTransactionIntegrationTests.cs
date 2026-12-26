@@ -531,7 +531,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             {
                 TableName = testDynamoDBService.GetTableName(),
                 Key = key1.ToDictionary(k => k.Key, v => v.Value),
-                UpdateExpression = $"SET asdf = :asdf",
+                UpdateExpression = "SET asdf = :asdf",
                 ExpressionAttributeValues = new Dictionary<string, AttributeValue>{
                     { ":asdf", AttributeValueFactory.CreateS("didn't exist") }
                 },
@@ -3006,7 +3006,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             }
         }
 
-#pragma warning disable IDE0060 // Remove unused parameter
+#pragma warning disable IDE0060 // Reason: the tests are found by these parameters.
         public async Task ItemTooLargeToLock(ServiceProvider serviceProvider, CancellationToken cancellationToken)
         {
             await Task.CompletedTask;
@@ -3021,7 +3021,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         {
             await Task.CompletedTask;
         }
-#pragma warning restore IDE0060 // Remove unused parameter
+#pragma warning restore IDE0060
 
         public async Task Failover(ServiceProvider serviceProvider, CancellationToken cancellationToken)
         {
@@ -3154,7 +3154,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 new TransactWriteItemsRequest { TransactItems = transactWriteItems },
                 cancellationToken);
 
-            await assertService1.AssertItemNotLockedAsync(testDynamoDBService.GetTableName(), keys.First(), keys.First(), true, cancellationToken);
+            await assertService1.AssertItemNotLockedAsync(testDynamoDBService.GetTableName(), keys[0], keys[0], true, cancellationToken);
         }
 
         public async Task CanRollbackUseTransactWriteItemsWithGreaterThan25ItemsAsync(ServiceProvider serviceProvider, CancellationToken cancellationToken)
@@ -3191,7 +3191,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             await Assert.ThrowsExceptionAsync<TransactionCanceledException>(async () => await client1.TransactWriteItemsAsync(
                 new TransactWriteItemsRequest { TransactItems = transactWriteItems }, cancellationToken));
 
-            await assertService1.AssertItemNotLockedAsync(testDynamoDBService.GetTableName(), keys.First(), null, false, cancellationToken);
+            await assertService1.AssertItemNotLockedAsync(testDynamoDBService.GetTableName(), keys[0], null, false, cancellationToken);
         }
 
         public async Task QuickTransactionHonoursConditionCheck(ServiceProvider serviceProvider, CancellationToken cancellationToken)

@@ -17,7 +17,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace GraphlessDB.Domain.Graph.Tests
 {
     [TestClass]
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1707:Identifiers should not contain underscores", Justification = "Test method names are more readable with underscores")]
     public sealed class ConnectionExtensionsTests
     {
         private static User CreateTestUser(string username)
@@ -49,7 +48,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         #region AsType Tests
 
         [TestMethod]
-        public void AsType_NodeConnection_ConvertsToTypedConnection()
+        public void AsTypeNodeConnectionConvertsToTypedConnection()
         {
             // Arrange
             var user = CreateTestUser("testuser");
@@ -67,7 +66,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void AsType_EdgeConnection_ConvertsToTypedConnection()
+        public void AsTypeEdgeConnectionConvertsToTypedConnection()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -89,7 +88,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void AsType_EmptyConnection_ReturnsEmptyTypedConnection()
+        public void AsTypeEmptyConnectionReturnsEmptyTypedConnection()
         {
             // Arrange
             var connection = new Connection<RelayEdge<INode>, INode>(
@@ -109,7 +108,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         #region FromCursorInclusive Tests
 
         [TestMethod]
-        public void FromCursorInclusive_ValidCursor_ReturnsEdgesFromCursor()
+        public void FromCursorInclusiveValidCursorReturnsEdgesFromCursor()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -131,7 +130,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void FromCursorInclusive_FirstCursor_ReturnsAllEdges()
+        public void FromCursorInclusiveFirstCursorReturnsAllEdges()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -149,7 +148,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void FromCursorInclusive_LastCursor_ReturnsLastEdge()
+        public void FromCursorInclusiveLastCursorReturnsLastEdge()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -169,7 +168,7 @@ namespace GraphlessDB.Domain.Graph.Tests
 
         [TestMethod]
         [ExpectedException(typeof(GraphlessDBOperationException))]
-        public void FromCursorInclusive_DuplicateCursors_ThrowsException()
+        public void FromCursorInclusiveDuplicateCursorsThrowsException()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -186,7 +185,7 @@ namespace GraphlessDB.Domain.Graph.Tests
 
         [TestMethod]
         [ExpectedException(typeof(GraphlessDBOperationException))]
-        public void FromCursorInclusive_CursorNotFound_ThrowsException()
+        public void FromCursorInclusiveCursorNotFoundThrowsException()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -201,7 +200,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         #region FromCursorExclusive Tests
 
         [TestMethod]
-        public void FromCursorExclusive_ValidCursor_ReturnsEdgesAfterCursor()
+        public void FromCursorExclusiveValidCursorReturnsEdgesAfterCursor()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -223,7 +222,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void FromCursorExclusive_LastCursor_ReturnsEmpty()
+        public void FromCursorExclusiveLastCursorReturnsEmpty()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -242,7 +241,7 @@ namespace GraphlessDB.Domain.Graph.Tests
 
         [TestMethod]
         [ExpectedException(typeof(GraphlessDBOperationException))]
-        public void FromCursorExclusive_DuplicateCursors_ThrowsException()
+        public void FromCursorExclusiveDuplicateCursorsThrowsException()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -259,7 +258,7 @@ namespace GraphlessDB.Domain.Graph.Tests
 
         [TestMethod]
         [ExpectedException(typeof(GraphlessDBOperationException))]
-        public void FromCursorExclusive_CursorNotFound_ThrowsException()
+        public void FromCursorExclusiveCursorNotFoundThrowsException()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -274,7 +273,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         #region ToCursorInclusive Tests
 
         [TestMethod]
-        public void ToCursorInclusive_ValidCursor_ReturnsEdgesToCursor()
+        public void ToCursorInclusiveValidCursorReturnsEdgesToCursor()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -296,7 +295,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void ToCursorInclusive_FirstCursor_ReturnsFirstEdge()
+        public void ToCursorInclusiveFirstCursorReturnsFirstEdge()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -315,7 +314,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void ToCursorInclusive_LastCursor_ReturnsAllEdges()
+        public void ToCursorInclusiveLastCursorReturnsAllEdges()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -334,7 +333,7 @@ namespace GraphlessDB.Domain.Graph.Tests
 
         [TestMethod]
         [ExpectedException(typeof(GraphlessDBOperationException))]
-        public void ToCursorInclusive_DuplicateCursors_ThrowsException()
+        public void ToCursorInclusiveDuplicateCursorsThrowsException()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -351,7 +350,7 @@ namespace GraphlessDB.Domain.Graph.Tests
 
         [TestMethod]
         [ExpectedException(typeof(GraphlessDBOperationException))]
-        public void ToCursorInclusive_CursorNotFound_ThrowsException()
+        public void ToCursorInclusiveCursorNotFoundThrowsException()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -366,7 +365,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         #region ToCursorExclusive Tests
 
         [TestMethod]
-        public void ToCursorExclusive_ValidCursor_ReturnsEdgesBeforeCursor()
+        public void ToCursorExclusiveValidCursorReturnsEdgesBeforeCursor()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -388,7 +387,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void ToCursorExclusive_FirstCursor_ReturnsEmpty()
+        public void ToCursorExclusiveFirstCursorReturnsEmpty()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -407,7 +406,7 @@ namespace GraphlessDB.Domain.Graph.Tests
 
         [TestMethod]
         [ExpectedException(typeof(GraphlessDBOperationException))]
-        public void ToCursorExclusive_DuplicateCursors_ThrowsException()
+        public void ToCursorExclusiveDuplicateCursorsThrowsException()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -424,7 +423,7 @@ namespace GraphlessDB.Domain.Graph.Tests
 
         [TestMethod]
         [ExpectedException(typeof(GraphlessDBOperationException))]
-        public void ToCursorExclusive_CursorNotFound_ThrowsException()
+        public void ToCursorExclusiveCursorNotFoundThrowsException()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -439,7 +438,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         #region Single Tests
 
         [TestMethod]
-        public void Single_ConnectionWithOneEdge_ReturnsSingleEdge()
+        public void SingleConnectionWithOneEdgeReturnsSingleEdge()
         {
             // Arrange
             var user = CreateTestUser("testuser");
@@ -456,7 +455,7 @@ namespace GraphlessDB.Domain.Graph.Tests
 
         [TestMethod]
         [ExpectedException(typeof(InvalidOperationException))]
-        public void Single_ConnectionWithMultipleEdges_ThrowsException()
+        public void SingleConnectionWithMultipleEdgesThrowsException()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -471,7 +470,7 @@ namespace GraphlessDB.Domain.Graph.Tests
 
         [TestMethod]
         [ExpectedException(typeof(InvalidOperationException))]
-        public void Single_EmptyConnection_ThrowsException()
+        public void SingleEmptyConnectionThrowsException()
         {
             // Arrange
             var connection = new Connection<RelayEdge<User>, User>(
@@ -487,7 +486,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         #region SingleOrDefault Tests
 
         [TestMethod]
-        public void SingleOrDefault_ConnectionWithOneEdge_ReturnsSingleEdge()
+        public void SingleOrDefaultConnectionWithOneEdgeReturnsSingleEdge()
         {
             // Arrange
             var user = CreateTestUser("testuser");
@@ -503,7 +502,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void SingleOrDefault_EmptyConnection_ReturnsEmptyConnection()
+        public void SingleOrDefaultEmptyConnectionReturnsEmptyConnection()
         {
             // Arrange
             var connection = new Connection<RelayEdge<User>, User>(
@@ -520,7 +519,7 @@ namespace GraphlessDB.Domain.Graph.Tests
 
         [TestMethod]
         [ExpectedException(typeof(InvalidOperationException))]
-        public void SingleOrDefault_ConnectionWithMultipleEdges_ThrowsException()
+        public void SingleOrDefaultConnectionWithMultipleEdgesThrowsException()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -538,7 +537,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         #region Select Tests
 
         [TestMethod]
-        public void Select_WithSelector_TransformsNodes()
+        public void SelectWithSelectorTransformsNodes()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -558,7 +557,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void Select_WithIndexSelector_TransformsNodesWithIndex()
+        public void SelectWithIndexSelectorTransformsNodesWithIndex()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -579,7 +578,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void Select_EmptyConnection_ReturnsEmptyConnection()
+        public void SelectEmptyConnectionReturnsEmptyConnection()
         {
             // Arrange
             var connection = new Connection<RelayEdge<User>, User>(
@@ -599,7 +598,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         #region First Tests
 
         [TestMethod]
-        public void First_ConnectionWithEdges_ReturnsFirstEdge()
+        public void FirstConnectionWithEdgesReturnsFirstEdge()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -619,7 +618,7 @@ namespace GraphlessDB.Domain.Graph.Tests
 
         [TestMethod]
         [ExpectedException(typeof(InvalidOperationException))]
-        public void First_EmptyConnection_ThrowsException()
+        public void FirstEmptyConnectionThrowsException()
         {
             // Arrange
             var connection = new Connection<RelayEdge<User>, User>(
@@ -635,7 +634,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         #region FirstOrDefault Tests
 
         [TestMethod]
-        public void FirstOrDefault_ConnectionWithEdges_ReturnsFirstEdge()
+        public void FirstOrDefaultConnectionWithEdgesReturnsFirstEdge()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -654,7 +653,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void FirstOrDefault_EmptyConnection_ReturnsEmptyConnection()
+        public void FirstOrDefaultEmptyConnectionReturnsEmptyConnection()
         {
             // Arrange
             var connection = new Connection<RelayEdge<User>, User>(
@@ -674,7 +673,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         #region Truncate Tests
 
         [TestMethod]
-        public void Truncate_EdgeCountLessThanPageSize_ReturnsOriginalConnection()
+        public void TruncateEdgeCountLessThanPageSizeReturnsOriginalConnection()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -694,7 +693,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void Truncate_EdgeCountExceedsPageSize_ReturnsTruncatedConnection()
+        public void TruncateEdgeCountExceedsPageSizeReturnsTruncatedConnection()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -717,7 +716,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void Truncate_WithAfterCursor_SetsHasNextPageTrue()
+        public void TruncateWithAfterCursorSetsHasNextPageTrue()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -739,7 +738,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void Truncate_WithBeforeCursor_SetsHasPreviousPageTrue()
+        public void TruncateWithBeforeCursorSetsHasPreviousPageTrue()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -761,7 +760,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void Truncate_ExistingPageInfoHasNextPage_PreservesHasNextPage()
+        public void TruncateExistingPageInfoHasNextPagePreservesHasNextPage()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -781,7 +780,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void Truncate_ExistingPageInfoHasPreviousPage_PreservesHasPreviousPage()
+        public void TruncateExistingPageInfoHasPreviousPagePreservesHasPreviousPage()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -805,7 +804,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         #region GetPagedConnection Tests
 
         [TestMethod]
-        public void GetPagedConnection_NullPage_ReturnsOriginalConnection()
+        public void GetPagedConnectionNullPageReturnsOriginalConnection()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -821,7 +820,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void GetPagedConnection_EmptyAfterAndBefore_ReturnsOriginalConnection()
+        public void GetPagedConnectionEmptyAfterAndBeforeReturnsOriginalConnection()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -838,7 +837,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void GetPagedConnection_WithAfterCursor_ReturnsEdgesAfterCursor()
+        public void GetPagedConnectionWithAfterCursorReturnsEdgesAfterCursor()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -862,7 +861,7 @@ namespace GraphlessDB.Domain.Graph.Tests
 
         [TestMethod]
         [ExpectedException(typeof(NotSupportedException))]
-        public void GetPagedConnection_WithBeforeCursor_ThrowsNotSupportedException()
+        public void GetPagedConnectionWithBeforeCursorThrowsNotSupportedException()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -874,7 +873,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void GetPagedConnection_AfterCursorWithEmptyAfter_IncludesAllEdges()
+        public void GetPagedConnectionAfterCursorWithEmptyAfterIncludesAllEdges()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -893,7 +892,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void GetPagedConnection_UpdatesStartAndEndCursors()
+        public void GetPagedConnectionUpdatesStartAndEndCursors()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -919,7 +918,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         #region ToConnection Tests
 
         [TestMethod]
-        public void ToConnection_EnumerableOfEdges_CreatesConnection()
+        public void ToConnectionEnumerableOfEdgesCreatesConnection()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -943,7 +942,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void ToConnection_EmptyEnumerable_CreatesEmptyConnection()
+        public void ToConnectionEmptyEnumerableCreatesEmptyConnection()
         {
             // Arrange
             var edges = Enumerable.Empty<RelayEdge<User>>();
@@ -959,7 +958,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void ToConnection_SingleEdge_CreatesConnectionWithSameCursors()
+        public void ToConnectionSingleEdgeCreatesConnectionWithSameCursors()
         {
             // Arrange
             var user = CreateTestUser("user1");
@@ -980,7 +979,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         #region ToImmutableNodeList Tests
 
         [TestMethod]
-        public void ToImmutableNodeList_ConnectionWithNodes_ReturnsNodeList()
+        public void ToImmutableNodeListConnectionWithNodesReturnsNodeList()
         {
             // Arrange
             var user1 = CreateTestUser("user1");
@@ -1000,7 +999,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         }
 
         [TestMethod]
-        public void ToImmutableNodeList_EmptyConnection_ReturnsEmptyList()
+        public void ToImmutableNodeListEmptyConnectionReturnsEmptyList()
         {
             // Arrange
             var connection = new Connection<RelayEdge<User>, User>(

@@ -21,7 +21,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Tests
 {
-#pragma warning disable CA5394 // Not used for security
     public abstract partial class GraphContractTests
     {
         private static readonly string[] s_kinds = ["In", "Out", "InAndOut"];
@@ -244,8 +243,7 @@ namespace GraphlessDB.Tests
                 build,
                 m => parents(m).SelectMany(p => Sort(
                     m.Edges
-                        .Where(e => (kind != 1 && e.InId == p.Id) || (kind != 0 && e.OutId == p.Id))
-                        .Where(e => filter?.Match(filterLikes ? e.LikesUsername : e.LikedByUsername) ?? true),
+                        .Where(e => ((kind != 1 && e.InId == p.Id) || (kind != 0 && e.OutId == p.Id)) && (filter?.Match(filterLikes ? e.LikesUsername : e.LikedByUsername) ?? true)),
                     e => byLikes ? e.LikesUsername : e.LikedByUsername,
                     e => e.InId + e.OutId,
                     direction)),
@@ -424,5 +422,4 @@ namespace GraphlessDB.Tests
             return $"{edge.LikedByUsername}/{GlobalId.Parse(edge.InId).Id}>{edge.LikesUsername}/{GlobalId.Parse(edge.OutId).Id}";
         }
     }
-#pragma warning restore CA5394
 }

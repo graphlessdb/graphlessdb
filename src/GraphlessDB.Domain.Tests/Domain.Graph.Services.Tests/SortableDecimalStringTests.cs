@@ -43,7 +43,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
                 5.80m, 6.98m, 8.60m
                 };
 
-            expected = [.. expected.OrderBy(r => r)];
+            expected = [.. expected.Order()];
 
             var stringNumbers = expected
                 .Select(SortableDecimalString.ToString)
@@ -77,7 +77,7 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
                 50000.0m
             };
 
-            expected = [.. expected.OrderBy(r => r)];
+            expected = [.. expected.Order()];
 
             var stringNumbers = expected
                 .Select(SortableDecimalString.ToString)

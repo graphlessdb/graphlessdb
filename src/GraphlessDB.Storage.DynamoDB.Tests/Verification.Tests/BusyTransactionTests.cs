@@ -189,7 +189,7 @@ namespace GraphlessDB.Verification.Tests
             {
             }
 
-            public CrashException() : base()
+            public CrashException()
             {
             }
         }

@@ -331,7 +331,9 @@ namespace GraphlessDB.Collections.Tests
                 return string.Concat(ImmutableList.Create("B", "a").OrderByDirection(t => t, descending, comparer ?? StringComparer.OrdinalIgnoreCase));
             }
 
+#pragma warning disable RCS1196 // Reason: Linq has a method with the same name, and that would be called instead.
             var dictionary = EnumerableExtensions.ToDictionary(ImmutableDictionary<string, int>.Empty.Add("a", 1).Add("b", 2));
+#pragma warning restore RCS1196
             Assert.AreEqual((2, 1, 2), (dictionary.Count, dictionary["a"], dictionary["b"]));
 
             // Whether a batch is full is decided by CollectionDecision.dfy

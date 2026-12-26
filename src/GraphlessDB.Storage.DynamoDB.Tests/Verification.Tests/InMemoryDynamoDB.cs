@@ -68,7 +68,7 @@ namespace GraphlessDB.Verification.Tests
             lock (_lock)
             {
                 var results = writes
-                    .Select(w =>
+                    .ConvertAll(w =>
                     {
                         var row = _rows.GetValueOrDefault(RowKey(w.Table, w.Key)) ?? [];
                         if (!w.Condition(Clone(row)))
@@ -78,8 +78,7 @@ namespace GraphlessDB.Verification.Tests
 
                         var updated = w.Update == null ? row : w.Update(Clone(row.Count == 0 ? w.Key : row));
                         return new RowResult(Validate(w.Table, updated), updated == null ? null : Clone(updated), Clone(row), Clone(updated ?? []));
-                    })
-                    .ToList();
+                    });
 
                 if (results.All(r => r.Error == null))
                 {
@@ -204,7 +203,7 @@ namespace GraphlessDB.Verification.Tests
     /// InMemoryIntegrationTests runs the same tests against this as DynamoDBLocalTests does against DynamoDB Local.
     /// Known differences: it rejects only some reserved words, and has no size or throughput limits.
     /// </summary>
-#pragma warning disable CA1852 // DispatchProxy generates a subclass at run time
+#pragma warning disable CA1852 // Reason: DispatchProxy makes a subclass at run time.
     internal class InMemoryDynamoDB : DispatchProxy
 #pragma warning restore CA1852
     {
@@ -398,8 +397,8 @@ namespace GraphlessDB.Verification.Tests
             var after = r.ExclusiveStartKey?.GetValueOrDefault(keyName)?.S;
             var rows = _tables
                 .ReadAll(r.TableName)
-                .OrderBy(row => row[keyName].S, StringComparer.Ordinal)
                 .Where(row => after == null || string.CompareOrdinal(row[keyName].S, after) > 0)
+                .OrderBy(row => row[keyName].S, StringComparer.Ordinal)
                 .ToList();
             var page = r.IsLimitSet ? [.. rows.Take(r.Limit)] : rows;
             return new ScanResponse
@@ -435,7 +434,7 @@ namespace GraphlessDB.Verification.Tests
                 throw ValidationException("Member must have length between 1 and 100");
             }
 
-            var writes = r.TransactItems.Select(ToRowWrite).ToList();
+            var writes = r.TransactItems.ConvertAll(ToRowWrite);
             if (writes.DistinctBy(w => (w.Table, w.Key[_tables.KeyNamesByTable[w.Table]].S)).Count() < writes.Count)
             {
                 throw ValidationException("Transaction request cannot include multiple operations on one item");

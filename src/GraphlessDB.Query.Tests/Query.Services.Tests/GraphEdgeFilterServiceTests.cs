@@ -62,7 +62,7 @@ namespace GraphlessDB.Query.Services.Tests
         {
             var service = CreateService();
             var edge = CreateTestEdge();
-            var filter = new TestEdgeFilter { };
+            var filter = new TestEdgeFilter();
             var result = await service.IsFilterMatchAsync(edge, filter, false, CancellationToken.None);
             Assert.IsTrue(result);
         }
@@ -644,14 +644,12 @@ namespace GraphlessDB.Query.Services.Tests
             DateTime UpdatedAt,
             DateTime DeletedAt) : INode(Id, Version, CreatedAt, UpdatedAt, DeletedAt);
 
-        private sealed class UnsupportedValueFilter : IValueFilter
-        {
-        }
+        private sealed class UnsupportedValueFilter : IValueFilter;
 
         private enum TestEnum
         {
-            Value1,
-            Value2
+            Value1 = 0,
+            Value2 = 1
         }
     }
 }

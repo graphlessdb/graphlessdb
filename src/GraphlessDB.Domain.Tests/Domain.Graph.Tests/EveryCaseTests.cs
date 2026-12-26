@@ -646,7 +646,7 @@ namespace GraphlessDB.Domain.Graph.Tests
                 }
 
                 Assert.AreEqual("a a-a" + (previous ? " previous" : "") + " next", Show(two.Truncate(ConnectionArguments.GetFirst(1))));
-                Assert.AreEqual("a a-a" + " previous" + (next ? " next" : ""), Show(two.Truncate(ConnectionArguments.GetLast(1))));
+                Assert.AreEqual("a a-a previous" + (next ? " next" : ""), Show(two.Truncate(ConnectionArguments.GetLast(1))));
                 Assert.AreEqual(" - previous" + (next ? " next" : ""), Show(two.Truncate(ConnectionArguments.GetLast(0))));
 
                 Assert.AreEqual("ab a-b" + flags, Show(two.GetPagedConnection(null)));

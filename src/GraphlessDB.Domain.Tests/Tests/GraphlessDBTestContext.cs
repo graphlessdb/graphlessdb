@@ -17,7 +17,5 @@ namespace GraphlessDB.Tests
     [JsonSerializable(typeof(UserOwnsCarEdge))]
     [JsonSerializable(typeof(UserLikesUserEdge))]
     [JsonSerializable(typeof(ManufacturerMakesCarEdge))]
-    public partial class GraphlessDBTestContext : JsonSerializerContext
-    {
-    }
+    public partial class GraphlessDBTestContext : JsonSerializerContext;
 }

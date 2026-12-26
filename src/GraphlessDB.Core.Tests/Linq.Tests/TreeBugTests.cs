@@ -115,7 +115,6 @@ namespace GraphlessDB.Linq.Tests
         {
             for (var seed = 0; seed < 500; seed++)
             {
-#pragma warning disable CA5394 // Do not use insecure randomness
                 var random = new Random(seed);
                 var names = Enumerable.Range(0, random.Next(1, 9)).Select(i => $"n{i}").ToArray();
                 var tree = Tree(names);
@@ -124,7 +123,6 @@ namespace GraphlessDB.Linq.Tests
                 for (var i = 0; i < 20; i++)
                 {
                     var (child, parent) = (names[random.Next(names.Length)], names[random.Next(names.Length)]);
-#pragma warning restore CA5394 // Do not use insecure randomness
                     if (parents.ContainsKey(child) || PathToRoot(parents, parent).Contains(child))
                     {
                         Assert.ThrowsException<ArgumentException>(() => tree.AddEdge(child, parent));

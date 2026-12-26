@@ -30,7 +30,6 @@ namespace GraphlessDB.Verification.Tests
 
         private static readonly ImmutableList<string> s_predicates = ["p:B", "p:a", "p:a-1", "p:a_1", "p:c", "q:a"];
 
-#pragma warning disable CA5394 // Not used for security
         // The table may hold the items of other runs, so scans are compared only if it does not
         public static async Task RunAsync(IRDFTripleStore expectedStore, IRDFTripleStore actualStore, string table, int seed, bool withScans)
         {
@@ -154,7 +153,6 @@ namespace GraphlessDB.Verification.Tests
                     $"\n{string.Join("\n", log.TakeLast(4))}");
             }
         }
-#pragma warning restore CA5394
 
         // The type of exception matters only for concurrency, as that is what callers retry
         private static async Task<string> OutcomeAsync(Func<Task<string>> call)

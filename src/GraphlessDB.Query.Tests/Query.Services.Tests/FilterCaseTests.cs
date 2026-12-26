@@ -215,8 +215,8 @@ namespace GraphlessDB.Query.Services.Tests
             }
         }
 
-#pragma warning disable CA1852 // DispatchProxy makes a subclass at run time
         // Every node has the edge to b, or from it, and every node is found unless they are missing
+#pragma warning disable CA1852 // Reason: DispatchProxy makes a subclass at run time.
         private class Graph : DispatchProxy
 #pragma warning restore CA1852
         {
@@ -271,9 +271,7 @@ namespace GraphlessDB.Query.Services.Tests
             public UnknownFilter? Unknown { get; set; }
         }
 
-        private sealed class UnknownFilter : IValueFilter
-        {
-        }
+        private sealed class UnknownFilter : IValueFilter;
 
         private sealed class Order : INodeOrder
         {
