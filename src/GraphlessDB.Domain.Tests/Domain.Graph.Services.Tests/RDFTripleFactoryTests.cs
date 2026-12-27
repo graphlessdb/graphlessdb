@@ -113,34 +113,34 @@ namespace GraphlessDB.Domain.Graph.Services.Tests
         private sealed record TestNode(string Id) : INode(
             Id,
             new VersionDetail(1, 0),
-            DateTime.UtcNow,
-            DateTime.UtcNow,
+            TestClock.Now,
+            TestClock.Now,
             DateTime.MinValue);
 
         private sealed record TestNodeWithProperty(string Id, string Name) : INode(
             Id,
             new VersionDetail(1, 0),
-            DateTime.UtcNow,
-            DateTime.UtcNow,
+            TestClock.Now,
+            TestClock.Now,
             DateTime.MinValue);
 
         private sealed record TestEdge(string InId, string OutId) : IEdge(
-            DateTime.UtcNow,
-            DateTime.UtcNow,
+            TestClock.Now,
+            TestClock.Now,
             DateTime.MinValue,
             InId,
             OutId);
 
         private sealed record TestEdgeWithProperty(string InId, string OutId, string Label) : IEdge(
-            DateTime.UtcNow,
-            DateTime.UtcNow,
+            TestClock.Now,
+            TestClock.Now,
             DateTime.MinValue,
             InId,
             OutId);
 
         private sealed record TestDeletedEdge(string InId, string OutId, DateTime CreatedAt, DateTime DeletedAt) : IEdge(
             CreatedAt,
-            DateTime.UtcNow,
+            TestClock.Now,
             DeletedAt,
             InId,
             OutId);

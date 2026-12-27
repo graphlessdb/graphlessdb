@@ -23,6 +23,12 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
 
         public static async Task<bool> TryRemoveAsync(this ITransactionStore source, TransactionId id, TimeSpan deleteIfAfterDuration, CancellationToken cancellationToken)
         {
+            return await source.TryRemoveAsync(id, deleteIfAfterDuration, TimeProvider.System, cancellationToken).ConfigureAwait(false);
+        }
+
+        public static async Task<bool> TryRemoveAsync(
+            this ITransactionStore source, TransactionId id, TimeSpan deleteIfAfterDuration, TimeProvider timeProvider, CancellationToken cancellationToken)
+        {
             try
             {
                 var transaction = await source.GetAsync(id, true, cancellationToken).ConfigureAwait(false);
@@ -31,7 +37,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                     throw new TransactionException(id.Id, "You can only delete a transaction that is committed or rolledback");
                 }
 
-                if (transaction.LastUpdateDateTime + deleteIfAfterDuration > DateTime.UtcNow)
+                if (transaction.LastUpdateDateTime + deleteIfAfterDuration > timeProvider.GetUtcNow().UtcDateTime)
                 {
                     return false;
                 }

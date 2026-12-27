@@ -8,7 +8,7 @@ namespace GraphlessDB.Tests
     {
         public static UserLikesUserEdge New(User inNode, User outNode)
         {
-            var now = DateTime.UtcNow;
+            var now = TestClock.Now;
             return new UserLikesUserEdge(now, now, DateTime.MinValue, inNode.Id, outNode.Id, inNode.Username, outNode.Username);
         }
     }

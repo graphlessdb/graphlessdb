@@ -16,7 +16,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task MutateAsyncWithoutReturnValueCanExecuteSuccessfully()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
 
             var services = new ServiceCollection();
@@ -46,7 +46,7 @@ namespace GraphlessDB.Query.Services.Tests
             var executed = false;
             await executionService.MutateAsync(async () =>
             {
-                await Task.Delay(10, cancellationToken);
+                await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, cancellationToken);
                 executed = true;
             }, cancellationToken);
 
@@ -56,7 +56,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task MutateAsyncWithReturnValueCanExecuteSuccessfully()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
 
             var services = new ServiceCollection();
@@ -85,7 +85,7 @@ namespace GraphlessDB.Query.Services.Tests
 
             var result = await executionService.MutateAsync(async () =>
             {
-                await Task.Delay(10, cancellationToken);
+                await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, cancellationToken);
                 return 42;
             }, cancellationToken);
 
@@ -95,7 +95,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task MutateAsyncRetriesOnThroughputExceededException()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
 
             var services = new ServiceCollection();
@@ -141,7 +141,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task MutateAsyncRetriesOnConcurrencyException()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
 
             var services = new ServiceCollection();
@@ -187,7 +187,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task MutateAsyncRetriesOnHttpRequestException()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
 
             var services = new ServiceCollection();
@@ -233,7 +233,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task MutateAsyncThrowsLastExceptionOnCancellation()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromMilliseconds(100), TimeProvider.System);
             var cancellationToken = cancellationTokenSource.Token;
 
             var services = new ServiceCollection();
@@ -265,7 +265,7 @@ namespace GraphlessDB.Query.Services.Tests
             {
                 await executionService.MutateAsync(async () =>
                 {
-                    await Task.Delay(50);
+                    await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System);
                     throw new GraphlessDBConcurrencyException("Concurrency issue");
                 }, cancellationToken);
             }
@@ -284,7 +284,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task MutateAsyncPropagatesNonRetriableExceptions()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
 
             var services = new ServiceCollection();
@@ -324,7 +324,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task MutateAsyncWithoutReturnValueCallsUnderlyingOperation()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
 
             var services = new ServiceCollection();
@@ -364,7 +364,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task MutateAsyncRetriesMultipleTimesWithIncreasingBackoff()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(10), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
 
             var services = new ServiceCollection();
@@ -410,7 +410,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task MutateAsyncMixedRetriesWithDifferentExceptionTypes()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(10), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
 
             var services = new ServiceCollection();
@@ -464,7 +464,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task MutateAsyncThrowsLastExceptionWhenCancellationRequestedDuringRetry()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromMilliseconds(250), TimeProvider.System);
             var cancellationToken = cancellationTokenSource.Token;
 
             var services = new ServiceCollection();

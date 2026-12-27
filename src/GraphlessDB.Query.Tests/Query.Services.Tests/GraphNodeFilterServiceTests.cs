@@ -1,6 +1,4 @@
 ﻿using System;
-using System.Collections.Immutable;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GraphlessDB.Domain.Graph;
@@ -341,8 +339,8 @@ namespace GraphlessDB.Query.Services.Tests
             var node = new TestNodeWithEnum(
                 "test-id",
                 VersionDetail.New,
-                DateTime.UtcNow,
-                DateTime.UtcNow,
+                TestClock.Now,
+                TestClock.Now,
                 DateTime.MinValue,
                 TestEnum.Value1);
 
@@ -358,8 +356,8 @@ namespace GraphlessDB.Query.Services.Tests
             var node = new TestNodeWithEnum(
                 "test-id",
                 VersionDetail.New,
-                DateTime.UtcNow,
-                DateTime.UtcNow,
+                TestClock.Now,
+                TestClock.Now,
                 DateTime.MinValue,
                 TestEnum.Value1);
 
@@ -774,8 +772,8 @@ namespace GraphlessDB.Query.Services.Tests
             var node = new TestNodeWithIntProperty(
                 "test-id",
                 VersionDetail.New,
-                DateTime.UtcNow,
-                DateTime.UtcNow,
+                TestClock.Now,
+                TestClock.Now,
                 DateTime.MinValue,
                 42);
             var filter = new TestNodeFilterWithIntProperty { IntProperty = new StringFilter { Eq = "test" } };
@@ -793,8 +791,8 @@ namespace GraphlessDB.Query.Services.Tests
             var node = new TestNodeWithIntProperty(
                 "test-id",
                 VersionDetail.New,
-                DateTime.UtcNow,
-                DateTime.UtcNow,
+                TestClock.Now,
+                TestClock.Now,
                 DateTime.MinValue,
                 42);
             var filter = new TestNodeFilterWithIntProperty { IntProperty = new IdFilter { Eq = "test" } };
@@ -812,11 +810,11 @@ namespace GraphlessDB.Query.Services.Tests
             var node = new TestNodeWithIntProperty(
                 "test-id",
                 VersionDetail.New,
-                DateTime.UtcNow,
-                DateTime.UtcNow,
+                TestClock.Now,
+                TestClock.Now,
                 DateTime.MinValue,
                 42);
-            var filter = new TestNodeFilterWithIntProperty { IntProperty = new DateTimeFilter { Eq = DateTime.Now } };
+            var filter = new TestNodeFilterWithIntProperty { IntProperty = new DateTimeFilter { Eq = TestClock.Now } };
 
             await Assert.ThrowsExceptionAsync<NotSupportedException>(async () =>
             {
@@ -935,8 +933,8 @@ namespace GraphlessDB.Query.Services.Tests
             var node = new TestNodeWithNullableEnum(
                 "test-id",
                 VersionDetail.New,
-                DateTime.UtcNow,
-                DateTime.UtcNow,
+                TestClock.Now,
+                TestClock.Now,
                 DateTime.MinValue,
                 null);
 
@@ -1035,8 +1033,8 @@ namespace GraphlessDB.Query.Services.Tests
             var node = new TestNodeWithNullableString(
                 "test-id",
                 VersionDetail.New,
-                DateTime.UtcNow,
-                DateTime.UtcNow,
+                TestClock.Now,
+                TestClock.Now,
                 DateTime.MinValue,
                 null);
 
@@ -1052,8 +1050,8 @@ namespace GraphlessDB.Query.Services.Tests
             var node = new TestNodeWithNullableId(
                 "test-id",
                 VersionDetail.New,
-                DateTime.UtcNow,
-                DateTime.UtcNow,
+                TestClock.Now,
+                TestClock.Now,
                 DateTime.MinValue,
                 null);
 
@@ -1069,12 +1067,12 @@ namespace GraphlessDB.Query.Services.Tests
             var node = new TestNodeWithNullableDateTime(
                 "test-id",
                 VersionDetail.New,
-                DateTime.UtcNow,
-                DateTime.UtcNow,
+                TestClock.Now,
+                TestClock.Now,
                 DateTime.MinValue,
                 null);
 
-            var filter = new TestNodeFilterWithNullableDateTimeProperty { NullableDateTime = new DateTimeFilter { Eq = DateTime.Now } };
+            var filter = new TestNodeFilterWithNullableDateTimeProperty { NullableDateTime = new DateTimeFilter { Eq = TestClock.Now } };
             var result = await service.IsFilterMatchAsync(node, filter, false, CancellationToken.None);
             Assert.IsFalse(result);
         }
@@ -1248,7 +1246,7 @@ namespace GraphlessDB.Query.Services.Tests
         {
             public static TestNode New(string stringProperty)
             {
-                var now = DateTime.UtcNow;
+                var now = TestClock.Now;
                 return new TestNode(
                     GlobalId.Get<TestNode>(Guid.NewGuid().ToString()),
                     VersionDetail.New,
@@ -1363,7 +1361,7 @@ namespace GraphlessDB.Query.Services.Tests
         {
             public static TestNodeWithIntProperty New()
             {
-                var now = DateTime.UtcNow;
+                var now = TestClock.Now;
                 return new TestNodeWithIntProperty(
                     GlobalId.Get<TestNodeWithIntProperty>(Guid.NewGuid().ToString()),
                     VersionDetail.New,
@@ -1379,341 +1377,5 @@ namespace GraphlessDB.Query.Services.Tests
             Value1 = 0,
             Value2 = 1
         }
-    }
-
-    internal sealed class TestGraphQueryablePropertyService(bool isQueryable) : IGraphQueryablePropertyService
-    {
-        private readonly bool _isQueryable = isQueryable;
-
-        public bool IsQueryableProperty(string typeName, string propertyName)
-        {
-            return _isQueryable;
-        }
-    }
-
-    internal sealed class EmptyGraphNodeFilterDataLayerService : IGraphNodeFilterDataLayerService
-    {
-        public Task<bool> IsNodeExcludedAsync(INode node, INodeFilter filter, CancellationToken cancellationToken)
-        {
-            return Task.FromResult(false);
-        }
-
-        public INodeFilter? TryGetDataLayerFilter(INodeFilter? filter, CancellationToken cancellationToken)
-        {
-            return filter;
-        }
-    }
-
-    internal sealed class EmptyGraphQueryService : IGraphQueryService
-    {
-        public Task ClearAsync(CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<TryGetNodesResponse> TryGetNodesAsync(TryGetNodesRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<TryGetVersionedNodesResponse> TryGetVersionedNodesAsync(TryGetVersionedNodesRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<TryGetEdgesResponse> TryGetEdgesAsync(TryGetEdgesRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<GetConnectionResponse> GetConnectionByTypeAsync(GetConnectionByTypeRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<GetConnectionResponse> GetConnectionByTypeAndPropertyNameAsync(GetConnectionByTypeAndPropertyNameRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<GetConnectionResponse> GetConnectionByTypePropertyNameAndValueAsync(GetConnectionByTypePropertyNameAndValueRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<GetConnectionResponse> GetConnectionByTypePropertyNameAndValuesAsync(GetConnectionByTypePropertyNameAndValuesRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<ToEdgeQueryResponse> GetInToEdgeConnectionAsync(ToEdgeQueryRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<ToEdgeQueryResponse> GetOutToEdgeConnectionAsync(ToEdgeQueryRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<ToEdgeQueryResponse> GetInAndOutToEdgeConnectionAsync(ToEdgeQueryRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task PutAsync(PutRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-    }
-
-    internal sealed class ExcludeNodeGraphNodeFilterDataLayerService : IGraphNodeFilterDataLayerService
-    {
-        public Task<bool> IsNodeExcludedAsync(INode node, INodeFilter filter, CancellationToken cancellationToken)
-        {
-            return Task.FromResult(true);
-        }
-
-        public INodeFilter? TryGetDataLayerFilter(INodeFilter? filter, CancellationToken cancellationToken)
-        {
-            return filter;
-        }
-    }
-
-    internal sealed class MockGraphQueryServiceWithEdges : IGraphQueryService
-    {
-        private sealed record MockNode(
-            string Id,
-            VersionDetail Version,
-            DateTime CreatedAt,
-            DateTime UpdatedAt,
-            DateTime DeletedAt) : INode(Id, Version, CreatedAt, UpdatedAt, DeletedAt);
-
-        public Task ClearAsync(CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<TryGetNodesResponse> TryGetNodesAsync(TryGetNodesRequest request, CancellationToken cancellationToken)
-        {
-            var now = DateTime.UtcNow;
-            var nodes = request.Ids
-                .Select(id =>
-                {
-                    INode node = new MockNode(
-                        id,
-                        VersionDetail.New,
-                        now,
-                        now,
-                        DateTime.MinValue);
-                    return (RelayEdge<INode>?)new RelayEdge<INode>("cursor-" + id, node);
-                })
-                .ToImmutableList();
-
-            return Task.FromResult(new TryGetNodesResponse(nodes));
-        }
-
-        public Task<TryGetVersionedNodesResponse> TryGetVersionedNodesAsync(TryGetVersionedNodesRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<TryGetEdgesResponse> TryGetEdgesAsync(TryGetEdgesRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<GetConnectionResponse> GetConnectionByTypeAsync(GetConnectionByTypeRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<GetConnectionResponse> GetConnectionByTypeAndPropertyNameAsync(GetConnectionByTypeAndPropertyNameRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<GetConnectionResponse> GetConnectionByTypePropertyNameAndValueAsync(GetConnectionByTypePropertyNameAndValueRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<GetConnectionResponse> GetConnectionByTypePropertyNameAndValuesAsync(GetConnectionByTypePropertyNameAndValuesRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<ToEdgeQueryResponse> GetInToEdgeConnectionAsync(ToEdgeQueryRequest request, CancellationToken cancellationToken)
-        {
-            var edge = new RelayEdge<EdgeKey>("cursor", new EdgeKey("TestEdgeType", "in-id", "out-id"));
-            var connection = new Connection<RelayEdge<EdgeKey>, EdgeKey>(
-                [edge],
-                new PageInfo(false, false, "cursor", "cursor"));
-            return Task.FromResult(new ToEdgeQueryResponse(connection));
-        }
-
-        public Task<ToEdgeQueryResponse> GetOutToEdgeConnectionAsync(ToEdgeQueryRequest request, CancellationToken cancellationToken)
-        {
-            var edge = new RelayEdge<EdgeKey>("cursor", new EdgeKey("TestEdgeType", "in-id", "out-id"));
-            var connection = new Connection<RelayEdge<EdgeKey>, EdgeKey>(
-                [edge],
-                new PageInfo(false, false, "cursor", "cursor"));
-            return Task.FromResult(new ToEdgeQueryResponse(connection));
-        }
-
-        public Task<ToEdgeQueryResponse> GetInAndOutToEdgeConnectionAsync(ToEdgeQueryRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task PutAsync(PutRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-    }
-
-    internal sealed class MockGraphQueryServiceNoEdges : IGraphQueryService
-    {
-        public Task ClearAsync(CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<TryGetNodesResponse> TryGetNodesAsync(TryGetNodesRequest request, CancellationToken cancellationToken)
-        {
-            return Task.FromResult(new TryGetNodesResponse([]));
-        }
-
-        public Task<TryGetVersionedNodesResponse> TryGetVersionedNodesAsync(TryGetVersionedNodesRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<TryGetEdgesResponse> TryGetEdgesAsync(TryGetEdgesRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<GetConnectionResponse> GetConnectionByTypeAsync(GetConnectionByTypeRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<GetConnectionResponse> GetConnectionByTypeAndPropertyNameAsync(GetConnectionByTypeAndPropertyNameRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<GetConnectionResponse> GetConnectionByTypePropertyNameAndValueAsync(GetConnectionByTypePropertyNameAndValueRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<GetConnectionResponse> GetConnectionByTypePropertyNameAndValuesAsync(GetConnectionByTypePropertyNameAndValuesRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<ToEdgeQueryResponse> GetInToEdgeConnectionAsync(ToEdgeQueryRequest request, CancellationToken cancellationToken)
-        {
-            var connection = new Connection<RelayEdge<EdgeKey>, EdgeKey>(
-                [],
-                new PageInfo(false, false, string.Empty, string.Empty));
-            return Task.FromResult(new ToEdgeQueryResponse(connection));
-        }
-
-        public Task<ToEdgeQueryResponse> GetOutToEdgeConnectionAsync(ToEdgeQueryRequest request, CancellationToken cancellationToken)
-        {
-            var connection = new Connection<RelayEdge<EdgeKey>, EdgeKey>(
-                [],
-                new PageInfo(false, false, string.Empty, string.Empty));
-            return Task.FromResult(new ToEdgeQueryResponse(connection));
-        }
-
-        public Task<ToEdgeQueryResponse> GetInAndOutToEdgeConnectionAsync(ToEdgeQueryRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task PutAsync(PutRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
-        }
-    }
-
-    internal sealed class UnsupportedValueFilter : IValueFilter;
-
-    internal sealed record TestNodeWithBoolProperty(string Id, VersionDetail Version, DateTime CreatedAt, DateTime UpdatedAt, DateTime DeletedAt) : INode(Id, Version, CreatedAt, UpdatedAt, DeletedAt)
-    {
-        public bool BoolProp { get; set; }
-
-        public static TestNodeWithBoolProperty New()
-        {
-            var now = DateTime.UtcNow;
-            return new TestNodeWithBoolProperty(
-                GlobalId.Get<TestNodeWithBoolProperty>(Guid.NewGuid().ToString()),
-                VersionDetail.New,
-                now,
-                now,
-                DateTime.MinValue)
-            {
-                BoolProp = true
-            };
-        }
-    }
-
-    internal sealed class TestNodeFilterWithBoolProperty : INodeFilter
-    {
-        public IdFilter? Id { get; set; }
-        public DateTimeFilter? CreatedAt { get; set; }
-        public UnsupportedValueFilter? BoolProp { get; set; }
-    }
-
-    internal sealed record TestNodeWithNullableString(
-        string Id,
-        VersionDetail Version,
-        DateTime CreatedAt,
-        DateTime UpdatedAt,
-        DateTime DeletedAt,
-        string? StringProperty) : INode(Id, Version, CreatedAt, UpdatedAt, DeletedAt);
-
-    internal sealed record TestNodeWithNullableId(
-        string Id,
-        VersionDetail Version,
-        DateTime CreatedAt,
-        DateTime UpdatedAt,
-        DateTime DeletedAt,
-        string? NullableId) : INode(Id, Version, CreatedAt, UpdatedAt, DeletedAt);
-
-    internal sealed record TestNodeWithNullableDateTime(
-        string Id,
-        VersionDetail Version,
-        DateTime CreatedAt,
-        DateTime UpdatedAt,
-        DateTime DeletedAt,
-        DateTime? NullableDateTime) : INode(Id, Version, CreatedAt, UpdatedAt, DeletedAt);
-
-    internal sealed class TestNodeFilterWithNullableIdProperty : INodeFilter
-    {
-        public DateTimeFilter? CreatedAt { get; set; }
-        public IdFilter? NullableId { get; set; }
-    }
-
-    internal sealed class TestNodeFilterWithNullableDateTimeProperty : INodeFilter
-    {
-        public DateTimeFilter? CreatedAt { get; set; }
-        public DateTimeFilter? NullableDateTime { get; set; }
-    }
-
-    internal sealed class TestNodeOrderWithIdProperty : INodeOrder
-    {
-        public OrderDirection? CreatedAt { get; set; }
-        public OrderDirection? Id { get; set; }
-    }
-
-    internal sealed class TestNodeOrderWithEnumProperty : INodeOrder
-    {
-        public OrderDirection? CreatedAt { get; set; }
-        public OrderDirection? EnumProperty { get; set; }
     }
 }

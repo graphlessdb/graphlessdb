@@ -20,9 +20,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         [ExpectedException(typeof(ArgumentException))]
         public void CannotCreateWithNullGraphName()
         {
-#pragma warning disable CS8625 // Reason: this tests what happens when it is null anyway.
-            new HasBlob(null, "type1", 1);
-#pragma warning restore CS8625
+            new HasBlob(null!, "type1", 1);
         }
 
         [TestMethod]
@@ -50,9 +48,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         [ExpectedException(typeof(ArgumentException))]
         public void CannotCreateWithNullTypeName()
         {
-#pragma warning disable CS8625 // Reason: this tests what happens when it is null anyway.
-            new HasBlob("graph1", null, 1);
-#pragma warning restore CS8625
+            new HasBlob("graph1", null!, 1);
         }
 
         [TestMethod]

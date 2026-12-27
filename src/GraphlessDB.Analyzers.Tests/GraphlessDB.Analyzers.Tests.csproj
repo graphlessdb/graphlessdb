@@ -9,6 +9,9 @@
   <ItemGroup>
     <ProjectReference Include="..\GraphlessDB.Analyzers\GraphlessDB.Analyzers.csproj" Aliases="global,Analyzers" />
     <ProjectReference Include="..\GraphlessDB\GraphlessDB.csproj" />
+    <ProjectReference Include="..\GraphlessDB.Domain\GraphlessDB.Domain.csproj" />
+    <ProjectReference Include="..\GraphlessDB.Query\GraphlessDB.Query.csproj" />
+    <ProjectReference Include="..\GraphlessDB.Core\GraphlessDB.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>

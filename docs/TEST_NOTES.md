@@ -51,7 +51,6 @@ What the tests cannot say for themselves: what each suite is for, and why some c
 ### Threading.Tests/RetryTests.cs
 
 - `RunAsync`: Runs with or without a value, which must behave the same
-- `ItWaitsBeforeItTriesAgain`: The timer may be a little early
 
 ## GraphlessDB.Domain.Tests
 
@@ -383,12 +382,6 @@ What the tests cannot say for themselves: what each suite is for, and why some c
 
 ### Verification.Tests/InMemoryDynamoDB.cs
 
-- `InMemoryTables`: The rows behind one or more `InMemoryDynamoDB` clients. All tables use a single string hash key.
-- `IndexKeyNamesByTable`: A string attribute which is the key of an index, for tables that have one
-- `RunAlone`: Nothing else reads or writes meanwhile, as each DynamoDB request happens at one instant
-- `Write`: Applies every write, or none of them. Returns the outcome of each, in order.
-- `Clone`: Rows are copied in and out, as they would be by a network call
-- `RowWrite`: Update is null if the row is only checked, and returns null to delete it
 - A DynamoDB client over `InMemoryTables` supporting just the calls and expressions used by the transaction protocol. Anything else throws, so that a test cannot pass by an expression being ignored. InMemoryIntegrationTests runs the same tests against this as DynamoDBLocalTests does against DynamoDB Local. Known differences: it rejects only some reserved words, and has no size or throughput limits.
 - `Create`: beforeRequest runs before each request is executed, which lets a test pause this client there. afterRequest runs before anything else can happen, with the exception if it failed, and can throw one instead of giving the response. isUnprocessed can leave part of a batch for the caller to ask for again.
 - `BatchGetAsync`: DynamoDB reads each item of a batch on its own, so others can write in between
@@ -397,11 +390,25 @@ What the tests cannot say for themselves: what each suite is for, and why some c
 - `s_reservedWords`: Some of the words that DynamoDB does not allow as names in expressions
 - `CheckNames`: Every name and value must be used, and every one used must be given
 
+### Verification.Tests/InMemoryTables.cs
+
+- `InMemoryTables`: The rows behind one or more `InMemoryDynamoDB` clients. All tables use a single string hash key.
+- `IndexKeyNamesByTable`: A string attribute which is the key of an index, for tables that have one
+- `RunAlone`: Nothing else reads or writes meanwhile, as each DynamoDB request happens at one instant
+- `Write`: Applies every write, or none of them. Returns the outcome of each, in order.
+- `Clone`: Rows are copied in and out, as they would be by a network call
+
+### Verification.Tests/RowWrite.cs
+
+- `RowWrite`: Update is null if the row is only checked, and returns null to delete it
+
 ### Verification.Tests/InMemoryStoreContractTests.cs
 
 - `ReadsLagIfAskedTo`: As DynamoDB can, so that the tests which use this show what would happen there
 - `ReadsLagIfAskedTo`: The index lags, whatever was asked for
-- `Bug53DamagedFileIsReportedAndKept`: Otherwise the next write would delete for good what could not be read
+
+### Verification.Tests/CachedStoreContractTests.cs
+
 - `Bug58FailedWriteForgetsWhatItWasBasedOn`: Another process changes it, or the write is made but its response is lost
 - `Bug60SlowReadDoesNotHideALaterWrite`: The write is made after the read, but before the read returns
 - `Bug129SlowReadDoesNotReplaceANewerOne`: Another process writes after the first read, and another call in the scope sees it before that one returns
@@ -409,6 +416,10 @@ What the tests cannot say for themselves: what each suite is for, and why some c
 - `Bug129ScopesNeverGoBackInTime`: The newest that each kind of read must return
 - `EdgesVersion`: It may not have been there yet
 - `CountAsync`: By subject, by partition, and in a scan
+
+### Verification.Tests/FileBasedStoreContractTests.cs
+
+- `Bug53DamagedFileIsReportedAndKept`: Otherwise the next write would delete for good what could not be read
 
 ### Verification.Tests/IntegrityCaseTests.cs
 
@@ -594,7 +605,7 @@ What the tests cannot say for themselves: what each suite is for, and why some c
 - `TheKeysOfATableAreAskedForOnce`: Those that are known do not wait for those that are not
 - `TheKeysOfATableAreAskedForOnce`: Requests can go on after it is disposed
 - `ItemsAreLockedInTheOrderOfTheirTableAndKey`: In the order that they are to be locked
-- `ReadsAreMadeAgainOnlyIfItemsAreBusy`: At least 5, 10, 20 and 40
+- `AssertWaits`: Each is from once to twice the least that it can be, as callers wait for different times
 - `Locked`: Locked by a transaction, which has written its value if it is applied
 - `Committed`: Reads the items from each table given in turn, with the transactions as they are, and those not given are missing
 - `ItemsAreReadUpToTenTimes`: The transaction has been removed but the lock has not
@@ -669,6 +680,9 @@ What the tests cannot say for themselves: what each suite is for, and why some c
 - `TwoReadsAtTheSameTimeAreOnlyRememberedIfTheyAreTheSame`: It is not known which is newer, so it is read again
 - `AReadThatBeganBeforeAWriteIsNotRemembered`: They have been read before, so what is known about them changes twice
 - `Store`: Answers with what there was when it was asked, but those that are held only when they are let go
+
+### Storage.Services.Tests/OneAtATimeTests.cs
+
 - `OneThatAnActionAsksForIsNotRunUntilTheActionHasEnded`: It goes on after the action has ended, and by then can have a turn of its own
 
 ### Storage.Tests/EveryCaseTests.cs
@@ -699,6 +713,12 @@ What the tests cannot say for themselves: what each suite is for, and why some c
 - `Bug144KeysAreSortedAsTheStoresSortThem`: Nothing comes before any key
 
 ## GraphlessDB.Tests
+
+### TestClock.cs
+
+- A clock for the tests of every project, which goes on only when it is told to, or when something waits. Guardrails rule GR0028 does not let code read the time of the system.
+- `Shared`: Where the time only has to be some time. It goes on a little each time it is read, so that no two times are the same.
+- `CreateTimer`: Ends almost at once, however long the wait is
 
 ### Tests/EveryCaseTests.cs
 

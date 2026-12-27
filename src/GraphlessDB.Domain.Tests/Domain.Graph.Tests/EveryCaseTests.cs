@@ -222,13 +222,36 @@ namespace GraphlessDB.Domain.Graph.Tests
         public void EveryChangeToANodeRaisesItsVersion()
         {
             var node = NewUser("a") with { Version = new VersionDetail(4, 7), UpdatedAt = s_day1 };
-            var before = DateTime.UtcNow;
-            var updated = node.Update();
-            Assert.IsTrue(updated.UpdatedAt >= before && updated.UpdatedAt <= DateTime.UtcNow);
+            var clock = new TestClock();
+            var updated = node.Update(clock);
+            Assert.AreEqual(clock.GetUtcNow().UtcDateTime, updated.UpdatedAt);
             Assert.AreEqual(node with { Version = new VersionDetail(5, 7), UpdatedAt = updated.UpdatedAt }, updated);
-            var deleted = node.Delete();
-            Assert.IsTrue(deleted.DeletedAt >= before && deleted.DeletedAt <= DateTime.UtcNow);
+            clock.Add(TimeSpan.FromHours(1));
+            var deleted = node.Delete(clock);
+            Assert.AreEqual(clock.GetUtcNow().UtcDateTime, deleted.DeletedAt);
             Assert.AreEqual(node with { Version = new VersionDetail(5, 7), DeletedAt = deleted.DeletedAt }, deleted);
+        }
+
+        [TestMethod]
+        public void EveryChangeToAnEdgeIsStampedWithTheTimeOfTheClock()
+        {
+            var edge = UserLikesUserEdge.New(NewUser("in"), NewUser("out")) with { UpdatedAt = s_day1 };
+            var clock = new TestClock();
+            Assert.AreEqual(edge with { UpdatedAt = clock.GetUtcNow().UtcDateTime }, edge.Update(clock));
+            clock.Add(TimeSpan.FromHours(1));
+            Assert.AreEqual(edge with { DeletedAt = clock.GetUtcNow().UtcDateTime }, edge.Delete(clock));
+            Assert.AreEqual(new EdgeKey(nameof(UserLikesUserEdge), edge.InId, edge.OutId), edge.ToEdgeKey());
+        }
+
+        [TestMethod]
+        public void ChangesAreStampedWithTheSystemTimeByDefault()
+        {
+            var node = NewUser("a");
+            var edge = UserLikesUserEdge.New(NewUser("in"), NewUser("out"));
+            var before = TimeProvider.System.GetUtcNow().UtcDateTime;
+            DateTime[] times = [node.Update().UpdatedAt, node.Delete().DeletedAt, edge.Update().UpdatedAt, edge.Delete().DeletedAt];
+            var after = TimeProvider.System.GetUtcNow().UtcDateTime;
+            Assert.IsTrue(times.All(t => t >= before && t <= after), string.Join(", ", times));
         }
 
         [TestMethod]

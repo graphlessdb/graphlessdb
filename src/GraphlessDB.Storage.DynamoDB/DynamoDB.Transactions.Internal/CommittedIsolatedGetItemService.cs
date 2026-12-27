@@ -17,8 +17,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
         ITransactionStore transactionStore,
         IVersionedItemStore versionedItemStore,
         IItemImageStore itemImageStore,
-        IRequestService requestService) : IIsolatedGetItemService<CommittedIsolationLevelServiceType>
+        IRequestService requestService,
+        TimeProvider? timeProvider = null) : IIsolatedGetItemService<CommittedIsolationLevelServiceType>
     {
+        private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
+
         private const int MaxAttempts = 10;
 
         public async Task<GetItemResponse> GetItemAsync(
@@ -160,6 +163,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                             })],
                         ReturnConsumedCapacity = request.ReturnConsumedCapacity,
                     },
+                    _time,
                     cancellationToken).ConfigureAwait(false);
 
                 var reads = response

@@ -381,7 +381,7 @@ namespace GraphlessDB.Tests
             await PutWithoutChecksAsync(services, edge);
             await PutWithoutChecksAsync(services, edge with { LikedByUsername = "set later", UpdatedAt = edge.UpdatedAt.AddSeconds(1) });
 
-            await PutWithoutChecksAsync(services, edge with { DeletedAt = DateTime.UtcNow });
+            await PutWithoutChecksAsync(services, edge with { DeletedAt = TestClock.Now });
 
             Assert.AreEqual(0, (await CurrentRowsAsync(services, a.Id)).Count(p => p.Contains("Prop#", StringComparison.Ordinal)));
             Assert.AreEqual(0, (await CurrentRowsAsync(services, b.Id)).Count(p => p.Contains("Prop#", StringComparison.Ordinal)));
@@ -483,7 +483,7 @@ namespace GraphlessDB.Tests
             var current = (await TryGetAsync(services, a.Id))!;
             await Assert.ThrowsExceptionAsync<GraphlessDBOperationException>(() => PutAsync(services, [current.Delete()], [current]));
 
-            var deleted = edges.Select(e => (IEntity)(e with { DeletedAt = DateTime.UtcNow }));
+            var deleted = edges.Select(e => (IEntity)(e with { DeletedAt = TestClock.Now }));
             await PutAsync(services, [current.Delete(), .. deleted], [current, (await TryGetAsync(services, b.Id))!, (await TryGetAsync(services, c.Id))!]);
             Assert.IsNull(await TryGetAsync(services, a.Id));
             Assert.AreEqual(0, (await CurrentRowsAsync(services, c.Id)).Count(p => p.Contains("#in", StringComparison.Ordinal)));

@@ -24,7 +24,7 @@ namespace GraphlessDB.Threading
                     }
 
                     retryAttempt++;
-                    await Task.Delay(retryInfo.RetryDelay, cancellationToken).ConfigureAwait(false);
+                    await Task.Delay(retryInfo.RetryDelay, options.TimeProvider, cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -48,7 +48,7 @@ namespace GraphlessDB.Threading
                     }
 
                     retryAttempt++;
-                    await Task.Delay(retryInfo.RetryDelay, cancellationToken).ConfigureAwait(false);
+                    await Task.Delay(retryInfo.RetryDelay, options.TimeProvider, cancellationToken).ConfigureAwait(false);
                 }
             }
         }

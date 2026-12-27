@@ -4,12 +4,12 @@ namespace GraphlessDB.Domain.Graph
 {
     public static class NodeExtensions
     {
-        public static T Update<T>(this T source)
+        public static T Update<T>(this T source, TimeProvider? timeProvider = null)
         where T : INode
         {
             return source with
             {
-                UpdatedAt = DateTime.UtcNow,
+                UpdatedAt = (timeProvider ?? TimeProvider.System).GetUtcNow().UtcDateTime,
                 Version = source.Version with
                 {
                     NodeVersion = source.Version.NodeVersion + 1
@@ -17,12 +17,12 @@ namespace GraphlessDB.Domain.Graph
             };
         }
 
-        public static T Delete<T>(this T source)
+        public static T Delete<T>(this T source, TimeProvider? timeProvider = null)
         where T : INode
         {
             return source with
             {
-                DeletedAt = DateTime.UtcNow,
+                DeletedAt = (timeProvider ?? TimeProvider.System).GetUtcNow().UtcDateTime,
                 Version = source.Version with
                 {
                     NodeVersion = source.Version.NodeVersion + 1

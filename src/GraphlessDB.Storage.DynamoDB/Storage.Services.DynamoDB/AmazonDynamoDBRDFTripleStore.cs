@@ -22,8 +22,11 @@ namespace GraphlessDB.Storage.Services.DynamoDB
         IAmazonDynamoDBWithTransactions client,
         IAmazonDynamoDBRDFTripleItemService dataModelMapper,
         IRDFTripleStoreConsumedCapacity rdfTripleStoreConsumedCapacity,
-        ILogger<AmazonDynamoDBRDFTripleStore> logger) : IRDFTripleStore<StoreType.Data>
+        ILogger<AmazonDynamoDBRDFTripleStore> logger,
+        TimeProvider? timeProvider = null) : IRDFTripleStore<StoreType.Data>
     {
+        private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
+
         public async Task<GetRDFTriplesResponse> GetRDFTriplesAsync(
            GetRDFTriplesRequest request, CancellationToken cancellationToken)
         {
@@ -41,7 +44,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                     var response = FromDynamoDBResponse(dynamoDBResponse);
                     for (var retry = 0; dynamoDBResponse.UnprocessedKeys?.Count > 0; retry++)
                     {
-                        await AmazonDynamoDBClientExtensions.DelayRetryAsync(retry, cancellationToken).ConfigureAwait(false);
+                        await AmazonDynamoDBClientExtensions.DelayRetryAsync(retry, _time, cancellationToken).ConfigureAwait(false);
                         dynamoDBResponse = await BatchGetItemAsync(
                             new BatchGetItemRequest
                             {
@@ -91,7 +94,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                 var consumedCapacity = FromConsumedCapacity(response.ConsumedCapacity);
                 for (var retry = 0; response.UnprocessedItems?.Count > 0; retry++)
                 {
-                    await AmazonDynamoDBClientExtensions.DelayRetryAsync(retry, cancellationToken).ConfigureAwait(false);
+                    await AmazonDynamoDBClientExtensions.DelayRetryAsync(retry, _time, cancellationToken).ConfigureAwait(false);
                     response = await BatchWriteItemAsync(
                         new BatchWriteItemRequest
                         {

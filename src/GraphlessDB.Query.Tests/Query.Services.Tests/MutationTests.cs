@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -45,14 +44,14 @@ namespace GraphlessDB.Query.Services.Tests
                 OnWait();
                 if (CancelledAfterWait is { } source)
                 {
-                    return new Timer(_ =>
+                    return TimeProvider.System.CreateTimer(_ =>
                     {
                         source.Token.Register(() => callback(state));
                         source.Cancel();
                     }, null, TimeSpan.FromMilliseconds(50), Timeout.InfiniteTimeSpan);
                 }
 
-                return new Timer(_ => callback(state), null, TimeSpan.FromMilliseconds(1), Timeout.InfiniteTimeSpan);
+                return TimeProvider.System.CreateTimer(_ => callback(state), null, TimeSpan.FromMilliseconds(1), Timeout.InfiniteTimeSpan);
             }
         }
 
@@ -180,10 +179,10 @@ namespace GraphlessDB.Query.Services.Tests
         public async Task ItUsesTheTimeOfTheSystemByDefault()
         {
             var count = 0;
-            var started = Stopwatch.GetTimestamp();
+            var started = TimeProvider.System.GetTimestamp();
             await WithServiceAsync(null, service => service.MutateAsync(
                 () => count++ == 0 ? throw new GraphlessDBConcurrencyException() : Task.CompletedTask, CancellationToken.None));
-            Assert.IsTrue(Stopwatch.GetElapsedTime(started) >= TimeSpan.FromMilliseconds(150));
+            Assert.IsTrue(TimeProvider.System.GetElapsedTime(started) >= TimeSpan.FromMilliseconds(150));
         }
     }
 }

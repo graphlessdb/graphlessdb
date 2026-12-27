@@ -16,8 +16,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
     public sealed class DefaultTransactionStore(
         IOptionsSnapshot<TransactionStoreOptions> options,
         IAmazonDynamoDB client,
-        IRequestRecordSerializer requestSerializerService) : ITransactionStore
+        IRequestRecordSerializer requestSerializerService,
+        TimeProvider? timeProvider = null) : ITransactionStore
     {
+        private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
+
         public const string StatePending = "P";
         public const string StateCommitted = "C";
         public const string StateRolledBack = "R";
@@ -151,7 +154,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
 
         public async Task<Transaction> UpdateAsync(Transaction transaction, CancellationToken cancellationToken)
         {
-            transaction = transaction with { LastUpdateDateTime = DateTime.UtcNow };
+            transaction = transaction with { LastUpdateDateTime = _time.GetUtcNow().UtcDateTime };
             try
             {
                 var updateItemRequest = new UpdateItemRequest
@@ -226,7 +229,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                         { $":{TransactionAttributeName.REQUESTS.Value}", AttributeValueFactory.CreateBS([
                             new(requestSerializerService.Serialize(requestRecord))
                         ])},
-                        { $":{TransactionAttributeName.DATE.Value}", AttributeValueFactory.CreateN(DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture)) },
+                        { $":{TransactionAttributeName.DATE.Value}", AttributeValueFactory.CreateN(_time.GetUtcNow().UtcDateTime.Ticks.ToString(CultureInfo.InvariantCulture)) },
                     },
                     ReturnValues = ReturnValue.NONE,
                 };

@@ -33,7 +33,7 @@ namespace GraphlessDB.Verification.Tests
         private readonly List<string> _messages = [];
         private readonly List<RDFTripleStoreConsumedCapacity> _capacities = [];
 
-        private AmazonDynamoDBRDFTripleStore Store(Func<object, object> answer, bool tracksCapacity = false)
+        private AmazonDynamoDBRDFTripleStore Store(Func<object, object> answer, bool tracksCapacity = false, TimeProvider? timeProvider = null)
         {
             var client = Fake.Of<IAmazonDynamoDBWithTransactions>((_, args) =>
             {
@@ -57,7 +57,7 @@ namespace GraphlessDB.Verification.Tests
                 return null;
             });
             return new AmazonDynamoDBRDFTripleStore(
-                Fake.Options(new RDFTripleStoreOptions { TrackConsumedCapacity = tracksCapacity }), client, new AmazonDynamoDBRDFTripleItemService(), capacity, new Logger(_messages));
+                Fake.Options(new RDFTripleStoreOptions { TrackConsumedCapacity = tracksCapacity }), client, new AmazonDynamoDBRDFTripleItemService(), capacity, new Logger(_messages), timeProvider);
         }
 
         private static string Show(Dictionary<string, AttributeValue>? values)
@@ -274,15 +274,18 @@ namespace GraphlessDB.Verification.Tests
         [Timeout(60000)]
         public async Task ItGivesUpIfDynamoDBStaysBusy()
         {
+            var clock = new TestClock();
             var store = Store(request => request is BatchGetItemRequest get
                 ? new BatchGetItemResponse { Responses = [], UnprocessedKeys = get.RequestItems }
-                : new BatchWriteItemResponse { UnprocessedItems = ((BatchWriteItemRequest)request).RequestItems });
+                : new BatchWriteItemResponse { UnprocessedItems = ((BatchWriteItemRequest)request).RequestItems }, timeProvider: clock);
             await Assert.ThrowsExceptionAsync<GraphlessDBThroughputExceededException>(() => store.GetRDFTriplesAsync(new GetRDFTriplesRequest("t", [Key("a")], true), default));
             Assert.AreEqual(8, _requests.Count);
             _requests.Clear();
             await Assert.ThrowsExceptionAsync<GraphlessDBThroughputExceededException>(() => store.WriteRDFTriplesAsync(
                 new WriteRDFTriplesRequest("", true, [WriteRDFTriple.Create(new DeleteRDFTriple("t", Key("a"), VersionDetailCondition.None))]), default));
             Assert.AreEqual(8, _requests.Count);
+            const string Waits = "25 50 100 200 400 800 1600";
+            Assert.AreEqual($"{Waits} {Waits}", string.Join(" ", clock.Waits.Select(w => w.TotalMilliseconds)));
         }
 
         [TestMethod]

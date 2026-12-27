@@ -54,7 +54,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task GetEntitiesAsyncReturnsImmutableListOfNodes()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -81,7 +81,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task GetAsyncWithUseConsistentReadAndConnectionArgumentsReturnsConnection()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -108,7 +108,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task GetAsyncWithConnectionSizesReturnsConnection()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -135,7 +135,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task GetAsyncWithConfigureFuncReturnsConnection()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -161,7 +161,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task FirstReturnsFluentNodeQuery()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -187,7 +187,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task FirstWithTagReturnsFluentNodeQuery()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -213,7 +213,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task SingleReturnsFluentNodeQuery()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
 
@@ -247,7 +247,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task SingleWithTagReturnsFluentNodeQuery()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
 
@@ -281,7 +281,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task FirstOrDefaultReturnsFluentNodeOrDefaultQuery()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -307,7 +307,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task FirstOrDefaultWithTagReturnsFluentNodeOrDefaultQuery()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -333,7 +333,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task SingleOrDefaultReturnsFluentNodeOrDefaultQuery()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
 
@@ -367,7 +367,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task SingleOrDefaultWithTagReturnsFluentNodeOrDefaultQuery()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
 
@@ -401,7 +401,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task InToEdgesReturnsFluentEdgeConnectionQuery()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -432,7 +432,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task InToEdgesWithConfigureReturnsFluentEdgeConnectionQuery()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -461,7 +461,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task InToEdgesWithNullConfigureReturnsFluentEdgeConnectionQuery()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -490,7 +490,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task OutToEdgesReturnsFluentEdgeConnectionQuery()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -521,7 +521,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task OutToEdgesWithConfigureReturnsFluentEdgeConnectionQuery()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -550,7 +550,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task OutToEdgesWithNullConfigureReturnsFluentEdgeConnectionQuery()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -579,7 +579,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task InAndOutToEdgesReturnsFluentEdgeConnectionQuery()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -610,7 +610,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task InAndOutToEdgesWithConfigureReturnsFluentEdgeConnectionQuery()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -639,7 +639,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task InAndOutToEdgesWithNullConfigureReturnsFluentEdgeConnectionQuery()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -668,7 +668,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task ZipCombinesTwoNodeConnectionQueries()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -704,7 +704,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task ZipWithTagCombinesTwoNodeConnectionQueries()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -740,7 +740,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task WhereAsyncFiltersNodesWithRelayNodeContext()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -769,7 +769,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task WhereAsyncWithTagFiltersNodesWithRelayNodeContext()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -798,7 +798,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task WhereNodeAsyncFiltersNodesWithNodeContext()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -827,7 +827,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task WhereNodeAsyncWithTagFiltersNodesWithNodeContext()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -856,7 +856,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task WhereFiltersNodesWithRelayNodeContext()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -885,7 +885,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task WhereWithTagFiltersNodesWithRelayNodeContext()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -914,7 +914,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task WhereNodeFiltersNodesWithNodeContext()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -943,7 +943,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task WhereNodeWithTagFiltersNodesWithNodeContext()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -972,7 +972,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task AnyAsyncReturnsTrueWhenNodesExist()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
             var user1 = User.New("user1");
@@ -997,7 +997,7 @@ namespace GraphlessDB.Query.Services.Tests
         [TestMethod]
         public async Task AnyAsyncReturnsFalseWhenNoNodesExist()
         {
-            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System);
             var cancellationToken = Debugger.IsAttached ? CancellationToken.None : cancellationTokenSource.Token;
             var services = GetServiceProvider();
 

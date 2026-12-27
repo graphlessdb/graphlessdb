@@ -19,19 +19,20 @@ namespace GraphlessDB.DynamoDB
             var batchedRequests = request.ToBatchedRequests(options.BatchSize);
             foreach (var batchedRequest in batchedRequests)
             {
-                await source.BatchWriteItemWithRetryAsync(batchedRequest, cancellationToken).ConfigureAwait(false);
+                await source.BatchWriteItemWithRetryAsync(batchedRequest, options.TimeProvider, cancellationToken).ConfigureAwait(false);
             }
         }
 
         private static async Task BatchWriteItemWithRetryAsync(
             this IAmazonDynamoDB source,
             BatchWriteItemRequest request,
+            TimeProvider timeProvider,
             CancellationToken cancellationToken)
         {
             var response = await source.BatchWriteItemAsync(request, cancellationToken).ConfigureAwait(false);
             for (var retry = 0; response.UnprocessedItems?.Count > 0; retry++)
             {
-                await DelayRetryAsync(retry, cancellationToken).ConfigureAwait(false);
+                await DelayRetryAsync(retry, timeProvider, cancellationToken).ConfigureAwait(false);
                 response = await source.BatchWriteItemAsync(
                     new BatchWriteItemRequest
                     {
@@ -43,10 +44,10 @@ namespace GraphlessDB.DynamoDB
             }
         }
 
-        internal static Task DelayRetryAsync(int retry, CancellationToken cancellationToken)
+        internal static Task DelayRetryAsync(int retry, TimeProvider timeProvider, CancellationToken cancellationToken)
         {
             return Decision.__default.RetryRest(retry)
-                ? Task.Delay(TimeSpan.FromMilliseconds((int)Decision.__default.RetryMilliseconds(retry)), cancellationToken)
+                ? Task.Delay(TimeSpan.FromMilliseconds((int)Decision.__default.RetryMilliseconds(retry)), timeProvider, cancellationToken)
                 : throw new GraphlessDBThroughputExceededException("DynamoDB did not process every item in the batch");
         }
     }

@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -12,9 +11,9 @@ namespace GraphlessDB.Threading.Tests
     {
         private static readonly TimeSpan s_forever = TimeSpan.FromDays(1);
 
-        private static async Task RunAsync(bool hasValue, Func<Task> func, Func<RetryConditionRequest, RetryConditionResponse> condition, CancellationToken cancellationToken)
+        private static async Task RunAsync(bool hasValue, Func<Task> func, Func<RetryConditionRequest, RetryConditionResponse> condition, CancellationToken cancellationToken, TimeProvider? timeProvider = null)
         {
-            var options = new RetryOptions { Condition = condition };
+            var options = new RetryOptions { Condition = condition, TimeProvider = timeProvider ?? TimeProvider.System };
             if (!hasValue)
             {
                 await Retry.RunAsync(func, options, cancellationToken);
@@ -98,13 +97,16 @@ namespace GraphlessDB.Threading.Tests
         [DataRow(true)]
         public async Task ItWaitsBeforeItTriesAgain(bool hasValue)
         {
+            var clock = new TestClock();
             var times = new List<long>();
             await RunAsync(hasValue, () =>
             {
-                times.Add(Stopwatch.GetTimestamp());
-                return times.Count < 2 ? throw new InvalidOperationException() : Task.CompletedTask;
-            }, _ => new RetryConditionResponse(true, TimeSpan.FromMilliseconds(200)), CancellationToken.None);
-            Assert.IsTrue(Stopwatch.GetElapsedTime(times[0], times[1]) >= TimeSpan.FromMilliseconds(150));
+                times.Add(clock.GetTimestamp());
+                return times.Count < 3 ? throw new InvalidOperationException() : Task.CompletedTask;
+            }, request => new RetryConditionResponse(true, TimeSpan.FromHours(request.RetryAttempt + 1)), CancellationToken.None, clock);
+            CollectionAssert.AreEqual(new[] { TimeSpan.FromHours(1), TimeSpan.FromHours(2) }, clock.Waits);
+            Assert.AreEqual(TimeSpan.FromHours(1), clock.GetElapsedTime(times[0], times[1]));
+            Assert.AreEqual(TimeSpan.FromHours(2), clock.GetElapsedTime(times[1], times[2]));
         }
 
         [TestMethod]

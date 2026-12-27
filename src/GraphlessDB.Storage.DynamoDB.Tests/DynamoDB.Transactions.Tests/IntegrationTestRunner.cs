@@ -22,7 +22,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         public static async Task RunAsync(
             string name, IAmazonDynamoDB client, string itemTable, string transactionTable, string imageTable)
         {
-            using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(30), TimeProvider.System);
             await using var provider = new ServiceCollection()
                 .AddDynamoDBTransactionsWithDefaultStorage()
                 .Configure<AmazonDynamoDBOptions>(o => o.TransactionStaleDuration = TimeSpan.Zero)

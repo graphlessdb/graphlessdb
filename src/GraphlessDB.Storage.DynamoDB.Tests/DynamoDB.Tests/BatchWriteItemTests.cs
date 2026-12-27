@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
@@ -66,23 +65,34 @@ namespace GraphlessDB.DynamoDB.Tests
         public async Task Bug140BusyDynamoDBIsGivenTimeBeforeEachRetry()
         {
             var (client, dynamoDB) = Create(3);
-            var stopwatch = Stopwatch.StartNew();
-            await client.BatchWriteItemAsync(Deletes(("t", 10)), BatchWriteItemOptions.Default, CancellationToken.None);
+            var clock = new TestClock();
+            await client.BatchWriteItemAsync(Deletes(("t", 10)), new BatchWriteItemOptions(25, clock), CancellationToken.None);
 
             Assert.AreEqual(4, dynamoDB.Requests.Count);
             CollectionAssert.AreEqual(Enumerable.Range(0, 10).Select(i => $"t/{i}").ToList(), dynamoDB.Done, "Only the rest is sent again");
-            Assert.IsTrue(stopwatch.ElapsedMilliseconds >= 150, $"It waited only {stopwatch.ElapsedMilliseconds} ms in all");
+            Assert.AreEqual("25 50 100", string.Join(" ", clock.Waits.Select(w => w.TotalMilliseconds)));
         }
 
         [TestMethod]
         [Timeout(30000)]
         public async Task Bug140RetriesEndIfDynamoDBStaysBusy()
         {
-            using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(15), TimeProvider.System);
             var (client, dynamoDB) = Create(int.MaxValue);
             await Assert.ThrowsExceptionAsync<GraphlessDBThroughputExceededException>(
-                () => client.BatchWriteItemAsync(Deletes(("t", 1)), BatchWriteItemOptions.Default, cancellation.Token));
+                () => client.BatchWriteItemAsync(Deletes(("t", 1)), new BatchWriteItemOptions(25, new TestClock()), cancellation.Token));
             Assert.AreEqual(8, dynamoDB.Requests.Count);
+        }
+
+        [TestMethod]
+        public void TheOptionsKeepTheirClockOrUseTheOneOfTheSystem()
+        {
+            var clock = new TestClock();
+            var options = new BatchWriteItemOptions(3, clock);
+            Assert.AreEqual(3, options.BatchSize);
+            Assert.AreSame(clock, options.TimeProvider);
+            Assert.AreEqual(25, BatchWriteItemOptions.Default.BatchSize);
+            Assert.AreSame(TimeProvider.System, BatchWriteItemOptions.Default.TimeProvider);
         }
 
         [TestMethod]

@@ -205,15 +205,15 @@ namespace GraphlessDB.Verification.Tests
         [TestMethod]
         public async Task Bug126FinishingATransactionUpdatesItsDate()
         {
-            using var client = new TransactionClient(_tables);
+            var clock = new TestClock();
+            using var client = new TransactionClient(_tables, timeProvider: clock);
             var id = await client.Db.BeginTransactionAsync(Token);
             await client.Db.TransactWriteItemsAsync(id, Write("a"), Token);
-            await Task.Delay(20, Token);
-            var before = DateTime.UtcNow;
+            clock.Add(TimeSpan.FromHours(1));
 
             await client.Db.CommitTransactionAsync(id, Token);
 
-            Assert.IsTrue((await client.GetAsync(id, Token)).LastUpdateDateTime >= before);
+            Assert.AreEqual(clock.GetUtcNow().UtcDateTime, (await client.GetAsync(id, Token)).LastUpdateDateTime);
         }
 
         private async Task<bool> RetryAsync(TransactionClient client, params string[] ids)

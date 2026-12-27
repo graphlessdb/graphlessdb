@@ -14,7 +14,7 @@ namespace GraphlessDB.Tests
     {
         public static Manufacturer New(string name)
         {
-            var now = DateTime.UtcNow;
+            var now = TestClock.Now;
             return new Manufacturer(
                 GlobalId.Get<Manufacturer>(Guid.NewGuid().ToString()),
                 VersionDetail.New, now, now, DateTime.MinValue, name);

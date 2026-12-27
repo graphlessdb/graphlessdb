@@ -64,7 +64,7 @@ namespace GraphlessDB.Verification.Tests
                 while (!finished)
                 {
                     await housekeeper.Db.RunHouseKeepingAsync(new RunHouseKeepingRequest(100, TimeSpan.Zero, TimeSpan.FromMilliseconds(2)), Token);
-                    await Task.Delay(1, Token);
+                    await Task.Delay(TimeSpan.FromMilliseconds(1), TimeProvider.System, Token);
                 }
             });
             await Task.WhenAll(writes.Chunk(3).Select(own => Task.Run(async () =>

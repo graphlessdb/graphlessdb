@@ -404,9 +404,9 @@ namespace GraphlessDB.Verification.Tests
                     0 => ids.ConvertAll<IEntity>(id => there.GetValueOrDefault(id) is { } u
                         ? u with { Username = Pick<string>(s_usernames), UpdatedAt = u.UpdatedAt.AddSeconds(1) }
                         : User.New(Pick<string>(s_usernames)) with { Id = id }),
-                    1 when !isFirst => [.. users.Take(1).Select(u => u with { DeletedAt = DateTime.UtcNow })],
+                    1 when !isFirst => [.. users.Take(1).Select(u => u with { DeletedAt = TestClock.Now })],
                     _ => [.. users.SelectMany(a => users.Where(_ => Next(3) == 0).Select(b => UserLikesUserEdge.New(a, b)))
-                        .Select(e => Next(8) == 0 ? e with { DeletedAt = DateTime.UtcNow } : e).DistinctBy(e => e.ToKey())],
+                        .Select(e => Next(8) == 0 ? e with { DeletedAt = TestClock.Now } : e).DistinctBy(e => e.ToKey())],
                 };
                 var (all, byProp, without) = (Next(4) == 0, Next(12) == 0, Next(3));
                 var checks = users.Take(2).Select(u => new EdgeByPropCheck(Likes, u.Id, nameof(UserLikesUserEdge.LikesUsername), "zz", false)).ToImmutableList();

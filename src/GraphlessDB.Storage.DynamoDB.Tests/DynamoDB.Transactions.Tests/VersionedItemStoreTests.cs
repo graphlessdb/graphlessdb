@@ -545,7 +545,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 requestService ?? new MockRequestService(),
                 transactionServiceEvents ?? new MockTransactionServiceEvents(),
                 transactionStore ?? new MockTransactionStore(),
-                amazonDynamoDB ?? new MockAmazonDynamoDB());
+                amazonDynamoDB ?? new MockAmazonDynamoDB(),
+                TestClock.Shared);
         }
 
         private sealed class MockOptionsSnapshot<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] T>(T value) : IOptionsSnapshot<T> where T : class
@@ -571,7 +572,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 id,
                 state,
                 1,
-                DateTime.UtcNow,
+                TestClock.Now,
                 []);
         }
 
@@ -581,7 +582,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 isApplied,
                 new LockedItemRequestAction(itemKey, 0, action));
@@ -830,7 +831,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 true,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Put));
@@ -1651,7 +1652,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 true,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Get));
@@ -1712,7 +1713,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Update));
@@ -1814,7 +1815,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 false,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 true,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Put));
@@ -1872,7 +1873,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Delete));
@@ -1990,7 +1991,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 true,
                 true,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Update));
@@ -2041,7 +2042,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Update));
@@ -2141,7 +2142,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 false,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 true,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Put));
@@ -2306,7 +2307,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 false,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 true,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Put));
@@ -2477,7 +2478,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Delete));
@@ -2813,7 +2814,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 true,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Get));
@@ -2926,7 +2927,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 true,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Delete));
@@ -2964,7 +2965,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Delete));
@@ -3046,7 +3047,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 true,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.ConditionCheck));
@@ -3101,7 +3102,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.ConditionCheck));
@@ -3177,7 +3178,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Put));
@@ -3235,7 +3236,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Put));
@@ -3292,7 +3293,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Put));
@@ -3354,7 +3355,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Put));
@@ -3411,7 +3412,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Put));
@@ -3468,7 +3469,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Put));
@@ -3529,7 +3530,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Put));
@@ -3590,7 +3591,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Put));
@@ -3647,7 +3648,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Delete));
@@ -3684,7 +3685,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 true,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Get));
@@ -3722,7 +3723,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 true,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Update));
@@ -3746,7 +3747,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                                 {
                                     { "Id", AttributeValueFactory.CreateS("TestId") },
                                     { ItemAttributeName.TXID.Value, AttributeValueFactory.CreateS(transaction.Id) },
-                                    { ItemAttributeName.DATE.Value, AttributeValueFactory.CreateN(DateTime.UtcNow.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)) },
+                                    { ItemAttributeName.DATE.Value, AttributeValueFactory.CreateN(TestClock.Now.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)) },
                                     { ItemAttributeName.APPLIED.Value, AttributeValueFactory.CreateS("1") }
                                 }
                             }
@@ -3772,7 +3773,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 true,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Update));
@@ -3805,7 +3806,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                                 {
                                     { "Id", AttributeValueFactory.CreateS("TestId") },
                                     { ItemAttributeName.TXID.Value, AttributeValueFactory.CreateS(transaction.Id) },
-                                    { ItemAttributeName.DATE.Value, AttributeValueFactory.CreateN(DateTime.UtcNow.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)) },
+                                    { ItemAttributeName.DATE.Value, AttributeValueFactory.CreateN(TestClock.Now.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)) },
                                     { ItemAttributeName.APPLIED.Value, AttributeValueFactory.CreateS("1") }
                                 }
                             }
@@ -3853,7 +3854,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                                 {
                                     { "Id", AttributeValueFactory.CreateS("TestId") },
                                     { ItemAttributeName.TXID.Value, AttributeValueFactory.CreateS(transaction.Id) },
-                                    { ItemAttributeName.DATE.Value, AttributeValueFactory.CreateN(DateTime.UtcNow.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)) }
+                                    { ItemAttributeName.DATE.Value, AttributeValueFactory.CreateN(TestClock.Now.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)) }
                                 }
                             }
                         ]
@@ -3923,7 +3924,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 null,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Update));
@@ -3992,7 +3993,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Delete));
@@ -4039,7 +4040,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 true,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Get));
@@ -4129,7 +4130,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                                     {
                                         { "Id", AttributeValueFactory.CreateS("TestId") },
                                         { ItemAttributeName.TXID.Value, AttributeValueFactory.CreateS(transaction.Id) },
-                                        { ItemAttributeName.DATE.Value, AttributeValueFactory.CreateN(DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture)) },
+                                        { ItemAttributeName.DATE.Value, AttributeValueFactory.CreateN(TestClock.Now.Ticks.ToString(CultureInfo.InvariantCulture)) },
                                         { ItemAttributeName.TRANSIENT.Value, AttributeValueFactory.CreateS("1") }
                                     }
                                 }
@@ -4243,7 +4244,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                                 {
                                     { "Id", AttributeValueFactory.CreateS("TestId") },
                                     { ItemAttributeName.TXID.Value, AttributeValueFactory.CreateS("different-tx-id") },
-                                    { ItemAttributeName.DATE.Value, AttributeValueFactory.CreateN(DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture)) },
+                                    { ItemAttributeName.DATE.Value, AttributeValueFactory.CreateN(TestClock.Now.Ticks.ToString(CultureInfo.InvariantCulture)) },
                                 }
                             }
                         ]
@@ -4277,7 +4278,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 true,
                 true,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Update));
@@ -4332,7 +4333,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 true,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Update));
@@ -4390,7 +4391,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Update));
@@ -4456,7 +4457,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 null,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Put));
@@ -4543,7 +4544,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Put));
@@ -4657,7 +4658,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 true,
                 "tx-456",
-                DateTime.UtcNow,
+                TestClock.Now,
                 false,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Put));
@@ -4738,7 +4739,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 false,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 true,
                 true,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Put));
@@ -4784,7 +4785,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 itemKey,
                 false,
                 transaction.Id,
-                DateTime.UtcNow,
+                TestClock.Now,
                 true,
                 false,
                 new LockedItemRequestAction(itemKey, 0, RequestAction.Put));

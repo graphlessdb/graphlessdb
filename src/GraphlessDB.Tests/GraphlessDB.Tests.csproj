@@ -16,6 +16,8 @@
     <ProjectReference Include="..\GraphlessDB.Query\GraphlessDB.Query.csproj" />
     <ProjectReference Include="..\GraphlessDB\GraphlessDB.csproj" />
     <ProjectReference Include="..\GraphlessDB.Analyzers\GraphlessDB.Analyzers.csproj" ReferenceOutputAssembly="false" OutputItemType="Analyzer" />
+    <ProjectReference Include="..\GraphlessDB.Storage.FileBased\GraphlessDB.Storage.FileBased.csproj" />
+    <ProjectReference Include="..\GraphlessDB.Storage.InMemory\GraphlessDB.Storage.InMemory.csproj" />
   </ItemGroup>
 
   <ItemGroup>

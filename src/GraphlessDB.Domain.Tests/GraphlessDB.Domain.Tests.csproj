@@ -9,6 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\GraphlessDB.Tests\TestClock.cs" Link="TestClock.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\GraphlessDB.Core\GraphlessDB.Core.csproj" />
     <ProjectReference Include="..\GraphlessDB.Storage\GraphlessDB.Storage.csproj" />
     <ProjectReference Include="..\GraphlessDB.Domain\GraphlessDB.Domain.csproj" />

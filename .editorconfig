@@ -238,7 +238,7 @@ dotnet_diagnostic.CA1308.severity = none
 # Reason: the random numbers only spread out retries, and are not used for security.
 dotnet_diagnostic.CA5394.severity = none
 
-[src/GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions/{RequestRecord,TransactionRecord,TransactionVersion}.cs]
+[src/GraphlessDB.Storage.DynamoDB/DynamoDB.Transactions/{RequestRecord,Transaction,TransactionVersion}.cs]
 # Reason: these methods are public, so making them properties would break callers. As properties they would also be serialized and compared.
 dotnet_diagnostic.CA1024.severity = none
 dotnet_diagnostic.CA1721.severity = none

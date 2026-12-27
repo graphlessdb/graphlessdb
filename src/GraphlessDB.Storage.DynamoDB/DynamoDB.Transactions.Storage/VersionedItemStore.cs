@@ -20,8 +20,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         IRequestService requestService,
         ITransactionServiceEvents transactionServiceEvents,
         ITransactionStore transactionStore,
-        IAmazonDynamoDB amazonDynamoDB) : IVersionedItemStore
+        IAmazonDynamoDB amazonDynamoDB,
+        TimeProvider? timeProvider = null) : IVersionedItemStore
     {
+        private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
+
         private const string ConditionalCheckFailed = "ConditionalCheckFailed";
         private const int MaxReleaseAttempts = BusyItems.MaxAttempts;
 
@@ -39,7 +42,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             var lockItemRequestActions = await requestService.GetItemRequestActionsAsync(transaction, cancellationToken).ConfigureAwait(false);
             var lockItemRequestActionsByKey = lockItemRequestActions.ToImmutableDictionary(k => k.Key);
             var itemRequestDetails = await requestService.GetItemRequestDetailsAsync(request, cancellationToken).ConfigureAwait(false);
-            var updateDate = DateTime.UtcNow;
+            var updateDate = _time.GetUtcNow().UtcDateTime;
 
             var batchSize = (int)Decision.__default.LockBatchSize(options.Value.TransactWriteItemCountMaxValue);
             var itemTransactionStatesByKey = ImmutableDictionary<ItemKey, ItemTransactionState>.Empty;
@@ -264,7 +267,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 }
                 catch (TransactionCanceledException ex) when (Decision.__default.TryAgain(attempt, MaxReleaseAttempts) && BusyItems.IsCause(ex))
                 {
-                    await BusyItems.DelayAsync(attempt, cancellationToken).ConfigureAwait(false);
+                    await BusyItems.DelayAsync(attempt, _time, cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -303,7 +306,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         {
             var responses = await Task.WhenAll(
                 ToBatchedRequests(request, options.Value.TransactGetItemCountMaxValue)
-                .Select(r => amazonDynamoDB.TransactGetItemsWhenFreeAsync(r, cancellationToken))).ConfigureAwait(false);
+                .Select(r => amazonDynamoDB.TransactGetItemsWhenFreeAsync(r, _time, cancellationToken))).ConfigureAwait(false);
 
             return new TransactGetItemsResponse
             {
@@ -422,7 +425,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             TransactGetItemsResponse getItemsResponse;
             try
             {
-                getItemsResponse = await amazonDynamoDB.TransactGetItemsWhenFreeAsync(getItemsRequest, cancellationToken).ConfigureAwait(false);
+                getItemsResponse = await amazonDynamoDB.TransactGetItemsWhenFreeAsync(getItemsRequest, _time, cancellationToken).ConfigureAwait(false);
             }
             catch (TransactionCanceledException ex)
             {
@@ -641,7 +644,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                     var response = await amazonDynamoDB.TransactGetItemsWhenFreeAsync(new TransactGetItemsRequest
                     {
                         TransactItems = [.. transactGetItemsRequest.TransactItems.Where((_, i) => !missing[i]).Select(WithTransactionAttributes)]
-                    }, cancellationToken).ConfigureAwait(false);
+                    }, _time, cancellationToken).ConfigureAwait(false);
                     foreach (var itemResponse in response.Responses)
                     {
                         items.Enqueue(await GetReadItemAsync(request.Transaction, itemResponse.Item, cancellationToken).ConfigureAwait(false));
