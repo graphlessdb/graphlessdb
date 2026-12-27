@@ -136,6 +136,10 @@ catches up" in `BUGS.md` says what can be missed. To test code against a store t
 write to an edge has a different random stamp. `KeyText.dfy` and `Numbers.dfy` are models of the C#, which is
 compared with them on random values.
 
+`ValuePropertyTests` and `AttributeValuePropertyTests` state rules for keys and stored values, and CsCheck looks for values that break them. The values
+are different each time, so a failure may be older than the change that shows it. CsCheck reduces the values to simpler ones, and prints a seed. To try the same
+values again, set `CsCheck_Seed` to it. To look for longer, set `CsCheck_Time` to the seconds that each rule may take.
+
 Deliberate faults are one small change at a time, such as a condition that is always true, a statement left out or a different number. That tests notice all of them does not
 mean that they would notice every bug. For a Modelled file any test in the solution may be the one that notices, not only the recorded runs. The generated C#
 is protected by `run-verification.sh --check`, not by the tests.
