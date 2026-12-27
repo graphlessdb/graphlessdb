@@ -333,7 +333,7 @@ eventually happens.
   explicitly leaves out.
 - TLC checks small instances exhaustively, so it finds design faults but is not a
   proof. The Dafny proofs carry the unbounded guarantee.
-- TLC needs only Java and `tla2tools.jar`, which `utils/run-tla.sh` downloads. The version is pinned, and its checksum checked.
+- TLC needs only Java and `tla2tools.jar`, which `utils/run-tla.sh` downloads from a release of this repository. The version is pinned, and its checksum checked.
 
 ## Suspected bugs to confirm
 

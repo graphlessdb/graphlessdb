@@ -273,6 +273,46 @@ module KeyText {
     }
   }
 
+  // What both texts start with does not change their order
+  lemma CompareAfter(p: seq<Unit>, a: seq<Unit>, b: seq<Unit>)
+    requires |p + a| < 0x4000_0000 && |p + b| < 0x4000_0000
+    ensures Compare(p + a, p + b) == 0 <==> Compare(a, b) == 0
+    ensures Compare(p + a, p + b) < 0 <==> Compare(a, b) < 0
+  {
+    SameAfter(p, a, b);
+  }
+
+  // The first unit decides if it differs
+  lemma FirstUnitDecides(a: seq<Unit>, b: seq<Unit>)
+    requires 0 < |a| < 0x4000_0000 && 0 < |b| < 0x4000_0000 && a[0] != b[0]
+    ensures Compare(a, b) != 0
+    ensures Compare(a, b) < 0 <==> Rank(a[0]) < Rank(b[0])
+  {
+    assert Same(a, b) == 0;
+  }
+
+  // The first character decides if it differs
+  lemma FirstCharacterDecides(c: int, d: int, s: seq<Unit>, t: seq<Unit>)
+    requires IsCharacter(c) && IsCharacter(d) && c < d
+    requires |Units(c) + s| < 0x4000_0000 && |Units(d) + t| < 0x4000_0000
+    ensures Compare(Units(c) + s, Units(d) + t) < 0
+    ensures Compare(Units(d) + t, Units(c) + s) > 0
+  {
+    var x, y := Units(c), Units(d);
+    RankIsInOrder(c, d);
+    if x[0] == y[0] {
+      var p, v, w := [x[0]], [x[1]] + s, [y[1]] + t;
+      assert x + s == p + v && y + t == p + w;
+      CompareAfter(p, v, w);
+      CompareAfter(p, w, v);
+      FirstUnitDecides(v, w);
+      FirstUnitDecides(w, v);
+    } else {
+      FirstUnitDecides(x + s, y + t);
+      FirstUnitDecides(y + t, x + s);
+    }
+  }
+
   // What ships puts whole texts in the order of their characters
   lemma CompareIsInOrder(a: seq<int>, b: seq<int>)
     requires (forall c <- a :: IsCharacter(c)) && (forall c <- b :: IsCharacter(c))
@@ -282,18 +322,15 @@ module KeyText {
   {
     if |a| > 0 && |b| > 0 {
       assert a[0] in a && b[0] in b;
-      var x, y, s, t := Units(a[0]), Units(b[0]), AllUnits(a[1..]), AllUnits(b[1..]);
+      var s, t := AllUnits(a[1..]), AllUnits(b[1..]);
       if a[0] == b[0] {
-        SameAfter(x, s, t);
+        CompareAfter(Units(a[0]), s, t);
         CompareIsInOrder(a[1..], b[1..]);
         assert a == [a[0]] + a[1..] && b == [b[0]] + b[1..];
+      } else if a[0] < b[0] {
+        FirstCharacterDecides(a[0], b[0], s, t);
       } else {
-        if a[0] < b[0] { RankIsInOrder(a[0], b[0]); } else { RankIsInOrder(b[0], a[0]); }
-        if x[0] == y[0] {
-          assert x == [x[0]] + x[1..] && y == [y[0]] + y[1..];
-          assert x + s == [x[0]] + (x[1..] + s) && y + t == [y[0]] + (y[1..] + t);
-          SameAfter([x[0]], x[1..] + s, y[1..] + t);
-        }
+        FirstCharacterDecides(b[0], a[0], t, s);
       }
     }
   }

@@ -1,12 +1,12 @@
 {
  "counts": {
   "invariants": 81,
-  "proofs": 580,
+  "proofs": 586,
   "runsPerSeed": 2400,
   "scenarios": 68,
   "testCases": 356,
   "tests": 3205,
-  "theorems": 242
+  "theorems": 245
  },
  "files": {
   "GraphlessDB.Analyzers/Analyzers/Edge.cs": "Trusted",
