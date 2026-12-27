@@ -12,8 +12,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
 {
     public class UnCommittedIsolatedGetItemService(
         IAmazonDynamoDB client,
-        IVersionedItemStore versionedItemStore) : IIsolatedGetItemService<UnCommittedIsolationLevelServiceType>
+        IVersionedItemStore versionedItemStore,
+        TimeProvider? timeProvider = null) : IIsolatedGetItemService<UnCommittedIsolationLevelServiceType>
     {
+        private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
+
         public async Task<GetItemResponse> GetItemAsync(GetItemRequest request, CancellationToken cancellationToken)
         {
             var projection = new ItemProjection(request.ProjectionExpression, request.ExpressionAttributeNames);
@@ -96,6 +99,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                         })],
                     ReturnConsumedCapacity = request.ReturnConsumedCapacity,
                 },
+                _time,
                 cancellationToken).ConfigureAwait(false);
 
             return new TransactGetItemsResponse

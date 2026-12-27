@@ -19,8 +19,11 @@ namespace GraphlessDB.Storage.Services.DynamoDB
         IAmazonDynamoDBKeyService keyService,
         IAmazonDynamoDB client,
         IAmazonDynamoDBRDFTripleItemService dataModelMapper,
-        IGraphSchemaService graphSchemaService) : IRDFTripleIntegrityChecker
+        IGraphSchemaService graphSchemaService,
+        TimeProvider? timeProvider = null) : IRDFTripleIntegrityChecker
     {
+        private readonly BatchWriteItemOptions _batchOptions = new(BatchWriteItemOptions.Default.BatchSize, timeProvider);
+
         public async Task<RDFTripleIntegrityReport> CheckIntegrityAsync(CancellationToken cancellationToken)
         {
             var rdfTriples = await GetRdfTriplesAsync(cancellationToken).ConfigureAwait(false);
@@ -90,7 +93,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                             { scanRequest.TableName, writeRequests.ToList() }
                         }
                     },
-                    BatchWriteItemOptions.Default,
+                    _batchOptions,
                     cancellationToken).ConfigureAwait(false);
             }
         }
@@ -103,7 +106,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB
                 new Dictionary<string, List<WriteRequest>> {                        {
                     options.TableName, values.Select(item => new WriteRequest(new DeleteRequest(dataModelMapper.ToAttributeMap(item.AsKey())))).ToList()
                 }}),
-                BatchWriteItemOptions.Default,
+                _batchOptions,
                 cancellationToken).ConfigureAwait(false);
         }
 

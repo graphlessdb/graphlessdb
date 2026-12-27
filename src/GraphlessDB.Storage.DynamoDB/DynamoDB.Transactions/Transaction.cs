@@ -1,19 +1,28 @@
 ﻿using System;
+using System.Collections.Immutable;
 
 namespace GraphlessDB.DynamoDB.Transactions
 {
-    public sealed record TransactionId
+    public sealed record Transaction(
+          string Id,
+          TransactionState State,
+          int Version,
+          DateTime LastUpdateDateTime,
+          ImmutableList<RequestRecord> Requests)
     {
-        public TransactionId(string id)
+        public static Transaction CreateNew(TimeProvider? timeProvider = null)
         {
-            if (string.IsNullOrWhiteSpace(id))
-            {
-                throw new ArgumentException("Cannot be null, empty or whitespace", nameof(id));
-            }
-
-            Id = id;
+            return new Transaction(Guid.NewGuid().ToString(), TransactionState.Active, 1, (timeProvider ?? TimeProvider.System).GetUtcNow().UtcDateTime, []);
         }
 
-        public string Id { get; init; }
+        public TransactionId GetId()
+        {
+            return new TransactionId(Id);
+        }
+
+        public TransactionVersion GetVersion()
+        {
+            return new TransactionVersion(Id, Version);
+        }
     }
 }

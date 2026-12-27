@@ -231,7 +231,7 @@ namespace GraphlessDB.Storage.FileBased.Tests
         private sealed record MockNode(string Id, VersionDetail Version, DateTime CreatedAt, DateTime UpdatedAt, DateTime DeletedAt)
             : INode(Id, Version, CreatedAt, UpdatedAt, DeletedAt)
         {
-            public MockNode(string id) : this(id, new VersionDetail(0, 0), DateTime.UtcNow, DateTime.UtcNow, DateTime.MaxValue)
+            public MockNode(string id) : this(id, new VersionDetail(0, 0), TestClock.Now, TestClock.Now, DateTime.MaxValue)
             {
             }
         }

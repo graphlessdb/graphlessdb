@@ -14,7 +14,7 @@ namespace GraphlessDB.Tests
     {
         public static Car New(string model)
         {
-            var now = DateTime.UtcNow;
+            var now = TestClock.Now;
             return new Car(
                 GlobalId.Get<Car>(Guid.NewGuid().ToString()),
                 VersionDetail.New, now, now, DateTime.MinValue, model);

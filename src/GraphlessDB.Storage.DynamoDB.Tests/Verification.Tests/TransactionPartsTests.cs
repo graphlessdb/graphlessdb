@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -201,7 +200,7 @@ namespace GraphlessDB.Verification.Tests
             Assert.AreEqual(2, appended.Version);
             Assert.AreSame(appended, await store.GetAsync(s_id, false, default));
 
-            var before = DateTime.UtcNow;
+            var before = TestClock.Now;
             var updated = await store.UpdateAsync(appended with { State = TransactionState.Committed, Version = 3 }, default);
             Assert.IsTrue(updated.LastUpdateDateTime >= before);
             Assert.AreSame(updated, await store.GetAsync(s_id, false, default));
@@ -250,12 +249,17 @@ namespace GraphlessDB.Verification.Tests
         [DataRow(TransactionState.RolledBack, 60, "", "False")]
         [DataRow(TransactionState.Committed, 5, "", "remove True")]
         [DataRow(TransactionState.RolledBack, 5, "", "remove True")]
+        [DataRow(TransactionState.Committed, 30, "", "remove True")]
+        [DataRow(TransactionState.Committed, 31, "", "False")]
         [DataRow(TransactionState.Committed, 5, "missing", "remove False")]
         [DataRow(TransactionState.Committed, 5, "refused", "remove error")]
         [DataRow(null, 5, "", "False")]
         public async Task OnlyFinishedTransactionsThatAreOldEnoughAreRemoved(object? state, int minutes, string removal, string expected)
         {
             var log = new List<string>();
+            var clock = new TestClock();
+            var updatedAt = clock.GetUtcNow().UtcDateTime;
+            clock.Add(TimeSpan.FromMinutes(30));
             var store = Fake.Of<ITransactionStore>((name, args) =>
             {
                 Assert.AreEqual(s_id, args[0]);
@@ -264,7 +268,7 @@ namespace GraphlessDB.Verification.Tests
                     Assert.AreEqual(true, args[1]);
                     return state == null
                         ? Task.FromException<Transaction>(new TransactionNotFoundException(s_id.Id))
-                        : Task.FromResult(new Transaction(s_id.Id, (TransactionState)state, 1, DateTime.UtcNow.AddMinutes(-30), []));
+                        : Task.FromResult(new Transaction(s_id.Id, (TransactionState)state, 1, updatedAt, []));
                 }
 
                 log.Add("remove");
@@ -277,7 +281,7 @@ namespace GraphlessDB.Verification.Tests
             });
             try
             {
-                log.Add($"{await store.TryRemoveAsync(s_id, TimeSpan.FromMinutes(minutes), default)}");
+                log.Add($"{await store.TryRemoveAsync(s_id, TimeSpan.FromMinutes(minutes), clock, default)}");
             }
             catch (TransactionException ex)
             {
@@ -287,6 +291,37 @@ namespace GraphlessDB.Verification.Tests
             }
 
             Assert.AreEqual(expected, string.Join(" ", log));
+        }
+
+        [TestMethod]
+        [DataRow(-1, true)]
+        [DataRow(1, false)]
+        public async Task TheAgeOfATransactionIsMeasuredWithTheSystemClockByDefault(int hours, bool expected)
+        {
+            var updatedAt = TimeProvider.System.GetUtcNow().UtcDateTime;
+            var store = Fake.Of<ITransactionStore>((name, _) => name == "GetAsync"
+                ? Task.FromResult(new Transaction(s_id.Id, TransactionState.Committed, 1, updatedAt, []))
+                : Task.CompletedTask);
+            Assert.AreEqual(expected, await store.TryRemoveAsync(s_id, TimeSpan.FromHours(hours), default));
+        }
+
+        [TestMethod]
+        public void ANewTransactionIsStampedWithTheTimeOfTheClock()
+        {
+            var clock = new TestClock();
+            clock.Add(TimeSpan.FromDays(3));
+            var transaction = Transaction.CreateNew(clock);
+            Assert.AreEqual(clock.GetUtcNow().UtcDateTime, transaction.LastUpdateDateTime);
+            Assert.AreEqual(TransactionState.Active, transaction.State);
+            Assert.AreEqual(1, transaction.Version);
+            Assert.AreEqual(0, transaction.Requests.Count);
+            Assert.AreNotEqual(transaction.Id, Transaction.CreateNew(clock).Id);
+            Assert.AreEqual(new TransactionId(transaction.Id), transaction.GetId());
+            Assert.AreEqual(new TransactionVersion(transaction.Id, 1), transaction.GetVersion());
+
+            var before = TimeProvider.System.GetUtcNow().UtcDateTime;
+            var updatedAt = Transaction.CreateNew().LastUpdateDateTime;
+            Assert.IsTrue(updatedAt >= before && updatedAt <= TimeProvider.System.GetUtcNow().UtcDateTime);
         }
 
         [TestMethod]
@@ -388,12 +423,29 @@ namespace GraphlessDB.Verification.Tests
                 requests++;
                 return Task.FromException<TransactGetItemsResponse>(cancelled);
             });
-            var watch = Stopwatch.StartNew();
+            var clock = new TestClock();
             Assert.AreSame(cancelled, await Assert.ThrowsExceptionAsync<TransactionCanceledException>(
-                () => client.TransactGetItemsWhenFreeAsync(new TransactGetItemsRequest(), default)));
+                () => client.TransactGetItemsWhenFreeAsync(new TransactGetItemsRequest(), clock, default)));
             Assert.AreEqual(expected, requests);
 
-            Assert.IsTrue(expected == 1 || watch.ElapsedMilliseconds >= 60, $"Only waited for {watch.ElapsedMilliseconds} ms");
+            AssertWaits(clock, expected - 1);
+        }
+
+        [TestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public async Task TheReadsOfATransactionWaitWithTheirClock(bool isCommitted)
+        {
+            var clock = new TestClock();
+            var client = Fake.Of<IAmazonDynamoDB>((_, _) => Task.FromException<TransactGetItemsResponse>(Cancelled(Conflict)));
+            var store = Fake.Of<ITransactionStore>((_, _) => null);
+            var requests = Fake.Of<IRequestService>((_, _) => null);
+            var versioned = new VersionedItemStore(Fake.Options(new AmazonDynamoDBOptions()), requests, new TransactionServiceEvents(), store, client);
+            var request = new TransactGetItemsRequest { TransactItems = [new TransactGetItem { Get = new Get { TableName = "t", Key = KeyOf("a") } }] };
+            await Assert.ThrowsExceptionAsync<TransactionCanceledException>(() => isCommitted
+                ? new CommittedIsolatedGetItemService(client, store, versioned, Fake.Of<IItemImageStore>((_, _) => null), requests, clock).TransactGetItemsAsync(request, default)
+                : new UnCommittedIsolatedGetItemService(client, versioned, clock).TransactGetItemsAsync(request, default));
+            AssertWaits(clock, 4);
         }
 
         [TestMethod]
@@ -408,6 +460,7 @@ namespace GraphlessDB.Verification.Tests
         [DataRow(Conflict + " None", 5)]
         public async Task ImagesAreSavedAgainOnlyIfItemsAreBusy(string codes, int expected)
         {
+            var clock = new TestClock();
             var requests = 0;
             var client = Fake.Of<IAmazonDynamoDB>((_, _) =>
             {
@@ -418,12 +471,12 @@ namespace GraphlessDB.Verification.Tests
                 Fake.Options(new ItemImageStoreOptions { ItemImageTableName = "images" }),
                 new TransactionServiceEvents(),
                 client,
-                Transactions(_ => throw new NotSupportedException()));
+                Transactions(_ => throw new NotSupportedException()),
+                clock);
             var image = new ItemRecord(Key("a"), []);
-            var watch = Stopwatch.StartNew();
             await Assert.ThrowsExceptionAsync<TransactionCanceledException>(() => store.AddItemImagesAsync(new TransactionVersion("tx", 1), [image], default));
             Assert.AreEqual(expected, requests);
-            Assert.IsTrue(expected == 1 || watch.ElapsedMilliseconds >= 60, $"Only waited for {watch.ElapsedMilliseconds} ms");
+            AssertWaits(clock, expected - 1);
 
             var error = await Assert.ThrowsExceptionAsync<TransactionAssertionException>(() => store.GetItemImagesAsync(new TransactionVersion("tx", 0), default));
             Assert.AreEqual("Expected rid > 0", error.Message);
@@ -434,6 +487,15 @@ namespace GraphlessDB.Verification.Tests
         {
             var nothing = new TransactWriteItem();
             Assert.ThrowsException<NotSupportedException>(() => RequestService.GetConditionExpression(nothing));
+        }
+
+        private static void AssertWaits(TestClock clock, int expected)
+        {
+            Assert.AreEqual(expected, clock.Waits.Count);
+            for (var i = 0; i < expected; i++)
+            {
+                Assert.IsTrue(clock.Waits[i] >= BusyItems.GetDelay(i + 1, 0) && clock.Waits[i] < BusyItems.GetDelay(i + 1, 1), $"Wait {i + 1} was {clock.Waits[i]}");
+            }
         }
 
         private static ItemKey Key(string id)

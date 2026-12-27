@@ -10,5 +10,7 @@ namespace GraphlessDB.Threading
         }
 
         public Func<RetryConditionRequest, RetryConditionResponse> Condition { get; set; }
+
+        public TimeProvider TimeProvider { get; set; } = TimeProvider.System;
     }
 }

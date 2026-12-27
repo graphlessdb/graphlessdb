@@ -3,13 +3,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.Linq.Tests
 {
-    public enum TestStatus
-    {
-        Value1 = 0,
-        Value2 = 1,
-        Value3 = 2
-    }
-
     [TestClass]
     public sealed class EnumFilterTests
     {

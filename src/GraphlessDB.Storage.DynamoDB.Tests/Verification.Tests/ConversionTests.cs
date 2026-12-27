@@ -376,7 +376,7 @@ namespace GraphlessDB.Verification.Tests
                         var names = new Dictionary<string, string> { ["#k"] = "id", ["#o"] = "other" }.Where(n => theirs.Contains(n.Key, StringComparison.Ordinal)).ToDictionary();
                         var values = new Dictionary<string, AttributeValue> { [":v"] = new() { N = "1" } }.Where(n => theirs.Contains(n.Key, StringComparison.Ordinal)).ToDictionary();
                         var action = new LockedItemRequestAction(key, 1, RequestAction.Update);
-                        var state = new ItemTransactionState(key, !isTransient, "tx", DateTime.UtcNow, isTransient, false, action);
+                        var state = new ItemTransactionState(key, !isTransient, "tx", TestClock.Now, isTransient, false, action);
 
                         var expression = LockedExpression.Create(state, id, condition, names, values, update);
                         var locked = update == null ? string.Empty : expression.AddApplied(update);

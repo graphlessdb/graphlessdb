@@ -8,7 +8,7 @@ namespace GraphlessDB.Tests
     {
         public static UserOwnsCarEdge New(string inId, string outId)
         {
-            var now = DateTime.UtcNow;
+            var now = TestClock.Now;
             return new UserOwnsCarEdge(now, now, DateTime.MinValue, inId, outId);
         }
     }

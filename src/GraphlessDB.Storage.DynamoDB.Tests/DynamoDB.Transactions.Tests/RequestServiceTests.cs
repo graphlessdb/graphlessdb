@@ -413,7 +413,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 "txn-1",
                 TransactionState.Active,
                 1,
-                DateTime.UtcNow,
+                TestClock.Now,
                 [new RequestRecord(
                         1,
                         new GetItemRequest
@@ -459,7 +459,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 "txn-1",
                 TransactionState.Active,
                 1,
-                DateTime.UtcNow,
+                TestClock.Now,
                 [
                     new RequestRecord(
                                 1,
@@ -518,7 +518,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 "txn-1",
                 TransactionState.Active,
                 1,
-                DateTime.UtcNow,
+                TestClock.Now,
                 [
                     new RequestRecord(
                                 1,
@@ -576,7 +576,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 "txn-1",
                 TransactionState.Active,
                 1,
-                DateTime.UtcNow,
+                TestClock.Now,
                 [
                     new RequestRecord(
                                 1,
@@ -635,7 +635,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 "txn-1",
                 TransactionState.Active,
                 1,
-                DateTime.UtcNow,
+                TestClock.Now,
                 [
                     new RequestRecord(
                                 1,
@@ -683,7 +683,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                 "txn-1",
                 TransactionState.Active,
                 1,
-                DateTime.UtcNow,
+                TestClock.Now,
                 []);
 
             var result = await service.GetItemRequestActionsAsync(transaction, CancellationToken.None);

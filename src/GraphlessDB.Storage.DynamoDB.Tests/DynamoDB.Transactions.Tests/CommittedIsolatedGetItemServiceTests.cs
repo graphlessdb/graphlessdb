@@ -457,7 +457,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             public Task<Transaction> GetAsync(TransactionId id, bool forceFetch, CancellationToken cancellationToken)
             {
                 return _getAsync?.Invoke(id, forceFetch, cancellationToken)
-                    ?? Task.FromResult(new Transaction(id.Id, TransactionState.Committed, 1, DateTime.UtcNow, []));
+                    ?? Task.FromResult(new Transaction(id.Id, TransactionState.Committed, 1, TestClock.Now, []));
             }
 
             public Task<ImmutableList<Transaction>> ListAsync(int limit, Func<Transaction, bool> predicate, CancellationToken cancellationToken)
@@ -849,7 +849,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             var mockTransactionStore = new MockTransactionStore(
                 getAsync: (id, forceFetch, ct) =>
-                    Task.FromResult(new Transaction(id.Id, TransactionState.Committed, 1, DateTime.UtcNow, [])));
+                    Task.FromResult(new Transaction(id.Id, TransactionState.Committed, 1, TestClock.Now, [])));
 
             var mockVersionedItemStore = new MockVersionedItemStore(
                 getItemRecordAndTransactionState: (i) => new Tuple<Dictionary<string, AttributeValue>, TransactionStateValue>(
@@ -887,7 +887,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             var mockTransactionStore = new MockTransactionStore(
                 getAsync: (id, forceFetch, ct) =>
-                    Task.FromResult(new Transaction(id.Id, TransactionState.Committing, 1, DateTime.UtcNow, [])));
+                    Task.FromResult(new Transaction(id.Id, TransactionState.Committing, 1, TestClock.Now, [])));
 
             var mockVersionedItemStore = new MockVersionedItemStore(
                 getItemRecordAndTransactionState: (i) => new Tuple<Dictionary<string, AttributeValue>, TransactionStateValue>(
@@ -925,7 +925,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             var mockTransactionStore = new MockTransactionStore(
                 getAsync: (id, forceFetch, ct) =>
-                    Task.FromResult(new Transaction(id.Id, TransactionState.Active, 1, DateTime.UtcNow, [])));
+                    Task.FromResult(new Transaction(id.Id, TransactionState.Active, 1, TestClock.Now, [])));
 
             var mockVersionedItemStore = new MockVersionedItemStore(
                 getItemRecordAndTransactionState: (i) => new Tuple<Dictionary<string, AttributeValue>, TransactionStateValue>(
@@ -1077,7 +1077,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             var mockTransactionStore = new MockTransactionStore(
                 getAsync: (id, forceFetch, ct) =>
-                    Task.FromResult(new Transaction(id.Id, TransactionState.Active, 1, DateTime.UtcNow, [])));
+                    Task.FromResult(new Transaction(id.Id, TransactionState.Active, 1, TestClock.Now, [])));
 
             var mockVersionedItemStore = new MockVersionedItemStore(
                 getItemRecordAndTransactionState: (i) => new Tuple<Dictionary<string, AttributeValue>, TransactionStateValue>(
@@ -1210,7 +1210,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             var mockTransactionStore = new MockTransactionStore(
                 getAsync: (id, forceFetch, ct) =>
-                    Task.FromResult(new Transaction(id.Id, TransactionState.Active, 1, DateTime.UtcNow, [])));
+                    Task.FromResult(new Transaction(id.Id, TransactionState.Active, 1, TestClock.Now, [])));
 
             var mockVersionedItemStore = new MockVersionedItemStore(
                 getItemRecordAndTransactionState: (i) => new Tuple<Dictionary<string, AttributeValue>, TransactionStateValue>(
@@ -1266,7 +1266,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             var mockTransactionStore = new MockTransactionStore(
                 getAsync: (id, forceFetch, ct) =>
-                    Task.FromResult(new Transaction(id.Id, TransactionState.Active, 1, DateTime.UtcNow, [])));
+                    Task.FromResult(new Transaction(id.Id, TransactionState.Active, 1, TestClock.Now, [])));
 
             var mockVersionedItemStore = new MockVersionedItemStore(
                 getItemRecordAndTransactionState: (i) => new Tuple<Dictionary<string, AttributeValue>, TransactionStateValue>(
@@ -1306,7 +1306,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
 
             var mockTransactionStore = new MockTransactionStore(
                 getAsync: (id, forceFetch, ct) =>
-                    Task.FromResult(new Transaction(id.Id, TransactionState.Active, 1, DateTime.UtcNow, [])));
+                    Task.FromResult(new Transaction(id.Id, TransactionState.Active, 1, TestClock.Now, [])));
 
             var mockVersionedItemStore = new MockVersionedItemStore(
                 getItemRecordAndTransactionState: (i) => new Tuple<Dictionary<string, AttributeValue>, TransactionStateValue>(

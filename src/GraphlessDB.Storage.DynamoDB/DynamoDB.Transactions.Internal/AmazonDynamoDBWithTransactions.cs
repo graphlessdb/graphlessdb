@@ -27,15 +27,18 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
         IItemImageStore itemImageStore,
         IRequestService requestService,
         ITransactionServiceEvents transactionServiceEvents,
-        IFullyAppliedRequestService fullyAppliedRequestService) : IAmazonDynamoDBWithTransactions
+        IFullyAppliedRequestService fullyAppliedRequestService,
+        TimeProvider? timeProvider = null) : IAmazonDynamoDBWithTransactions
     {
+        private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
+
         public IDynamoDBv2PaginatorFactory Paginators => amazonDynamoDB.Paginators;
 
         public IClientConfig Config => amazonDynamoDB.Config;
 
         public async Task<TransactionId> BeginTransactionAsync(CancellationToken cancellationToken)
         {
-            var transaction = Transaction.CreateNew();
+            var transaction = Transaction.CreateNew(_time);
             await transactionStore.AddAsync(transaction, cancellationToken).ConfigureAwait(false);
             return transaction.GetId();
         }
@@ -137,15 +140,15 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
             return new RunHouseKeepingResponse([.. transactionResponses]);
         }
 
-        private static Decision._IHousekeeping GetHouseKeeping(RunHouseKeepingRequest request, Transaction transaction)
+        private Decision._IHousekeeping GetHouseKeeping(RunHouseKeepingRequest request, Transaction transaction)
         {
             return GetHouseKeeping(
-                request, transaction, DateTime.UtcNow - transaction.LastUpdateDateTime >= request.DeleteAfterDuration);
+                request, transaction, _time.GetUtcNow().UtcDateTime - transaction.LastUpdateDateTime >= request.DeleteAfterDuration);
         }
 
-        private static Decision._IHousekeeping GetHouseKeeping(RunHouseKeepingRequest request, Transaction transaction, bool removable)
+        private Decision._IHousekeeping GetHouseKeeping(RunHouseKeepingRequest request, Transaction transaction, bool removable)
         {
-            var age = DateTime.UtcNow - transaction.LastUpdateDateTime;
+            var age = _time.GetUtcNow().UtcDateTime - transaction.LastUpdateDateTime;
             return Decision.__default.KeepHouse(transaction.State.ToVerified(), removable, age > request.RollbackAfterDuration);
         }
 
@@ -162,7 +165,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
                 switch (GetHouseKeeping(request, transaction, removable: true))
                 {
                     case Decision.Housekeeping_Remove:
-                        var removed = await transactionStore.TryRemoveAsync(transaction.GetId(), request.DeleteAfterDuration, cancellationToken).ConfigureAwait(false);
+                        var removed = await transactionStore.TryRemoveAsync(transaction.GetId(), request.DeleteAfterDuration, _time, cancellationToken).ConfigureAwait(false);
                         return new HouseKeepTransactionResponse(transaction, removed ? HouseKeepTransactionAction.Removed : HouseKeepTransactionAction.None, null);
                     case Decision.Housekeeping_Finish:
                         return await FinishTransactionAsync(transaction, cancellationToken).ConfigureAwait(false);
@@ -360,7 +363,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal
 
         private bool IsStale(Transaction transaction)
         {
-            return (transaction.LastUpdateDateTime + options.Value.TransactionStaleDuration) < DateTime.UtcNow;
+            return (transaction.LastUpdateDateTime + options.Value.TransactionStaleDuration) < _time.GetUtcNow().UtcDateTime;
         }
 
         private async Task<ApplyRequestResponse> ProcessRequestAsync(

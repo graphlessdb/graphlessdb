@@ -668,7 +668,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 new MockItemImageStore(),
                 new MockRequestService(),
                 new MockTransactionServiceEvents(),
-                new MockFullyAppliedRequestService());
+                new MockFullyAppliedRequestService(),
+                TestClock.Shared);
         }
 
         private sealed class MockAmazonDynamoDB : IAmazonDynamoDB

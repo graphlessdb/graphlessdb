@@ -465,7 +465,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
             return new DefaultTransactionStore(
                 new MockOptionsSnapshot<TransactionStoreOptions>(options ?? new TransactionStoreOptions { TransactionTableName = "TestTable" }),
                 client ?? new MockAmazonDynamoDB(),
-                serializer ?? new MockRequestRecordSerializer());
+                serializer ?? new MockRequestRecordSerializer(),
+                TestClock.Shared);
         }
 
         [TestMethod]
@@ -483,7 +484,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             { TransactionAttributeName.STATE.Value, new AttributeValue { S = DefaultTransactionStore.StatePending } },
                             { TransactionAttributeName.VERSION.Value, new AttributeValue { N = "1" } },
                             { TransactionAttributeName.FINALIZED.Value, new AttributeValue { S = "0" } },
-                            { TransactionAttributeName.DATE.Value, new AttributeValue { N = DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture) } }
+                            { TransactionAttributeName.DATE.Value, new AttributeValue { N = TestClock.Now.Ticks.ToString(CultureInfo.InvariantCulture) } }
                         }
                     };
                     return Task.FromResult(new ScanResponse { Items = items });
@@ -580,12 +581,12 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         { TransactionAttributeName.STATE.Value, new AttributeValue { S = DefaultTransactionStore.StateCommitted } },
                         { TransactionAttributeName.VERSION.Value, new AttributeValue { N = "1" } },
                         { TransactionAttributeName.FINALIZED.Value, new AttributeValue { S = "0" } },
-                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture) } }
+                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = TestClock.Now.Ticks.ToString(CultureInfo.InvariantCulture) } }
                     }
                 })
             };
 
-            var transaction = new Transaction(txId, TransactionState.Active, 1, DateTime.UtcNow, []);
+            var transaction = new Transaction(txId, TransactionState.Active, 1, TestClock.Now, []);
             var store = CreateStore(client: client);
 
             await Assert.ThrowsExceptionAsync<TransactionCommittedException>(
@@ -607,12 +608,12 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         { TransactionAttributeName.STATE.Value, new AttributeValue { S = DefaultTransactionStore.StateCommitted } },
                         { TransactionAttributeName.VERSION.Value, new AttributeValue { N = "1" } },
                         { TransactionAttributeName.FINALIZED.Value, new AttributeValue { S = "1" } },
-                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture) } }
+                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = TestClock.Now.Ticks.ToString(CultureInfo.InvariantCulture) } }
                     }
                 })
             };
 
-            var transaction = new Transaction(txId, TransactionState.Active, 1, DateTime.UtcNow, []);
+            var transaction = new Transaction(txId, TransactionState.Active, 1, TestClock.Now, []);
             var store = CreateStore(client: client);
 
             await Assert.ThrowsExceptionAsync<TransactionCommittedException>(
@@ -634,12 +635,12 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         { TransactionAttributeName.STATE.Value, new AttributeValue { S = DefaultTransactionStore.StateRolledBack } },
                         { TransactionAttributeName.VERSION.Value, new AttributeValue { N = "1" } },
                         { TransactionAttributeName.FINALIZED.Value, new AttributeValue { S = "0" } },
-                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture) } }
+                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = TestClock.Now.Ticks.ToString(CultureInfo.InvariantCulture) } }
                     }
                 })
             };
 
-            var transaction = new Transaction(txId, TransactionState.Active, 1, DateTime.UtcNow, []);
+            var transaction = new Transaction(txId, TransactionState.Active, 1, TestClock.Now, []);
             var store = CreateStore(client: client);
 
             await Assert.ThrowsExceptionAsync<TransactionRolledBackException>(
@@ -661,12 +662,12 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         { TransactionAttributeName.STATE.Value, new AttributeValue { S = DefaultTransactionStore.StateRolledBack } },
                         { TransactionAttributeName.VERSION.Value, new AttributeValue { N = "1" } },
                         { TransactionAttributeName.FINALIZED.Value, new AttributeValue { S = "1" } },
-                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture) } }
+                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = TestClock.Now.Ticks.ToString(CultureInfo.InvariantCulture) } }
                     }
                 })
             };
 
-            var transaction = new Transaction(txId, TransactionState.Active, 1, DateTime.UtcNow, []);
+            var transaction = new Transaction(txId, TransactionState.Active, 1, TestClock.Now, []);
             var store = CreateStore(client: client);
 
             await Assert.ThrowsExceptionAsync<TransactionRolledBackException>(
@@ -677,7 +678,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         public async Task GetAsyncReturnsTransactionFromCache()
         {
             var txId = Guid.NewGuid().ToString();
-            var transaction = new Transaction(txId, TransactionState.Active, 1, DateTime.UtcNow, []);
+            var transaction = new Transaction(txId, TransactionState.Active, 1, TestClock.Now, []);
             var client = new MockAmazonDynamoDB
             {
                 PutItemAsyncFunc = (req, ct) => Task.FromResult(new PutItemResponse()),
@@ -706,7 +707,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         { TransactionAttributeName.STATE.Value, new AttributeValue { S = DefaultTransactionStore.StatePending } },
                         { TransactionAttributeName.VERSION.Value, new AttributeValue { N = "1" } },
                         { TransactionAttributeName.FINALIZED.Value, new AttributeValue { S = "0" } },
-                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture) } }
+                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = TestClock.Now.Ticks.ToString(CultureInfo.InvariantCulture) } }
                     }
                 })
             };
@@ -721,7 +722,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         public async Task GetAsyncForceFetchIgnoresCache()
         {
             var txId = Guid.NewGuid().ToString();
-            var transaction = new Transaction(txId, TransactionState.Active, 1, DateTime.UtcNow, []);
+            var transaction = new Transaction(txId, TransactionState.Active, 1, TestClock.Now, []);
             var fetchCalled = false;
             var client = new MockAmazonDynamoDB
             {
@@ -737,7 +738,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                             { TransactionAttributeName.STATE.Value, new AttributeValue { S = DefaultTransactionStore.StatePending } },
                             { TransactionAttributeName.VERSION.Value, new AttributeValue { N = "2" } },
                             { TransactionAttributeName.FINALIZED.Value, new AttributeValue { S = "0" } },
-                            { TransactionAttributeName.DATE.Value, new AttributeValue { N = DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture) } }
+                            { TransactionAttributeName.DATE.Value, new AttributeValue { N = TestClock.Now.Ticks.ToString(CultureInfo.InvariantCulture) } }
                         }
                     });
                 }
@@ -770,7 +771,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         public async Task UpdateAsyncSuccessfullyUpdatesTransaction()
         {
             var txId = Guid.NewGuid().ToString();
-            var transaction = new Transaction(txId, TransactionState.Committing, 2, DateTime.UtcNow, []);
+            var transaction = new Transaction(txId, TransactionState.Committing, 2, TestClock.Now, []);
             var updateCalled = false;
             var client = new MockAmazonDynamoDB
             {
@@ -793,7 +794,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         public async Task UpdateAsyncThrowsTransactionCommittedExceptionWhenConflictOccurs()
         {
             var txId = Guid.NewGuid().ToString();
-            var transaction = new Transaction(txId, TransactionState.Active, 1, DateTime.UtcNow, []);
+            var transaction = new Transaction(txId, TransactionState.Active, 1, TestClock.Now, []);
             var client = new MockAmazonDynamoDB
             {
                 UpdateItemAsyncFunc = (req, ct) => throw new ConditionalCheckFailedException("Condition failed"),
@@ -805,7 +806,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         { TransactionAttributeName.STATE.Value, new AttributeValue { S = DefaultTransactionStore.StateCommitted } },
                         { TransactionAttributeName.VERSION.Value, new AttributeValue { N = "2" } },
                         { TransactionAttributeName.FINALIZED.Value, new AttributeValue { S = "1" } },
-                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture) } }
+                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = TestClock.Now.Ticks.ToString(CultureInfo.InvariantCulture) } }
                     }
                 })
             };
@@ -820,7 +821,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         public async Task AppendRequestAsyncSuccessfullyAppendsRequest()
         {
             var txId = Guid.NewGuid().ToString();
-            var transaction = new Transaction(txId, TransactionState.Active, 1, DateTime.UtcNow, []);
+            var transaction = new Transaction(txId, TransactionState.Active, 1, TestClock.Now, []);
             var request = new GetItemRequest();
             var updateCalled = false;
             var client = new MockAmazonDynamoDB
@@ -844,7 +845,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         public async Task AppendRequestAsyncThrowsTransactionCommittedExceptionWhenTransactionNotActive()
         {
             var txId = Guid.NewGuid().ToString();
-            var transaction = new Transaction(txId, TransactionState.Active, 1, DateTime.UtcNow, []);
+            var transaction = new Transaction(txId, TransactionState.Active, 1, TestClock.Now, []);
             var request = new GetItemRequest();
             var client = new MockAmazonDynamoDB
             {
@@ -857,7 +858,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         { TransactionAttributeName.STATE.Value, new AttributeValue { S = DefaultTransactionStore.StateCommitted } },
                         { TransactionAttributeName.VERSION.Value, new AttributeValue { N = "2" } },
                         { TransactionAttributeName.FINALIZED.Value, new AttributeValue { S = "0" } },
-                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture) } }
+                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = TestClock.Now.Ticks.ToString(CultureInfo.InvariantCulture) } }
                     }
                 })
             };
@@ -919,7 +920,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         { TransactionAttributeName.STATE.Value, new AttributeValue { S = DefaultTransactionStore.StatePending } },
                         { TransactionAttributeName.VERSION.Value, new AttributeValue { N = "1" } },
                         { TransactionAttributeName.FINALIZED.Value, new AttributeValue { S = "0" } },
-                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture) } }
+                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = TestClock.Now.Ticks.ToString(CultureInfo.InvariantCulture) } }
                     }
                 })
             };
@@ -944,7 +945,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         { TransactionAttributeName.STATE.Value, new AttributeValue { S = DefaultTransactionStore.StateCommitted } },
                         { TransactionAttributeName.VERSION.Value, new AttributeValue { N = "1" } },
                         { TransactionAttributeName.FINALIZED.Value, new AttributeValue { S = "0" } },
-                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture) } }
+                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = TestClock.Now.Ticks.ToString(CultureInfo.InvariantCulture) } }
                     }
                 })
             };
@@ -969,7 +970,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         { TransactionAttributeName.STATE.Value, new AttributeValue { S = DefaultTransactionStore.StateCommitted } },
                         { TransactionAttributeName.VERSION.Value, new AttributeValue { N = "1" } },
                         { TransactionAttributeName.FINALIZED.Value, new AttributeValue { S = "1" } },
-                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture) } }
+                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = TestClock.Now.Ticks.ToString(CultureInfo.InvariantCulture) } }
                     }
                 })
             };
@@ -994,7 +995,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         { TransactionAttributeName.STATE.Value, new AttributeValue { S = DefaultTransactionStore.StateRolledBack } },
                         { TransactionAttributeName.VERSION.Value, new AttributeValue { N = "1" } },
                         { TransactionAttributeName.FINALIZED.Value, new AttributeValue { S = "0" } },
-                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture) } }
+                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = TestClock.Now.Ticks.ToString(CultureInfo.InvariantCulture) } }
                     }
                 })
             };
@@ -1019,7 +1020,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         { TransactionAttributeName.STATE.Value, new AttributeValue { S = DefaultTransactionStore.StateRolledBack } },
                         { TransactionAttributeName.VERSION.Value, new AttributeValue { N = "1" } },
                         { TransactionAttributeName.FINALIZED.Value, new AttributeValue { S = "1" } },
-                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture) } }
+                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = TestClock.Now.Ticks.ToString(CultureInfo.InvariantCulture) } }
                     }
                 })
             };
@@ -1044,7 +1045,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         { TransactionAttributeName.STATE.Value, new AttributeValue { S = DefaultTransactionStore.StatePending } },
                         { TransactionAttributeName.VERSION.Value, new AttributeValue { N = "1" } },
                         { TransactionAttributeName.FINALIZED.Value, new AttributeValue { S = "0" } },
-                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture) } }
+                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = TestClock.Now.Ticks.ToString(CultureInfo.InvariantCulture) } }
                     }
                 })
             };
@@ -1069,7 +1070,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         { TransactionAttributeName.STATE.Value, new AttributeValue { S = "X" } },
                         { TransactionAttributeName.VERSION.Value, new AttributeValue { N = "1" } },
                         { TransactionAttributeName.FINALIZED.Value, new AttributeValue { S = "0" } },
-                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture) } }
+                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = TestClock.Now.Ticks.ToString(CultureInfo.InvariantCulture) } }
                     }
                 })
             };
@@ -1094,7 +1095,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         { TransactionAttributeName.STATE.Value, new AttributeValue { S = DefaultTransactionStore.StatePending } },
                         { TransactionAttributeName.VERSION.Value, new AttributeValue { N = "invalid" } },
                         { TransactionAttributeName.FINALIZED.Value, new AttributeValue { S = "0" } },
-                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture) } }
+                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = TestClock.Now.Ticks.ToString(CultureInfo.InvariantCulture) } }
                     }
                 })
             };
@@ -1172,7 +1173,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         { TransactionAttributeName.STATE.Value, new AttributeValue { S = DefaultTransactionStore.StatePending } },
                         { TransactionAttributeName.VERSION.Value, new AttributeValue { N = "1" } },
                         { TransactionAttributeName.FINALIZED.Value, new AttributeValue { S = "0" } },
-                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture) } },
+                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = TestClock.Now.Ticks.ToString(CultureInfo.InvariantCulture) } },
                         { TransactionAttributeName.REQUESTS.Value, new AttributeValue { BS = [new System.IO.MemoryStream(BitConverter.GetBytes(1))] } }
                     }
                 })
@@ -1199,7 +1200,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
                         { TransactionAttributeName.STATE.Value, new AttributeValue { S = DefaultTransactionStore.StatePending } },
                         { TransactionAttributeName.VERSION.Value, new AttributeValue { N = "1" } },
                         { TransactionAttributeName.FINALIZED.Value, new AttributeValue { S = "0" } },
-                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture) } }
+                        { TransactionAttributeName.DATE.Value, new AttributeValue { N = TestClock.Now.Ticks.ToString(CultureInfo.InvariantCulture) } }
                     }
                 })
             };
@@ -1214,7 +1215,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         public async Task UpdateAsyncWithCommittingStateCallsStateToStringCorrectly()
         {
             var txId = Guid.NewGuid().ToString();
-            var transaction = new Transaction(txId, TransactionState.Committing, 2, DateTime.UtcNow, []);
+            var transaction = new Transaction(txId, TransactionState.Committing, 2, TestClock.Now, []);
             var client = new MockAmazonDynamoDB
             {
                 UpdateItemAsyncFunc = (req, ct) => Task.FromResult(new UpdateItemResponse())
@@ -1230,7 +1231,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         public async Task UpdateAsyncWithCommittedStateCallsStateToStringCorrectly()
         {
             var txId = Guid.NewGuid().ToString();
-            var transaction = new Transaction(txId, TransactionState.Committed, 2, DateTime.UtcNow, []);
+            var transaction = new Transaction(txId, TransactionState.Committed, 2, TestClock.Now, []);
             var client = new MockAmazonDynamoDB
             {
                 UpdateItemAsyncFunc = (req, ct) => Task.FromResult(new UpdateItemResponse())
@@ -1246,7 +1247,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         public async Task UpdateAsyncWithRollingBackStateCallsStateToStringCorrectly()
         {
             var txId = Guid.NewGuid().ToString();
-            var transaction = new Transaction(txId, TransactionState.RollingBack, 2, DateTime.UtcNow, []);
+            var transaction = new Transaction(txId, TransactionState.RollingBack, 2, TestClock.Now, []);
             var client = new MockAmazonDynamoDB
             {
                 UpdateItemAsyncFunc = (req, ct) => Task.FromResult(new UpdateItemResponse())
@@ -1262,7 +1263,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         public async Task UpdateAsyncWithRolledBackStateCallsStateToStringCorrectly()
         {
             var txId = Guid.NewGuid().ToString();
-            var transaction = new Transaction(txId, TransactionState.RolledBack, 2, DateTime.UtcNow, []);
+            var transaction = new Transaction(txId, TransactionState.RolledBack, 2, TestClock.Now, []);
             var client = new MockAmazonDynamoDB
             {
                 UpdateItemAsyncFunc = (req, ct) => Task.FromResult(new UpdateItemResponse())
@@ -1278,7 +1279,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Tests
         public async Task UpdateAsyncWithInvalidStateThrowsNotSupportedException()
         {
             var txId = Guid.NewGuid().ToString();
-            var transaction = new Transaction(txId, (TransactionState)999, 2, DateTime.UtcNow, []);
+            var transaction = new Transaction(txId, (TransactionState)999, 2, TestClock.Now, []);
             var client = new MockAmazonDynamoDB
             {
                 UpdateItemAsyncFunc = (req, ct) => Task.FromResult(new UpdateItemResponse())

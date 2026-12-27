@@ -276,7 +276,7 @@ namespace GraphlessDB.Tests
         private static async Task<string?> CheckAsync(
             ServiceProvider services, Model model, NodesQuery? nodes, EdgesQuery? edges, int pageSize, int intermediateSize, int filteredSize, int use)
         {
-            using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(20), TimeProvider.System);
             var ordered = nodes?.Ordered ?? edges!.Ordered;
             var hasRepeats = nodes?.HasRepeats ?? edges!.HasRepeats;
             var forward = use != 5 || (nodes?.HasZip ?? edges!.HasZip);

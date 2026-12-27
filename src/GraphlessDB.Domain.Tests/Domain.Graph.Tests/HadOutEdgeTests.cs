@@ -11,8 +11,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorThrowsWhenGraphNameIsNull()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             Assert.ThrowsException<ArgumentException>(() =>
                 new HadOutEdge(null!, "nodeType", "edgeType", "in1", "out1", createdAt, deletedAt));
         }
@@ -20,8 +20,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorThrowsWhenGraphNameIsEmpty()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             Assert.ThrowsException<ArgumentException>(() =>
                 new HadOutEdge("", "nodeType", "edgeType", "in1", "out1", createdAt, deletedAt));
         }
@@ -29,8 +29,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorThrowsWhenGraphNameIsWhitespace()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             Assert.ThrowsException<ArgumentException>(() =>
                 new HadOutEdge("   ", "nodeType", "edgeType", "in1", "out1", createdAt, deletedAt));
         }
@@ -38,8 +38,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorThrowsWhenGraphNameContainsHash()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             Assert.ThrowsException<ArgumentException>(() =>
                 new HadOutEdge("graph#name", "nodeType", "edgeType", "in1", "out1", createdAt, deletedAt));
         }
@@ -47,8 +47,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorThrowsWhenNodeOutTypeNameIsNull()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             Assert.ThrowsException<ArgumentException>(() =>
                 new HadOutEdge("graph", null!, "edgeType", "in1", "out1", createdAt, deletedAt));
         }
@@ -56,8 +56,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorThrowsWhenNodeOutTypeNameIsEmpty()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             Assert.ThrowsException<ArgumentException>(() =>
                 new HadOutEdge("graph", "", "edgeType", "in1", "out1", createdAt, deletedAt));
         }
@@ -65,8 +65,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorThrowsWhenNodeOutTypeNameIsWhitespace()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             Assert.ThrowsException<ArgumentException>(() =>
                 new HadOutEdge("graph", "   ", "edgeType", "in1", "out1", createdAt, deletedAt));
         }
@@ -74,8 +74,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorThrowsWhenNodeOutTypeNameContainsHash()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             Assert.ThrowsException<ArgumentException>(() =>
                 new HadOutEdge("graph", "node#type", "edgeType", "in1", "out1", createdAt, deletedAt));
         }
@@ -83,8 +83,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorThrowsWhenEdgeTypeNameIsNull()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             Assert.ThrowsException<ArgumentException>(() =>
                 new HadOutEdge("graph", "nodeType", null!, "in1", "out1", createdAt, deletedAt));
         }
@@ -92,8 +92,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorThrowsWhenEdgeTypeNameIsEmpty()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             Assert.ThrowsException<ArgumentException>(() =>
                 new HadOutEdge("graph", "nodeType", "", "in1", "out1", createdAt, deletedAt));
         }
@@ -101,8 +101,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorThrowsWhenEdgeTypeNameIsWhitespace()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             Assert.ThrowsException<ArgumentException>(() =>
                 new HadOutEdge("graph", "nodeType", "   ", "in1", "out1", createdAt, deletedAt));
         }
@@ -110,8 +110,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorThrowsWhenEdgeTypeNameContainsHash()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             Assert.ThrowsException<ArgumentException>(() =>
                 new HadOutEdge("graph", "nodeType", "edge#type", "in1", "out1", createdAt, deletedAt));
         }
@@ -119,8 +119,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorThrowsWhenNodeInIdIsNull()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             Assert.ThrowsException<ArgumentException>(() =>
                 new HadOutEdge("graph", "nodeType", "edgeType", null!, "out1", createdAt, deletedAt));
         }
@@ -128,8 +128,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorThrowsWhenNodeInIdIsEmpty()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             Assert.ThrowsException<ArgumentException>(() =>
                 new HadOutEdge("graph", "nodeType", "edgeType", "", "out1", createdAt, deletedAt));
         }
@@ -137,8 +137,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorThrowsWhenNodeInIdIsWhitespace()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             Assert.ThrowsException<ArgumentException>(() =>
                 new HadOutEdge("graph", "nodeType", "edgeType", "   ", "out1", createdAt, deletedAt));
         }
@@ -146,8 +146,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorThrowsWhenNodeInIdContainsHash()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             Assert.ThrowsException<ArgumentException>(() =>
                 new HadOutEdge("graph", "nodeType", "edgeType", "in#1", "out1", createdAt, deletedAt));
         }
@@ -155,8 +155,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorThrowsWhenNodeOutIdIsNull()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             Assert.ThrowsException<ArgumentException>(() =>
                 new HadOutEdge("graph", "nodeType", "edgeType", "in1", null!, createdAt, deletedAt));
         }
@@ -164,8 +164,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorThrowsWhenNodeOutIdIsEmpty()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             Assert.ThrowsException<ArgumentException>(() =>
                 new HadOutEdge("graph", "nodeType", "edgeType", "in1", "", createdAt, deletedAt));
         }
@@ -173,8 +173,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorThrowsWhenNodeOutIdIsWhitespace()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             Assert.ThrowsException<ArgumentException>(() =>
                 new HadOutEdge("graph", "nodeType", "edgeType", "in1", "   ", createdAt, deletedAt));
         }
@@ -182,8 +182,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorThrowsWhenNodeOutIdContainsHash()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             Assert.ThrowsException<ArgumentException>(() =>
                 new HadOutEdge("graph", "nodeType", "edgeType", "in1", "out#1", createdAt, deletedAt));
         }
@@ -195,8 +195,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorSetsGraphNameProperty()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             var predicate = new HadOutEdge("graph1", "nodeType", "edgeType", "in1", "out1", createdAt, deletedAt);
             Assert.AreEqual("graph1", predicate.GraphName);
         }
@@ -204,8 +204,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorSetsNodeOutTypeNameProperty()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             var predicate = new HadOutEdge("graph1", "nodeType1", "edgeType", "in1", "out1", createdAt, deletedAt);
             Assert.AreEqual("nodeType1", predicate.NodeOutTypeName);
         }
@@ -213,8 +213,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorSetsEdgeTypeNameProperty()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             var predicate = new HadOutEdge("graph1", "nodeType", "edgeType1", "in1", "out1", createdAt, deletedAt);
             Assert.AreEqual("edgeType1", predicate.EdgeTypeName);
         }
@@ -222,8 +222,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorSetsNodeInIdProperty()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             var predicate = new HadOutEdge("graph1", "nodeType", "edgeType", "in123", "out1", createdAt, deletedAt);
             Assert.AreEqual("in123", predicate.NodeInId);
         }
@@ -231,8 +231,8 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorSetsNodeOutIdProperty()
         {
-            var createdAt = DateTime.UtcNow;
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var createdAt = TestClock.Now;
+            var deletedAt = TestClock.Now.AddDays(1);
             var predicate = new HadOutEdge("graph1", "nodeType", "edgeType", "in1", "out456", createdAt, deletedAt);
             Assert.AreEqual("out456", predicate.NodeOutId);
         }
@@ -241,7 +241,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         public void ConstructorSetsCreatedAtProperty()
         {
             var createdAt = new DateTime(2023, 5, 15, 10, 30, 45, DateTimeKind.Utc);
-            var deletedAt = DateTime.UtcNow.AddDays(1);
+            var deletedAt = TestClock.Now.AddDays(1);
             var predicate = new HadOutEdge("graph1", "nodeType", "edgeType", "in1", "out1", createdAt, deletedAt);
             Assert.AreEqual(createdAt, predicate.CreatedAt);
         }
@@ -249,7 +249,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void ConstructorSetsDeletedAtProperty()
         {
-            var createdAt = DateTime.UtcNow;
+            var createdAt = TestClock.Now;
             var deletedAt = new DateTime(2023, 6, 20, 15, 45, 30, DateTimeKind.Utc);
             var predicate = new HadOutEdge("graph1", "nodeType", "edgeType", "in1", "out1", createdAt, deletedAt);
             Assert.AreEqual(deletedAt, predicate.DeletedAt);

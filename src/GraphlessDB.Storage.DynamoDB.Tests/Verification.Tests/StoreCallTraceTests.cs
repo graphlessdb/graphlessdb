@@ -828,7 +828,7 @@ namespace GraphlessDB.Verification.Tests
                 var name = ((DescribeTableRequest)request).TableName;
                 var table = Tables.FindIndex(t => t.Name == name);
                 Add("Ask", $"table |-> {table + 1}");
-                await Task.Delay(Next(3), CancellationToken.None);
+                await Task.Delay(TimeSpan.FromMilliseconds(Next(3)), TimeProvider.System, CancellationToken.None);
                 if (Next(3) == 0 || cancellationToken.IsCancellationRequested)
                 {
                     Add("Fail");

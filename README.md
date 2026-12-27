@@ -68,4 +68,9 @@ git submodule update --init
 
 Build errors starting with `GR` come from it. Read the page named in the error before editing. Fix the cause; do not suppress a rule without asking.
 
+Two files say what is allowed, and the build fails if they do not match the code:
+
+- [REFERENCES.csv](REFERENCES.csv): which projects each project can use. A project can only use those that it refers to itself.
+- [EXCEPTIONS.csv](EXCEPTIONS.csv): how many times each project hides a rule in its code. Each one also has its reason, where it is.
+
 The code has no comments, which guardrails checks. Why the code is as it is, and which proofs cover it, is in [docs/CODE_NOTES.md](docs/CODE_NOTES.md). The tests are in [docs/TEST_NOTES.md](docs/TEST_NOTES.md).

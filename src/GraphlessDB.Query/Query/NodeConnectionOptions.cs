@@ -1,9 +1,7 @@
 ﻿namespace GraphlessDB.Query
 {
-    public sealed record NodeConnectionOptions<TNodeFilter, TNodeOrder>(TNodeFilter? Filter, TNodeOrder? Order, string? Tag)
-        where TNodeFilter : class, INodeFilter
-        where TNodeOrder : class, INodeOrder
+    public sealed record NodeConnectionOptions(INodeFilter? Filter, INodeOrder? Order, int PageSize, string? Tag)
     {
-        public static readonly NodeConnectionOptions<TNodeFilter, TNodeOrder> Empty = new(null, null, null);
+        public static readonly NodeConnectionOptions Default = new(null, null, 25, null);
     }
 }

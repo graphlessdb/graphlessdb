@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Net.Http;
 using System.Threading;
@@ -87,7 +86,7 @@ namespace GraphlessDB.Verification.Tests
 
                     if (how == 1)
                     {
-                        await Task.Delay(20);
+                        await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System);
                         await using var _ = token.Register(() => End(true));
                         _cancel();
                         return;
@@ -95,7 +94,7 @@ namespace GraphlessDB.Verification.Tests
 
                     End(false);
                 });
-                return new Timer(_ => { });
+                return TimeProvider.System.CreateTimer(_ => { }, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
             }
 
             private void AddWait(long milliseconds)
@@ -199,7 +198,7 @@ namespace GraphlessDB.Verification.Tests
 
             private async Task<int?> RetryAsync(bool hasValue)
             {
-                var stopwatch = Stopwatch.StartNew();
+                var started = TimeProvider.System.GetTimestamp();
                 var isWaiting = false;
                 var options = new RetryOptions
                 {
@@ -215,7 +214,7 @@ namespace GraphlessDB.Verification.Tests
                         }
 
                         isWaiting = isAgain;
-                        stopwatch.Restart();
+                        started = TimeProvider.System.GetTimestamp();
                         return new RetryConditionResponse(isAgain, TimeSpan.FromMilliseconds(wait));
                     },
                 };
@@ -223,7 +222,7 @@ namespace GraphlessDB.Verification.Tests
                 {
                     if (isWaiting)
                     {
-                        AddWait(stopwatch.ElapsedMilliseconds);
+                        AddWait((long)TimeProvider.System.GetElapsedTime(started).TotalMilliseconds);
                     }
 
                     return await TryAsync(false);

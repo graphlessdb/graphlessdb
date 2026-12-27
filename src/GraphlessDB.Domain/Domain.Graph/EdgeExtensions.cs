@@ -4,21 +4,21 @@ namespace GraphlessDB.Domain.Graph
 {
     public static class EdgeExtensions
     {
-        public static T Update<T>(this T source)
+        public static T Update<T>(this T source, TimeProvider? timeProvider = null)
         where T : IEdge
         {
             return source with
             {
-                UpdatedAt = DateTime.UtcNow,
+                UpdatedAt = (timeProvider ?? TimeProvider.System).GetUtcNow().UtcDateTime,
             };
         }
 
-        public static T Delete<T>(this T source)
+        public static T Delete<T>(this T source, TimeProvider? timeProvider = null)
         where T : IEdge
         {
             return source with
             {
-                DeletedAt = DateTime.UtcNow,
+                DeletedAt = (timeProvider ?? TimeProvider.System).GetUtcNow().UtcDateTime,
             };
         }
 

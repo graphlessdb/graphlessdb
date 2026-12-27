@@ -352,7 +352,7 @@ Notes are listed by file, and then by the type or member they are about. When yo
 
 - `TryAdd`: What a transaction holds an item for once it makes another request of it, or null if it cannot. The decision is src/Verification/RequestDecision.dfy, from which the C# is generated.
 
-### DynamoDB.Transactions.Storage/TransactionServiceExtensions.cs
+### DynamoDB.Transactions.Storage/TransactionStoreExtensions.cs
 
 - `TryRemoveAsync`: Deletes the transaction, only if it has not been update since the specified duration.  A transaction's "last updated date" is updated when:
   - A request is added to the transaction
@@ -402,7 +402,7 @@ Notes are listed by file, and then by the type or member they are about. When yo
 
 - The transaction has already been decided. The derived exceptions say which way.
 
-### DynamoDB.Transactions/TransactionRecord.cs
+### DynamoDB.Transactions/Transaction.cs
 
 - `Transaction`: Contains an image of the transaction item in DynamoDB, and methods to change that item. If any of those attempts to change the transaction fail, the item needs to be thrown away, re-fetched, and the change applied via the new item. Version - Gets the version of the transaction image currently loaded.  Useful for determining if the item has changed when committing the transaction.
 

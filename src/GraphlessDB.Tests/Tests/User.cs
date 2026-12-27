@@ -14,7 +14,7 @@ namespace GraphlessDB.Tests
     {
         public static User New(string username)
         {
-            var now = DateTime.UtcNow;
+            var now = TestClock.Now;
             return new User(
                 GlobalId.Get<User>(Guid.NewGuid().ToString()),
                 VersionDetail.New, now, now, DateTime.MinValue, username);

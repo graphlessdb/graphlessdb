@@ -18,9 +18,9 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
             return ex.CancellationReasons?.Any(r => r.Code == TransactionConflict) == true;
         }
 
-        public static Task DelayAsync(int attempt, CancellationToken cancellationToken)
+        public static Task DelayAsync(int attempt, TimeProvider timeProvider, CancellationToken cancellationToken)
         {
-            return Task.Delay(GetDelay(attempt, Random.Shared.NextDouble()), cancellationToken);
+            return Task.Delay(GetDelay(attempt, Random.Shared.NextDouble()), timeProvider, cancellationToken);
         }
 
         public static TimeSpan GetDelay(int attempt, double random)
@@ -29,7 +29,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         }
 
         public static async Task<TransactGetItemsResponse> TransactGetItemsWhenFreeAsync(
-            this IAmazonDynamoDB client, TransactGetItemsRequest request, CancellationToken cancellationToken)
+            this IAmazonDynamoDB client, TransactGetItemsRequest request, TimeProvider timeProvider, CancellationToken cancellationToken)
         {
             for (var attempt = 1; ; attempt++)
             {
@@ -39,7 +39,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 }
                 catch (TransactionCanceledException ex) when (Verified.TransactionDecision.__default.TryAgain(attempt, MaxAttempts) && IsCause(ex))
                 {
-                    await DelayAsync(attempt, cancellationToken).ConfigureAwait(false);
+                    await DelayAsync(attempt, timeProvider, cancellationToken).ConfigureAwait(false);
                 }
             }
         }

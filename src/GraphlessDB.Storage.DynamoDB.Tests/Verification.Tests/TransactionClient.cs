@@ -14,18 +14,18 @@ namespace GraphlessDB.Verification.Tests
         private readonly ServiceProvider _provider;
         private readonly IServiceScope _scope;
 
-        public TransactionClient(InMemoryTables tables, TimeSpan? staleDuration = null, int? batchSize = null, bool quick = true)
-            : this(null, tables, string.Empty, staleDuration, batchSize, quick)
+        public TransactionClient(InMemoryTables tables, TimeSpan? staleDuration = null, int? batchSize = null, bool quick = true, TimeProvider? timeProvider = null)
+            : this(null, tables, string.Empty, staleDuration, batchSize, quick, timeProvider)
         {
         }
 
         public TransactionClient(IAmazonDynamoDB dynamoDB, string tablePrefix)
-            : this(dynamoDB, null, tablePrefix, null, null, true)
+            : this(dynamoDB, null, tablePrefix, null, null, true, null)
         {
         }
 
         private TransactionClient(
-            IAmazonDynamoDB? dynamoDB, InMemoryTables? tables, string tablePrefix, TimeSpan? staleDuration, int? batchSize, bool quick)
+            IAmazonDynamoDB? dynamoDB, InMemoryTables? tables, string tablePrefix, TimeSpan? staleDuration, int? batchSize, bool quick, TimeProvider? timeProvider)
         {
             _provider = new ServiceCollection()
                 .AddDynamoDBTransactionsWithDefaultStorage()
@@ -39,6 +39,7 @@ namespace GraphlessDB.Verification.Tests
                 .Configure<TransactionStoreOptions>(o => o.TransactionTableName = tablePrefix + "transactions")
                 .Configure<ItemImageStoreOptions>(o => o.ItemImageTableName = tablePrefix + "images")
                 .AddSingleton(dynamoDB ?? InMemoryDynamoDB.Create(tables!, r => BeforeRequest(r), (r, ex) => AfterRequest(r, ex), r => IsUnprocessed(r)))
+                .AddSingleton(timeProvider ?? TimeProvider.System)
                 .BuildServiceProvider();
             _scope = _provider.CreateScope();
         }

@@ -700,7 +700,7 @@ namespace GraphlessDB.DynamoDB.Tests
             {
                 DescribeTableAsyncFunc = async (request, ct) =>
                 {
-                    await Task.Delay(1000, ct);
+                    await Task.Delay(TimeSpan.FromMilliseconds(1000), TimeProvider.System, ct);
                     return new DescribeTableResponse
                     {
                         Table = new TableDescription

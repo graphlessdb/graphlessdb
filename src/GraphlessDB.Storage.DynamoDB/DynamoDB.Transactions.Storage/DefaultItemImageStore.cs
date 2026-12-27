@@ -15,8 +15,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
         IOptionsSnapshot<ItemImageStoreOptions> options,
         ITransactionServiceEvents transactionServiceEvents,
         IAmazonDynamoDB amazonDynamoDB,
-        ITransactionStore transactionStore) : IItemImageStore
+        ITransactionStore transactionStore,
+        TimeProvider? timeProvider = null) : IItemImageStore
     {
+        private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
+
         private const string ConditionalCheckFailed = "ConditionalCheckFailed";
 
         public Task<ImmutableList<TransactionVersion>> GetTransactionVersions(
@@ -118,7 +121,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Storage
                 catch (TransactionCanceledException ex) when (
                     Verified.TransactionDecision.__default.TryAgain(attempt, BusyItems.MaxAttempts) && BusyItems.IsCause(ex))
                 {
-                    await BusyItems.DelayAsync(attempt, cancellationToken).ConfigureAwait(false);
+                    await BusyItems.DelayAsync(attempt, _time, cancellationToken).ConfigureAwait(false);
                 }
             }
         }

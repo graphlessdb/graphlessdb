@@ -494,8 +494,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 throw new System.NotImplementedException();
             }
 
-            public Func<CancellationToken, Task<Transaction>> AddAsyncFunc { get; set; } = ct => Task.FromResult(Transaction.CreateNew());
-            public Func<TransactionId, bool, CancellationToken, Task<Transaction>> GetAsyncFunc { get; set; } = (id, consistent, ct) => Task.FromResult(Transaction.CreateNew());
+            public Func<CancellationToken, Task<Transaction>> AddAsyncFunc { get; set; } = ct => Task.FromResult(Transaction.CreateNew(TestClock.Shared));
+            public Func<TransactionId, bool, CancellationToken, Task<Transaction>> GetAsyncFunc { get; set; } = (id, consistent, ct) => Task.FromResult(Transaction.CreateNew(TestClock.Shared));
             public Func<Transaction, CancellationToken, Task<Transaction>> UpdateAsyncFunc { get; set; } = (txn, ct) => Task.FromResult(txn);
             public Func<Transaction, AmazonDynamoDBRequest, CancellationToken, Task<Transaction>> AppendRequestAsyncFunc { get; set; } = (txn, req, ct) => Task.FromResult(txn);
             public Func<int, CancellationToken, Task<ImmutableList<Transaction>>> ListAsyncFunc { get; set; } = (limit, ct) => Task.FromResult(ImmutableList<Transaction>.Empty);
@@ -755,7 +755,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 itemImageStore ?? new MockItemImageStore(),
                 requestService ?? new MockRequestService(),
                 transactionServiceEvents ?? new MockTransactionServiceEvents(),
-                fullyAppliedRequestService ?? new MockFullyAppliedRequestService());
+                fullyAppliedRequestService ?? new MockFullyAppliedRequestService(),
+                TestClock.Shared);
         }
 
         private sealed class MockOptionsSnapshot<T>(T value) : IOptionsSnapshot<T> where T : class, new()
@@ -800,7 +801,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 AddAsyncFunc = ct =>
                 {
                     transactionAdded = true;
-                    return Task.FromResult(Transaction.CreateNew());
+                    return Task.FromResult(Transaction.CreateNew(TestClock.Shared));
                 }
             };
             var service = CreateService(transactionStore: mockTransactionStore);
@@ -817,7 +818,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var transactionId = new TransactionId("test-id");
             var mockTransactionStore = new MockTransactionStore
             {
-                GetAsyncFunc = (id, consistent, ct) => Task.FromResult(Transaction.CreateNew())
+                GetAsyncFunc = (id, consistent, ct) => Task.FromResult(Transaction.CreateNew(TestClock.Shared))
             };
             var service = CreateService(transactionStore: mockTransactionStore);
 
@@ -833,7 +834,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var transactionId = new TransactionId("test-id");
             var mockTransactionStore = new MockTransactionStore
             {
-                GetAsyncFunc = (id, consistent, ct) => Task.FromResult(Transaction.CreateNew())
+                GetAsyncFunc = (id, consistent, ct) => Task.FromResult(Transaction.CreateNew(TestClock.Shared))
             };
             var mockEvents = new MockTransactionServiceEvents
             {
@@ -1440,7 +1441,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task CommitTransactionAsyncWithActiveStateUpdatesTransactionToCommitting()
         {
-            var transaction = Transaction.CreateNew();
+            var transaction = Transaction.CreateNew(TestClock.Shared);
             var transactionUpdated = false;
             var mockTransactionStore = new MockTransactionStore
             {
@@ -1473,7 +1474,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task RollbackTransactionAsyncWithActiveStateUpdatesTransactionToRollingBack()
         {
-            var transaction = Transaction.CreateNew();
+            var transaction = Transaction.CreateNew(TestClock.Shared);
             var transactionUpdated = false;
             var mockTransactionStore = new MockTransactionStore
             {
@@ -1506,7 +1507,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task CommitTransactionAsyncWithCommittedStateDoesNotThrow()
         {
-            var transaction = Transaction.CreateNew() with { State = TransactionState.Committed };
+            var transaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.Committed };
             var mockTransactionStore = new MockTransactionStore
             {
                 GetAsyncFunc = (id, consistent, ct) => Task.FromResult(transaction)
@@ -1519,7 +1520,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task RollbackTransactionAsyncWithRolledBackStateDoesNotThrow()
         {
-            var transaction = Transaction.CreateNew() with { State = TransactionState.RolledBack };
+            var transaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.RolledBack };
             var mockTransactionStore = new MockTransactionStore
             {
                 GetAsyncFunc = (id, consistent, ct) => Task.FromResult(transaction)
@@ -1532,7 +1533,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task CommitTransactionAsyncWithRolledBackStateThrowsTransactionRolledBackException()
         {
-            var transaction = Transaction.CreateNew() with { State = TransactionState.RolledBack };
+            var transaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.RolledBack };
             var mockTransactionStore = new MockTransactionStore
             {
                 GetAsyncFunc = (id, consistent, ct) => Task.FromResult(transaction)
@@ -1548,7 +1549,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task RollbackTransactionAsyncWithCommittedStateThrowsTransactionCommittedException()
         {
-            var transaction = Transaction.CreateNew() with { State = TransactionState.Committed };
+            var transaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.Committed };
             var mockTransactionStore = new MockTransactionStore
             {
                 GetAsyncFunc = (id, consistent, ct) => Task.FromResult(transaction)
@@ -1564,8 +1565,8 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task RunHouseKeepingAsyncProcessesTransactions()
         {
-            var transaction1 = Transaction.CreateNew() with { State = TransactionState.Committed };
-            var transaction2 = Transaction.CreateNew() with { State = TransactionState.RolledBack };
+            var transaction1 = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.Committed };
+            var transaction2 = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.RolledBack };
             var mockTransactionStore = new MockTransactionStore
             {
                 ListAsyncFunc = (limit, ct) => Task.FromResult(ImmutableList.Create(transaction1, transaction2)),
@@ -1582,10 +1583,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task RunHouseKeepingAsyncDoesNotRollbackRecentActiveTransactions()
         {
-            var recentTransaction = Transaction.CreateNew() with
+            var recentTransaction = Transaction.CreateNew(TestClock.Shared) with
             {
                 State = TransactionState.Active,
-                LastUpdateDateTime = DateTime.UtcNow
+                LastUpdateDateTime = TestClock.Now
             };
             var mockTransactionStore = new MockTransactionStore
             {
@@ -1602,7 +1603,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task RunHouseKeepingAsyncHandlesCommittingStateByRollingBack()
         {
-            var committingTransaction = Transaction.CreateNew() with { State = TransactionState.Committing };
+            var committingTransaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.Committing };
             var mockTransactionStore = new MockTransactionStore
             {
                 ListAsyncFunc = (limit, ct) => Task.FromResult(ImmutableList.Create(committingTransaction)),
@@ -1631,7 +1632,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task RunHouseKeepingAsyncHandlesRollingBackStateByRollingBack()
         {
-            var rollingBackTransaction = Transaction.CreateNew() with { State = TransactionState.RollingBack };
+            var rollingBackTransaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.RollingBack };
             var mockTransactionStore = new MockTransactionStore
             {
                 ListAsyncFunc = (limit, ct) => Task.FromResult(ImmutableList.Create(rollingBackTransaction)),
@@ -1660,7 +1661,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task PutItemAsyncWithTransactionIdAppendsRequest()
         {
-            var transaction = Transaction.CreateNew();
+            var transaction = Transaction.CreateNew(TestClock.Shared);
             var appendCalled = false;
             var mockTransactionStore = new MockTransactionStore
             {
@@ -1691,7 +1692,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task UpdateItemAsyncWithTransactionIdAppendsRequest()
         {
-            var transaction = Transaction.CreateNew();
+            var transaction = Transaction.CreateNew(TestClock.Shared);
             var appendCalled = false;
             var mockTransactionStore = new MockTransactionStore
             {
@@ -1722,7 +1723,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task DeleteItemAsyncWithTransactionIdAppendsRequest()
         {
-            var transaction = Transaction.CreateNew();
+            var transaction = Transaction.CreateNew(TestClock.Shared);
             var appendCalled = false;
             var mockTransactionStore = new MockTransactionStore
             {
@@ -1753,7 +1754,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task TransactWriteItemsAsyncWithSingleItemProcessesRequest()
         {
-            var transaction = Transaction.CreateNew();
+            var transaction = Transaction.CreateNew(TestClock.Shared);
             var mockTransactionStore = new MockTransactionStore
             {
                 GetAsyncFunc = (id, consistent, ct) => Task.FromResult(transaction),
@@ -1794,7 +1795,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task GetItemAsyncWithTransactionIdProcessesRequest()
         {
-            var transaction = Transaction.CreateNew();
+            var transaction = Transaction.CreateNew(TestClock.Shared);
             var processRequestCalled = false;
             var expectedItem = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } };
             var mockTransactionStore = new MockTransactionStore
@@ -1827,7 +1828,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task TransactGetItemsAsyncWithTransactionIdProcessesRequest()
         {
-            var transaction = Transaction.CreateNew();
+            var transaction = Transaction.CreateNew(TestClock.Shared);
             var mockTransactionStore = new MockTransactionStore
             {
                 GetAsyncFunc = (id, consistent, ct) => Task.FromResult(transaction),
@@ -1861,7 +1862,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task PutItemAsyncWithCommittedTransactionThrowsTransactionCommittedException()
         {
-            var transaction = Transaction.CreateNew() with { State = TransactionState.Committed };
+            var transaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.Committed };
             var mockTransactionStore = new MockTransactionStore
             {
                 GetAsyncFunc = (id, consistent, ct) => Task.FromResult(transaction)
@@ -1882,7 +1883,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task UpdateItemAsyncWithRolledBackTransactionThrowsTransactionRolledBackException()
         {
-            var transaction = Transaction.CreateNew() with { State = TransactionState.RolledBack };
+            var transaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.RolledBack };
             var mockTransactionStore = new MockTransactionStore
             {
                 GetAsyncFunc = (id, consistent, ct) => Task.FromResult(transaction)
@@ -1903,7 +1904,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task DeleteItemAsyncWithCommittedTransactionThrowsTransactionCommittedException()
         {
-            var transaction = Transaction.CreateNew() with { State = TransactionState.Committed };
+            var transaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.Committed };
             var mockTransactionStore = new MockTransactionStore
             {
                 GetAsyncFunc = (id, consistent, ct) => Task.FromResult(transaction)
@@ -1924,7 +1925,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task GetItemAsyncWithCommittedTransactionThrowsTransactionCommittedException()
         {
-            var transaction = Transaction.CreateNew() with { State = TransactionState.Committed };
+            var transaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.Committed };
             var mockTransactionStore = new MockTransactionStore
             {
                 GetAsyncFunc = (id, consistent, ct) => Task.FromResult(transaction)
@@ -2019,7 +2020,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task RunHouseKeepingAsyncHandlesCompletedTransactionException()
         {
-            var committingTransaction = Transaction.CreateNew() with { State = TransactionState.Committing };
+            var committingTransaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.Committing };
             var mockTransactionStore = new MockTransactionStore
             {
                 ListAsyncFunc = (limit, ct) => Task.FromResult(ImmutableList.Create(committingTransaction)),
@@ -2037,7 +2038,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task RunHouseKeepingAsyncWithCommittedTransactionReturnsRemovedAction()
         {
-            var committedTransaction = Transaction.CreateNew() with { State = TransactionState.Committed, LastUpdateDateTime = DateTime.UtcNow.AddMinutes(-6) };
+            var committedTransaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.Committed, LastUpdateDateTime = TestClock.Now.AddMinutes(-6) };
             var mockTransactionStore = new MockTransactionStore
             {
                 ListAsyncFunc = (limit, ct) => Task.FromResult(ImmutableList.Create(committedTransaction)),
@@ -2057,7 +2058,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task RunHouseKeepingAsyncWithRolledBackTransactionReturnsRemovedAction()
         {
-            var rolledBackTransaction = Transaction.CreateNew() with { State = TransactionState.RolledBack, LastUpdateDateTime = DateTime.UtcNow.AddMinutes(-6) };
+            var rolledBackTransaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.RolledBack, LastUpdateDateTime = TestClock.Now.AddMinutes(-6) };
             var mockTransactionStore = new MockTransactionStore
             {
                 ListAsyncFunc = (limit, ct) => Task.FromResult(ImmutableList.Create(rolledBackTransaction)),
@@ -2077,11 +2078,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task RunHouseKeepingAsyncDoesNotReportATransactionThatWasKeptAsRemoved()
         {
-            var transaction = Transaction.CreateNew() with { State = TransactionState.Committed, LastUpdateDateTime = DateTime.UtcNow.AddMinutes(-6) };
+            var transaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.Committed, LastUpdateDateTime = TestClock.Now.AddMinutes(-6) };
             var service = CreateService(transactionStore: new MockTransactionStore
             {
                 ListAsyncFunc = (limit, ct) => Task.FromResult(ImmutableList.Create(transaction)),
-                GetAsyncFunc = (id, consistent, ct) => Task.FromResult(transaction with { LastUpdateDateTime = DateTime.UtcNow }),
+                GetAsyncFunc = (id, consistent, ct) => Task.FromResult(transaction with { LastUpdateDateTime = TestClock.Now }),
                 RemoveAsyncFunc = (id, ct) => throw new InvalidOperationException("Removed")
             });
 
@@ -2094,10 +2095,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task RunHouseKeepingAsyncWithStaleActiveTransactionReturnsRolledBackAction()
         {
-            var staleTransaction = Transaction.CreateNew() with
+            var staleTransaction = Transaction.CreateNew(TestClock.Shared) with
             {
                 State = TransactionState.Active,
-                LastUpdateDateTime = DateTime.UtcNow.AddMinutes(-15)
+                LastUpdateDateTime = TestClock.Now.AddMinutes(-15)
             };
             var mockTransactionStore = new MockTransactionStore
             {
@@ -2129,10 +2130,10 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task RunHouseKeepingAsyncWithStaleActiveTransactionHandlesTransactionCompletedException()
         {
-            var staleTransaction = Transaction.CreateNew() with
+            var staleTransaction = Transaction.CreateNew(TestClock.Shared) with
             {
                 State = TransactionState.Active,
-                LastUpdateDateTime = DateTime.UtcNow.AddMinutes(-15)
+                LastUpdateDateTime = TestClock.Now.AddMinutes(-15)
             };
             var mockTransactionStore = new MockTransactionStore
             {
@@ -2152,7 +2153,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task RunHouseKeepingAsyncWithCommittingTransactionHandlesTransactionCompletedException()
         {
-            var committingTransaction = Transaction.CreateNew() with { State = TransactionState.Committing };
+            var committingTransaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.Committing };
             var mockTransactionStore = new MockTransactionStore
             {
                 ListAsyncFunc = (limit, ct) => Task.FromResult(ImmutableList.Create(committingTransaction)),
@@ -2171,7 +2172,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task RunHouseKeepingAsyncWithRollingBackTransactionHandlesTransactionCompletedException()
         {
-            var rollingBackTransaction = Transaction.CreateNew() with { State = TransactionState.RollingBack };
+            var rollingBackTransaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.RollingBack };
             var mockTransactionStore = new MockTransactionStore
             {
                 ListAsyncFunc = (limit, ct) => Task.FromResult(ImmutableList.Create(rollingBackTransaction)),
@@ -2190,7 +2191,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task RunHouseKeepingAsyncWithUnknownStateThrowsTransactionAssertionException()
         {
-            var invalidTransaction = Transaction.CreateNew() with { State = (TransactionState)999 };
+            var invalidTransaction = Transaction.CreateNew(TestClock.Shared) with { State = (TransactionState)999 };
             var mockTransactionStore = new MockTransactionStore
             {
                 ListAsyncFunc = (limit, ct) => Task.FromResult(ImmutableList.Create(invalidTransaction))
@@ -2209,7 +2210,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task RunHouseKeepingAsyncWithGeneralExceptionReturnsExceptionInResponse()
         {
-            var transaction = Transaction.CreateNew() with { State = TransactionState.Committed };
+            var transaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.Committed };
             var mockTransactionStore = new MockTransactionStore
             {
                 ListAsyncFunc = (limit, ct) => Task.FromResult(ImmutableList.Create(transaction)),
@@ -2261,7 +2262,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task CommitTransactionAsyncWithCommittingStateProcessesTransaction()
         {
-            var transaction = Transaction.CreateNew() with { State = TransactionState.Committing };
+            var transaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.Committing };
             var updateCalled = false;
             var mockTransactionStore = new MockTransactionStore
             {
@@ -2293,7 +2294,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task RollbackTransactionAsyncWithRollingBackStateProcessesTransaction()
         {
-            var transaction = Transaction.CreateNew() with { State = TransactionState.RollingBack };
+            var transaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.RollingBack };
             var updateCalled = false;
             var mockTransactionStore = new MockTransactionStore
             {
@@ -2598,7 +2599,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task TransactWriteItemsAsyncWithMultipleItemsBatchesRequests()
         {
-            var transaction = Transaction.CreateNew();
+            var transaction = Transaction.CreateNew(TestClock.Shared);
             var commitCalled = false;
             var mockTransactionStore = new MockTransactionStore
             {
@@ -2655,7 +2656,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task TransactWriteItemsAsyncRollsBackOnException()
         {
-            var transaction = Transaction.CreateNew();
+            var transaction = Transaction.CreateNew(TestClock.Shared);
             var rollbackCalled = false;
             var mockTransactionStore = new MockTransactionStore
             {
@@ -2710,7 +2711,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task TransactGetItemsAsyncWithoutTransactionBatchesAndCommits()
         {
-            var transaction = Transaction.CreateNew();
+            var transaction = Transaction.CreateNew(TestClock.Shared);
             var commitCalled = false;
             var mockTransactionStore = new MockTransactionStore
             {
@@ -2941,7 +2942,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var transactionId = new TransactionId("test-id");
             var mockTransactionStore = new MockTransactionStore
             {
-                GetAsyncFunc = (id, consistent, ct) => Task.FromResult(Transaction.CreateNew())
+                GetAsyncFunc = (id, consistent, ct) => Task.FromResult(Transaction.CreateNew(TestClock.Shared))
             };
             var mockEvents = new MockTransactionServiceEvents();
             var service = CreateService(transactionStore: mockTransactionStore, transactionServiceEvents: mockEvents);
@@ -2954,7 +2955,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task CommitTransactionAsyncWithUnexpectedStateThrowsTransactionException()
         {
-            var transaction = Transaction.CreateNew() with { State = (TransactionState)999 };
+            var transaction = Transaction.CreateNew(TestClock.Shared) with { State = (TransactionState)999 };
             var mockTransactionStore = new MockTransactionStore
             {
                 GetAsyncFunc = (id, consistent, ct) => Task.FromResult(transaction)
@@ -4732,7 +4733,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var method = amazonDynamoDBWithTransactionsType.GetMethod("IsStale", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             Assert.IsNotNull(method);
 
-            var lastUpdateDateTime = DateTime.UtcNow - staleDuration - TimeSpan.FromSeconds(1);
+            var lastUpdateDateTime = TestClock.Now - staleDuration - TimeSpan.FromSeconds(1);
             var transaction = new Transaction("test-id", TransactionState.Active, 1, lastUpdateDateTime, []);
 
             var result = method.Invoke(service, [transaction]);
@@ -4754,7 +4755,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var method = amazonDynamoDBWithTransactionsType.GetMethod("IsStale", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             Assert.IsNotNull(method);
 
-            var lastUpdateDateTime = DateTime.UtcNow - staleDuration + TimeSpan.FromSeconds(1);
+            var lastUpdateDateTime = TestClock.Now - staleDuration + TimeSpan.FromSeconds(1);
             var transaction = new Transaction("test-id", TransactionState.Active, 1, lastUpdateDateTime, []);
 
             var result = method.Invoke(service, [transaction]);
@@ -4776,7 +4777,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var method = amazonDynamoDBWithTransactionsType.GetMethod("IsStale", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             Assert.IsNotNull(method);
 
-            var currentUtcNow = DateTime.UtcNow;
+            var currentUtcNow = TestClock.Now;
             var lastUpdateDateTime = currentUtcNow - staleDuration - TimeSpan.FromMilliseconds(100);
             var transaction = new Transaction("test-id", TransactionState.Active, 1, lastUpdateDateTime, []);
 
@@ -5017,7 +5018,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             var method = amazonDynamoDBWithTransactionsType.GetMethod("GetItemImagesAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             Assert.IsNotNull(method);
 
-            var transaction = new Transaction("test-id", TransactionState.Active, 1, DateTime.UtcNow, []);
+            var transaction = new Transaction("test-id", TransactionState.Active, 1, TestClock.Now, []);
 
             var result = await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, [transaction, CancellationToken.None])!;
 
@@ -5048,7 +5049,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             Assert.IsNotNull(method);
 
             var request1 = new RequestRecord(1, null, null, null, null, null, null);
-            var transaction = new Transaction("test-id", TransactionState.Active, 1, DateTime.UtcNow, [request1]);
+            var transaction = new Transaction("test-id", TransactionState.Active, 1, TestClock.Now, [request1]);
 
             var result = await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, [transaction, CancellationToken.None])!;
 
@@ -5088,7 +5089,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             var request1 = new RequestRecord(1, null, null, null, null, null, null);
             var request2 = new RequestRecord(2, null, null, null, null, null, null);
-            var transaction = new Transaction("test-id", TransactionState.Active, 1, DateTime.UtcNow, [request1, request2]);
+            var transaction = new Transaction("test-id", TransactionState.Active, 1, TestClock.Now, [request1, request2]);
 
             var result = await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, [transaction, CancellationToken.None])!;
 
@@ -5122,7 +5123,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             Assert.IsNotNull(method);
 
             var request1 = new RequestRecord(1, null, null, null, null, null, null);
-            var transaction = new Transaction("test-id", TransactionState.Active, 1, DateTime.UtcNow, [request1]);
+            var transaction = new Transaction("test-id", TransactionState.Active, 1, TestClock.Now, [request1]);
 
             var result = await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, [transaction, CancellationToken.None])!;
 
@@ -5146,7 +5147,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             var request1 = new RequestRecord(1, null, null, null, null, null, null);
             var request2 = new RequestRecord(2, null, null, null, null, null, null);
-            var transaction = new Transaction("test-id", TransactionState.Active, 1, DateTime.UtcNow, [request1, request2]);
+            var transaction = new Transaction("test-id", TransactionState.Active, 1, TestClock.Now, [request1, request2]);
 
             var result = await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, [transaction, CancellationToken.None])!;
 
@@ -5178,7 +5179,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             var request1 = new RequestRecord(1, null, null, null, null, null, null);
             var request2 = new RequestRecord(2, null, null, null, null, null, null);
-            var transaction = new Transaction("test-id", TransactionState.Active, 1, DateTime.UtcNow, [request1, request2]);
+            var transaction = new Transaction("test-id", TransactionState.Active, 1, TestClock.Now, [request1, request2]);
 
             var result = await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, [transaction, CancellationToken.None])!;
 
@@ -5220,7 +5221,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             var request1 = new RequestRecord(1, null, null, null, null, null, null);
             var request2 = new RequestRecord(2, null, null, null, null, null, null);
-            var transaction = new Transaction("test-id", TransactionState.Active, 1, DateTime.UtcNow, [request1, request2]);
+            var transaction = new Transaction("test-id", TransactionState.Active, 1, TestClock.Now, [request1, request2]);
 
             var result = await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, [transaction, CancellationToken.None])!;
 
@@ -5252,7 +5253,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             Assert.IsNotNull(method);
 
             var request1 = new RequestRecord(1, null, null, null, null, null, null);
-            var transaction = new Transaction("test-id", TransactionState.Active, 1, DateTime.UtcNow, [request1]);
+            var transaction = new Transaction("test-id", TransactionState.Active, 1, TestClock.Now, [request1]);
 
             await Assert.ThrowsExceptionAsync<OperationCanceledException>(async () =>
                 await (Task<ImmutableList<ItemRecord>>)method.Invoke(service, [transaction, cancellationToken])!);
@@ -5652,7 +5653,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             {
                 GetItemRecordAndTransactionStateFunc = (key, item) => new ItemResponseAndTransactionState<ItemRecord>(
                     new ItemRecord(key, []),
-                    new TransactionStateValue(true, null, DateTime.UtcNow, false, false))
+                    new TransactionStateValue(true, null, TestClock.Now, false, false))
             };
             var service = CreateService(versionedItemStore: mockVersionedItemStore, requestService: mockRequestService);
             var amazonDynamoDBWithTransactionsType = typeof(AmazonDynamoDBWithTransactions);
@@ -5693,7 +5694,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             {
                 GetItemRecordAndTransactionStateFunc = (key, item) => new ItemResponseAndTransactionState<ItemRecord>(
                     new ItemRecord(key, []),
-                    new TransactionStateValue(true, conflictingTransactionId, DateTime.UtcNow, false, false))
+                    new TransactionStateValue(true, conflictingTransactionId, TestClock.Now, false, false))
             };
             var service = CreateService(versionedItemStore: mockVersionedItemStore, requestService: mockRequestService);
             var amazonDynamoDBWithTransactionsType = typeof(AmazonDynamoDBWithTransactions);
@@ -5750,7 +5751,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                     var txnId = callCount == 1 ? conflictingTransactionId1 : conflictingTransactionId2;
                     return new ItemResponseAndTransactionState<ItemRecord>(
                         new ItemRecord(key, []),
-                        new TransactionStateValue(true, txnId, DateTime.UtcNow, false, false));
+                        new TransactionStateValue(true, txnId, TestClock.Now, false, false));
                 }
             };
             var service = CreateService(versionedItemStore: mockVersionedItemStore, requestService: mockRequestService);
@@ -5811,7 +5812,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             {
                 GetItemRecordAndTransactionStateFunc = (key, item) => new ItemResponseAndTransactionState<ItemRecord>(
                     new ItemRecord(key, []),
-                    new TransactionStateValue(true, conflictingTransactionId, DateTime.UtcNow, false, false))
+                    new TransactionStateValue(true, conflictingTransactionId, TestClock.Now, false, false))
             };
             var service = CreateService(versionedItemStore: mockVersionedItemStore, requestService: mockRequestService);
             var amazonDynamoDBWithTransactionsType = typeof(AmazonDynamoDBWithTransactions);
@@ -5868,7 +5869,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                     var txnId = callCount == 1 ? conflictingTransactionId : null;
                     return new ItemResponseAndTransactionState<ItemRecord>(
                         new ItemRecord(key, []),
-                        new TransactionStateValue(true, txnId, DateTime.UtcNow, false, false));
+                        new TransactionStateValue(true, txnId, TestClock.Now, false, false));
                 }
             };
             var service = CreateService(versionedItemStore: mockVersionedItemStore, requestService: mockRequestService);
@@ -5914,7 +5915,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             {
                 GetItemRecordAndTransactionStateFunc = (key, item) => new ItemResponseAndTransactionState<ItemRecord>(
                     new ItemRecord(key, []),
-                    new TransactionStateValue(true, conflictingTransactionId, DateTime.UtcNow, false, false))
+                    new TransactionStateValue(true, conflictingTransactionId, TestClock.Now, false, false))
             };
             var service = CreateService(versionedItemStore: mockVersionedItemStore, requestService: mockRequestService);
             var amazonDynamoDBWithTransactionsType = typeof(AmazonDynamoDBWithTransactions);
@@ -5942,7 +5943,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         {
             var transactionId = new TransactionId("test-id");
             var conflictingTransactionId = "conflicting-txn-id";
-            var lastUpdatedDate = DateTime.UtcNow;
+            var lastUpdatedDate = TestClock.Now;
             var itemKey = ItemKey.Create("TestTable", []);
             var itemRequestDetail = new ItemRequestDetail(
                 itemKey,
@@ -6019,7 +6020,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ProcessTransactionAsyncOnDoCommitBeginAsyncReturnsTrueSkipsCommit()
         {
-            var transaction = new Transaction("test-id", TransactionState.Committing, 1, DateTime.UtcNow, []);
+            var transaction = new Transaction("test-id", TransactionState.Committing, 1, TestClock.Now, []);
             var onDoCommitBeginAsyncCalled = false;
             var releaseLocksAsyncCalled = false;
             var updateAsyncCalled = false;
@@ -6071,7 +6072,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ProcessTransactionAsyncOnDoRollbackBeginAsyncNullSkipsCallback()
         {
-            var transaction = new Transaction("test-id", TransactionState.RollingBack, 1, DateTime.UtcNow, []);
+            var transaction = new Transaction("test-id", TransactionState.RollingBack, 1, TestClock.Now, []);
             var releaseLocksAsyncCalled = false;
             var updateAsyncCalled = false;
 
@@ -6126,7 +6127,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ProcessTransactionAsyncOnDoRollbackBeginAsyncNotNullInvokesCallback()
         {
-            var transaction = new Transaction("test-id", TransactionState.RollingBack, 1, DateTime.UtcNow, []);
+            var transaction = new Transaction("test-id", TransactionState.RollingBack, 1, TestClock.Now, []);
             var onDoRollbackBeginAsyncCalled = false;
             var expectedTransactionId = transaction.GetId();
 
@@ -6174,7 +6175,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task TransactGetItemsAsyncExceptionDuringProcessingRollsBackTransaction()
         {
-            var transaction = Transaction.CreateNew();
+            var transaction = Transaction.CreateNew(TestClock.Shared);
             var rollbackCalled = false;
             var expectedError = new InvalidOperationException("Test exception");
 
@@ -6237,7 +6238,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
 
             var itemKey = ItemKey.Create("TestTable", new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } }.ToImmutableDictionary());
             var itemRecord = new ItemRecord(itemKey, []);
-            var transactionStateValue = new TransactionStateValue(true, "conflicting-tx-id", DateTime.UtcNow, false, false);
+            var transactionStateValue = new TransactionStateValue(true, "conflicting-tx-id", TestClock.Now, false, false);
             var conflictingItem = new TransactionConflictItem(itemKey, itemRecord, transactionStateValue);
 
             var conflictException = new TransactionConflictedException("QUICK", [conflictingItem]);
@@ -6361,7 +6362,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ProcessRequestAsyncWithUnexpectedTransactionStateThrowsTransactionException()
         {
-            var transaction = Transaction.CreateNew() with { State = (TransactionState)999, Version = 1 };
+            var transaction = Transaction.CreateNew(TestClock.Shared) with { State = (TransactionState)999, Version = 1 };
             var mockTransactionStore = new MockTransactionStore
             {
                 GetAsyncFunc = (id, consistent, ct) => Task.FromResult(transaction)
@@ -6384,7 +6385,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ProcessRequestAsyncWithTransactionCommittingDuringProcessingThrowsTransactionCommittedException()
         {
-            var transaction = Transaction.CreateNew() with { State = TransactionState.Active, Version = 1 };
+            var transaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.Active, Version = 1 };
             var transactionCommitting = transaction with { State = TransactionState.Committing, Version = 2 };
             var firstCall = true;
             var mockTransactionStore = new MockTransactionStore
@@ -6443,7 +6444,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ProcessRequestAsyncWithTransactionCommittedDuringProcessingThrowsTransactionCommittedException()
         {
-            var transaction = Transaction.CreateNew() with { State = TransactionState.Active, Version = 1 };
+            var transaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.Active, Version = 1 };
             var transactionCommitted = transaction with { State = TransactionState.Committed, Version = 2 };
             var firstCall = true;
             var mockTransactionStore = new MockTransactionStore
@@ -6495,7 +6496,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ProcessRequestAsyncWithTransactionRollingBackDuringProcessingThrowsTransactionRolledBackException()
         {
-            var transaction = Transaction.CreateNew() with { State = TransactionState.Active, Version = 1 };
+            var transaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.Active, Version = 1 };
             var transactionRollingBack = transaction with { State = TransactionState.RollingBack, Version = 2 };
             var firstCall = true;
             var mockTransactionStore = new MockTransactionStore
@@ -6550,7 +6551,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ProcessRequestAsyncWithTransactionRolledBackDuringProcessingThrowsTransactionRolledBackException()
         {
-            var transaction = Transaction.CreateNew() with { State = TransactionState.Active, Version = 1 };
+            var transaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.Active, Version = 1 };
             var transactionRolledBack = transaction with { State = TransactionState.RolledBack, Version = 2 };
             var firstCall = true;
             var mockTransactionStore = new MockTransactionStore
@@ -6602,7 +6603,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ProcessRequestAsyncWithTransactionNotFoundExceptionDuringApplyReleasesLocksAndThrows()
         {
-            var transaction = Transaction.CreateNew() with { State = TransactionState.Active, Version = 1 };
+            var transaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.Active, Version = 1 };
             var releaseLocksAsyncCalled = false;
             var getItemImagesCalled = false;
             var mockTransactionStore = new MockTransactionStore
@@ -6662,7 +6663,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ProcessRequestAsyncWithTransactionCommittedExceptionDuringApplyLeavesLocksAndThrows()
         {
-            var transaction = Transaction.CreateNew() with { State = TransactionState.Active, Version = 1 };
+            var transaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.Active, Version = 1 };
             var releaseLocksAsyncCalled = false;
             var getItemImagesCalled = false;
             var mockTransactionStore = new MockTransactionStore
@@ -6721,7 +6722,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ProcessRequestAsyncWithTransactionRolledBackExceptionDuringApplyReleasesLocksAndThrows()
         {
-            var transaction = Transaction.CreateNew() with { State = TransactionState.Active, Version = 1 };
+            var transaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.Active, Version = 1 };
             var releaseLocksAsyncCalled = false;
             var getItemImagesCalled = false;
             var mockTransactionStore = new MockTransactionStore
@@ -6780,7 +6781,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ProcessRequestAsyncWithOnUpdateFullyAppliedRequestsBeginAsyncNullCompletes()
         {
-            var transaction = Transaction.CreateNew() with { State = TransactionState.Active, Version = 1 };
+            var transaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.Active, Version = 1 };
             var mockTransactionStore = new MockTransactionStore
             {
                 GetAsyncFunc = (id, consistent, ct) => Task.FromResult(transaction),
@@ -6837,7 +6838,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         [TestMethod]
         public async Task ProcessRequestAsyncWithOnUpdateFullyAppliedRequestsBeginAsyncNotNullInvokesCallback()
         {
-            var transaction = Transaction.CreateNew() with { State = TransactionState.Active, Version = 1 };
+            var transaction = Transaction.CreateNew(TestClock.Shared) with { State = TransactionState.Active, Version = 1 };
             var mockTransactionStore = new MockTransactionStore
             {
                 GetAsyncFunc = (id, consistent, ct) => Task.FromResult(transaction),
@@ -6890,7 +6891,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         public async Task PutItemAsyncWithTransactionConflictCallsProcessTransactionConflictAsyncAndRetries()
         {
             var transactionId = new TransactionId("test-id");
-            var transaction = new Transaction(transactionId.Id, TransactionState.Active, 0, DateTime.UtcNow, []);
+            var transaction = new Transaction(transactionId.Id, TransactionState.Active, 0, TestClock.Now, []);
             var conflictingTransactionId = new TransactionId("conflicting-txn");
             var itemKey = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } };
             var callCount = 0;
@@ -6912,7 +6913,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                         var conflictingItem = new TransactionConflictItem(
                             ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()),
                             new ItemRecord(ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()), []),
-                            new TransactionStateValue(true, conflictingTransactionId.Id, DateTime.UtcNow, false, false));
+                            new TransactionStateValue(true, conflictingTransactionId.Id, TestClock.Now, false, false));
                         throw new TransactionConflictedException(transactionId.Id, [conflictingItem]);
                     }
                     return Task.FromResult(ImmutableDictionary<ItemKey, ItemTransactionState>.Empty);
@@ -6928,7 +6929,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                     if (id == conflictingTransactionId)
                     {
                         processConflictCalled = true;
-                        return Task.FromResult(new Transaction(conflictingTransactionId.Id, TransactionState.Committed, 1, DateTime.UtcNow, []));
+                        return Task.FromResult(new Transaction(conflictingTransactionId.Id, TransactionState.Committed, 1, TestClock.Now, []));
                     }
                     return Task.FromResult(transaction);
                 },
@@ -6962,7 +6963,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         public async Task GetItemAsyncWithTransactionConflictProcessesConflictAndRetries()
         {
             var transactionId = new TransactionId("test-id");
-            var transaction = new Transaction(transactionId.Id, TransactionState.Active, 0, DateTime.UtcNow, []);
+            var transaction = new Transaction(transactionId.Id, TransactionState.Active, 0, TestClock.Now, []);
             var conflictingTransactionId = new TransactionId("conflicting-txn");
             var itemKey = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } };
             var acquireLocksCallCount = 0;
@@ -6973,7 +6974,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 {
                     if (id == conflictingTransactionId)
                     {
-                        return Task.FromResult(new Transaction(conflictingTransactionId.Id, TransactionState.Committed, 1, DateTime.UtcNow, []));
+                        return Task.FromResult(new Transaction(conflictingTransactionId.Id, TransactionState.Committed, 1, TestClock.Now, []));
                     }
                     return Task.FromResult(transaction);
                 },
@@ -6990,7 +6991,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                         var conflictingItem = new TransactionConflictItem(
                             ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()),
                             new ItemRecord(ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()), []),
-                            new TransactionStateValue(true, conflictingTransactionId.Id, DateTime.UtcNow, false, false));
+                            new TransactionStateValue(true, conflictingTransactionId.Id, TestClock.Now, false, false));
                         throw new TransactionConflictedException(transactionId.Id, [conflictingItem]);
                     }
                     return Task.FromResult(ImmutableDictionary<ItemKey, ItemTransactionState>.Empty);
@@ -7025,7 +7026,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         public async Task UpdateItemAsyncWithTransactionConflictRetriesAfterProcessingConflict()
         {
             var transactionId = new TransactionId("test-id");
-            var transaction = new Transaction(transactionId.Id, TransactionState.Active, 0, DateTime.UtcNow, []);
+            var transaction = new Transaction(transactionId.Id, TransactionState.Active, 0, TestClock.Now, []);
             var conflictingTransactionId = new TransactionId("conflicting-txn");
             var itemKey = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } };
             var acquireLocksCallCount = 0;
@@ -7036,7 +7037,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 {
                     if (id == conflictingTransactionId)
                     {
-                        return Task.FromResult(new Transaction(conflictingTransactionId.Id, TransactionState.RolledBack, 1, DateTime.UtcNow, []));
+                        return Task.FromResult(new Transaction(conflictingTransactionId.Id, TransactionState.RolledBack, 1, TestClock.Now, []));
                     }
                     return Task.FromResult(transaction);
                 },
@@ -7053,7 +7054,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                         var conflictingItem = new TransactionConflictItem(
                             ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()),
                             new ItemRecord(ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()), []),
-                            new TransactionStateValue(true, conflictingTransactionId.Id, DateTime.UtcNow, false, false));
+                            new TransactionStateValue(true, conflictingTransactionId.Id, TestClock.Now, false, false));
                         throw new TransactionConflictedException(transactionId.Id, [conflictingItem]);
                     }
                     return Task.FromResult(ImmutableDictionary<ItemKey, ItemTransactionState>.Empty);
@@ -7091,7 +7092,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         public async Task DeleteItemAsyncWithTransactionConflictProcessesConflictAndRetriesSuccessfully()
         {
             var transactionId = new TransactionId("test-id");
-            var transaction = new Transaction(transactionId.Id, TransactionState.Active, 0, DateTime.UtcNow, []);
+            var transaction = new Transaction(transactionId.Id, TransactionState.Active, 0, TestClock.Now, []);
             var conflictingTransactionId = new TransactionId("conflicting-txn");
             var itemKey = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } };
             var acquireLocksCallCount = 0;
@@ -7102,7 +7103,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 {
                     if (id == conflictingTransactionId)
                     {
-                        return Task.FromResult(new Transaction(conflictingTransactionId.Id, TransactionState.Committed, 1, DateTime.UtcNow, []));
+                        return Task.FromResult(new Transaction(conflictingTransactionId.Id, TransactionState.Committed, 1, TestClock.Now, []));
                     }
                     return Task.FromResult(transaction);
                 },
@@ -7119,7 +7120,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                         var conflictingItem = new TransactionConflictItem(
                             ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()),
                             new ItemRecord(ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()), []),
-                            new TransactionStateValue(true, conflictingTransactionId.Id, DateTime.UtcNow, false, false));
+                            new TransactionStateValue(true, conflictingTransactionId.Id, TestClock.Now, false, false));
                         throw new TransactionConflictedException(transactionId.Id, [conflictingItem]);
                     }
                     return Task.FromResult(ImmutableDictionary<ItemKey, ItemTransactionState>.Empty);
@@ -7154,7 +7155,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         public async Task PutItemAsyncWithoutConflictDoesNotRetry()
         {
             var transactionId = new TransactionId("test-id");
-            var transaction = new Transaction(transactionId.Id, TransactionState.Active, 0, DateTime.UtcNow, []);
+            var transaction = new Transaction(transactionId.Id, TransactionState.Active, 0, TestClock.Now, []);
             var itemKey = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } };
             var acquireLocksCallCount = 0;
 
@@ -7201,7 +7202,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         public async Task TransactGetItemsAsyncWithTransactionConflictProcessesConflictAndRetries()
         {
             var transactionId = new TransactionId("test-id");
-            var transaction = new Transaction(transactionId.Id, TransactionState.Active, 0, DateTime.UtcNow, []);
+            var transaction = new Transaction(transactionId.Id, TransactionState.Active, 0, TestClock.Now, []);
             var conflictingTransactionId = new TransactionId("conflicting-txn");
             var itemKey = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test" } } };
             var acquireLocksCallCount = 0;
@@ -7212,7 +7213,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                 {
                     if (id == conflictingTransactionId)
                     {
-                        return Task.FromResult(new Transaction(conflictingTransactionId.Id, TransactionState.Committed, 1, DateTime.UtcNow, []));
+                        return Task.FromResult(new Transaction(conflictingTransactionId.Id, TransactionState.Committed, 1, TestClock.Now, []));
                     }
                     return Task.FromResult(transaction);
                 },
@@ -7229,7 +7230,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                         var conflictingItem = new TransactionConflictItem(
                             ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()),
                             new ItemRecord(ItemKey.Create("TestTable", itemKey.ToImmutableDictionary()), []),
-                            new TransactionStateValue(true, conflictingTransactionId.Id, DateTime.UtcNow, false, false));
+                            new TransactionStateValue(true, conflictingTransactionId.Id, TestClock.Now, false, false));
                         throw new TransactionConflictedException(transactionId.Id, [conflictingItem]);
                     }
                     return Task.FromResult(ImmutableDictionary<ItemKey, ItemTransactionState>.Empty);
@@ -7272,7 +7273,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
         public async Task PutItemAsyncWithMultipleConflictingTransactionsProcessesAllConflicts()
         {
             var transactionId = new TransactionId("test-id");
-            var transaction = new Transaction(transactionId.Id, TransactionState.Active, 0, DateTime.UtcNow, []);
+            var transaction = new Transaction(transactionId.Id, TransactionState.Active, 0, TestClock.Now, []);
             var conflictingTransactionId1 = new TransactionId("conflicting-txn-1");
             var conflictingTransactionId2 = new TransactionId("conflicting-txn-2");
             var itemKey1 = new Dictionary<string, AttributeValue> { { "Id", new AttributeValue { S = "test1" } } };
@@ -7287,7 +7288,7 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                     if (id == conflictingTransactionId1 || id == conflictingTransactionId2)
                     {
                         processedTransactions.Add(id);
-                        return Task.FromResult(new Transaction(id.Id, TransactionState.Committed, 1, DateTime.UtcNow, []));
+                        return Task.FromResult(new Transaction(id.Id, TransactionState.Committed, 1, TestClock.Now, []));
                     }
                     return Task.FromResult(transaction);
                 },
@@ -7304,11 +7305,11 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
                         var conflictingItem1 = new TransactionConflictItem(
                             ItemKey.Create("TestTable", itemKey1.ToImmutableDictionary()),
                             new ItemRecord(ItemKey.Create("TestTable", itemKey1.ToImmutableDictionary()), []),
-                            new TransactionStateValue(true, conflictingTransactionId1.Id, DateTime.UtcNow, false, false));
+                            new TransactionStateValue(true, conflictingTransactionId1.Id, TestClock.Now, false, false));
                         var conflictingItem2 = new TransactionConflictItem(
                             ItemKey.Create("TestTable", itemKey2.ToImmutableDictionary()),
                             new ItemRecord(ItemKey.Create("TestTable", itemKey2.ToImmutableDictionary()), []),
-                            new TransactionStateValue(true, conflictingTransactionId2.Id, DateTime.UtcNow, false, false));
+                            new TransactionStateValue(true, conflictingTransactionId2.Id, TestClock.Now, false, false));
                         throw new TransactionConflictedException(transactionId.Id, ImmutableList.Create(conflictingItem1, conflictingItem2));
                     }
                     return Task.FromResult(ImmutableDictionary<ItemKey, ItemTransactionState>.Empty);
@@ -7338,134 +7339,6 @@ namespace GraphlessDB.DynamoDB.Transactions.Internal.Tests
             Assert.IsNotNull(result);
             Assert.AreEqual(2, acquireLocksCallCount);
             Assert.IsTrue(processedTransactions.Contains(conflictingTransactionId1) || processedTransactions.Contains(conflictingTransactionId2));
-        }
-    }
-
-    public static class AmazonDynamoDBWithTransactionsTestHelper
-    {
-        public static void ValidateRequest(AmazonDynamoDBRequest request)
-        {
-            switch (request)
-            {
-                case GetItemRequest getItemRequest:
-                    ValidateRequest(getItemRequest);
-                    return;
-                case PutItemRequest putItemRequest:
-                    ValidateRequest(putItemRequest);
-                    return;
-                case UpdateItemRequest updateItemRequest:
-                    ValidateRequest(updateItemRequest);
-                    return;
-                case DeleteItemRequest deleteItemRequest:
-                    ValidateRequest(deleteItemRequest);
-                    return;
-                case TransactWriteItemsRequest transactWriteItemsRequest:
-                    ValidateRequest(transactWriteItemsRequest);
-                    return;
-                case TransactGetItemsRequest transactGetItemsRequest:
-                    ValidateRequest(transactGetItemsRequest);
-                    return;
-                default:
-                    throw new NotSupportedException();
-            }
-        }
-
-        public static void ValidateRequest(GetItemRequest request)
-        {
-            if (request.AttributesToGet?.Count > 0)
-            {
-                throw new NotSupportedException("Legacy attributes on requests are not supported");
-            }
-
-            if (string.IsNullOrWhiteSpace(request.TableName))
-            {
-                throw new InvalidOperationException("TableName must not be null");
-            }
-
-            if (request.Key?.Count == 0)
-            {
-                throw new InvalidOperationException("The request key cannot be empty");
-            }
-        }
-
-        public static void ValidateRequest(PutItemRequest request)
-        {
-            if (request.ConditionalOperator != null || (request.Expected?.Count > 0))
-            {
-                throw new NotSupportedException("Legacy attributes on requests are not supported");
-            }
-
-            if (string.IsNullOrWhiteSpace(request.TableName))
-            {
-                throw new InvalidOperationException("TableName must not be null");
-            }
-        }
-
-        public static void ValidateRequest(UpdateItemRequest request)
-        {
-            if (request.ConditionalOperator != null || (request.Expected?.Count > 0) || (request.AttributeUpdates?.Count > 0))
-            {
-                throw new NotSupportedException("Legacy attributes on requests are not supported");
-            }
-
-            if (string.IsNullOrWhiteSpace(request.TableName))
-            {
-                throw new InvalidOperationException("TableName must not be null");
-            }
-
-            if (request.Key?.Count == 0)
-            {
-                throw new InvalidOperationException("The request key cannot be empty");
-            }
-        }
-
-        public static void ValidateRequest(DeleteItemRequest request)
-        {
-            if (request.ConditionalOperator != null || (request.Expected?.Count > 0))
-            {
-                throw new NotSupportedException("Legacy attributes on requests are not supported");
-            }
-
-            if (string.IsNullOrWhiteSpace(request.TableName))
-            {
-                throw new InvalidOperationException("TableName must not be null");
-            }
-
-            if (request.Key?.Count == 0)
-            {
-                throw new InvalidOperationException("The request key cannot be empty");
-            }
-        }
-
-        public static void ValidateRequest(TransactGetItemsRequest request)
-        {
-            if (request.TransactItems?.Any(v => string.IsNullOrWhiteSpace(v.Get.TableName)) == true)
-            {
-                throw new InvalidOperationException("TableName must not be null");
-            }
-
-            if (request.TransactItems?.Any(v => v.Get.Key?.Count == 0) == true)
-            {
-                throw new InvalidOperationException("The request key cannot be empty");
-            }
-        }
-
-        public static void ValidateRequest(TransactWriteItemsRequest request)
-        {
-            if (request.TransactItems?.Any(v => string.IsNullOrWhiteSpace(v.ConditionCheck?.TableName ?? v.Delete?.TableName ?? v.Put?.TableName ?? v.Update?.TableName)) == true)
-            {
-                throw new InvalidOperationException("TableName must not be null");
-            }
-        }
-
-        public static string Combine(params string?[] expressions)
-        {
-            return string.Join(" AND ", expressions.Where(e => !string.IsNullOrWhiteSpace(e)).Select(e => e?.Trim()));
-        }
-
-        public static bool IsSupportedConditionExpression(ConditionCheck conditionCheck, string conditionExpressionFunction)
-        {
-            return conditionCheck.Key.Keys.Any(key => conditionCheck.ConditionExpression == $"{conditionExpressionFunction}({key})");
         }
     }
 }

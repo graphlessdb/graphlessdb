@@ -79,7 +79,7 @@ namespace GraphlessDB.Storage.Services.DynamoDB.Tests
         [Timeout(30000)]
         public async Task Bug146ClearingGivesUpIfDynamoDBStaysBusy()
         {
-            using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(10), TimeProvider.System);
             var (checker, client) = CreateChecker([CreateRDFTriple("node1", "pred1", "obj1")]);
             client.IsBusy = true;
 

@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.Diagnostics;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -21,9 +20,9 @@ namespace GraphlessDB.Verification.Tests
 
         private readonly List<string> _log = [];
 
-        private TransactionClient Client(int? batchSize = null, bool quick = true, TimeSpan? stale = null)
+        private TransactionClient Client(int? batchSize = null, bool quick = true, TimeSpan? stale = null, TimeProvider? timeProvider = null)
         {
-            var client = new TransactionClient(_tables, stale, batchSize, quick)
+            var client = new TransactionClient(_tables, stale, batchSize, quick, timeProvider)
             {
                 BeforeRequest = r =>
                 {
@@ -329,10 +328,12 @@ namespace GraphlessDB.Verification.Tests
         [DataRow(true)]
         public async Task ALockIsOnlyTakenFromATransactionThatIsStale(bool isStale)
         {
-            using var other = Client();
+            var clock = new TestClock();
+            using var other = Client(timeProvider: clock);
             var id = await other.Db.BeginTransactionAsync(default);
             await other.Db.UpdateItemAsync(id, UpdateOne("a"), default);
-            using var client = Client(null, true, isStale ? TimeSpan.Zero : TimeSpan.FromHours(1));
+            using var client = Client(null, true, TimeSpan.FromHours(1), clock);
+            clock.Add(TimeSpan.FromHours(1) + TimeSpan.FromTicks(isStale ? 1 : 0));
             _log.Clear();
             var write = client.Db.TransactWriteItemsAsync(Write(Put("a")), default);
             if (isStale)
@@ -787,16 +788,16 @@ namespace GraphlessDB.Verification.Tests
         [DataRow("ValidationError", 1)]
         public async Task LocksAreReleasedAgainIfTheItemsChangeOrAreBusy(string code, int expected)
         {
-            using var client = Client();
+            var clock = new TestClock();
+            using var client = Client(timeProvider: clock);
             var id = await client.Db.BeginTransactionAsync(default);
             await client.Db.UpdateItemAsync(id, UpdateOne("a"), default);
             var log = client.BeforeRequest;
             Fail(client, r => Show(r).StartsWith("release", StringComparison.Ordinal), () => Cancelled("None", code));
             _log.Clear();
 
-            var watch = Stopwatch.StartNew();
             await client.Db.CommitTransactionAsync(id, default);
-            Assert.IsTrue(code != "TransactionConflict" || watch.ElapsedMilliseconds >= 60, $"Only waited for {watch.ElapsedMilliseconds} ms");
+            Assert.AreEqual(code == "TransactionConflict" ? expected - 1 : 0, clock.Waits.Count);
             Assert.AreEqual($"{expected} {expected}", $"{_log.Count(l => l.StartsWith("read", StringComparison.Ordinal))} {_log.Count(l => l.StartsWith("release", StringComparison.Ordinal))}");
             Assert.AreEqual(0, _log.Count(l => l.StartsWith("delete", StringComparison.Ordinal)));
             client.BeforeRequest = log;

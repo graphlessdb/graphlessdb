@@ -276,7 +276,7 @@ namespace GraphlessDB.Query.Services.Tests
         {
             var queryablePropertyService = new MockQueryablePropertyService(true);
             var service = CreateService(queryablePropertyService: queryablePropertyService);
-            var filter = new TestEdgeFilterWithDateTimeProperty { CreatedAt = new DateTimeFilter { Eq = DateTime.UtcNow } };
+            var filter = new TestEdgeFilterWithDateTimeProperty { CreatedAt = new DateTimeFilter { Eq = TestClock.Now } };
             var result = service.TryGetEdgePushdownQueryData("TestEdge", filter, null);
             Assert.IsNotNull(result);
             Assert.IsNull(result.Filter);
@@ -347,7 +347,7 @@ namespace GraphlessDB.Query.Services.Tests
 
         private static TestEdge CreateTestEdge()
         {
-            var now = DateTime.UtcNow;
+            var now = TestClock.Now;
             return new TestEdge(now, now, DateTime.MinValue, "in-id", "out-id");
         }
 
@@ -551,7 +551,7 @@ namespace GraphlessDB.Query.Services.Tests
         {
             public Task<TryGetNodesResponse> TryGetNodesAsync(TryGetNodesRequest request, CancellationToken cancellationToken)
             {
-                var now = DateTime.UtcNow;
+                var now = TestClock.Now;
                 var node = new TestNode(
                     GlobalId.Get<TestNode>(Guid.NewGuid().ToString()),
                     VersionDetail.New,

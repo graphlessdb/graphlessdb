@@ -24,9 +24,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         [TestMethod]
         public void CanCreateWithNullPropertyValue()
         {
-#pragma warning disable CS8625 // Reason: this tests what happens when it is null anyway.
-            var hasOutEdgeProp = new HasOutEdgeProp("graph1", "nodeOutType1", "edgeType1", "prop1", null, "nodeIn1", "nodeOut1");
-#pragma warning restore CS8625
+            var hasOutEdgeProp = new HasOutEdgeProp("graph1", "nodeOutType1", "edgeType1", "prop1", null!, "nodeIn1", "nodeOut1");
 
             Assert.IsNull(hasOutEdgeProp.PropertyValue);
         }
@@ -35,9 +33,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         [ExpectedException(typeof(ArgumentException))]
         public void CannotCreateWithNullGraphName()
         {
-#pragma warning disable CS8625 // Reason: this tests what happens when it is null anyway.
-            new HasOutEdgeProp(null, "nodeOutType1", "edgeType1", "prop1", "value1", "nodeIn1", "nodeOut1");
-#pragma warning restore CS8625
+            new HasOutEdgeProp(null!, "nodeOutType1", "edgeType1", "prop1", "value1", "nodeIn1", "nodeOut1");
         }
 
         [TestMethod]
@@ -65,9 +61,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         [ExpectedException(typeof(ArgumentException))]
         public void CannotCreateWithNullNodeOutTypeName()
         {
-#pragma warning disable CS8625 // Reason: this tests what happens when it is null anyway.
-            new HasOutEdgeProp("graph1", null, "edgeType1", "prop1", "value1", "nodeIn1", "nodeOut1");
-#pragma warning restore CS8625
+            new HasOutEdgeProp("graph1", null!, "edgeType1", "prop1", "value1", "nodeIn1", "nodeOut1");
         }
 
         [TestMethod]
@@ -95,9 +89,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         [ExpectedException(typeof(ArgumentException))]
         public void CannotCreateWithNullEdgeTypeName()
         {
-#pragma warning disable CS8625 // Reason: this tests what happens when it is null anyway.
-            new HasOutEdgeProp("graph1", "nodeOutType1", null, "prop1", "value1", "nodeIn1", "nodeOut1");
-#pragma warning restore CS8625
+            new HasOutEdgeProp("graph1", "nodeOutType1", null!, "prop1", "value1", "nodeIn1", "nodeOut1");
         }
 
         [TestMethod]
@@ -125,9 +117,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         [ExpectedException(typeof(ArgumentException))]
         public void CannotCreateWithNullPropertyName()
         {
-#pragma warning disable CS8625 // Reason: this tests what happens when it is null anyway.
-            new HasOutEdgeProp("graph1", "nodeOutType1", "edgeType1", null, "value1", "nodeIn1", "nodeOut1");
-#pragma warning restore CS8625
+            new HasOutEdgeProp("graph1", "nodeOutType1", "edgeType1", null!, "value1", "nodeIn1", "nodeOut1");
         }
 
         [TestMethod]
@@ -155,9 +145,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         [ExpectedException(typeof(ArgumentException))]
         public void CannotCreateWithNullNodeInId()
         {
-#pragma warning disable CS8625 // Reason: this tests what happens when it is null anyway.
-            new HasOutEdgeProp("graph1", "nodeOutType1", "edgeType1", "prop1", "value1", null, "nodeOut1");
-#pragma warning restore CS8625
+            new HasOutEdgeProp("graph1", "nodeOutType1", "edgeType1", "prop1", "value1", null!, "nodeOut1");
         }
 
         [TestMethod]
@@ -185,9 +173,7 @@ namespace GraphlessDB.Domain.Graph.Tests
         [ExpectedException(typeof(ArgumentException))]
         public void CannotCreateWithNullNodeOutId()
         {
-#pragma warning disable CS8625 // Reason: this tests what happens when it is null anyway.
-            new HasOutEdgeProp("graph1", "nodeOutType1", "edgeType1", "prop1", "value1", "nodeIn1", null);
-#pragma warning restore CS8625
+            new HasOutEdgeProp("graph1", "nodeOutType1", "edgeType1", "prop1", "value1", "nodeIn1", null!);
         }
 
         [TestMethod]

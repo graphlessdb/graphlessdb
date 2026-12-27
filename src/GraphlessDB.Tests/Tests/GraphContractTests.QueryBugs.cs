@@ -348,7 +348,7 @@ namespace GraphlessDB.Tests
 
         private static CancellationToken Timeout()
         {
-            return new CancellationTokenSource(TimeSpan.FromSeconds(5)).Token;
+            return new CancellationTokenSource(TimeSpan.FromSeconds(5), TimeProvider.System).Token;
         }
 
         private static async Task<T> RunQueryAsync<T>(ServiceProvider services, Func<FluentGraphQuery<TestGraph>, Task<T>> run)

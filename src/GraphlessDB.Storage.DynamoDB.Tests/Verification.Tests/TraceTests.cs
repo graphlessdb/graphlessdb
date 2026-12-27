@@ -306,7 +306,7 @@ namespace GraphlessDB.Verification.Tests
 
                     if (next == null)
                     {
-                        await Task.Delay(1, cancellationToken);
+                        await Task.Delay(TimeSpan.FromMilliseconds(1), TimeProvider.System, cancellationToken);
                     }
                     else
                     {
