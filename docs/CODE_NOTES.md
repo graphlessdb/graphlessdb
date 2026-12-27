@@ -11,7 +11,7 @@ Notes are listed by file, and then by the type or member they are about. When yo
 - `Domain.Graph.Services/RDFTripleFactory.cs`, `HasOutEdgeProp`: The indexed value cannot be an empty string, we must replace it. Is this appropriate ???
 - `Domain.Graph.Services/RDFTripleGraphQueryService.cs`, `TryGetVersionedNodesAsync`: Check
 - `Domain.Graph/EdgesNotFoundException.cs`: This needs to be renamed, it's used in a case where database may by updated between composite queries
-- `Query.Services/GraphExecutionContextExtensions.cs`, `TryFindResult`: Change to BFS to maintain balanced results
+- `Query/GraphExecutionContextExtensions.cs`, `TryFindResult`: Change to BFS to maintain balanced results
 - `Query.Services/GraphNodeFilterService.cs`, `GetNodeByIdCursor`: Check partition logic here
 - `Query/FluentEdgeConnectionQuery.cs`, `InAndOutFromEdges`: NodeConnectionOptions contains ordering which is not possible
 - `GraphDBExtensions.cs`, `MutateAsync`: Perhaps add a way to ensure only one Put operation can be used
@@ -249,10 +249,6 @@ Notes are listed by file, and then by the type or member they are about. When yo
 
 ## GraphlessDB.Storage.DynamoDB
 
-### DynamoDB.Transactions.Internal/AmazonDynamoDBOptions.cs
-
-- `DefaultTransactGetItemCountMaxValue`: https://aws.amazon.com/about-aws/whats-new/2022/09/amazon-dynamodb-supports-100-actions-per-transaction/
-
 ### DynamoDB.Transactions.Internal/AmazonDynamoDBWithTransactions.cs
 
 - `CompleteTransactionAsync`: Once the outcome is decided it cannot change, so being unable to clean up is not a failure. Whoever next needs the items does it, or housekeeping. Transactions.tla shows why callers have to be told the outcome instead.
@@ -285,11 +281,6 @@ Notes are listed by file, and then by the type or member they are about. When yo
 - `WithNotLocked`: The brackets matter, as otherwise an OR in the condition would allow a write to a locked item
 - `GetItemImagesAsync`: Get the first saved image for each item in the transaction
 
-### DynamoDB.Transactions.Internal/BusyItems.cs
-
-- DynamoDB cancels a transactional request if another is writing to one of its items at that moment. The AWS SDK does not try again.
-- `GetDelay`: Doubles each time, and differs between callers, so that they do not keep meeting.
-
 ### DynamoDB.Transactions.Internal/CommittedIsolatedGetItemService.cs
 
 - Reads the value each item had, at the instant it was read, as of the last transaction to commit. Src/Verification proves that the decision this makes for each item is right, and Reads.dfy says what it depends on.
@@ -300,15 +291,6 @@ Notes are listed by file, and then by the type or member they are about. When yo
 - `ResolveAsync`: Finds the committed value of each item, which is empty if it does not exist, or null if it has to be read again. Transactions found to have committed are added to those given, for use the next time.
 - `ItemRead`: An item as DynamoDB returned it
 - `Holder`: A transaction holding a lock
-
-### DynamoDB.Transactions.Internal/ItemProjection.cs
-
-- The attributes to return from a read, as given by a projection expression.
-- `ItemProjection`: DynamoDB rejects an expression which has the same attribute twice
-- `RequestExpression`: The expression to send to DynamoDB, which also asks for the transaction attributes and the item's key.
-- `RemoveAdded`: Removes what was added to the request from an item DynamoDB returned for it.
-- `Apply`: Does what DynamoDB would do, for an item which did not come from it.
-- `ToPath`: Converts a path such as Name.#other[2]
 
 ### DynamoDB.Transactions.Internal/LockOrder.cs
 
@@ -326,6 +308,11 @@ Notes are listed by file, and then by the type or member they are about. When yo
 
 - `Base64B`: Binary values used to be written to B and BS as if they were UTF-8 text, which failed unless they were. They are still read from there, as a transaction may have been started by an earlier version.
 
+### DynamoDB.Transactions.Storage/BusyItems.cs
+
+- DynamoDB cancels a transactional request if another is writing to one of its items at that moment. The AWS SDK does not try again.
+- `GetDelay`: Doubles each time, and differs between callers, so that they do not keep meeting.
+
 ### DynamoDB.Transactions.Storage/CancellationReasonExtensions.cs
 
 - DynamoDB gives a reason for each item of the request it was sent, which can be only part of what the caller asked for, and in another order. Callers go by position, so need one for each of their own.
@@ -337,15 +324,19 @@ Notes are listed by file, and then by the type or member they are about. When yo
 - `AddItemImagesAsync`: Whoever finishes a transaction deletes its images, and nothing looks for them after that. So none can be added once its outcome is decided.
 - `AddItemImagesAsync`: Either the transaction is no longer active, which the caller checks next, or another process has already saved the images for this request, perhaps before stopping part way through. They were saved before any of its writes were applied, and the items have been locked since, so keep them.
 
+### DynamoDB.Transactions.Storage/ItemProjection.cs
+
+- The attributes to return from a read, as given by a projection expression.
+- `ItemProjection`: DynamoDB rejects an expression which has the same attribute twice
+- `RequestExpression`: The expression to send to DynamoDB, which also asks for the transaction attributes and the item's key.
+- `RemoveAdded`: Removes what was added to the request from an item DynamoDB returned for it.
+- `Apply`: Does what DynamoDB would do, for an item which did not come from it.
+- `ToPath`: Converts a path such as Name.#other[2]
+
 ### DynamoDB.Transactions.Storage/ITransactionStore.cs
 
 - `ListAsync`: Gets up to the limit of the transactions which match, wherever they are in the table.
 - `GetActiveCheck`: Gets a check that fails unless the transaction is still active. Including it in the write that takes an item lock stops an item being locked for a transaction which has already finished.
-
-### DynamoDB.Transactions.Storage/ImmutableAttributeValue.cs
-
-- An immutable class that can be used in map keys.  Does a copy of the attribute value to prevent any member from being mutated.
-- `ToAttributeValue`: Any of these can be empty, except for sets
 
 ### DynamoDB.Transactions.Storage/LockedExpression.cs
 
@@ -360,10 +351,6 @@ Notes are listed by file, and then by the type or member they are about. When yo
 ### DynamoDB.Transactions.Storage/RequestService.cs
 
 - `TryAdd`: What a transaction holds an item for once it makes another request of it, or null if it cannot. The decision is src/Verification/RequestDecision.dfy, from which the C# is generated.
-
-### DynamoDB.Transactions.Storage/TransactionRecord.cs
-
-- `Transaction`: Contains an image of the transaction item in DynamoDB, and methods to change that item. If any of those attempts to change the transaction fail, the item needs to be thrown away, re-fetched, and the change applied via the new item. Version - Gets the version of the transaction image currently loaded.  Useful for determining if the item has changed when committing the transaction.
 
 ### DynamoDB.Transactions.Storage/TransactionServiceExtensions.cs
 
@@ -402,9 +389,22 @@ Notes are listed by file, and then by the type or member they are about. When yo
 - `ToReleaseLockTransactWriteItem`: The decision is GuardedRelease in src/Verification/LockDecision.dfy, from which its C# is generated. This only converts to and from it, which LockReleaseConformanceTests checks for every input. The state may be out of date, so every write is conditional on the transaction still holding the lock.
 - `ToReleaseLockTransactWriteItem`: It is proved to have one
 
+### DynamoDB.Transactions/AmazonDynamoDBOptions.cs
+
+- `DefaultTransactGetItemCountMaxValue`: https://aws.amazon.com/about-aws/whats-new/2022/09/amazon-dynamodb-supports-100-actions-per-transaction/
+
+### DynamoDB.Transactions/ImmutableAttributeValue.cs
+
+- An immutable class that can be used in map keys.  Does a copy of the attribute value to prevent any member from being mutated.
+- `ToAttributeValue`: Any of these can be empty, except for sets
+
 ### DynamoDB.Transactions/TransactionCompletedException.cs
 
 - The transaction has already been decided. The derived exceptions say which way.
+
+### DynamoDB.Transactions/TransactionRecord.cs
+
+- `Transaction`: Contains an image of the transaction item in DynamoDB, and methods to change that item. If any of those attempts to change the transaction fail, the item needs to be thrown away, re-fetched, and the change applied via the new item. Version - Gets the version of the transaction image currently loaded.  Useful for determining if the item has changed when committing the transaction.
 
 ### DynamoDB/AmazonDynamoDBClientExtensions.cs
 

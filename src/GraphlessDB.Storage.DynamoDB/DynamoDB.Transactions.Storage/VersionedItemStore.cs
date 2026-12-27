@@ -9,7 +9,6 @@ using System.Threading.Tasks;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
 using Amazon.Runtime;
-using GraphlessDB.DynamoDB.Transactions.Internal;
 using GraphlessDB.Linq;
 using Microsoft.Extensions.Options;
 using Decision = GraphlessDB.Verified.TransactionDecision;

@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
 
-namespace GraphlessDB.DynamoDB.Transactions.Internal
+namespace GraphlessDB.DynamoDB.Transactions.Storage
 {
     internal static class BusyItems
     {

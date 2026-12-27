@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Amazon.DynamoDBv2.Model;
 using GraphlessDB.Collections.Generic;
-using GraphlessDB.DynamoDB.Transactions.Storage;
 
 namespace GraphlessDB.DynamoDB.Transactions.Tests
 {

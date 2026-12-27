@@ -5,7 +5,7 @@
 set -euo pipefail
 
 VERSION=1.8.0
-SHA256=9b36e67cd0e1200c7c9cb7cb33ee3b23ace9df55d15e90a9a939f04a5a771ea1
+SHA256=660e7b331afbf57249801377f8352d12d953c838bf94e1dedd6b4c42bc6766c8
 SPECS="$(cd "$(dirname "${BASH_SOURCE[0]}")/../src/Verification/tla" && pwd)"
 JAR="${TLA2TOOLS_JAR:-${XDG_CACHE_HOME:-$HOME/.cache}/graphlessdb/tla2tools-$VERSION.jar}"
 JOBS="${TLA_JOBS:-4}"

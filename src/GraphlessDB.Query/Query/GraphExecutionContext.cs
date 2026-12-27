@@ -1,7 +1,7 @@
 ﻿using System.Collections.Immutable;
 using GraphlessDB.Collections;
 
-namespace GraphlessDB.Query.Services
+namespace GraphlessDB.Query
 {
     public sealed record GraphExecutionContext(
         IGraphQueryExecutionService GraphQueryService,

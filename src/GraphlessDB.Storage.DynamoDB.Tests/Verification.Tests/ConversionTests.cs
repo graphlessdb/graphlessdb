@@ -11,7 +11,6 @@ using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
 using GraphlessDB.DynamoDB;
 using GraphlessDB.DynamoDB.Transactions;
-using GraphlessDB.DynamoDB.Transactions.Internal;
 using GraphlessDB.DynamoDB.Transactions.Storage;
 using GraphlessDB.Storage;
 using GraphlessDB.Storage.Services.DynamoDB;

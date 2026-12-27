@@ -1,5 +1,4 @@
-﻿using GraphlessDB.Domain.Graph;
-using GraphlessDB.Domain.Graph.Services;
+﻿using GraphlessDB.Domain.Graph.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 

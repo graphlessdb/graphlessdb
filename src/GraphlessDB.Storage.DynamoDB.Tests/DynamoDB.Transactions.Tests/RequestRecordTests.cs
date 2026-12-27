@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using Amazon.DynamoDBv2.Model;
-using GraphlessDB.DynamoDB.Transactions.Storage;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GraphlessDB.DynamoDB.Transactions.Tests

@@ -1,7 +1,6 @@
-﻿using GraphlessDB.Domain.Graph.Services;
-using Microsoft.Extensions.Options;
+﻿using Microsoft.Extensions.Options;
 
-namespace GraphlessDB.Domain.Graph
+namespace GraphlessDB.Domain.Graph.Services
 {
     public sealed class GraphDBSettingsService(IOptions<GraphOptions> options) : IGraphSettingsService
     {

@@ -195,6 +195,14 @@ What the tests cannot say for themselves: what each suite is for, and why some c
 
 - Makes the same random requests to `InMemoryRDFTripleStore` and to the DynamoDB store on DynamoDB Local, and checks that they respond alike. Skipped unless GRAPHLESSDB_DYNAMODB_ENDPOINT is set.
 
+### DynamoDB.Storage.Services.Tests/StoreComparison.cs
+
+- Makes the same random requests to two stores, and checks that they respond alike.
+- `RunAsync`: The table may hold the items of other runs, so scans are compared only if it does not
+- `RunAsync`: DynamoDB does not define where the start falls among entries that have its predicate
+- `OutcomeAsync`: The type of exception matters only for concurrency, as that is what callers retry
+- `PagesAsync`: Reads every page. DynamoDB does not define the order of index entries that have the same key.
+
 ### DynamoDB.Tests/BatchWriteItemTests.cs
 
 - `BusyDynamoDB`: DynamoDB, apart from anything but batch writes, of which it does only some at first
@@ -500,14 +508,6 @@ What the tests cannot say for themselves: what each suite is for, and why some c
 - `FromItem`: The checker does not ask for the version
 - `KeyRecording`: Three callers at once that need the keys of two tables, of a DynamoDB that sometimes fails. Some give up.
 - `Tables`: The second is asked for by its ARN, but DynamoDB answers with its name
-
-### Verification.Tests/StoreComparison.cs
-
-- Makes the same random requests to two stores, and checks that they respond alike.
-- `RunAsync`: The table may hold the items of other runs, so scans are compared only if it does not
-- `RunAsync`: DynamoDB does not define where the start falls among entries that have its predicate
-- `OutcomeAsync`: The type of exception matters only for concurrency, as that is what callers retry
-- `PagesAsync`: Reads every page. DynamoDB does not define the order of index entries that have the same key.
 
 ### Verification.Tests/StoreContractDynamoDBLocalTests.cs
 

@@ -8,7 +8,6 @@ using GraphlessDB.DynamoDB.Transactions;
 using GraphlessDB.Storage;
 using GraphlessDB.Storage.Services.DynamoDB;
 using GraphlessDB.Storage.Services.InMemory;
-using GraphlessDB.Verification.Tests;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;

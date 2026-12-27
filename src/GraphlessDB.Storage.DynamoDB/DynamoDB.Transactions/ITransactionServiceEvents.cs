@@ -3,7 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Amazon.DynamoDBv2;
 
-namespace GraphlessDB.DynamoDB.Transactions.Internal
+namespace GraphlessDB.DynamoDB.Transactions
 {
     public interface ITransactionServiceEvents
     {

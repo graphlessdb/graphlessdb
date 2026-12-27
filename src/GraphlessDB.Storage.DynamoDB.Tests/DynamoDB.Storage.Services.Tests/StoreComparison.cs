@@ -11,7 +11,7 @@ using GraphlessDB.Storage;
 using GraphlessDB.Storage.Services;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace GraphlessDB.Verification.Tests
+namespace GraphlessDB.DynamoDB.Storage.Services.Tests
 {
     internal static class StoreComparison
     {
