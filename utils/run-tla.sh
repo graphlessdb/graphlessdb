@@ -1,10 +1,11 @@
 #!/bin/bash
 # Checks the TLA+ specifications in src/Verification/tla with TLC. Each .cfg file is a scenario, and says what to expect:
 # that it passes, or that it breaks the property named, as the design did before a bug was fixed.
-# Needs Java. TLC is downloaded the first time, and its checksum is checked every time.
+# Needs Java. TLC is downloaded the first time, and its checksum is checked every time. It is a copy that this repository
+# keeps as a release, because the TLA+ project replaces the file in its own.
 set -euo pipefail
 
-VERSION=1.8.0
+VERSION=1.8.0-52a6ba2
 SHA256=660e7b331afbf57249801377f8352d12d953c838bf94e1dedd6b4c42bc6766c8
 SPECS="$(cd "$(dirname "${BASH_SOURCE[0]}")/../src/Verification/tla" && pwd)"
 JAR="${TLA2TOOLS_JAR:-${XDG_CACHE_HOME:-$HOME/.cache}/graphlessdb/tla2tools-$VERSION.jar}"
@@ -14,7 +15,7 @@ trap 'rm -rf "$BUILD_DIR"' EXIT
 
 if [ ! -f "$JAR" ]; then
   mkdir -p "$(dirname "$JAR")"
-  curl -fsSL -o "$JAR.part" "https://github.com/tlaplus/tlaplus/releases/download/v$VERSION/tla2tools.jar"
+  curl -fsSL -o "$JAR.part" "https://github.com/graphlessdb/graphlessdb/releases/download/tla2tools-$VERSION/tla2tools.jar"
   mv "$JAR.part" "$JAR"
 fi
 echo "$SHA256  $JAR" | shasum -a 256 -c - >/dev/null || { echo "$JAR is not the expected file" >&2; exit 1; }
